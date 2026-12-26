@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="dikciz_backup_intro">Encrypted backups include your home and widget files. Keep the passphrase safe. Tokens, keys and authorization settings never leave this device; after a restore you set those up again from a checklist.</string>
+    <string name="dikciz_backup_intro">Encrypted backups include your home and widget files. Keep the password safe. Tokens, keys and authorization settings never leave this device; after a restore you set those up again from a checklist.</string>
     <string name="dikciz_backup_preset_full">Move to a new phone (full backup)</string>
     <string name="dikciz_backup_preset_share">Share my layout (no history or personal data)</string>
     <string name="dikciz_backup_include_history">Include usage history: what you open and when, and which apps follow each other</string>
     <string name="dikciz_backup_include_wallpaper">Include wallpaper in shared layout</string>
     <string name="dikciz_backup_unknown_items">%1$d other item(s) (%2$d KB) in your Frecency folder are not part of the backup: %3$s</string>
-    <string name="dikciz_backup_passphrase_hint">Backup passphrase, at least 12 characters</string>
+    <string name="dikciz_backup_passphrase_hint">Backup password, at least 12 characters</string>
     <string name="dikciz_backup_create">Create encrypted backup</string>
     <string name="dikciz_backup_encrypting">Encrypting backup…</string>
     <string name="dikciz_backup_left_out">%1$d search document link(s) and %2$d payload(s) were left out.</string>
@@ -124,7 +124,7 @@
     <string name="dikciz_group_auto_sort">Auto-sort members by use</string>
     <string name="dikciz_group_auto_sort_description">Auto-sort folder apps by frecency and prediction</string>
     <string name="dikciz_config_load_failed">Frecency could not load its config</string>
-    <string name="dikciz_walkthrough_passphrase_hint">Backup passphrase</string>
+    <string name="dikciz_walkthrough_passphrase_hint">Backup password</string>
     <string name="dikciz_search_grammar">Search grammar</string>
     <string name="dikciz_search_saved">Saved search · %1$s</string>
     <string name="dikciz_search_smart_group">Smart folder · %1$d apps</string>

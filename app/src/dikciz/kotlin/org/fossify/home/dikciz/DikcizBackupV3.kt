@@ -54,6 +54,8 @@ internal object DikcizBackupV3 {
         val omitted: Omitted,
         val sourcePackage: String,
         val legacySectionsIgnored: Boolean,
+        val createdAt: Long,
+        val sourceVersion: String,
     )
 
     /** HISTORY class stores (WINDOW §2.2B), relative to filesDir. */
@@ -262,6 +264,8 @@ internal object DikcizBackupV3 {
             sourcePackage = "",
             legacySectionsIgnored = "chat" in keys ||
                 "appRuntime" in keys,
+            createdAt = snapshot.optLong("createdAt"),
+            sourceVersion = "",
         )
     }
 
@@ -321,6 +325,8 @@ internal object DikcizBackupV3 {
             omitted = omitted,
             sourcePackage = source.optString("packageName"),
             legacySectionsIgnored = false,
+            createdAt = snapshot.optLong("createdAt"),
+            sourceVersion = source.optString("versionName"),
         )
     }
 

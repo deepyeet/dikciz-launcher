@@ -30,7 +30,7 @@
     <string name="dikciz_restore_none">No file chosen yet.</string>
     <string name="dikciz_restore_unreadable">That file could not be read.</string>
     <string name="dikciz_restore_pick_first">Choose a backup file first.</string>
-    <string name="dikciz_restore_body">Choose a Frecency backup file and enter its passphrase. Going back writes nothing. Permissions are never restored: you will get a checklist of what to set up again.</string>
+    <string name="dikciz_restore_body">Choose a Frecency backup file and enter its password. Going back writes nothing. Permissions are never restored: you will get a checklist of what to set up again.</string>
 
     <!-- PL-8 8.3/8.4/8.7: introduction steps, the Home app card and "Introduction again". -->
     <string name="dikciz_intro_step">Step %1$d of %2$d</string>
@@ -48,4 +48,99 @@
     <string name="dikciz_intro_more_themes">More themes</string>
     <string name="dikciz_settings_introduction">Introduction again</string>
     <string name="dikciz_settings_introduction_subtitle">See the first screens again. Your Home is kept.</string>
+
+    <!-- PL-8 8.5: backup and restore screens. -->
+    <string name="dikciz_backups_new">New backup</string>
+    <string name="dikciz_backups_restore_file">Restore from a file</string>
+    <string name="dikciz_backups_kept_heading">Kept in Frecency</string>
+    <string name="dikciz_backups_kept_private">These copies are removed together with Frecency. Open one to save a copy somewhere else.</string>
+    <string name="dikciz_backups_kept_shared">These copies are in your Frecency folder.</string>
+    <string name="dikciz_backups_row_sealed">%1$s · date of the file. Open it with its password to see what is inside.</string>
+    <string name="dikciz_backups_version">version %1$s</string>
+    <string name="dikciz_backups_kind_full">Everything</string>
+    <string name="dikciz_backups_kind_share">Layout only</string>
+    <plurals name="dikciz_backups_pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <plurals name="dikciz_backups_apps">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+    <plurals name="dikciz_backups_widgets">
+        <item quantity="one">%1$d widget</item>
+        <item quantity="other">%1$d widgets</item>
+    </plurals>
+    <plurals name="dikciz_backups_apps_missing">
+        <item quantity="one">%1$d app is not installed on this phone:</item>
+        <item quantity="other">%1$d apps are not installed on this phone:</item>
+    </plurals>
+    <plurals name="dikciz_backups_last">
+        <item quantity="one">Last backup %1$d day ago</item>
+        <item quantity="other">Last backup %1$d days ago</item>
+    </plurals>
+    <string name="dikciz_backups_what_heading">What is in it</string>
+    <string name="dikciz_backups_what_full">Pages, widgets and what they saved, themes, fonts, wallpaper and search items.</string>
+    <string name="dikciz_backups_what_share">Pages, widgets without what they saved, themes and fonts. Nothing learned about you.</string>
+    <string name="dikciz_backups_chosen">Chosen</string>
+    <string name="dikciz_backups_never">Never in a backup: access tokens and keys, Android permissions, Power mode, where this phone keeps your home, logs.</string>
+    <string name="dikciz_backups_password_heading">Password</string>
+    <string name="dikciz_backups_password_again">The same password again</string>
+    <string name="dikciz_backups_show_password">Show password</string>
+    <string name="dikciz_backups_no_recovery">Nobody can recover this password. Without it the backup cannot be opened.</string>
+    <string name="dikciz_backups_password_short">Use at least 12 characters.</string>
+    <string name="dikciz_backups_password_differs">The two passwords are not the same.</string>
+    <string name="dikciz_backups_made_title">Backup made</string>
+    <string name="dikciz_backups_made_body">A copy is kept in Frecency. Save or share it to have one outside the app.</string>
+    <string name="dikciz_backups_made_elsewhere">Backup made. Open Backup and restore to save a copy.</string>
+    <string name="dikciz_backups_save_copy">Save a copy</string>
+    <string name="dikciz_backups_share">Share</string>
+    <string name="dikciz_backups_saved_copy">Copy saved.</string>
+    <string name="dikciz_backups_save_failed">The copy was not saved. The backup is still kept in Frecency.</string>
+    <string name="dikciz_backups_no_save_screen">This phone has no screen for saving files. Use Share.</string>
+    <string name="dikciz_backups_share_failed">The backup could not be shared. It is still kept in Frecency.</string>
+    <string name="dikciz_backups_restore_title">Restore a backup</string>
+    <string name="dikciz_backups_look">Look inside</string>
+    <string name="dikciz_backups_other_file">Choose another file</string>
+    <string name="dikciz_backups_made_on">Made on %1$s</string>
+    <string name="dikciz_backups_made_by">Made with version %1$s</string>
+    <string name="dikciz_backups_replaces_heading">What restoring does</string>
+    <string name="dikciz_backups_missing_heading">Missing on this phone</string>
+    <string name="dikciz_backups_nothing_missing">Nothing.</string>
+    <string name="dikciz_backups_next_heading">Left to set up</string>
+    <string name="dikciz_backups_task_access">Android permissions are never in a backup: check Access</string>
+
+    <!-- PL-8 8.6: one card per Android right on the Access screen. -->
+    <string name="dikciz_access_allow">Allow</string>
+    <string name="dikciz_access_try_again">Try again</string>
+    <string name="dikciz_access_open_settings">Open Android settings</string>
+    <string name="dikciz_access_button_spoken">%1$s: %2$s</string>
+    <string name="dikciz_access_state_not_needed">Off. Not needed for your home.</string>
+    <string name="dikciz_access_home_title">Home app</string>
+    <string name="dikciz_access_home_why">The Home button brings you back to Frecency.</string>
+    <string name="dikciz_access_usage_title">Better suggestions</string>
+    <string name="dikciz_access_usage_why">Reads which apps you used lately, to order suggestions. Frecency works without it.</string>
+    <string name="dikciz_access_calendar_title">Calendar on Home</string>
+    <string name="dikciz_access_calendar_why">Frecency can only read your calendar, never change it. The next-event chip also needs its Home setting and Calendar in Data surface.</string>
+    <string name="dikciz_access_contacts_title">Contacts in search</string>
+    <string name="dikciz_access_contacts_why">Frecency can only read your contacts, to find people once you turn contact search on.</string>
+    <string name="dikciz_access_listener_title">Notifications from apps</string>
+    <string name="dikciz_access_listener_why">Counts which apps notify you, to rank them. Widgets and automation read them only if you allow that separately.</string>
+    <string name="dikciz_access_post_title">Messages from Frecency</string>
+    <string name="dikciz_access_post_why">Lets Frecency tell you when something waits for you, like an access request.</string>
+    <string name="dikciz_access_files_title">Shared files</string>
+    <string name="dikciz_access_files_private_why">Your home is kept inside Frecency. This is only for file commands and scripts you allow.</string>
+    <string name="dikciz_access_files_shared_why">Your home is a folder in shared storage. Frecency needs this to read and save it.</string>
+    <string name="dikciz_access_dnd_title">Do Not Disturb</string>
+    <string name="dikciz_access_dnd_why">Lets the Do Not Disturb toggle, and automation you allow, change it.</string>
+    <string name="dikciz_access_battery_title">Keep running in the background</string>
+    <string name="dikciz_access_battery_why">Stops Android from pausing connections and automation you turned on.</string>
+    <string name="dikciz_access_alarms_title">Timers on time</string>
+    <string name="dikciz_access_alarms_why">Lets timers ring at the exact moment.</string>
+    <string name="dikciz_access_overlay_title">Show over other apps</string>
+    <string name="dikciz_access_overlay_why">Lets Frecency draw on top of other apps.</string>
+    <string name="dikciz_access_accessibility_title">Control other apps</string>
+    <string name="dikciz_access_accessibility_why">Lets automation you allow read and tap the app on screen. Your home does not need it.</string>
+    <string name="dikciz_access_root_why">For commands that need a rooted phone.</string>
+    <string name="dikciz_backups_wrong_password">Wrong password or damaged backup</string>
 </resources>

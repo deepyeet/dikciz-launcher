@@ -1,6 +1,7 @@
 package org.fossify.home.dikciz
 
 import java.io.File
+import java.nio.file.Files
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,6 +35,52 @@ class DikcizBackupsRoundTripTest {
             appPrivateFilesDir = temporary.newFolder("files"),
             hasSharedStorageAccess = { true },
             openAsset = { name -> File(assets, name).inputStream() },
+        )
+    }
+
+    /**
+     * PL-8: a new install keeps its home in private storage, which Android reaches through a link
+     * (/data/user/0 -> /data/data). Found on the emulator: every backup there failed as "symbolic links".
+     */
+    @Test
+    fun aPrivateHomeReachedThroughALinkBacksUpAndRestores() {
+        val environment = linkedPrivateEnvironment()
+        val store = seedCustomHome(environment)
+
+        val archive = createBackup(environment)
+        val staged = preview(environment, archive.getString("path"))
+        File(store.themeDirectory, "custom.txt").writeText("changed")
+        restore(environment, staged)
+
+        assertEquals("custom-theme", File(store.themeDirectory, "custom.txt").readText())
+    }
+
+    @Test
+    fun aLinkInsideTheHomeIsStillRefused() {
+        val environment = linkedPrivateEnvironment()
+        val store = seedCustomHome(environment)
+        val outside = temporary.newFile("outside.txt").apply { writeText("not part of the home") }
+        Files.createSymbolicLink(File(store.themeDirectory, "leak.txt").toPath(), outside.toPath())
+
+        try {
+            createBackup(environment)
+            fail("a link inside the home must not be archived")
+        } catch (exception: DikcizAutomationRequestException) {
+            assertTrue(exception.message.orEmpty(), exception.message.orEmpty().contains("symbolic links"))
+        }
+    }
+
+    private fun linkedPrivateEnvironment(): HomeStorageEnvironment {
+        val real = temporary.newFolder("data-data")
+        val link = File(temporary.root, "data-user-0")
+        Files.createSymbolicLink(link.toPath(), real.toPath())
+        val assets = listOf(File("src/dikciz/assets"), File("app/src/dikciz/assets")).first { it.isDirectory }
+        return HomeStorageEnvironment(
+            sharedStorageRoot = link,
+            appPrivateFilesDir = link,
+            hasSharedStorageAccess = { true },
+            openAsset = { name -> File(assets, name).inputStream() },
+            privateHomeName = DikcizInstallState.PRIVATE_HOME_DIRECTORY,
         )
     }
 

@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- T6 share routing: the FileProvider exposes exactly the private
      share inbox/outbox directories, read-grant only, never exported.
-     No other filesDir path is reachable through it. -->
+     No other filesDir path is reachable through it. PL-8 adds one cache
+     directory holding the sealed backup copy the owner chose to Share. -->
 <paths>
     <files-path name="share-inbox" path="share-inbox/" />
     <files-path name="share-outbox" path="share-outbox/" />
+    <cache-path name="backup-share" path="backup-share/" />
 </paths>

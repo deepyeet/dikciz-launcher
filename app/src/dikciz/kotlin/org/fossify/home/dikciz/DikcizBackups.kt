@@ -47,6 +47,9 @@ internal object DikcizBackups {
     private val ID = Regex("[a-f0-9-]{36}")
     @Volatile private var protectedRoot: File? = null
 
+    /** The stage behind the owner's preview screen; the next look replaces it instead of filling the four slots. */
+    private var ownerPreviewId: String? = null
+
     /**
      * P1-T0 seam: every backup operation runs against a session
      * carrying the (optional) Android Context plus the storage
@@ -471,7 +474,9 @@ internal object DikcizBackups {
         work(session)
         if (type == TYPE_LIST) {
             val directory = File(root(session), ARCHIVE_DIRECTORY)
-            val files = directory.listFiles()?.filter { it.isFile && it.extension == "dikciz-backup" }?.sortedByDescending(File::lastModified).orEmpty()
+            val files = directory.listFiles()
+                ?.filter { it.isFile && it.extension in DikcizBackupIndex.EXTENSIONS }
+                ?.sortedByDescending(File::lastModified).orEmpty()
             return DikcizNativeCommands.page(files, request) {
                 JSONObject().put("path", it.absolutePath).put("bytes", it.length()).put("modifiedAt", it.lastModified()).put("encrypted", true)
             }.put("total", files.size)
@@ -611,7 +616,7 @@ internal object DikcizBackups {
         session: Session,
         passphrase: CharArray,
         options: CreateOptions,
-    ): Pair<ByteArray, JSONObject> {
+    ): Made {
         val config = session.store()
         val share = options.preset == DikcizBackupV3.Preset.SHARE
         val built = config.withConfigurationLock {
@@ -714,9 +719,20 @@ internal object DikcizBackups {
                     "configurationRevision",
                     archiveRevision(configuration, files),
                 )
-            payload to report
+            Built(
+                payload,
+                report,
+                DikcizBackupIndex.Details(
+                    madeAt = payload.getLong("createdAt"),
+                    preset = options.preset.wire,
+                    appVersion = session.sourceVersion(),
+                    pages = pageCount(configuration),
+                    apps = DikcizBackupContents.appsIn(configuration).size,
+                    history = includeHistory && history.length() > 0,
+                ),
+            )
         }
-        val plain = built.first.toString()
+        val plain = built.payload.toString()
             .toByteArray(Charsets.UTF_8)
         if (plain.size >
             MAXIMUM_ARCHIVE_BYTES -
@@ -732,8 +748,15 @@ internal object DikcizBackups {
         } finally {
             plain.fill(0)
         }
-        return bytes to built.second
+        return Made(bytes, built.report, built.details)
     }
+
+    private class Built(val payload: JSONObject, val report: JSONObject, val details: DikcizBackupIndex.Details)
+
+    private class Made(val bytes: ByteArray, val report: JSONObject, val details: DikcizBackupIndex.Details)
+
+    private fun pageCount(configuration: JSONObject): Int = configuration.optJSONObject("launcher")
+        ?.optJSONObject("home")?.optJSONArray("pages")?.length() ?: 0
 
     private fun create(
         session: Session,
@@ -741,13 +764,14 @@ internal object DikcizBackups {
         passphrase: CharArray,
     ): JSONObject {
         val options = createOptions(request)
-        val (encoded, report) =
-            createBytesLocked(session, passphrase, options)
+        val made = createBytesLocked(session, passphrase, options)
+        val encoded = made.bytes
         val directory = File(root(session), ARCHIVE_DIRECTORY)
         if (!directory.isDirectory && !directory.mkdirs()) DikcizNativeCommands.failure("backup_storage_failed", "Cannot create backup directory")
         val destination = File(directory, UUID.randomUUID().toString() + ".dikciz-backup")
         atomicWrite(destination, encoded)
-        return report
+        DikcizBackupIndex.recordMade(session.filesDir, destination, made.details)
+        return made.report
             .put("path", destination.absolutePath)
             .put("bytes", encoded.size)
             .put("sha256", DikcizBackupCodec.digest(encoded))
@@ -866,9 +890,37 @@ internal object DikcizBackups {
         val session = session(context)
         return synchronized(backupLock) {
             recoverLocked(session)
-            previewBytes(session, bytes, passphrase)
+            // Recovery has run, so no checkpoint still needs the earlier stage.
+            ownerPreviewId?.let { File(work(session), "previews/$it").deleteRecursively() }
+            var parsed: DikcizBackupV3.Parsed? = null
+            val preview = previewBytes(session, bytes, passphrase) { parsed = it }
+            // What the owner's preview screen shows on top of the command's answer.
+            val opened = checkNotNull(parsed)
+            ownerPreviewId = preview.getString("previewId")
+            preview.put("madeAt", opened.createdAt)
+                .put("appVersion", opened.sourceVersion)
+                .put("apps", JSONArray(DikcizBackupContents.appsIn(opened.configuration).sorted()))
         }
     }
+
+    /** The owner opened an archive kept in the home: remember what is in it for the list. */
+    fun noteOpened(context: Context, archive: File, preview: JSONObject) {
+        DikcizBackupIndex.recordOpened(
+            context.filesDir,
+            archive,
+            DikcizBackupIndex.Details(
+                madeAt = preview.optLong("madeAt"),
+                preset = preview.optString("preset"),
+                appVersion = preview.optString("appVersion"),
+                pages = preview.optInt("pages"),
+                apps = preview.optJSONArray("apps")?.length() ?: 0,
+                history = preview.optBoolean("includesHistory"),
+            ),
+        )
+    }
+
+    /** Where this install keeps the archives it makes. */
+    fun archiveDirectory(context: Context): File = File(root(session(context)), ARCHIVE_DIRECTORY)
 
     /**
      * The live Home for merging and counting, or null when there is none. Reading a missing Home would write the
@@ -884,10 +936,10 @@ internal object DikcizBackups {
      */
     private fun ownArchive(session: Session, path: String): File? {
         val requested = File(path)
-        if (!requested.isAbsolute || !requested.name.endsWith(".dikciz-backup")) return null
+        if (!requested.isAbsolute || requested.extension !in DikcizBackupIndex.EXTENSIONS) return null
         val resolved = requested.canonicalFile
         val archives = File(root(session), ARCHIVE_DIRECTORY).canonicalFile
-        return resolved.takeIf { it.parentFile == archives && it.extension == "dikciz-backup" }
+        return resolved.takeIf { it.parentFile == archives && it.extension in DikcizBackupIndex.EXTENSIONS }
     }
 
     private fun preview(session: Session, request: JSONObject, passphrase: CharArray): JSONObject {
@@ -902,7 +954,12 @@ internal object DikcizBackups {
 
     // detekt: cleanup-rethrow - any staging failure must delete the stage before propagating
     @Suppress("TooGenericExceptionCaught")
-    private fun previewBytes(session: Session, bytes: ByteArray, passphrase: CharArray): JSONObject {
+    private fun previewBytes(
+        session: Session,
+        bytes: ByteArray,
+        passphrase: CharArray,
+        onParsed: (DikcizBackupV3.Parsed) -> Unit = {},
+    ): JSONObject {
         if (bytes.size > MAXIMUM_ARCHIVE_BYTES) DikcizNativeCommands.invalid("Backup exceeds 64 MiB")
         val plain = DikcizBackupCodec.decrypt(bytes, passphrase)
         val snapshot = try {
@@ -911,6 +968,7 @@ internal object DikcizBackups {
             plain.fill(0)
         }
         val parsed = DikcizBackupV3.parsePayload(snapshot)
+        onParsed(parsed)
         val version = parsed.version
         // Capacity/availability refusal happens at preview,
         // before staging or cleanup touches anything, and
@@ -1549,8 +1607,15 @@ internal object DikcizBackups {
         }
     }
 
+    /**
+     * [file] sits under [root] and no link lies between them. The root itself may be reached through one: Android
+     * gives private storage as /data/user/0/..., which is a link to /data/data/....
+     */
     private fun requireOrdinary(file: File, root: File) {
-        if (file.absoluteFile != file.canonicalFile || !file.canonicalFile.toPath().startsWith(root.canonicalFile.toPath())) {
+        val canonicalRoot = root.canonicalFile
+        val canonical = file.canonicalFile
+        val expected = File(canonicalRoot, file.absoluteFile.relativeTo(root.absoluteFile).path)
+        if (canonical != expected || !canonical.toPath().startsWith(canonicalRoot.toPath())) {
             DikcizNativeCommands.invalid("Backup data must not contain symbolic links or escaped paths")
         }
     }

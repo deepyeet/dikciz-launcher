@@ -497,6 +497,18 @@
       "note": "removed feature"
     },
     {
+      "location": "filesDir",
+      "name": "backup-index.json",
+      "class": "OUT",
+      "note": "PL-8 dates, names and counts of this install's own archives; it describes files that stay here"
+    },
+    {
+      "location": "cacheDir",
+      "name": "backup-share",
+      "class": "OUT",
+      "note": "PL-8 dated copy of an encrypted archive while another app reads it"
+    },
+    {
       "location": "shared_prefs",
       "name": "walkthrough",
       "class": "OUT",

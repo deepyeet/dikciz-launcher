@@ -1807,8 +1807,8 @@ class DikcizHomeActivity : Activity() {
             APP_WIDGET_CONFIGURATION_REQUEST_CODE -> handleAppWidgetConfigurationResult(resultCode)
             APP_WIDGET_RECONFIGURATION_REQUEST_CODE -> handleAppWidgetReconfigurationResult(resultCode)
             in DikcizIntroduction.REQUEST_CODES -> onIntroductionResult(requestCode, resultCode, data)
-            FrecencySettingsHost.CRASH_SAVE_REQUEST_CODE ->
-                handleCrashSaveResult(resultCode, data)
+            in DikcizBackupScreens.REQUEST_CODES -> onBackupResult(requestCode, resultCode, data)
+            FrecencySettingsHost.CRASH_SAVE_REQUEST_CODE -> handleCrashSaveResult(resultCode, data)
         }
     }
 
@@ -3327,9 +3327,7 @@ class DikcizHomeActivity : Activity() {
             activeTheme = resolveActiveTheme(configuration)
             installUiTheme(configuration)
         }
-        activeDialog?.dismiss()
-        activeDialog = null
-        settingsBackStack.clear()
+        closeDialogsForRepaint()
         dismissWidgetEditActions()
         pendingHtmlContentFits.clear()
         clearWidgetResizeState()
@@ -3365,6 +3363,7 @@ class DikcizHomeActivity : Activity() {
         // Last: a repaint registers the settings automation
         // views again, after the clear above.
         settingsHostHolder?.applyPalette()
+        DikcizBackupScreens.registerAgain(this)
     }
 
     /**

@@ -730,6 +730,9 @@ internal class FrecencySettingsHost(
         if (screen == SettingsScreenId.POWER_AUTOMATION && powerOn) {
             column.addView(introText())
         }
+        if (screen == SettingsScreenId.BACKUP) {
+            backupAgeLine()?.let(column::addView)
+        }
         if (screen == SettingsScreenId.LEARNED) {
             renderLearnedSection(column, configuration)
             activity.publishAutomationUIRendered()
@@ -758,7 +761,7 @@ internal class FrecencySettingsHost(
             renderHomeGridSection(column, configuration)
         }
         if (screen == SettingsScreenId.POWER_AUTOMATION && !powerOn) {
-            column.addView(bodyText(R.string.dikciz_power_mode_off_explanation))
+            column.addView(bodyText(activity.getString(R.string.dikciz_power_mode_off_explanation)))
         }
         activity.publishAutomationUIRendered()
     }
@@ -923,10 +926,21 @@ internal class FrecencySettingsHost(
         return home?.activityInfo?.packageName == activity.packageName
     }
 
-    private fun introText(): TextView = bodyText(R.string.dikciz_settings_power_intro)
+    private fun introText(): TextView = bodyText(activity.getString(R.string.dikciz_settings_power_intro))
 
-    private fun bodyText(sentence: Int): TextView = TextView(activity).apply {
-        text = activity.getString(sentence)
+    /** PL-8 8.5: said here once a backup is a month old. No notification. */
+    private fun backupAgeLine(): TextView? {
+        val days = DikcizBackupIndex.daysSinceLastBackup(
+            activity.filesDir,
+            runCatching { DikcizBackups.archiveDirectory(activity.applicationContext) }.getOrNull(),
+            System.currentTimeMillis(),
+        )?.takeIf { it >= DikcizBackupIndex.REMINDER_AFTER_DAYS } ?: return null
+        val count = days.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        return bodyText(activity.resources.getQuantityString(R.plurals.dikciz_backups_last, count, count))
+    }
+
+    private fun bodyText(sentence: CharSequence): TextView = TextView(activity).apply {
+        text = sentence
         contentDescription = text
         applyUiType(UiTypeRole.Body, color = UiTheme.current.onSurfaceMuted)
         maxLines = Int.MAX_VALUE
@@ -1591,7 +1605,7 @@ internal class FrecencySettingsHost(
                 activity.showCategoriesSheet()
             "settings:item:app-names" ->
                 activity.showOwnNamesSheet()
-            "settings:backups" -> openBackup(back)
+            "settings:backups" -> activity.showBackupPage(back)
             "settings:automation",
             "settings:item:device-access",
             -> activity.showAutomationSettings(back)
@@ -1698,24 +1712,6 @@ internal class FrecencySettingsHost(
             onConfirm = { activity.restartInMode(true) },
         )
         showHostDialog(dialog, DikcizButtonRole.Destructive)
-    }
-
-    private fun openBackup(back: SettingsBack) {
-        var first = true
-        DikcizBackupSettings(activity) { dialog, views ->
-            dialog.setOnShowListener {
-                views().forEach { (id, view) ->
-                    activity.registerAutomationView(id, view)
-                }
-                activity.registerDialogCloseAutomationView(dialog)
-                activity.publishAutomationUIRendered()
-            }
-            activity.showActiveDialog(
-                dialog,
-                settingsBack = if (first) back else SettingsBack.Keep,
-            ) { activity.publishAutomationUIRendered() }
-            first = false
-        }.show()
     }
 
     private fun renderHomeGridSection(
@@ -2706,6 +2702,14 @@ internal fun DikcizHomeActivity.openPolicyConfirmation(
 internal fun DikcizHomeActivity.openSettingsFromIntent(
     intent: Intent?,
 ) {
+    // A place picked on the after-restore checklist of the introduction opens once Home has taken over.
+    val task = DikcizBackupScreens.openAfterIntroduction
+    if (task != null && homeConfiguration != null) {
+        DikcizBackupScreens.openAfterIntroduction = null
+        mainHandler.post {
+            if (!isFinishing && !isDestroyed) openBackupTask(task)
+        }
+    }
     if (intent?.action == Intent.ACTION_APPLICATION_PREFERENCES) {
         intent.action = null
         mainHandler.post {

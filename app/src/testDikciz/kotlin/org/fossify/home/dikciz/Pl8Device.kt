@@ -103,9 +103,12 @@ internal class Pl8Device {
         DikcizHomeProcessCache.process.invalidateConfiguration()
         DikcizSurfaceStateHolder.clearForReset()
         DikcizDeviceInspection.activityCreateCount = 0
-        DikcizWalkthroughRestore.picked = null
-        DikcizWalkthroughRestore.passphraseDraft = ""
-        DikcizWalkthroughRestore.onSettled = null
+        DikcizWalkthroughRestore.forget()
+        DikcizBackupScreens.openAfterIntroduction = null
+        DikcizBackupScreens.restoring = false
+        DikcizBackupScreens.restored = null
+        DikcizBackupScreens.restoreError = null
+        DikcizBackupScreens.checklistViews = emptyMap()
         DikcizIntroduction.reset()
         DikcizBackupRestore.crashHook = null
         DikcizControlPlaneService.clearStopOptOut()

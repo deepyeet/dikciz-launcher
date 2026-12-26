@@ -41,6 +41,19 @@ nav_order: 10
 - "Adopt a folder" is now "I already have a
   Frecency folder". The usage access button left
   the introduction; it stays in Settings.
+- Backup and restore is a set of pages. New backup
+  takes the password twice, then Android saves a
+  copy named `Frecency <date>.frecency-backup`, or
+  you share it. Restore picks the file first, shows
+  what is inside and what is missing on this phone,
+  and replaces nothing until you tap Restore. The
+  typed archive path is gone.
+- The kept backups list shows date, size, content
+  and version, and settings says how long ago the
+  last backup was from 30 days on. No notification.
+- Access is one card per right, each with why, on
+  or off, and its own button. The skip button and
+  the walk from one right to the next are gone.
 
 ## [0.114.0] - 2026-12-24
 

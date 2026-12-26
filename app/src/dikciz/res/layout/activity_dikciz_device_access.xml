@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/dikciz_device_access_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/dikciz_background"
@@ -14,6 +15,7 @@
         android:padding="16dp">
 
         <TextView
+            android:id="@+id/dikciz_device_access_heading"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -30,22 +32,7 @@
             android:text="@string/dikciz_dialog_close" />
     </LinearLayout>
 
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
-        android:text="@string/dikciz_device_access_message"
-        android:textColor="@color/dikciz_muted_foreground" />
-
-    <TextView
-        android:id="@+id/dikciz_device_access_progress"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_margin="16dp"
-        android:textColor="@color/dikciz_foreground"
-        android:textSize="18sp" />
-
+    <!-- The intro and count scroll with the cards: fixed, they left landscape and large fonts almost no room. -->
     <ScrollView
         android:id="@+id/dikciz_device_access_scroll"
         android:layout_width="match_parent"
@@ -58,30 +45,31 @@
         android:paddingBottom="16dp">
 
         <LinearLayout
-            android:id="@+id/dikciz_device_access_entries"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical" />
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/dikciz_device_access_intro"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/dikciz_device_access_message"
+                android:textColor="@color/dikciz_muted_foreground" />
+
+            <TextView
+                android:id="@+id/dikciz_device_access_progress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="16dp"
+                android:textColor="@color/dikciz_foreground"
+                android:textSize="18sp" />
+
+            <LinearLayout
+                android:id="@+id/dikciz_device_access_entries"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
     </ScrollView>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_margin="16dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/dikciz_device_access_skip"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/dikciz_device_access_skip" />
-
-        <Button
-            android:id="@+id/dikciz_device_access_next"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1" />
-    </LinearLayout>
 </LinearLayout>

@@ -18,6 +18,12 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.lang.ref.WeakReference
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.UiButton
+import org.fossify.home.dikciz.ui.UiButtonKind
+import org.fossify.home.dikciz.ui.UiPurposeCard
+import org.fossify.home.dikciz.ui.UiSize
+import org.fossify.home.dikciz.ui.UiTheme
+import org.fossify.home.dikciz.ui.uiDp
 import org.json.JSONObject
 
 internal class DikcizDeviceAccessActivity : Activity() {
@@ -25,8 +31,6 @@ internal class DikcizDeviceAccessActivity : Activity() {
     private lateinit var scroll: ScrollView
     private lateinit var entries: LinearLayout
     private lateinit var progress: TextView
-    private lateinit var nextButton: Button
-    private lateinit var skipButton: Button
     private lateinit var logger: DikcizLogger
     private val deferred = linkedSetOf<String>()
     private val settingsOnly = linkedSetOf<String>()
@@ -42,14 +46,11 @@ internal class DikcizDeviceAccessActivity : Activity() {
         scroll = findViewById(R.id.dikciz_device_access_scroll)
         entries = findViewById(R.id.dikciz_device_access_entries)
         progress = findViewById(R.id.dikciz_device_access_progress)
-        nextButton = findViewById(R.id.dikciz_device_access_next)
-        skipButton = findViewById(R.id.dikciz_device_access_skip)
         deferred.addAll(savedInstanceState?.getStringArrayList(STATE_DEFERRED).orEmpty())
         settingsOnly.addAll(savedInstanceState?.getStringArrayList(STATE_SETTINGS_ONLY).orEmpty())
         runtimeRequest = savedInstanceState?.getString(STATE_RUNTIME_REQUEST)
         externalRequest = savedInstanceState?.getString(STATE_EXTERNAL_REQUEST)
-        DikcizUiStyle.button(nextButton, primary = true)
-        DikcizUiStyle.button(skipButton)
+        paintFrame()
         findViewById<Button>(R.id.dikciz_device_access_close).apply {
             DikcizUiStyle.button(this)
             setOnClickListener { finishAndRemoveTask() }
@@ -115,7 +116,7 @@ internal class DikcizDeviceAccessActivity : Activity() {
 
     fun scrollState(): JSONObject = JSONObject()
         .put(KEY_Y, scroll.scrollY)
-        .put(KEY_RANGE, entries.height + scroll.paddingTop + scroll.paddingBottom)
+        .put(KEY_RANGE, scroll.getChildAt(0).height + scroll.paddingTop + scroll.paddingBottom)
         .put(KEY_EXTENT, scroll.height)
 
     fun scrollBy(deltaY: Int) {
@@ -126,77 +127,95 @@ internal class DikcizDeviceAccessActivity : Activity() {
         view.requestRectangleOnScreen(Rect(0, 0, view.width, view.height), true)
     }
 
+    /** The XML frame follows the launcher's palette, not Android's night setting. */
+    private fun paintFrame() {
+        val palette = UiTheme.current
+        findViewById<View>(R.id.dikciz_device_access_root).setBackgroundColor(palette.background)
+        findViewById<TextView>(R.id.dikciz_device_access_heading).setTextColor(palette.onSurface)
+        findViewById<TextView>(R.id.dikciz_device_access_intro).setTextColor(palette.onSurfaceMuted)
+        progress.setTextColor(palette.onSurface)
+    }
+
+    /** One card per purpose. Nothing is asked for in a row: each button asks for its own right only. */
     private fun renderAccess() {
         val previousScroll = scroll.scrollY
-        val access = DikcizDeviceAccess.entries(this)
-        val actionable = access.filter { entry ->
-            entry.state != DikcizDeviceAccessState.Unavailable && entry.state != DikcizDeviceAccessState.OnDemand
-        }
-        val granted = actionable.count { it.state == DikcizDeviceAccessState.Granted }
-        actionable.filter { it.state == DikcizDeviceAccessState.Granted }.forEach {
+        // A right this Android or this build does not have is not shown.
+        val access = DikcizDeviceAccess.entries(this).filter { it.state != DikcizDeviceAccessState.Unavailable }
+        val counted = access.filter { it.state != DikcizDeviceAccessState.OnDemand && !isOptional(it) }
+        val granted = counted.count { it.state == DikcizDeviceAccessState.Granted }
+        access.filter { it.state == DikcizDeviceAccessState.Granted }.forEach {
             deferred.remove(it.requirement.persistedValue)
             settingsOnly.remove(it.requirement.persistedValue)
         }
-        progress.text = getString(R.string.dikciz_device_access_progress, granted, actionable.size)
+        progress.text = getString(R.string.dikciz_device_access_progress, granted, counted.size)
         entries.removeAllViews()
         views.clear()
         views[SEMANTIC_PROGRESS] = progress
         views[SEMANTIC_SCROLL] = scroll
         views[SEMANTIC_SETTINGS_DEVICE_ACCESS_CLOSE] = findViewById(R.id.dikciz_device_access_close)
-        access.forEach { entry ->
-            val title = getString(entry.requirement.titleResourceID)
+        val buttons = linkedMapOf<DikcizDeviceAccessEntry, View>()
+        DikcizAccessPurposes.ordered(access).forEach { entry ->
             val key = entry.requirement.persistedValue
-            val label = TextView(this).apply {
-                val state = if (key in deferred && entry.state == DikcizDeviceAccessState.NeedsSetup) {
-                    R.string.dikciz_device_access_state_deferred
-                } else stateResourceID(entry.state)
-                text = getString(R.string.dikciz_device_access_entry, title, getString(state))
-                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-                setPadding(0, resources.getDimensionPixelSize(R.dimen.dikciz_page_chrome_inset), 0, 0)
-            }
-            entries.addView(label)
-            views[SEMANTIC_ENTRY_PREFIX + entry.requirement.persistedValue] = label
-            if (entry.state == DikcizDeviceAccessState.NeedsSetup) {
-                val button = Button(this).apply {
-                    DikcizUiStyle.button(this)
-                    text = getString(when (key) {
-                        in settingsOnly -> R.string.dikciz_device_access_open_settings
-                        in deferred -> R.string.dikciz_device_access_retry
-                        else -> R.string.dikciz_device_access_grant_next
-                    }, title)
-                    setOnClickListener {
-                        if (key in settingsOnly) openApplicationSettings(entry.requirement) else requestAccess(entry.requirement)
-                    }
-                }
-                entries.addView(button)
-                views[SEMANTIC_SETUP_PREFIX + entry.requirement.persistedValue] = button
+            val purpose = DikcizAccessPurposes.of(this, entry.requirement)
+            val button = if (entry.state == DikcizDeviceAccessState.NeedsSetup) actionButton(entry, purpose) else null
+            val card = UiPurposeCard(this).configure(purpose.title, purpose.why, stateText(entry), button)
+            entries.addView(
+                card,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = uiDp(UiSize.spacingDp[2]) },
+            )
+            views[SEMANTIC_ENTRY_PREFIX + key] = card.stateView
+            if (button != null) {
+                views[SEMANTIC_SETUP_PREFIX + key] = button
+                buttons[entry] = button
             }
         }
-        val next = access.firstOrNull { it.state == DikcizDeviceAccessState.NeedsSetup && it.requirement.persistedValue !in deferred }?.requirement
-        nextButton.visibility = if (next == null) View.GONE else View.VISIBLE
-        skipButton.visibility = nextButton.visibility
-        nextButton.setOnClickListener { next?.let(::requestAccess) }
-        skipButton.setOnClickListener {
-            next?.let { deferred.add(it.persistedValue) }
-            renderAccess()
-        }
-        if (next == null) {
-            entries.addView(TextView(this).apply {
-                text = getString(if (granted == actionable.size) R.string.dikciz_device_access_complete
-                    else R.string.dikciz_device_access_setup_reviewed)
-                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-            })
-        } else {
-            nextButton.text = getString(R.string.dikciz_device_access_grant_next, getString(next.titleResourceID))
-            views[SEMANTIC_SETTINGS_DEVICE_ACCESS_NEXT] = nextButton
-            views[SEMANTIC_SETTINGS_DEVICE_ACCESS_PREFIX + "skip"] = skipButton
-        }
+        // For automation: "next" names the first right still to set up. Nothing on screen walks through them.
+        buttons.entries
+            .firstOrNull { !isOptional(it.key) && it.key.requirement.persistedValue !in deferred }
+            ?.let { views[SEMANTIC_SETTINGS_DEVICE_ACCESS_NEXT] = it.value }
         scroll.post {
             scroll.scrollTo(0, previousScroll)
             if (foreground?.get() === this) screenListener?.invoke()
         }
-        logger.info(EVENT_REFRESHED, mapOf(FIELD_GRANTED to granted, FIELD_REQUIREMENTS to actionable.size))
+        logger.info(EVENT_REFRESHED, mapOf(FIELD_GRANTED to granted, FIELD_REQUIREMENTS to counted.size))
     }
+
+    /** A private install keeps its home inside the app: file access is for automation only. */
+    private fun isOptional(entry: DikcizDeviceAccessEntry): Boolean =
+        entry.requirement == DikcizDeviceAccessRequirement.SharedStorage &&
+            DikcizInstallState.storagePlace(this) == DikcizStoragePlace.Private
+
+    private fun actionButton(entry: DikcizDeviceAccessEntry, purpose: DikcizAccessPurpose): UiButton {
+        val requirement = entry.requirement
+        val key = requirement.persistedValue
+        val verb = getString(
+            when {
+                key in settingsOnly -> R.string.dikciz_access_open_settings
+                key in deferred -> R.string.dikciz_access_try_again
+                requirement.kind == DikcizDeviceAccessKind.RuntimePermission -> R.string.dikciz_access_allow
+                else -> R.string.dikciz_access_open_settings
+            },
+        )
+        val button = UiButton.create(this, verb, UiButtonKind.Quiet) {
+            if (key in settingsOnly) openApplicationSettings(requirement) else requestAccess(requirement)
+        }
+        // Heard on its own, a button says what it is for.
+        button.contentDescription = getString(R.string.dikciz_access_button_spoken, verb, purpose.title)
+        return button
+    }
+
+    private fun stateText(entry: DikcizDeviceAccessEntry): String = getString(
+        when {
+            entry.state == DikcizDeviceAccessState.Granted -> R.string.dikciz_device_access_state_granted
+            entry.state == DikcizDeviceAccessState.OnDemand -> R.string.dikciz_device_access_state_on_demand
+            entry.requirement.persistedValue in deferred -> R.string.dikciz_device_access_state_deferred
+            isOptional(entry) -> R.string.dikciz_access_state_not_needed
+            else -> R.string.dikciz_device_access_state_needs_setup
+        },
+    )
 
     private fun requestAccess(requirement: DikcizDeviceAccessRequirement) {
         if (DikcizDeviceAccess.state(this, requirement) != DikcizDeviceAccessState.NeedsSetup) {
@@ -259,13 +278,6 @@ internal class DikcizDeviceAccessActivity : Activity() {
         })
         DikcizMessages.show(this, R.string.dikciz_device_access_request_unavailable, long = true)
         renderAccess()
-    }
-
-    private fun stateResourceID(state: DikcizDeviceAccessState): Int = when (state) {
-        DikcizDeviceAccessState.Granted -> R.string.dikciz_device_access_state_granted
-        DikcizDeviceAccessState.NeedsSetup -> R.string.dikciz_device_access_state_needs_setup
-        DikcizDeviceAccessState.Unavailable -> R.string.dikciz_device_access_state_unavailable
-        DikcizDeviceAccessState.OnDemand -> R.string.dikciz_device_access_state_on_demand
     }
 
     companion object {

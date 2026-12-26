@@ -180,15 +180,43 @@ class Pl8FirstRunTest {
     }
 
     @Test
-    fun aWrongPassphraseGoesBackToWelcomeWithNothingWritten() {
+    fun aWrongPassphraseKeepsTheFileChosenAndWritesNothing() {
         val archive = backupFromElsewhere()
         val activity = device.relaunch()
         clickInDialog(activity, context.getString(R.string.dikciz_p4_walkthrough_restore))
 
-        pickAndRestore(activity, archive, "not the passphrase")
+        pickAndLook(activity, archive, "not the passphrase")
 
-        assertEquals("welcome", DikcizWalkthroughStore.progress(context))
+        assertEquals("restore", DikcizWalkthroughStore.progress(context))
+        assertEquals(Uri.fromFile(archive), DikcizWalkthroughRestore.picked)
+        assertNull(DikcizWalkthroughRestore.preview)
+        assertTrue(textsOf(activity), textsOf(activity).contains("Wrong password or damaged backup"))
         assertFalse(device.privateConfig.exists())
+        // The same file, the right passphrase: the contents show.
+        pickAndLook(activity, archive, PASSPHRASE)
+        assertNotNull(DikcizWalkthroughRestore.preview)
+    }
+
+    @Test
+    fun theContentsShowBeforeAnythingIsReplacedAndBackReturnsToThePassword() {
+        val archive = backupFromElsewhere()
+        val activity = device.relaunch()
+        clickInDialog(activity, context.getString(R.string.dikciz_p4_walkthrough_restore))
+
+        pickAndLook(activity, archive, PASSPHRASE)
+
+        val shown = textsOf(activity)
+        assertTrue(shown, shown.contains(context.getString(R.string.dikciz_backups_missing_heading)))
+        assertTrue(shown, shown.contains("page"))
+        assertFalse("looking writes no Home", device.privateConfig.exists())
+        assertEquals(0, views(activity).filterIsInstance<EditText>().size)
+
+        activity.activeDialog!!.onBackPressed()
+        device.idle()
+
+        assertEquals("restore", DikcizWalkthroughStore.progress(context))
+        assertEquals(1, views(activity).filterIsInstance<EditText>().size)
+        assertEquals(Uri.fromFile(archive), DikcizWalkthroughRestore.picked)
     }
 
     @Test
@@ -383,10 +411,20 @@ class Pl8FirstRunTest {
     }
 
     private fun pickAndRestore(activity: DikcizHomeActivity, archive: File, passphrase: String) {
+        pickAndLook(activity, archive, passphrase)
+        clickInDialog(activity, context.getString(R.string.dikciz_p4_walkthrough_restore_pick))
+        settle()
+    }
+
+    private fun pickAndLook(activity: DikcizHomeActivity, archive: File, passphrase: String) {
         DikcizWalkthroughRestore.picked = Uri.fromFile(archive)
         val field = views(activity).filterIsInstance<EditText>().single()
         field.setText(passphrase)
-        clickInDialog(activity, context.getString(R.string.dikciz_p4_walkthrough_restore_pick))
+        clickInDialog(activity, context.getString(R.string.dikciz_backups_look))
+        settle()
+    }
+
+    private fun settle() {
         val deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos()
         do {
             Thread.sleep(20)

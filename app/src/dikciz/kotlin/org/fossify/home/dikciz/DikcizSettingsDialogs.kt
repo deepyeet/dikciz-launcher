@@ -290,14 +290,20 @@ import org.json.JSONObject
  */
 
 
+/** A repaint of the home closes what was built from the old one. A restore's own checklist stays. */
+internal fun DikcizHomeActivity.closeDialogsForRepaint() {
+    if (DikcizBackupScreens.outlivesReload(activeDialog)) return
+    activeDialog?.dismiss()
+    activeDialog = null
+    settingsBackStack.clear()
+}
+
 internal fun DikcizHomeActivity.showCachedPage(
     configuration: HomeConfiguration,
     selectedPage: HomePage,
     animateTransition: Boolean = true,
 ) {
-    activeDialog?.dismiss()
-    activeDialog = null
-    settingsBackStack.clear()
+    closeDialogsForRepaint()
     pendingHtmlContentFits.clear()
     if (!dragState.dragPageTurnInProgress) {
         // Page changed by something else: any drag ends
@@ -2911,19 +2917,7 @@ internal fun DikcizHomeActivity.showConfigurationError(exception: HomeConfigExce
                 R.string.dikciz_error_restore_backup,
                 "configError:restoreBackup",
             ) {
-                DikcizBackupSettings(this@showConfigurationError) { backupDialog, views ->
-                    backupDialog.setOnShowListener {
-                        views().forEach { (id, view) ->
-                            registerAutomationView(id, view)
-                        }
-                        registerDialogCloseAutomationView(backupDialog)
-                        publishAutomationUIRendered()
-                    }
-                    showActiveDialog(
-                        backupDialog,
-                        onShown = { publishAutomationUIRendered() },
-                    )
-                }.show()
+                showBackupPage()
             },
         )
         addView(actionButton(R.string.dikciz_error_safe_mode, "configError:safeMode") {

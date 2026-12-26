@@ -31,12 +31,14 @@ import org.fossify.home.dikciz.ui.UiMode
 import org.fossify.home.dikciz.ui.UiModeTiles
 import org.fossify.home.dikciz.ui.UiPage
 import org.fossify.home.dikciz.ui.UiRow
+import org.fossify.home.dikciz.ui.UiRowTrailing
 import org.fossify.home.dikciz.ui.UiSize
 import org.fossify.home.dikciz.ui.UiStepDots
 import org.fossify.home.dikciz.ui.UiTheme
 import org.fossify.home.dikciz.ui.UiTypeRole
 import org.fossify.home.dikciz.ui.applyUiType
 import org.fossify.home.dikciz.ui.uiDp
+import org.fossify.home.dikciz.ui.uiSectionHeading
 import org.json.JSONObject
 
 /**
@@ -201,6 +203,24 @@ internal object DikcizWalkthroughRestore {
 
     /** Typed passphrase kept across the picker round trip; memory only, never written anywhere. */
     var passphraseDraft: String = ""
+
+    /** The opened file's contents, shown before Restore; null while the file and password are asked for. */
+    var preview: JSONObject? = null
+
+    /** The worker in flight is only looking inside the file, nothing can have been written. */
+    var previewing = false
+
+    /** What the finished restore left to set up; this process only. */
+    var result: JSONObject? = null
+
+    fun forget() {
+        picked = null
+        passphraseDraft = ""
+        preview = null
+        previewing = false
+        result = null
+        onSettled = null
+    }
 }
 
 private val walkthroughWorker =
@@ -513,17 +533,7 @@ internal fun DikcizHomeActivity.renderWalkthrough(
     val page = when (state) {
         WalkthroughState.Welcome -> renderWalkthroughWelcome(replay, go)
         WalkthroughState.Restore -> renderWalkthroughRestore(state)
-        WalkthroughState.Checklist -> showIntroScreen(
-            title = getString(R.string.dikciz_p4_walkthrough_checklist_title),
-            onSkip = { go(WalkthroughEvent.Skip) },
-            // The restored Home is written: there is no step to go back to.
-            onBack = { go(WalkthroughEvent.ChecklistDone) },
-        ) {
-            sentence(getString(R.string.dikciz_p4_walkthrough_checklist_body))
-            verb(R.string.dikciz_p4_walkthrough_checklist_done, UiButtonKind.Filled) {
-                go(WalkthroughEvent.ChecklistDone)
-            }
-        }
+        WalkthroughState.Checklist -> renderWalkthroughChecklist(go)
         WalkthroughState.Adopt -> renderWalkthroughAdopt(state)
         WalkthroughState.HomeApp -> renderWalkthroughHomeApp(go)
         WalkthroughState.Demo -> renderWalkthroughSearch(go)
@@ -727,27 +737,57 @@ private fun DikcizHomeActivity.renderIntroThemes(replay: Boolean, go: (Walkthrou
     if (replay) DikcizIntroduction.replayPage = WeakReference(page)
 }
 
+private fun DikcizHomeActivity.renderWalkthroughChecklist(go: (WalkthroughEvent) -> Unit): UiPage =
+    showIntroScreen(
+        title = getString(R.string.dikciz_p4_walkthrough_checklist_title),
+        onSkip = { go(WalkthroughEvent.Skip) },
+        // The restored Home is written: there is no step to go back to.
+        onBack = { go(WalkthroughEvent.ChecklistDone) },
+    ) {
+        sentence(getString(R.string.dikciz_p4_walkthrough_checklist_body))
+        val result = DikcizWalkthroughRestore.result ?: JSONObject()
+        DikcizBackupContents.tasks(
+            this@renderWalkthroughChecklist, result, DikcizHomeRole.isHeld(this@renderWalkthroughChecklist),
+        ).forEach { task ->
+            val row = UiRow(this@renderWalkthroughChecklist).configure(
+                title = task.label,
+                trailing = UiRowTrailing.Arrow,
+                onClick = {
+                    when (task.id) {
+                        DikcizBackupContents.TASK_ACCESS, DikcizBackupContents.TASK_HOME_APP ->
+                            openBackupTask(task)
+                        else -> {
+                            // Settings are on Home: the introduction finishes first, then the place opens.
+                            DikcizBackupScreens.openAfterIntroduction =
+                                task.takeUnless { it.id == DikcizBackupContents.TASK_RECONNECT }
+                            go(WalkthroughEvent.ChecklistDone)
+                        }
+                    }
+                },
+            )
+            add(row, inset = false)
+        }
+        verb(R.string.dikciz_p4_walkthrough_checklist_done, UiButtonKind.Filled) {
+            go(WalkthroughEvent.ChecklistDone)
+        }
+    }
+
 private fun DikcizHomeActivity.renderWalkthroughRestore(
     state: WalkthroughState,
 ): UiPage {
-    lateinit var chosen: TextView
-    lateinit var passwordInput: EditText
+    val preview = DikcizWalkthroughRestore.preview
+    var passwordInput: EditText? = null
     lateinit var status: TextView
     var buttons: List<UiButton> = emptyList()
     fun setBusy(busy: Boolean, waiting: Boolean = false) {
         // Back and Skip stay usable: tapped mid-restore they wait for it to settle.
         buttons.forEach { it.isEnabled = !busy }
-        passwordInput.isEnabled = !busy
+        passwordInput?.isEnabled = !busy
         status.text = when {
             !busy -> ""
-            waiting -> getString(
-                R.string
-                    .dikciz_p4_walkthrough_restore_waiting,
-            )
-            else -> getString(
-                R.string
-                    .dikciz_p4_walkthrough_restore_working,
-            )
+            waiting -> getString(R.string.dikciz_p4_walkthrough_restore_waiting)
+            DikcizWalkthroughRestore.previewing -> getString(R.string.dikciz_backup_decrypting)
+            else -> getString(R.string.dikciz_p4_walkthrough_restore_working)
         }
         status.contentDescription = status.text
     }
@@ -759,30 +799,36 @@ private fun DikcizHomeActivity.renderWalkthroughRestore(
     // back to Welcome over the restored home.
     DikcizWalkthroughRestore.onSettled = { error, pending ->
         if (!isFinishing && !isDestroyed) {
+            val looked = DikcizWalkthroughRestore.previewing
+            DikcizWalkthroughRestore.previewing = false
+            val wrote = !looked && error == null
+            if (pending != null) DikcizWalkthroughRestore.preview = null
             when (pending) {
-                WalkthroughRestoreExit.Skip ->
-                    walkthroughEvent(
-                        state, WalkthroughEvent.Skip,
-                    )
-                WalkthroughRestoreExit.Cancel ->
-                    walkthroughEvent(
-                        state,
-                        if (error == null) {
-                            WalkthroughEvent.RestoreDone
-                        } else {
-                            WalkthroughEvent.RestoreCancelled
-                        },
-                    )
-                null -> if (error == null) {
-                    walkthroughEvent(
-                        state, WalkthroughEvent.RestoreDone,
-                    )
-                } else {
-                    DikcizMessages.show(this, R.string
-                            .dikciz_p4_walkthrough_restore_failed, long = true)
-                    walkthroughEvent(
-                        state, WalkthroughEvent.RestoreFailed,
-                    )
+                WalkthroughRestoreExit.Skip -> walkthroughEvent(state, WalkthroughEvent.Skip)
+                WalkthroughRestoreExit.Cancel -> walkthroughEvent(
+                    state,
+                    if (wrote) WalkthroughEvent.RestoreDone else WalkthroughEvent.RestoreCancelled,
+                )
+                null -> when {
+                    wrote -> {
+                        DikcizWalkthroughRestore.preview = null
+                        walkthroughEvent(state, WalkthroughEvent.RestoreDone)
+                    }
+                    looked && error == null -> renderWalkthrough(state)
+                    // The file stays chosen: only the password needs typing again.
+                    looked -> {
+                        setBusy(busy = false)
+                        status.setTextColor(UiTheme.current.error)
+                        status.text = DikcizBackupContents.errorMessage(
+                            this, error!!, getString(R.string.dikciz_restore_unreadable),
+                        )
+                        status.contentDescription = status.text
+                    }
+                    else -> {
+                        DikcizWalkthroughRestore.preview = null
+                        DikcizMessages.show(this, R.string.dikciz_p4_walkthrough_restore_failed, long = true)
+                        walkthroughEvent(state, WalkthroughEvent.RestoreFailed)
+                    }
                 }
             }
         }
@@ -791,6 +837,7 @@ private fun DikcizHomeActivity.renderWalkthroughRestore(
         // Leaving the screen forgets what was typed for the picker round trip.
         DikcizWalkthroughRestore.passphraseDraft = ""
         if (DikcizWalkthroughRestore.gate.requestExit(exit)) {
+            DikcizWalkthroughRestore.preview = null
             walkthroughEvent(
                 state,
                 if (exit == WalkthroughRestoreExit.Skip) {
@@ -806,44 +853,64 @@ private fun DikcizHomeActivity.renderWalkthroughRestore(
     val page = showIntroScreen(
         title = getString(R.string.dikciz_p4_walkthrough_restore_title),
         onSkip = { requestExit(WalkthroughRestoreExit.Skip) },
-        onBack = { requestExit(WalkthroughRestoreExit.Cancel) },
+        onBack = {
+            // From the contents preview Back returns to the file and password.
+            if (preview != null && !DikcizWalkthroughRestore.gate.inFlight) {
+                DikcizWalkthroughRestore.preview = null
+                renderWalkthrough(state)
+            } else {
+                requestExit(WalkthroughRestoreExit.Cancel)
+            }
+        },
     ) {
-        sentence(getString(R.string.dikciz_restore_body))
-        chosen = sentence(
-            DikcizWalkthroughRestore.picked
-                ?.let { getString(R.string.dikciz_restore_chosen, displayName(it)) }
-                ?: getString(R.string.dikciz_restore_none),
-        )
-        val passphrase = UiField(this@renderWalkthroughRestore).configure(
-            label = getString(R.string.dikciz_walkthrough_passphrase_hint),
-            value = DikcizWalkthroughRestore.passphraseDraft,
-            inputType = InputType.TYPE_CLASS_TEXT or
-                InputType.TYPE_TEXT_VARIATION_PASSWORD,
-        )
-        passwordInput = passphrase.input
-        add(passphrase)
-        status = sentence("")
-        buttons = listOf(
-            verb(R.string.dikciz_restore_choose, UiButtonKind.Quiet) {
-                DikcizWalkthroughRestore.passphraseDraft = passwordInput.text.toString()
-                chooseRestoreFile()
-            },
-            verb(R.string.dikciz_p4_walkthrough_restore_pick, UiButtonKind.Filled) {
-                val source = DikcizWalkthroughRestore.picked
-                if (source == null) {
-                    DikcizMessages.show(
-                        this@renderWalkthroughRestore, R.string.dikciz_restore_pick_first, long = true,
-                    )
-                } else {
-                    startWalkthroughRestore(source, passwordInput.text.toString()) { started ->
-                        if (started) setBusy(busy = true)
+        if (preview == null) {
+            sentence(getString(R.string.dikciz_restore_body))
+            sentence(
+                DikcizWalkthroughRestore.picked
+                    ?.let { getString(R.string.dikciz_restore_chosen, displayName(it)) }
+                    ?: getString(R.string.dikciz_restore_none),
+            )
+            val passphrase = UiField(this@renderWalkthroughRestore).configure(
+                label = getString(R.string.dikciz_walkthrough_passphrase_hint),
+                value = DikcizWalkthroughRestore.passphraseDraft,
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            )
+            val input = passphrase.input
+            passwordInput = input
+            add(passphrase)
+            add(showPasswordRow(input), inset = false)
+            status = sentence("")
+            buttons = listOf(
+                verb(R.string.dikciz_restore_choose, UiButtonKind.Quiet) {
+                    DikcizWalkthroughRestore.passphraseDraft = input.text.toString()
+                    chooseRestoreFile()
+                },
+                verb(R.string.dikciz_backups_look, UiButtonKind.Filled) {
+                    val source = DikcizWalkthroughRestore.picked
+                    if (source == null) {
+                        DikcizMessages.show(
+                            this@renderWalkthroughRestore, R.string.dikciz_restore_pick_first, long = true,
+                        )
+                    } else {
+                        openWalkthroughBackup(source, input.text.toString()) { setBusy(busy = true) }
+                        DikcizWalkthroughRestore.passphraseDraft = ""
                     }
-                    DikcizWalkthroughRestore.passphraseDraft = ""
-                    passwordInput.text.clear()
-                }
-            },
-        )
+                },
+            )
+        } else {
+            DikcizBackupContents.sections(this@renderWalkthroughRestore, preview).forEach { section ->
+                section.heading?.let { add(uiSectionHeading(this@renderWalkthroughRestore, it), inset = false) }
+                sentence(section.lines.joinToString("\n"))
+            }
+            status = sentence("")
+            buttons = listOf(
+                verb(R.string.dikciz_p4_walkthrough_restore_pick, UiButtonKind.Filled) {
+                    startWalkthroughRestore(preview) { setBusy(busy = true) }
+                },
+            )
+        }
     }
+    status.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     // Recreated mid-flight: stay busy until settle.
     if (DikcizWalkthroughRestore.gate.inFlight) {
         setBusy(busy = true)
@@ -851,32 +918,53 @@ private fun DikcizHomeActivity.renderWalkthroughRestore(
     return page
 }
 
-// detekt: UI boundary - any restore failure returns to Welcome with a toast, nothing written by this screen
-@Suppress("TooGenericExceptionCaught")
-private fun DikcizHomeActivity.startWalkthroughRestore(
-    source: Uri,
-    passphrase: String,
-    onStarted: (Boolean) -> Unit,
-) {
-    if (!DikcizWalkthroughRestore.gate.tryStart()) {
-        onStarted(false)
-        return
+/** Shows what is typed; a passphrase stays out of automation snapshots either way. */
+private fun DikcizHomeActivity.showPasswordRow(input: EditText): UiRow = UiRow(this).configure(
+    title = getString(R.string.dikciz_backups_show_password),
+    trailing = UiRowTrailing.Switch,
+    onSwitchChanged = { shown ->
+        val cursor = input.selectionEnd
+        input.inputType = InputType.TYPE_CLASS_TEXT or if (shown) {
+            InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        } else {
+            InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        if (cursor >= 0) input.setSelection(cursor)
+    },
+)
+
+private fun DikcizHomeActivity.openWalkthroughBackup(source: Uri, passphrase: String, onStarted: () -> Unit) {
+    runRestoreWork(previewing = true, onStarted) {
+        val bytes = contentResolver.openInputStream(source)?.use { DikcizBackupCodec.readBounded(it) }
+            ?: DikcizNativeCommands.failure("backup_unreadable", getString(R.string.dikciz_restore_unreadable))
+        DikcizWalkthroughRestore.preview =
+            DikcizBackups.previewOwnerPick(applicationContext, bytes, passphrase.toCharArray())
     }
-    onStarted(true)
+}
+
+private fun DikcizHomeActivity.startWalkthroughRestore(preview: JSONObject, onStarted: () -> Unit) {
+    runRestoreWork(previewing = false, onStarted) {
+        DikcizWalkthroughRestore.result = DikcizUiCommands.execute(
+            "walkthrough:restore",
+            DikcizBackups.TYPE_RESTORE,
+            JSONObject()
+                .put("previewId", preview.getString("previewId"))
+                .put("sha256", preview.getString("sha256"))
+                .put("confirm", true)
+                .put("activateAutomation", false),
+        )
+    }
+}
+
+// detekt: UI boundary - a failed look keeps the screen, a failed restore returns to Welcome; neither writes
+@Suppress("TooGenericExceptionCaught")
+private fun runRestoreWork(previewing: Boolean, onStarted: () -> Unit, work: () -> Unit) {
+    if (!DikcizWalkthroughRestore.gate.tryStart()) return
+    DikcizWalkthroughRestore.previewing = previewing
+    onStarted()
     walkthroughWorker.execute {
         val error = try {
-            val bytes = contentResolver.openInputStream(source)?.use { DikcizBackupCodec.readBounded(it) }
-                ?: DikcizNativeCommands.failure("backup_unreadable", getString(R.string.dikciz_restore_unreadable))
-            val preview = DikcizBackups.previewOwnerPick(applicationContext, bytes, passphrase.toCharArray())
-            DikcizUiCommands.execute(
-                "walkthrough:restore",
-                DikcizBackups.TYPE_RESTORE,
-                JSONObject()
-                    .put("previewId", preview.getString("previewId"))
-                    .put("sha256", preview.getString("sha256"))
-                    .put("confirm", true)
-                    .put("activateAutomation", false),
-            )
+            work()
             null
         } catch (exception: Exception) {
             exception
@@ -911,6 +999,7 @@ internal fun DikcizHomeActivity.onRestoreFilePicked(resultCode: Int, data: Inten
     val source = data?.data
     if (resultCode != Activity.RESULT_OK || source == null) return
     DikcizWalkthroughRestore.picked = source
+    DikcizWalkthroughRestore.preview = null
     if (homeConfiguration == null &&
         DikcizWalkthroughStore.progress(this) == WalkthroughState.Restore.persistedValue
     ) {

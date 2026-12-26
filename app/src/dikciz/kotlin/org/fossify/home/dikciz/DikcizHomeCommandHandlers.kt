@@ -17,6 +17,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Base64
+import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
@@ -485,8 +486,7 @@ internal fun DikcizHomeActivity.describeAutomationView(semanticID: String, view:
             KEY_TEXT,
             if (redactLabel) {
                 JSONObject.NULL
-            } else boundedAutomationText(if (view is EditText &&
-                view.transformationMethod is android.text.method.PasswordTransformationMethod) null
+            } else boundedAutomationText(if (view is EditText && isSecretField(view)) null
                 else (view as? TextView)?.text?.toString()),
         )
         .put(
@@ -5750,4 +5750,11 @@ internal fun DikcizHomeActivity.syncAutomationServiceThroughAutomation(): JSONOb
     val startRequested = requestAutomationServiceStart()
     dikcizLogger.info(EVENT_AUTOMATION_SERVICE_SYNC_REQUESTED)
     return JSONObject().put(KEY_AUTOMATION_SERVICE_SYNCED, startRequested)
+}
+
+/** A passphrase stays out of automation snapshots also while its owner has chosen to show it. */
+internal fun isSecretField(field: EditText): Boolean {
+    val variation = field.inputType and (InputType.TYPE_MASK_CLASS or InputType.TYPE_MASK_VARIATION)
+    return field.transformationMethod is android.text.method.PasswordTransformationMethod ||
+        variation == (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
 }

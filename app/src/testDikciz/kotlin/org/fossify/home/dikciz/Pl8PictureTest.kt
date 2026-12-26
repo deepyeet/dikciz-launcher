@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
+import java.io.File
 import org.fossify.home.R
 import org.fossify.home.dikciz.ui.UiAudit
 import org.fossify.home.dikciz.ui.UiMode
@@ -17,11 +18,14 @@ import org.fossify.home.dikciz.ui.UiTheme
 import org.fossify.home.dikciz.ui.scenes.UiHomeScene
 import org.fossify.home.dikciz.ui.scenes.UiHomeScenes
 import org.fossify.home.dikciz.ui.scenes.UiScenes
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
@@ -29,7 +33,8 @@ import org.robolectric.shadows.ShadowEnvironment
 
 /**
  * PL-8 pictures: the Power group with Power mode off and the rows that move to About meanwhile, the two
- * confirmation sheets, the screens of a new (private storage) install's introduction and the Home app card. Invented
+ * confirmation sheets, the screens of a new (private storage) install's introduction, the Home app card, the backup
+ * screens and the Access cards. Invented
  * apps only (P-11); zero UiAudit findings permitted.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -138,6 +143,106 @@ class Pl8PictureTest : UiStageTest() {
             .performClick()
     }
 
+    @Test
+    fun backupListLight() = backups("134-backup-list-light", UiMode.Light) { showBackupPage() }
+
+    @Test
+    fun backupListDark() = backups("135-backup-list-dark", UiMode.Dark) { showBackupPage() }
+
+    @Test
+    fun backupCreateLight() = backups("136-backup-create-light", UiMode.Light) { showBackupCreatePage() }
+
+    @Test
+    fun backupCreateDark() = backups("137-backup-create-dark", UiMode.Dark) { showBackupCreatePage() }
+
+    @Test
+    fun backupCreateLightFont13() =
+        backups("138-backup-create-font-1-3", UiMode.Light, 1.3f) { showBackupCreatePage() }
+
+    @Test
+    fun backupCreateDarkFont20() =
+        backups("139-backup-create-font-2-0", UiMode.Dark, 2.0f) { showBackupCreatePage() }
+
+    @Test
+    fun restoreContentsLight() = backups("140-backup-contents-light", UiMode.Light) { showContents() }
+
+    @Test
+    fun restoreContentsDark() = backups("141-backup-contents-dark", UiMode.Dark) { showContents() }
+
+    @Test
+    fun restoreChecklistLight() = backups("142-backup-checklist-light", UiMode.Light) {
+        showBackupChecklistPage(
+            JSONObject().put("reconnectWidgets", 1).put("checklist", reEnrolments()),
+        )
+    }
+
+    @Test
+    fun accessCardsLight() = accessCards("143-access-cards-light", UiMode.Light)
+
+    @Test
+    fun accessCardsDark() = accessCards("144-access-cards-dark", UiMode.Dark)
+
+    @Test
+    fun accessCardsDarkFont20() = accessCards("145-access-cards-font-2-0", UiMode.Dark, 2.0f)
+
+    private fun reEnrolments() = DikcizBackupManifest.checklist(
+        listOf(DikcizBackupManifest.Entry("bridges", 2), DikcizBackupManifest.Entry("dataSurface", 1)),
+    )
+
+    private fun DikcizHomeActivity.showContents() = showBackupContentsPage(
+        JSONObject()
+            .put("version", 3)
+            .put("madeAt", NOON)
+            .put("preset", "full")
+            .put("pages", 3)
+            .put("widgets", 5)
+            .put("appVersion", "0.115.0")
+            .put("apps", JSONArray(listOf("com.example.tidewater", "com.example.lantern")))
+            .put("reconnectWidgets", 1)
+            .put("checklist", reEnrolments())
+            .put("includesHistory", true)
+            .put("historyFiles", 4)
+            .put("targetHasHistory", true),
+    )
+
+    /** A private install with two kept backups: one made here, one that was never opened. */
+    private fun backups(name: String, mode: UiMode, fontScale: Float = 1.0f, show: DikcizHomeActivity.() -> Unit) {
+        DikcizInstallState.preferences(context).edit()
+            .putString("storagePlace", DikcizStoragePlace.Private.key)
+            .commit()
+        val directory = DikcizBackups.archiveDirectory(context).apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        fun kept(file: String, bytes: Int, date: Long) = File(directory, file).apply {
+            writeBytes(ByteArray(bytes))
+            setLastModified(date)
+        }
+        val made = kept("b.dikciz-backup", 412_000, NOON)
+        kept("a.dikciz-backup", 98_000, NOON - 40 * DAY)
+        DikcizBackupIndex.recordMade(
+            context.filesDir, made, DikcizBackupIndex.Details(NOON, "full", "0.115.0", 3, 12, true),
+        )
+        applyFontScale(fontScale)
+        dialog(name, mode, fontScale, show)
+    }
+
+    private fun accessCards(name: String, mode: UiMode, fontScale: Float = 1.0f) {
+        DikcizInstallState.preferences(context).edit()
+            .putString("storagePlace", DikcizStoragePlace.Private.key)
+            .commit()
+        // The home scene installs the palette the Access screen paints with.
+        UiHomeScenes.build(context, UiHomeScene(mode = mode))
+        idle()
+        applyFontScale(fontScale)
+        val activity = Robolectric.buildActivity(DikcizDeviceAccessActivity::class.java).setup().get()
+        idle()
+        val root = activity.findViewById<View>(R.id.dikciz_device_access_root)
+        (root.parent as ViewGroup).removeView(root)
+        capture(name, root, fontScale = fontScale)
+        audit(root)
+    }
+
     private fun textViews(view: View): List<TextView> = listOfNotNull(view as? TextView) +
         ((view as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { textViews(group.getChildAt(it)) } }
             ?: emptyList())
@@ -241,4 +346,9 @@ class Pl8PictureTest : UiStageTest() {
     )
 
     private fun idle() = Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+    private companion object {
+        const val DAY = 86_400_000L
+        const val NOON = UiStageTest.FIXED_NOW_MS + DAY / 2
+    }
 }

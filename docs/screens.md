@@ -145,18 +145,18 @@ Open Settings, Diagnostics, Command activity. Choose the activity filter to insp
 
 ## Backups and recovery
 
-Open **Settings**, **Backup and restore**. Enter a passphrase of at least 12 characters and create the archive. Preserve both archive and passphrase. To restore, choose the archive, enter its passphrase and preview it. Inspect the counts before confirming replacement. After you tap **Restore**, **Hide** closes the window while restore continues. Reopen Backup and restore for status. See [backup scope and activation rules](backups.md).
+Open **Settings**, **Backup and restore**, **New backup**. Type a password of at least 12 characters twice, create the backup and save or share it. Keep both the file and the password. To restore, choose the file, enter its password and tap **Look inside**. Read what is inside before you tap **Restore**. See [backup scope and activation rules](backups.md).
 
 <details>
 <summary>View the screens</summary>
 
-<p><a href="images/screens/backup-form.png"><img src="images/screens/backup-form.png" alt="Create or select an encrypted backup" width="280"></a><br>Create or select an encrypted backup.</p>
+<p><a href="images/screens/backup-form.png"><img src="images/screens/backup-form.png" alt="New backup with its two kinds and the password boxes" width="280"></a><br>Choose what is in it and type the password twice.</p>
 
-<p><a href="images/screens/backup-saved.png"><img src="images/screens/backup-saved.png" alt="Saved archive" width="280"></a><br>Saved archive.</p>
+<p><a href="images/screens/backup-saved.png"><img src="images/screens/backup-saved.png" alt="Backup made, with Save a copy and Share" width="280"></a><br>Save a copy or share it.</p>
 
-<p><a href="images/screens/backup-preview.png"><img src="images/screens/backup-preview.png" alt="Validated restore preview" width="280"></a><br>Validated restore preview.</p>
+<p><a href="images/screens/backup-preview.png"><img src="images/screens/backup-preview.png" alt="What is inside the chosen backup, before Restore" width="280"></a><br>What is inside, before anything is replaced.</p>
 
-<p><a href="images/screens/backup-restored-status.png"><img src="images/screens/backup-restored-status.png" alt="The completed restore status shown when reopening Backup and restore" width="280"></a><br>Restore result after reopening Backup and restore.</p>
+<p><a href="images/screens/backup-restored-status.png"><img src="images/screens/backup-restored-status.png" alt="Set up again, with what a backup cannot carry" width="280"></a><br>What is left to set up after a restore.</p>
 
 </details>
 
