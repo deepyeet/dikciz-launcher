@@ -54,6 +54,7 @@ internal class UiPage(
     val closeButton: View
     val titleView: TextView
     val scrollView: ScrollView
+    private val column: LinearLayout
     private val footer: LinearLayout
 
     /** When set, Back (arrow and system) calls this and the page stays until the caller replaces it. */
@@ -79,7 +80,7 @@ internal class UiPage(
             setBackgroundColor(palette.background)
         }
         val maxColumn = context.uiDp(UiSize.SETTINGS_COLUMN_MAX_WIDTH_DP)
-        val column = object : LinearLayout(context) {
+        column = object : LinearLayout(context) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val available = MeasureSpec.getSize(widthMeasureSpec)
                 val constrained =
@@ -220,6 +221,15 @@ internal class UiPage(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply { marginStart = context.uiDp(UiSize.spacingDp[1]) },
+        )
+    }
+
+    /** A full-width block under the scrolling page: it stays above the keyboard however far the page is scrolled. */
+    fun pinBelowScroll(block: View) {
+        column.addView(
+            block,
+            column.indexOfChild(footer),
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT),
         )
     }
 

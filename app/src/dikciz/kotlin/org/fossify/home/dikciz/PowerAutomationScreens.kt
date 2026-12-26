@@ -305,6 +305,14 @@ internal fun DikcizHomeActivity.stopAllAutomation() {
     DikcizMessages.show(this, R.string.dikciz_stop_all_done, long = true)
 }
 
+/** Where the home really is: a private install has nothing under /sdcard. */
+private fun DikcizHomeActivity.shownHomeFolder(): String =
+    if (DikcizInstallState.storagePlace(this) == DikcizStoragePlace.Private) {
+        homeConfigStore.configurationDirectory.absolutePath
+    } else {
+        "/sdcard/${homeConfigStore.configurationDirectoryName}"
+    }
+
 internal fun DikcizHomeActivity.showAutomationSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
     val configuration = homeConfiguration ?: return
     // Grant rows follow enabled HTML widget subscriptions:
@@ -319,7 +327,7 @@ internal fun DikcizHomeActivity.showAutomationSettings(settingsBack: SettingsBac
         .toSet()
     val back = SettingsBack.To(settingsReopen(this::showAutomationSettings))
     val body = SettingsPageBody(this)
-    body.text(getString(R.string.dikciz_automation_message), muted = true)
+    body.text(getString(R.string.dikciz_automation_message, shownHomeFolder()), muted = true)
     body.link(
         getString(R.string.dikciz_automation_full_access_setup),
         getString(R.string.dikciz_access_full_setup_subtitle),

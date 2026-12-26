@@ -10612,10 +10612,10 @@ class DikcizHomeActivity : Activity() {
     }
 
     internal fun controlPortsSummary(status: DikcizControlPortsStatus): String {
-        if (!status.valid) {
-            return getString(R.string.dikciz_control_ports_status_invalid, status.websocketPort, status.mcpPort, status.listenAddress)
-        }
-        return getString(R.string.dikciz_control_ports_status, status.websocketPort, status.mcpPort, status.listenAddress)
+        val on = DikcizPowerMode.isOn(this)
+        val live = if (on) R.string.dikciz_control_ports_status else R.string.dikciz_control_ports_status_power_off
+        val id = if (status.valid) live else R.string.dikciz_control_ports_status_invalid
+        return getString(id, status.websocketPort, status.mcpPort, status.listenAddress)
     }
 
     internal fun remoteAccessAuthSummary(status: DikcizRemoteAccessAuthStatus): String {

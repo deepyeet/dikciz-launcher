@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -429,13 +430,15 @@ internal class IntroScreen(private val context: Context, private val body: Linea
 
 /**
  * One full introduction screen from the kit: Back, step dots and Skip on top, then the title and [build]'s body, with
- * its verbs at the bottom. A null [onBack] is the first screen: no arrow, and system Back stays on it.
+ * its verbs at the bottom. A null [onBack] is the first screen: no arrow, and system Back stays on it. A screen with a
+ * field to type into sets [pinVerbs], so the keyboard pushes the verbs up instead of covering them.
  */
 internal fun DikcizHomeActivity.showIntroScreen(
     title: CharSequence,
     onSkip: () -> Unit,
     onBack: (() -> Unit)?,
     step: Pair<Int, Int>? = null,
+    pinVerbs: Boolean = false,
     build: IntroScreen.() -> Unit,
 ): UiPage {
     val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -453,7 +456,7 @@ internal fun DikcizHomeActivity.showIntroScreen(
     val column = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        addView(screen.verbs)
+        if (!pinVerbs) addView(screen.verbs)
     }
     val dots = if (step == null) {
         View(this)
@@ -474,6 +477,7 @@ internal fun DikcizHomeActivity.showIntroScreen(
         closeText = true,
     )
     page.scrollView.isFillViewport = true
+    if (pinVerbs) page.pinBelowScroll(screen.verbs)
     page.closeButton.setOnClickListener { onSkip() }
     page.backButton.visibility = if (onBack == null) View.INVISIBLE else View.VISIBLE
     page.onBack = onBack ?: {}
@@ -610,6 +614,7 @@ private fun DikcizHomeActivity.renderWalkthroughSearch(go: (WalkthroughEvent) ->
         onSkip = { go(WalkthroughEvent.Skip) },
         onBack = { go(WalkthroughEvent.Back) },
         step = introStep(WalkthroughState.Demo),
+        pinVerbs = true,
     ) {
         sentence(getString(R.string.dikciz_p4_walkthrough_demo_body, demo.typed))
         val field = UiField(this@renderWalkthroughSearch).configure(
@@ -625,6 +630,12 @@ private fun DikcizHomeActivity.renderWalkthroughSearch(go: (WalkthroughEvent) ->
             results.removeAllViews()
             for (app in DikcizTrySearch.matches(apps, query)) {
                 results.addView(introAppRow(app))
+            }
+            // With the keyboard up the page is short: bring what was found into view.
+            results.post {
+                if (results.childCount > 0) {
+                    results.requestRectangleOnScreen(Rect(0, 0, results.width, results.height), true)
+                }
             }
         }
         field.input.addTextChangedListener(

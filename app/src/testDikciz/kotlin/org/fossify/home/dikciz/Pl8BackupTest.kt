@@ -22,6 +22,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -240,6 +241,29 @@ class Pl8BackupTest {
         assertEquals(
             context.getString(R.string.dikciz_restore_chosen, DikcizBackupContents.date(date)),
             text(activity, "backups:summary"),
+        )
+    }
+
+    @Test
+    fun theRemovedPathIdNamesTheButtonThatChoosesTheFile() {
+        val activity = home()
+        val archive = create("full")
+        activity.showBackupPage()
+        device.idle()
+        assertSame(activity.automationViews["backups:choose"], activity.automationViews["backups:path"])
+        tap(activity, "backups:path")
+        val pick = Shadows.shadowOf(activity).nextStartedActivityForResult
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, pick.intent.action)
+
+        // The page that asks for the password has it too: there it chooses another file.
+        activity.onBackupResult(pick.requestCode, Activity.RESULT_OK, Intent().setData(Uri.fromFile(archive)))
+        device.idle()
+        assertTrue(activity.automationViews.containsKey("backups:passphrase"))
+        assertSame(activity.automationViews["backups:choose"], activity.automationViews["backups:path"])
+        tap(activity, "backups:path")
+        assertEquals(
+            Intent.ACTION_OPEN_DOCUMENT,
+            Shadows.shadowOf(activity).nextStartedActivityForResult.intent.action,
         )
     }
 

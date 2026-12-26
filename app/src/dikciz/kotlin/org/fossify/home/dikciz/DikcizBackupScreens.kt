@@ -117,6 +117,11 @@ private fun DikcizHomeActivity.showBackupScreen(
     return page
 }
 
+/** The typed archive path is gone; its automation ID now names the button that chooses the file. */
+private fun aliasRemovedPathField(views: MutableMap<String, View>) {
+    views["backups:path"] = views.getValue("backups:choose")
+}
+
 private fun DikcizHomeActivity.backupParent(): SettingsBack = SettingsBack.To { showBackupPage(SettingsBack.Keep) }
 
 private fun TextView.announce() {
@@ -155,6 +160,7 @@ internal fun DikcizHomeActivity.showBackupPage(back: SettingsBack = SettingsBack
     views["backups:choose"] = body.button(getString(R.string.dikciz_backups_restore_file), null) {
         chooseBackupFile()
     }.apply { isEnabled = !restoring }
+    aliasRemovedPathField(views)
 
     body.heading(getString(R.string.dikciz_backups_kept_heading))
     val kept = runCatching {
@@ -544,6 +550,7 @@ private fun DikcizHomeActivity.showBackupPasswordPage(
     }.apply { isEnabled = !DikcizBackupScreens.restoring }
     views["backups:preview"] = look
     views["backups:choose"] = body.button(getString(R.string.dikciz_backups_other_file), null) { chooseBackupFile() }
+    aliasRemovedPathField(views)
     page = showBackupScreen(R.string.dikciz_backups_restore_title, body, back, views)
     DikcizBackupScreens.passwordPage = WeakReference(page)
 }

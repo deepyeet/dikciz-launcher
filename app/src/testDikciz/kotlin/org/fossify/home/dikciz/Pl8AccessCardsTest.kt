@@ -10,6 +10,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -23,6 +24,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [Pl8QuietFileObserver::class])
 class Pl8AccessCardsTest {
+    private companion object {
+        const val SETUP = "settings:device-access:setup:"
+    }
+
     private lateinit var device: Pl8Device
 
     @Before
@@ -52,7 +57,6 @@ class Pl8AccessCardsTest {
                 views.containsKey("settings:device-access:setup:$key"),
             )
         }
-        assertFalse("nothing walks through the rights", views.containsKey("settings:device-access:skip"))
         DikcizDeviceAccess.entries(activity).filter { it.state == DikcizDeviceAccessState.Unavailable }.forEach {
             val key = it.requirement.persistedValue
             assertFalse(key, views.containsKey("settings:device-access:entry:$key"))
@@ -63,6 +67,40 @@ class Pl8AccessCardsTest {
             views["settings:device-access:next"],
         )
         assertEquals("Allow: Contacts in search", views["settings:device-access:setup:contacts"]!!.contentDescription)
+    }
+
+    @Test
+    fun theSkipIdPutsOffTheNextRightSoNextNamesTheOneAfter() {
+        val activity = access()
+        val install = DikcizInstallState.preferences(device.application).all
+        val first = activity.semanticViews().getValue("settings:device-access:next")
+        val skip = activity.semanticViews().getValue("settings:device-access:skip")
+        assertEquals(activity.semanticViews()["settings:device-access:setup:homeApp"], first)
+        assertFalse("never drawn", skip.isAttachedToWindow)
+
+        assertTrue(skip.performClick())
+        device.idle()
+
+        val views = activity.semanticViews()
+        assertEquals(
+            activity.getString(R.string.dikciz_device_access_state_deferred),
+            (views.getValue("settings:device-access:entry:homeApp") as TextView).text.toString(),
+        )
+        assertFalse(views["settings:device-access:next"] == views["settings:device-access:setup:homeApp"])
+        assertTrue(views.getValue("settings:device-access:next") in views.filterKeys { it.startsWith(SETUP) }.values)
+        // Putting one off asks Android for nothing and records nothing.
+        assertNull(Shadows.shadowOf(activity).lastRequestedPermission)
+        assertNull(Shadows.shadowOf(activity).nextStartedActivity)
+        assertEquals(install, DikcizInstallState.preferences(device.application).all)
+
+        // Skipping every right ends the walk, as the old button did.
+        var remaining = views.keys.count { it.startsWith(SETUP) }
+        while (activity.semanticViews().containsKey("settings:device-access:skip") && remaining-- > 0) {
+            activity.semanticViews().getValue("settings:device-access:skip").performClick()
+            device.idle()
+        }
+        assertFalse(activity.semanticViews().containsKey("settings:device-access:skip"))
+        assertFalse(activity.semanticViews().containsKey("settings:device-access:next"))
     }
 
     @Test

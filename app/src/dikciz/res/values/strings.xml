@@ -356,7 +356,7 @@
     <string name="dikciz_font_monospace">Monospace</string>
     <string name="dikciz_font_cursive">Cursive</string>
     <string name="dikciz_notification_listener_name">Frecency automation notifications</string>
-    <string name="dikciz_automation_message">Edit policies and subscriptions under /sdcard/Frecency/automation. Android still requires these system permissions to be granted here.</string>
+    <string name="dikciz_automation_message">Widget subscriptions are saved with your home in %1$s. Policy rules are changed under Policy below. Android still requires these system permissions to be granted here.</string>
     <string name="dikciz_automation_full_access_setup">Set up full device access</string>
     <string name="dikciz_remote_auth_open">Configure remote bearer authentication</string>
     <string name="dikciz_remote_auth_title">Remote bearer authentication</string>
@@ -392,6 +392,7 @@
     <string name="dikciz_control_ports_title">Control ports</string>
     <string name="dikciz_control_ports_message">The WebSocket and MCP control planes use this listen address and these ports. Changes here or in control/ports.json restart both listeners and close their connections. Use 127.0.0.1 for device loopback or 0.0.0.0 for all IPv4 interfaces.</string>
     <string name="dikciz_control_ports_status">Listening on %3$s, WebSocket %1$d and MCP %2$d.</string>
+    <string name="dikciz_control_ports_status_power_off">Power mode is off: nothing is listening. Saved: %3$s, WebSocket %1$d and MCP %2$d.</string>
     <string name="dikciz_control_ports_status_invalid">control/ports.json is invalid, so %3$s and the default ports WebSocket %1$d and MCP %2$d are used. Save or reset to replace it.</string>
     <string name="dikciz_control_listen_address">Listen address</string>
     <string name="dikciz_control_listen_address_invalid">Use a numeric IPv4 or IPv6 address.</string>

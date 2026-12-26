@@ -172,15 +172,27 @@ internal class DikcizDeviceAccessActivity : Activity() {
                 buttons[entry] = button
             }
         }
-        // For automation: "next" names the first right still to set up. Nothing on screen walks through them.
+        // For automation: "next" names the first right still to set up, and "skip" puts that one off
+        // so that "next" names the one after it. Nothing on screen walks through them.
         buttons.entries
             .firstOrNull { !isOptional(it.key) && it.key.requirement.persistedValue !in deferred }
-            ?.let { views[SEMANTIC_SETTINGS_DEVICE_ACCESS_NEXT] = it.value }
+            ?.let { (entry, button) ->
+                views[SEMANTIC_SETTINGS_DEVICE_ACCESS_NEXT] = button
+                views[SEMANTIC_SETTINGS_DEVICE_ACCESS_SKIP] = skipControl(entry.requirement.persistedValue)
+            }
         scroll.post {
             scroll.scrollTo(0, previousScroll)
             if (foreground?.get() === this) screenListener?.invoke()
         }
         logger.info(EVENT_REFRESHED, mapOf(FIELD_GRANTED to granted, FIELD_REQUIREMENTS to counted.size))
+    }
+
+    /** The target of the "skip" ID. It is never put on screen and grants nothing. */
+    private fun skipControl(key: String): View = View(this).apply {
+        setOnClickListener {
+            deferred.add(key)
+            renderAccess()
+        }
     }
 
     /** A private install keeps its home inside the app: file access is for automation only. */
@@ -288,6 +300,8 @@ internal class DikcizDeviceAccessActivity : Activity() {
             "${SEMANTIC_SETTINGS_DEVICE_ACCESS_PREFIX}close"
         private const val SEMANTIC_SETTINGS_DEVICE_ACCESS_NEXT =
             "${SEMANTIC_SETTINGS_DEVICE_ACCESS_PREFIX}next"
+        private const val SEMANTIC_SETTINGS_DEVICE_ACCESS_SKIP =
+            "${SEMANTIC_SETTINGS_DEVICE_ACCESS_PREFIX}skip"
         private const val SEMANTIC_PROGRESS = SEMANTIC_SETTINGS_DEVICE_ACCESS_PREFIX + "progress"
         private const val SEMANTIC_SCROLL = SEMANTIC_SETTINGS_DEVICE_ACCESS_PREFIX + "scroll"
         private const val SEMANTIC_ENTRY_PREFIX = SEMANTIC_SETTINGS_DEVICE_ACCESS_PREFIX + "entry:"

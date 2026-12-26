@@ -159,10 +159,11 @@ def test_device_access_screen_runtime_permission_refreshes_in_place(websocket_co
     assert access_entry("contacts")["state"] == "needsSetup"
     try:
         snapshot = open_setup(websocket_control)
-        first_action = AUTOMATION.require_node(snapshot, NEXT_ACCESS)["text"]
+        # The verb repeats across cards; the spoken name says which right it is for.
+        first_action = AUTOMATION.require_node(snapshot, NEXT_ACCESS)["contentDescription"]
         REMOTE.remote_call("http", "tap", {"semanticId": SKIP_ACCESS})
         snapshot = wait_for_snapshot_node(websocket_control, NEXT_ACCESS)
-        assert AUTOMATION.require_node(snapshot, NEXT_ACCESS)["text"] != first_action
+        assert AUTOMATION.require_node(snapshot, NEXT_ACCESS)["contentDescription"] != first_action
         task = setup_task()
         REMOTE.remote_call("http", "tap", {"semanticId": ENTRY_PREFIX + "contacts"})
         wait_for_foreground_application("com.android.permissioncontroller")

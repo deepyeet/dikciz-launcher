@@ -47,13 +47,17 @@ nav_order: 10
   you share it. Restore picks the file first, shows
   what is inside and what is missing on this phone,
   and replaces nothing until you tap Restore. The
-  typed archive path is gone.
+  typed archive path is gone; its automation name,
+  `backups:path`, now names the button that chooses
+  the file.
 - The kept backups list shows date, size, content
   and version, and settings says how long ago the
   last backup was from 30 days on. No notification.
 - Access is one card per right, each with why, on
   or off, and its own button. The skip button and
-  the walk from one right to the next are gone.
+  the walk from one right to the next are gone from
+  the screen. Automation can still use
+  `settings:device-access:next` and `:skip`.
 
 ## [0.114.0] - 2026-12-24
 

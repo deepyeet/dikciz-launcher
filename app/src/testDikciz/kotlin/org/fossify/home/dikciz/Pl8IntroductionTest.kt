@@ -2,6 +2,7 @@ package org.fossify.home.dikciz
 
 import android.app.role.RoleManager
 import android.content.Intent
+import android.graphics.Rect
 import android.net.Uri
 import android.provider.Settings
 import android.view.KeyEvent
@@ -9,6 +10,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import java.io.File
 import java.time.Duration
 import org.fossify.home.R
@@ -124,6 +128,56 @@ class Pl8IntroductionTest {
         device.idle()
 
         assertTrue(rows(activity).first().contentDescription.startsWith(demo.app.label))
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-mdpi")
+    fun theKeyboardPushesNextUpOnTheSearchStep() {
+        UiHomeScenes.registerInventedApps()
+        val activity = openStep(WalkthroughState.Demo)
+        val demo = checkNotNull(DikcizTrySearch.pick(activity.launchableApps()))
+        val page = page(activity)
+        val root = checkNotNull(page.window).findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+        val field = views(activity).filterIsInstance<EditText>().single()
+        val next = views(activity).filterIsInstance<TextView>()
+            .single { it.text.toString() == activity.getString(R.string.dikciz_intro_next) }
+        // As tall as the keyboard the emulator shows on this screen.
+        ViewCompat.dispatchApplyWindowInsets(
+            root,
+            WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, KEYBOARD))
+                .build(),
+        )
+        fun layOut() {
+            root.measure(
+                View.MeasureSpec.makeMeasureSpec(320, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.EXACTLY),
+            )
+            root.layout(0, 0, 320, 640)
+        }
+        layOut()
+        field.requestFocus()
+        field.setText(demo.typed)
+        layOut()
+        device.idle()
+
+        // Where the view is drawn under the page's top left corner, scrolling included.
+        fun bounds(view: View): Rect {
+            val origin = IntArray(2).also(root::getLocationInWindow)
+            val at = IntArray(2).also(view::getLocationInWindow)
+            val left = at[0] - origin[0]
+            val top = at[1] - origin[1]
+            return Rect(left, top, left + view.width, top + view.height)
+        }
+        val verb = bounds(next)
+        assertTrue("$verb", verb.height() >= 48)
+        assertTrue("Next $verb is under the keyboard", verb.bottom <= 640 - KEYBOARD)
+        assertFalse("Next scrolls away with the page", generateSequence(next.parent) { it.parent }.any { it === page.scrollView })
+        val viewport = bounds(page.scrollView)
+        listOf(field, rows(activity).first()).forEach { view ->
+            val shown = bounds(view)
+            assertTrue("$shown outside $viewport", shown.top >= viewport.top && shown.bottom <= viewport.bottom)
+        }
     }
 
     @Test
@@ -464,6 +518,7 @@ class Pl8IntroductionTest {
     }
 
     private companion object {
+        const val KEYBOARD = 260
         const val PASSPHRASE = "correct horse battery"
     }
 }
