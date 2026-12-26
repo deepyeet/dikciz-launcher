@@ -671,16 +671,15 @@ internal fun suggestionCell(
                 LauncherSurface.FrequentWidget,
             ).iconDp,
         )
-        addView(
-            ImageView(context).apply {
-                scaleType = ImageView.ScaleType.CENTER
-                contentDescription = null
-                importantForAccessibility =
-                    View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                entry.icon?.let { setImageDrawable(it) }
-            },
-            LinearLayout.LayoutParams(iconSize, iconSize),
-        )
+        val iconView = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = null
+            importantForAccessibility =
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            entry.icon?.let { setImageDrawable(it) }
+        }
+        addView(iconView, LinearLayout.LayoutParams(iconSize, iconSize))
+        DikcizDots.bind(this, listOfNotNull(entry.application?.targetKey()?.dotApp), iconView)
         if (showLabels) addView(
             UiLabel(context).apply {
                 configure(

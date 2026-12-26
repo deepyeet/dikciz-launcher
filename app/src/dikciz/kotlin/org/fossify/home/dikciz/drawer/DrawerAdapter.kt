@@ -21,6 +21,8 @@ import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.RecyclerView
 import org.fossify.home.R
+import org.fossify.home.dikciz.DikcizDots
+import org.fossify.home.dikciz.dotApp
 import org.fossify.home.dikciz.DikcizLaunchableApp
 import org.fossify.home.dikciz.DikcizSearchResult
 import org.fossify.home.dikciz.LauncherDesignTokens
@@ -296,6 +298,7 @@ internal class DrawerAdapter(
             )
             newBadgeView.visibility = if (item.isNew) View.VISIBLE else View.GONE
             root.contentDescription = item.contentDescription
+            DikcizDots.bind(root, listOf(item.app.targetKey().dotApp), iconView)
             callbacks.onAppBound(item.app, root, null)
         }
     }
@@ -406,6 +409,7 @@ internal class DrawerAdapter(
                 subtitleView.visibility = View.VISIBLE
             }
             root.contentDescription = item.contentDescription
+            DikcizDots.bind(root, listOf(item.app.targetKey().dotApp), iconView)
             overflowButton.contentDescription = root.context.getString(
                 R.string.dikciz_app_drawer_entry_actions_description,
                 item.app.label,

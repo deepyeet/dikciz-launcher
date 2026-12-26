@@ -88,6 +88,8 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
         val toggleOn: Boolean? = null,
         val displayLabel: String? = null,
         val onLongPressed: ((View) -> Unit)? = null,
+        /** The app this shortcut opens, for its notification dot. */
+        val dotApps: List<DikcizDotApp> = emptyList(),
         val onSelected: () -> Unit,
     )
 
@@ -155,6 +157,7 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
         val builtButtons = mutableListOf<ImageButton>()
         partition.visible.forEach { entry ->
             val button = createPillButton(entry)
+            if (entry.dotApps.isNotEmpty()) DikcizDots.bind(button, entry.dotApps, button)
             addView(
                 createCell(entry, button, reserveLabelSpace),
                 cellLayoutParameters(),

@@ -949,6 +949,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 }
         }
         bubble.addView(preview)
+        DikcizDots.bindFolder(bubble, preview, section.entries.map { DikcizDotApp(it.packageName, it.userSerialNumber) })
         bubble.addView(
             org.fossify.home.dikciz.ui.UiLabel(context).apply {
                 visibility = if (showLabels) VISIBLE else GONE
@@ -1008,10 +1009,12 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             isClickable = true
             isFocusable = true
             setPadding(dp(4), dp(6), dp(4), dp(6))
-            addView(ImageView(context).apply {
+            val iconView = ImageView(context).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setImageDrawable(entry.icon)
-            })
+            }
+            addView(iconView)
+            DikcizDots.bind(this, listOf(DikcizDotApp(entry.packageName, entry.userSerialNumber)), iconView)
             addView(
                 org.fossify.home.dikciz.ui.UiLabel(context).apply {
                     visibility = if (showLabels) VISIBLE else GONE

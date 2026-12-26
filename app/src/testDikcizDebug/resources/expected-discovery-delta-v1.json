@@ -31,6 +31,7 @@
     "frecency_find_act.timeoutMs",
     "frecency_chrome_set.dockShowReasons",
     "frecency_chrome_set.topSearchBar",
+    "frecency_chrome_set.notificationDots",
     "frecency_frecency_update.newInstallBoostEnabled",
     "frecency_widget_manage.ranking",
     "frecency_widget_manage.layoutMode",
@@ -168,6 +169,10 @@
       "unit": "P4",
       "discoveryChange": "discovery change in gate report: topSearchBar chrome switch"
     },
+    "frecency_chrome_set.notificationDots": {
+      "unit": "PL-9.1",
+      "discoveryChange": "discovery change: notificationDots chrome switch"
+    },
     "frecency_frecency_update.newInstallBoostEnabled": {
       "unit": "SURF-CFG",
       "discoveryChange": "discovery change in gate report: newInstallBoostEnabled frecency switch"
@@ -250,11 +255,11 @@
     },
     "description:frecency_chrome_get": {
       "unit": "SURF-CFG/P4",
-      "discoveryChange": "discovery change in gate report: chrome get dockShowReasons/topSearchBar"
+      "discoveryChange": "discovery change in gate report: chrome get dockShowReasons/topSearchBar/notificationDots"
     },
     "description:frecency_chrome_set": {
       "unit": "SURF-CFG/P4",
-      "discoveryChange": "discovery change in gate report: chrome set dockShowReasons/topSearchBar"
+      "discoveryChange": "discovery change in gate report: chrome set dockShowReasons/topSearchBar/notificationDots"
     },
     "description:frecency_frecency_get": {
       "unit": "SURF-CFG/AG-W",

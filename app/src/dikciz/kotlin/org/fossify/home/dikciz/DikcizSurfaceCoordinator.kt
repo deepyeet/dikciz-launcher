@@ -1923,6 +1923,7 @@ internal fun DikcizHomeActivity.frequentEntriesFor(
                         )
                     },
                     reason = cell.reason,
+                    application = application,
                 )
             }
         }

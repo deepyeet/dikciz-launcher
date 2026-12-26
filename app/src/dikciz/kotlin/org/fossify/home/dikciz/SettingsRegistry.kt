@@ -293,6 +293,15 @@ internal object SettingsRegistry {
             kind = RowKind.CHOICE,
             guarded = true,
         ),
+        switchRow(
+            NOTIFICATION_DOTS_ROW,
+            SettingsScreenId.HOME_GRID,
+            R.string.dikciz_settings_section_behaviour,
+            R.string.dikciz_dots_title,
+            R.string.dikciz_dots_summary_off,
+            "chrome.notificationDots",
+            guarded = true,
+        ),
         dialogRow(
             "settings:save-pages", SettingsScreenId.HOME_GRID,
             R.string.dikciz_settings_section_pages,

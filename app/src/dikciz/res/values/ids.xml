@@ -11,4 +11,8 @@
     <!-- Stable holder binding tag for drawer rows (zero per-bind drag listener churn). -->
     <item name="dikciz_drawer_bound_app" type="id" />
     <item name="dikciz_drawer_drag_installed" type="id" />
+    <!-- PL-9.1 notification dots: the apps a view stands for, and its description with and without the dot. -->
+    <item name="dikciz_dot_apps" type="id" />
+    <item name="dikciz_dot_base" type="id" />
+    <item name="dikciz_dot_spoken" type="id" />
 </resources>

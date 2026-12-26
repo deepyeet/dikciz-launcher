@@ -144,6 +144,13 @@ internal data class DikcizChromeConfiguration(
      */
     val dockShowReasons: Boolean = true,
     /**
+     * Dot on apps that have notifications (PL-9.1, default
+     * off). Needs Android notification access, which the owner
+     * grants on the phone. Persisted only when on; on is a
+     * non-default value older strict codecs refuse.
+     */
+    val notificationDots: Boolean = false,
+    /**
      * Search bar above the pages (P4-T2, default off so
      * existing homes do not change; the fresh-install
      * starter turns it on). Persisted only when on; on is
@@ -331,6 +338,7 @@ internal object DikcizChromeCodec {
     const val DOCK_HEIGHT_DP_KEY = "dockHeightDp"
     const val DOCK_SHOW_LABELS_KEY = "dockShowLabels"
     const val DOCK_SHOW_REASONS_KEY = "dockShowReasons"
+    const val NOTIFICATION_DOTS_KEY = "notificationDots"
     const val TOP_SEARCH_BAR_KEY = "topSearchBar"
     const val REMEMBER_LAST_PAGE_KEY = "rememberLastPage"
     const val GROUP_AUTO_SORT_KEY = "groupAutoSort"
@@ -354,6 +362,7 @@ internal object DikcizChromeCodec {
         DOCK_HEIGHT_DP_KEY,
         DOCK_SHOW_LABELS_KEY,
         DOCK_SHOW_REASONS_KEY,
+        NOTIFICATION_DOTS_KEY,
         TOP_SEARCH_BAR_KEY,
         REMEMBER_LAST_PAGE_KEY,
         GROUP_AUTO_SORT_KEY,
@@ -389,6 +398,10 @@ internal object DikcizChromeCodec {
             dockShowReasons = document.optionalBoolean(
                 DOCK_SHOW_REASONS_KEY, chromeContext,
                 defaults.dockShowReasons,
+            ),
+            notificationDots = document.optionalBoolean(
+                NOTIFICATION_DOTS_KEY, chromeContext,
+                defaults.notificationDots,
             ),
             topSearchBar = document.optionalBoolean(
                 TOP_SEARCH_BAR_KEY, chromeContext,
@@ -504,6 +517,9 @@ internal object DikcizChromeCodec {
             if (topSearchBar) {
                 put(TOP_SEARCH_BAR_KEY, true)
             }
+            if (notificationDots) {
+                put(NOTIFICATION_DOTS_KEY, true)
+            }
             // Default-on fields persist only when off, same
             // downgrade rule: older strict codecs reject the
             // unknown keys, so only owners who opted out break
@@ -527,6 +543,7 @@ internal object DikcizChromeCodec {
             .put(DOCK_HEIGHT_DP_KEY, dockHeightDp)
             .put(DOCK_SHOW_LABELS_KEY, dockShowLabels)
             .put(DOCK_SHOW_REASONS_KEY, dockShowReasons)
+            .put(NOTIFICATION_DOTS_KEY, notificationDots)
             .put(TOP_SEARCH_BAR_KEY, topSearchBar)
             .put(REMEMBER_LAST_PAGE_KEY, rememberLastPage)
             .put(GROUP_AUTO_SORT_KEY, groupAutoSort)

@@ -289,4 +289,14 @@
     <string name="dikciz_settings_sample_preview">Preview</string>
     <string name="dikciz_settings_access_title">Access</string>
     <string name="dikciz_settings_access_subtitle">Device permissions, grants and automation access</string>
+    <!-- PL-9.1 notification dots. -->
+    <string name="dikciz_dots_title">Notification dots</string>
+    <string name="dikciz_dots_summary_off">A dot on apps that have notifications. Needs Android notification access.</string>
+    <string name="dikciz_dots_summary_on">On. Frecency keeps only which app, in memory.</string>
+    <string name="dikciz_dots_summary_no_access">On, but no dots yet: Android notification access is off. Turn this off and on to open it.</string>
+    <string name="dikciz_dots_on_title">Show notification dots?</string>
+    <string name="dikciz_dots_on_body">A dot shows on an app that has a notification.\n\nAndroid\'s notification access is broad: an app that has it can read every notification. For dots Frecency keeps only which app, yes or no, in memory. Never in a file, a log or a backup.\n\nWidgets and automation get nothing from this. They need their own permission.</string>
+    <string name="dikciz_dots_on_verb">Turn on dots</string>
+    <string name="dikciz_dots_on_open_verb">Turn on and open Android settings</string>
+    <string name="dikciz_has_notifications">has notifications</string>
 </resources>

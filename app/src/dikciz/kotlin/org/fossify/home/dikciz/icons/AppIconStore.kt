@@ -289,9 +289,12 @@ internal object AppIconRenderer {
 internal class MarkedIconDrawable(
     private val base: Drawable,
     private val cornerIcon: Drawable? = null,
-    private val dotColor: Int? = null,
     private val cornerAtStart: Boolean = false,
     private val workMark: Boolean = false,
+    /** Asked at draw time, so a dot comes and goes without a new drawable. */
+    private val dot: (() -> Boolean)? = null,
+    /** How far the dot sits in from the corner, as a fraction of the size (a round folder face). */
+    private val dotInset: Float = 0f,
 ) : Drawable() {
     override fun draw(canvas: android.graphics.Canvas) {
         base.bounds = bounds
@@ -313,17 +316,25 @@ internal class MarkedIconDrawable(
             mark.draw(canvas)
         }
         if (workMark) drawWorkMark(canvas, size)
-        dotColor?.let { color ->
-            val radius = size * DOT_FRACTION
-            val paint = android.graphics.Paint(
-                android.graphics.Paint.ANTI_ALIAS_FLAG,
-            ).apply { this.color = color }
-            canvas.drawCircle(
-                bounds.right - radius,
-                bounds.top + radius,
-                radius, paint,
-            )
-        }
+        if (dot?.invoke() == true) drawDot(canvas, size)
+    }
+
+    /** Accent dot top-right with a surface ring, so it reads on any icon or wallpaper. */
+    private fun drawDot(
+        canvas: android.graphics.Canvas,
+        size: Int,
+    ) {
+        val radius = size * DOT_FRACTION
+        val ring = size * DOT_RING_FRACTION
+        val x = bounds.right - size * dotInset - radius - ring
+        val y = bounds.top + size * dotInset + radius + ring
+        val palette = org.fossify.home.dikciz.ui.UiTheme.current
+        val paint = android.graphics.Paint(
+            android.graphics.Paint.ANTI_ALIAS_FLAG,
+        ).apply { color = palette.surface }
+        canvas.drawCircle(x, y, radius + ring, paint)
+        paint.color = palette.accent
+        canvas.drawCircle(x, y, radius, paint)
     }
 
     /** Briefcase badge bottom-right, system-style. */
@@ -392,5 +403,6 @@ internal class MarkedIconDrawable(
     private companion object {
         const val MARK_FRACTION = 0.42f
         const val DOT_FRACTION = 0.11f
+        const val DOT_RING_FRACTION = 0.035f
     }
 }

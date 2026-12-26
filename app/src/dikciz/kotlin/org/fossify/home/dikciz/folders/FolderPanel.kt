@@ -16,6 +16,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import org.fossify.home.R
+import org.fossify.home.dikciz.DikcizDots
+import org.fossify.home.dikciz.dotApp
 import org.fossify.home.dikciz.AppGroupHomeWidget
 import org.fossify.home.dikciz.AppGroupLimits
 import org.fossify.home.dikciz.DikcizAppCategory
@@ -480,13 +482,12 @@ internal class FolderPanelView(
                         setPadding(gapPx, cellPadV, gapPx, cellPadV)
                         background = uiRowFeedbackDrawable()
                         contentDescription = entry.app.label
-                        addView(
-                            ImageView(context).apply {
-                                scaleType = ImageView.ScaleType.FIT_CENTER
-                                setImageDrawable(entry.icon)
-                            },
-                            LayoutParams(iconPx, iconPx),
-                        )
+                        val iconView = ImageView(context).apply {
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                            setImageDrawable(entry.icon)
+                        }
+                        addView(iconView, LayoutParams(iconPx, iconPx))
+                        DikcizDots.bind(this, listOf(entry.app.targetKey().dotApp), iconView)
                         if (entry.showLabel) {
                             addView(
                                 UiLabel(context).apply {

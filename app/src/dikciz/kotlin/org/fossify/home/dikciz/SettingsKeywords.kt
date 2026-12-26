@@ -21,6 +21,7 @@ internal object SettingsKeywords {
         "settings:item:pages" to "rename page title overview arrange lock",
         "settings:item:grid" to "columns rows spacing size",
         "settings:item:page-dots" to "dots indicator always while moving off",
+        "settings:item:notification-dots" to "badge badges unread dot notifications",
         "settings:item:lock-layout" to "lock unlock layout page widget freeze",
         "settings:top-search-bar" to "search bar top",
         "settings:item:drawer-layout" to "app list drawer grid list layout",

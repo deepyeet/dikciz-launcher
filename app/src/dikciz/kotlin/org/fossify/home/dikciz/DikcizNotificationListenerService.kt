@@ -8,16 +8,23 @@ internal class DikcizNotificationListenerService : NotificationListenerService()
     override fun onListenerConnected() {
         super.onListenerConnected()
         connected = this
+        DikcizDots.connect(::dottedApps)
     }
 
     override fun onListenerDisconnected() {
-        if (connected === this) connected = null
+        if (connected === this) {
+            connected = null
+            DikcizDots.disconnect()
+        }
         runCatching { DikcizNotificationActionRegistry.clear() }
         super.onListenerDisconnected()
     }
 
     override fun onDestroy() {
-        if (connected === this) connected = null
+        if (connected === this) {
+            connected = null
+            DikcizDots.disconnect()
+        }
         runCatching { DikcizNotificationActionRegistry.clear() }
         super.onDestroy()
     }
@@ -27,13 +34,19 @@ internal class DikcizNotificationListenerService : NotificationListenerService()
         // process, and the system rebinds the listener into the same
         // notification, looping. Drop the event instead.
         runCatching {
+            DikcizDots.changed()
             if (isOwnForegroundServiceNotification(notification)) {
                 return
             }
             // Frecency notification signal: package + day count only.
-            DikcizFrecencySignals.recordNotification(
-                applicationContext, notification.packageName,
-            )
+            // P-12: frecencyExplain reads that count back, so it is fed
+            // only while automation may read this app's notifications.
+            // Access given for dots alone records nothing.
+            if (automationMayHear(notification.packageName)) {
+                DikcizFrecencySignals.recordNotification(
+                    applicationContext, notification.packageName,
+                )
+            }
             dispatch(
                 DikcizAutomationEventType.NotificationPosted,
                 notification,
@@ -43,12 +56,46 @@ internal class DikcizNotificationListenerService : NotificationListenerService()
 
     override fun onNotificationRemoved(notification: StatusBarNotification) {
         runCatching {
+            DikcizDots.changed()
             if (isOwnForegroundServiceNotification(notification)) {
                 return
             }
             DikcizNotificationActionRegistry.remove(notification.key)
             dispatch(DikcizAutomationEventType.NotificationRemoved, notification)
         }
+    }
+
+    override fun onNotificationRankingUpdate(rankingMap: RankingMap) {
+        // The owner may have just turned a channel's dot on or off.
+        runCatching { DikcizDots.changed() }
+    }
+
+    /** Which app copies get a dot. Flags, profile and Android's badge answer only; content is never looked at. */
+    private fun dottedApps(): Set<DikcizDotApp> {
+        val ranking = currentRanking
+        val entry = Ranking()
+        return dikcizDottedApps(
+            activeNotifications.orEmpty().mapNotNull { notification ->
+                val serial = AppShortcutFetcher.canonicalSerialFor(this, notification.user)
+                    ?: return@mapNotNull null
+                DikcizDotNotice(
+                    app = DikcizDotApp(notification.packageName, serial),
+                    flags = notification.notification.flags,
+                    canShowBadge = ranking != null &&
+                        ranking.getRanking(notification.key, entry) && entry.canShowBadge(),
+                )
+            },
+        )
+    }
+
+    /**
+     * The phone-only second gate and the per-app policy: what
+     * automation may learn about this app's notifications.
+     */
+    private fun automationMayHear(packageName: String): Boolean {
+        DikcizPrivileged.attach(applicationContext)
+        return DikcizPrivileged.gateEnabled(DikcizPrivileged.FEATURE_NOTIFICATION) &&
+            DikcizPrivileged.notificationPolicy().modeFor(packageName) != DikcizPrivileged.MODE_HIDDEN
     }
 
     /**
@@ -82,19 +129,7 @@ internal class DikcizNotificationListenerService : NotificationListenerService()
         // inside an authorised notificationsList. With the
         // second gate off, or for hidden-mode apps, no event is
         // dispatched at all.
-        DikcizPrivileged.attach(applicationContext)
-        if (!DikcizPrivileged.gateEnabled(
-                DikcizPrivileged.FEATURE_NOTIFICATION,
-            )
-        ) {
-            return
-        }
-        if (DikcizPrivileged.notificationPolicy()
-                .modeFor(notification.packageName) ==
-            DikcizPrivileged.MODE_HIDDEN
-        ) {
-            return
-        }
+        if (!automationMayHear(notification.packageName)) return
         val payload = JSONObject()
             .put(PAYLOAD_CATEGORY, notification.notification.category ?: JSONObject.NULL)
             .put(PAYLOAD_NOTIFICATION_ID, notification.id)
@@ -143,4 +178,12 @@ internal class DikcizNotificationListenerService : NotificationListenerService()
         const val PAYLOAD_POST_TIME = "postTime"
         const val SOURCE_NOTIFICATION_PREFIX = "notification:"
     }
+}
+
+/** Whether notification counts reach ranking: the Android access and, since PL-9, automation's own permission. */
+internal fun DikcizHomeActivity.notificationSignalAvailable(): Boolean {
+    DikcizPrivileged.attach(applicationContext)
+    return DikcizPrivileged.gateEnabled(DikcizPrivileged.FEATURE_NOTIFICATION) &&
+        DikcizDeviceAccess.state(applicationContext, DikcizDeviceAccessRequirement.NotificationListener) ==
+        DikcizDeviceAccessState.Granted
 }

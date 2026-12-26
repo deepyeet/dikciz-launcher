@@ -479,7 +479,8 @@ internal fun DikcizHomeActivity.describeAutomationView(semanticID: String, view:
             if (redactLabel) {
                 JSONObject.NULL
             } else {
-                boundedAutomationText(view.contentDescription?.toString())
+                // P-12: the dot's words are for TalkBack, not automation.
+                boundedAutomationText(DikcizDots.automationDescription(view))
             },
         )
         .put(
@@ -2547,6 +2548,11 @@ internal fun DikcizHomeActivity.chromeSetAutomation(command: DikcizAutomationCom
                     request.getBoolean(DikcizAutomationControlPlane.KEY_DOCK_SHOW_REASONS)
                 } else {
                     current.dockShowReasons
+                },
+                notificationDots = if (request.has(DikcizAutomationControlPlane.KEY_NOTIFICATION_DOTS)) {
+                    request.getBoolean(DikcizAutomationControlPlane.KEY_NOTIFICATION_DOTS)
+                } else {
+                    current.notificationDots
                 },
                 topSearchBar = if (request.has(DikcizAutomationControlPlane.KEY_TOP_SEARCH_BAR)) {
                     request.getBoolean(DikcizAutomationControlPlane.KEY_TOP_SEARCH_BAR)
@@ -5167,7 +5173,11 @@ internal fun DikcizHomeActivity.openAutomationSetupCommand(): JSONObject {
     return JSONObject().put(KEY_OPENED, true)
 }
 
-internal fun DikcizHomeActivity.captureAutomationScreenshot(): JSONObject {
+/** A screenshot for automation is drawn without notification dots (P-12). */
+internal fun DikcizHomeActivity.captureAutomationScreenshot(): JSONObject =
+    DikcizDots.withheld { drawAutomationScreenshot() }
+
+private fun DikcizHomeActivity.drawAutomationScreenshot(): JSONObject {
     val operations = DikcizOperationsActivity.current()
     val setup = DikcizDeviceAccessActivity.current()
     val root = operations?.window?.decorView ?: setup?.window?.decorView ?: window.decorView

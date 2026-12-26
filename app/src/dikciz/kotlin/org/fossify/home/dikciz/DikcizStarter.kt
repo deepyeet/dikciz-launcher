@@ -220,6 +220,7 @@ internal fun DikcizHomeActivity.firstDaySuggestionEntries(
                 semanticID = dikcizSuggestionSemanticID(
                     widget.id, index,
                 ),
+                application = application,
                 onSelected = {
                     launchExplicitComponent(
                         application.component,

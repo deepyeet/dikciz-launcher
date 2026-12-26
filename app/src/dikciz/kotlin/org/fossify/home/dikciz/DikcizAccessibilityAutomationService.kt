@@ -2196,7 +2196,7 @@ internal object DikcizAccessibilityAutomation {
             contentDescription = if (sensitive) {
                 null
             } else {
-                contentDescription?.toString()
+                DikcizDots.withoutSpokenDot(contentDescription)
                     ?.take(MAXIMUM_METADATA_CHARACTERS)
             },
             hint = if (sensitive) {
@@ -2392,7 +2392,7 @@ internal object DikcizAccessibilityAutomation {
     private fun AccessibilityNodeInfo.fingerprint(): String {
         return listOf(
             className?.toString().orEmpty(),
-            contentDescription?.toString().orEmpty(),
+            DikcizDots.withoutSpokenDot(contentDescription).orEmpty(),
             text?.toString().orEmpty(),
             viewIdResourceName.orEmpty(),
             childCount.toString(),

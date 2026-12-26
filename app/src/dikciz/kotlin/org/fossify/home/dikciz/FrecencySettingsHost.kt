@@ -954,7 +954,11 @@ internal class FrecencySettingsHost(
         row: SettingsRow,
         configuration: HomeConfiguration,
     ): View = when (row.kind) {
-        RowKind.SWITCH -> if (row.id == SettingsRegistry.POWER_MODE_ROW) powerModeRow(row) else {
+        RowKind.SWITCH -> if (row.id == SettingsRegistry.POWER_MODE_ROW) {
+            powerModeRow(row)
+        } else if (row.id == NOTIFICATION_DOTS_ROW) {
+            activity.notificationDotsRow(row, switchChecked(row, configuration), { setSwitch(row, it) }, ::render)
+        } else {
             lateinit var switchRow: UiRow
             switchRow = UiRow(activity).configure(
                 title = activity.getString(row.title),
@@ -1320,6 +1324,7 @@ internal class FrecencySettingsHost(
         configuration: HomeConfiguration,
     ): Boolean = when (row.configKey) {
         "chrome.topSearchBar" -> configuration.chrome.topSearchBar
+        "chrome.notificationDots" -> configuration.chrome.notificationDots
         "chrome.dockShowReasons" ->
             configuration.chrome.dockShowReasons
         "chrome.dockShowLabels" ->
@@ -1382,6 +1387,11 @@ internal class FrecencySettingsHost(
                 "chrome.dockShowLabels" -> current.copy(
                     chrome = current.chrome.copy(
                         dockShowLabels = enabled,
+                    ),
+                )
+                "chrome.notificationDots" -> current.copy(
+                    chrome = current.chrome.copy(
+                        notificationDots = enabled,
                     ),
                 )
                 "chrome.groupAutoSort" -> current.copy(

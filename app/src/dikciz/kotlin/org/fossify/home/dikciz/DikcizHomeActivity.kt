@@ -3339,6 +3339,7 @@ class DikcizHomeActivity : Activity() {
         pageHost.slide.abort()
         if (replaceSurfaces) pageHost.clear() else pageHost.reconcile(configuration)
         renderedHomeConfiguration = configuration
+        DikcizDots.setEnabled(configuration.chrome.notificationDots && !isSafeMode)
         val selectedPageIndex = configuration.pages.indexOf(selectedPage)
         dikcizLogger.debug(
             EVENT_HOME_RENDERED,
@@ -4629,6 +4630,7 @@ class DikcizHomeActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT,
         )
         registerAutomationView(appSemanticID(widget.id), appShortcutView)
+        DikcizDots.bindAppTile(appShortcutView, widget.component)
         if (isAvailable) {
             container.addView(appShortcutView)
         } else {
@@ -4757,6 +4759,7 @@ class DikcizHomeActivity : Activity() {
         )
         tile.preview.removeAllViews()
         tile.preview.addView(createAppGroupPreview(previewApplications, tile.widget))
+        DikcizDots.bindFolder(tile, tile.preview.getChildAt(0), previewApplications.map { it.targetKey().dotApp })
         tile.unavailable.visibility =
             if (previewApplications.isEmpty()) View.VISIBLE else View.GONE
     }
@@ -6065,12 +6068,6 @@ class DikcizHomeActivity : Activity() {
         DikcizDeviceAccess.state(
             applicationContext,
             DikcizDeviceAccessRequirement.UsageAccess,
-        ) == DikcizDeviceAccessState.Granted
-
-    internal fun notificationSignalAvailable(): Boolean =
-        DikcizDeviceAccess.state(
-            applicationContext,
-            DikcizDeviceAccessRequirement.NotificationListener,
         ) == DikcizDeviceAccessState.Granted
 
     private fun frecencySignals(
@@ -7923,6 +7920,7 @@ class DikcizHomeActivity : Activity() {
                         ),
                     semanticID = "$SEMANTIC_CHROME_APP_PREFIX$index:${component.flattenToShortString()}",
                     displayLabel = chromeDisplayLabel(shortcut.kind, appLabel),
+                    dotApps = listOf(DikcizDotApp(component.packageName, AppTargetKey.PERSONAL_USER_SERIAL)),
                     onLongPressed = { anchor ->
                         showChromeButtonMenu(
                             index, appLabel, anchor,

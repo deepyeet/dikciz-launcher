@@ -355,7 +355,7 @@
     <string name="dikciz_font_serif">Serif</string>
     <string name="dikciz_font_monospace">Monospace</string>
     <string name="dikciz_font_cursive">Cursive</string>
-    <string name="dikciz_notification_listener_name">Frecency automation notifications</string>
+    <string name="dikciz_notification_listener_name">Frecency notifications</string>
     <string name="dikciz_automation_message">Widget subscriptions are saved with your home in %1$s. Policy rules are changed under Policy below. Android still requires these system permissions to be granted here.</string>
     <string name="dikciz_automation_full_access_setup">Set up full device access</string>
     <string name="dikciz_remote_auth_open">Configure remote bearer authentication</string>

@@ -86,12 +86,32 @@ Scripts need `commandAccessibilityGesture` /
 `commandAccessibilityGlobal` buckets — existing
 `commandUiControl` scripts gain nothing.
 
+## Notification dots
+
+Off by default: Settings, Home and grid, **Notification dots**, or `chrome.notificationDots`. Turning the switch on
+asks first. Android's notification access is broad: an app that has it can read every notification. For dots
+Frecency keeps only which app copy has one, yes or no, in memory. It is never written to a file, a log or a backup,
+and turning dots off forgets it at once.
+
+A dot shows at the top right of the icon on Home, the taskbar, Frequent, the app list, folders and categories, and
+screen readers add "has notifications". A folder shows one if any app in it has one. Work and personal copies are
+apart. Notifications whose channel allows no dot, ongoing notifications and group summaries do not count. HTML
+widgets, the hold menu and pickers show no dots. Dots work with Power mode off and not in safe mode.
+
+Dots open nothing for automation. Notification commands, events and data projections keep needing the second gate
+below. Frecency's own screen description (`uiDump`, semantic and accessibility snapshots) and its `screenshot`
+command leave dots out. A capture of the real display, through Android's accessibility service and its own gate,
+sees the screen as you do.
+
 ## Notification listener and triage
 
 The notification listener service is declared again; Android
 leaves it without access until the owner grants listener access
 in Android settings, and remote/script actors additionally need
 the phone-only second gate (with dormant suspension on enable).
+The per-app notification counts that ranking can use, and `frecencyExplain` reads back, are
+recorded only while that gate is on (and Power mode with it) and the app is not `hidden`.
+Access given for dots alone records nothing.
 
 Notification policy is per-app: `metadata` (default for every
 app), `full` (title/text visible), or `hidden` (invisible to

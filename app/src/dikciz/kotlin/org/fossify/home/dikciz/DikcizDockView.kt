@@ -533,8 +533,9 @@ internal class DikcizDockView @JvmOverloads constructor(
             fontScale = resources.configuration.fontScale,
         )
         val iconSize = densityPixels(iconDp)
+        val iconButton = ImageButton(context)
         cell.addView(
-            ImageButton(context).apply {
+            iconButton.apply {
                 background = null
                 backgroundTintList = null
                 scaleType = ImageView.ScaleType.FIT_CENTER
@@ -546,6 +547,7 @@ internal class DikcizDockView @JvmOverloads constructor(
             },
             LinearLayout.LayoutParams(iconSize, iconSize),
         )
+        DikcizDots.bind(cell, listOfNotNull(entry.application?.targetKey()?.dotApp), iconButton)
         val palette = UiTheme.current
         if (entry.isVariable) {
             cell.addView(

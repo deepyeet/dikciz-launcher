@@ -124,8 +124,8 @@
     <string name="dikciz_access_calendar_why">Frecency can only read your calendar, never change it. The next-event chip also needs its Home setting and Calendar in Data surface.</string>
     <string name="dikciz_access_contacts_title">Contacts in search</string>
     <string name="dikciz_access_contacts_why">Frecency can only read your contacts, to find people once you turn contact search on.</string>
-    <string name="dikciz_access_listener_title">Notifications from apps</string>
-    <string name="dikciz_access_listener_why">Counts which apps notify you, to rank them. Widgets and automation read them only if you allow that separately.</string>
+    <string name="dikciz_access_listener_title">Notification dots</string>
+    <string name="dikciz_access_listener_why">Puts a dot on apps that have notifications, once dots are on under Home and grid. Widgets and automation read notifications, and count them for ranking, only if you allow that separately.</string>
     <string name="dikciz_access_post_title">Messages from Frecency</string>
     <string name="dikciz_access_post_why">Lets Frecency tell you when something waits for you, like an access request.</string>
     <string name="dikciz_access_files_title">Shared files</string>

@@ -26,6 +26,7 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_find_act.timeoutMs` | PA4 | discovery change: new tool frecency_find_act; new permission name command.findAct |
 | `frecency_chrome_set.dockShowReasons` | SURF-CFG | discovery change in gate report: dockShowReasons chrome switch |
 | `frecency_chrome_set.topSearchBar` | P4 | discovery change in gate report: topSearchBar chrome switch |
+| `frecency_chrome_set.notificationDots` | PL-9.1 | discovery change: notificationDots chrome switch |
 | `frecency_frecency_update.newInstallBoostEnabled` | SURF-CFG | discovery change in gate report: newInstallBoostEnabled frecency switch |
 | `frecency_widget_manage.ranking` | SURF-CFG/P4 | discovery change in gate report: suggestions widget ranking dynamic |
 | `frecency_widget_manage.layoutMode` | P4 | discovery change in gate report: suggestions widget layoutMode grid |
@@ -51,8 +52,8 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_find_act` | PA4 | discovery change: descriptions of frecency_snapshot, frecency_accessibility_snapshot, frecency_sequence, frecency_find_act; compact element hintCut |
 | `frecency_widget_get` | SURF-CFG/P4 | discovery change in gate report: widget get reports ranking/layoutMode/maxCount |
 | `frecency_widget_manage` | SURF-CFG/P4 | discovery change in gate report: widget manage ranking/layoutMode/maxCount |
-| `frecency_chrome_get` | SURF-CFG/P4 | discovery change in gate report: chrome get dockShowReasons/topSearchBar |
-| `frecency_chrome_set` | SURF-CFG/P4 | discovery change in gate report: chrome set dockShowReasons/topSearchBar |
+| `frecency_chrome_get` | SURF-CFG/P4 | discovery change in gate report: chrome get dockShowReasons/topSearchBar/notificationDots |
+| `frecency_chrome_set` | SURF-CFG/P4 | discovery change in gate report: chrome set dockShowReasons/topSearchBar/notificationDots |
 | `frecency_frecency_get` | SURF-CFG/AG-W | discovery change: frecency get reports newInstallBoostEnabled and AG-W switches |
 | `frecency_frecency_update` | SURF-CFG/AG-W | discovery change: frecency update newInstallBoostEnabled and AG-W switches |
 | `frecency_backup_create` | P3b | discovery change: backup v3 preset/includeHistory/includeWallpaper and replaceHistory |

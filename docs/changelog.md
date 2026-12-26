@@ -26,9 +26,23 @@ nav_order: 10
   introduction that ended without Frecency as the
   Home app, and whenever that role is lost later.
 - **Introduction again** under Settings, About.
+- **Notification dots**, off by default, under
+  Settings, Home and grid. A dot on apps that have
+  a notification, spoken as "has notifications".
+  Frecency keeps only which app, in memory. It
+  opens nothing for widgets or automation.
+  Configuration key `chrome.notificationDots`.
 
 ### Changed
 
+- Notification counts for ranking are recorded
+  only while notification access for automation is
+  on in Frecency. Android's notification access
+  alone was enough before. To keep ranking by
+  notifications, turn that switch on. Counts
+  already recorded stay.
+- Android's notification-access screen lists
+  Frecency as "Frecency notifications".
 - New installs keep their home in private app
   storage and ask for no file access on first
   start. File access is asked only when you adopt

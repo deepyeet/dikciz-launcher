@@ -24,7 +24,7 @@ Scenes are the PL-0.3 goldens in `app/src/testDikciz/goldens/`.
 | Dragging, folders, widgets | `DikcizDragController.kt`, `DikcizDragSession.kt`, `DikcizCategoriesWidgetView.kt`, `DikcizWidgetPickerCatalogue.kt` | 25, 27–32 | PL-6 |
 | Settings | `FrecencySettingsHost.kt`, `SettingsRegistry.kt`, `*Screens.kt`, `DikcizSettingsDialogs.kt` | 33–38 | PL-7 |
 | First start and backup | `DikcizWalkthroughUi.kt`, `DikcizWalkthroughMachine.kt`, `DikcizHomeRole.kt`, `DikcizTrySearch.kt`, `ui/UiIntro.kt`, `DikcizBackups.kt`, `DikcizBackupRestore.kt`, `DikcizBackupScreens.kt`, `DikcizBackupContents.kt`, `DikcizBackupIndex.kt` | 39–42, 111–142 | PL-8 |
-| Notification dots, pinning, wallpaper, gestures | `DikcizGestures.kt`, `DikcizHomeGestureDetector.kt` | 01, 33 | PL-9 |
+| Notification dots, pinning, wallpaper, gestures | `DikcizDots.kt`, `DikcizDotStore.kt`, `NotificationDotsScreens.kt`, `DikcizGestures.kt`, `DikcizHomeGestureDetector.kt` | 01, 33, 146–157 | PL-9 |
 | Picture tests and checker | `app/src/testDikciz/kotlin/.../ui/UiStage.kt`, `UiAudit.kt`, `ui/scenes/` | all | PL-0 |
 | Emulator flows | `scripts/ui-emulator.sh` | — | PL-0.5 |
 
