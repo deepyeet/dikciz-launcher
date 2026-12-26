@@ -430,11 +430,27 @@ internal data class DikcizStyleDefaults(
     val widget: DikcizStyle = DikcizStyle(),
 )
 
+internal enum class DikcizBackgroundFit(val persistedValue: String) {
+    /** Fills the screen and cuts the overhang. */
+    Crop("crop"),
+
+    /** Shows the whole picture; [DikcizLauncherBackground.color] fills the rest. */
+    Fit("fit"),
+
+    /** Fills the screen by changing the picture's proportions. */
+    Stretch("stretch"),
+}
+
 internal data class DikcizLauncherBackground(
     val color: String = DEFAULT_LAUNCHER_BACKGROUND_COLOR,
     val wallpaper: String? = null,
+    /** PL-9.4: how [wallpaper] meets the screen. */
+    val fit: DikcizBackgroundFit = DikcizBackgroundFit.Crop,
+    /** PL-9.4: percent of black laid over [wallpaper]. */
+    val dim: Int = 0,
 ) {
     companion object {
+        const val MAXIMUM_DIM_PERCENT = 80
         const val DEFAULT_LAUNCHER_BACKGROUND_COLOR = "#101318"
     }
 }

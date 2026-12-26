@@ -426,6 +426,11 @@ internal class DrawerHost(
         }
     }
 
+    /** The rows ask for their icons again; used when an app is paused or resumed. */
+    fun redrawIcons() {
+        view.recyclerView.adapter?.let { it.notifyItemRangeChanged(0, it.itemCount) }
+    }
+
     private fun showNewCategory() {
         val host = activity.overlayHostOrNull() ?: return
         val field = UiField(activity).configure(

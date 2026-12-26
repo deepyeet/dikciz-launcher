@@ -322,7 +322,7 @@ internal class DikcizDockView @JvmOverloads constructor(
             entries = newEntries
             buttons.zip(newEntries).forEach { (cell, entry) ->
                 if (!entry.placeholder) {
-                    cell.setOnClickListener { entry.onSelected() }
+                    cell.setOnClickListener { view -> DikcizOpeningOrigin.from(view) { entry.onSelected() } }
                     cell.setOnLongClickListener {
                         entry.onLongPressed(cell)
                         true
@@ -380,7 +380,7 @@ internal class DikcizDockView @JvmOverloads constructor(
                 null
             }
             val cell = reusable?.also { existing ->
-                existing.setOnClickListener { entry.onSelected() }
+                existing.setOnClickListener { view -> DikcizOpeningOrigin.from(view) { entry.onSelected() } }
                 existing.setOnLongClickListener {
                     entry.onLongPressed(existing)
                     true
@@ -519,7 +519,7 @@ internal class DikcizDockView @JvmOverloads constructor(
             )
             isClickable = true
             isLongClickable = true
-            setOnClickListener { entry.onSelected() }
+            setOnClickListener { view -> DikcizOpeningOrigin.from(view) { entry.onSelected() } }
             setOnLongClickListener {
                 entry.onLongPressed(this)
                 true

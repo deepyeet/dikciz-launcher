@@ -1165,7 +1165,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             .takeIf { it in items.indices && items[it].actionable }
             ?.let { items[it] }
         val target = marked ?: items.firstOrNull { it.actionable } ?: return false
-        return activateItem(target)
+        val row = recyclerView.findViewHolderForAdapterPosition(items.indexOf(target))?.itemView
+            ?: return activateItem(target)
+        return DikcizOpeningOrigin.from(row) { activateItem(target) }
     }
 
     private fun activateItem(item: DrawerItem): Boolean = when (item) {

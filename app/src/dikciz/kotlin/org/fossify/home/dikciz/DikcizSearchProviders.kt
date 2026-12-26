@@ -1506,7 +1506,7 @@ internal object DikcizSearchProviders {
                 android.content.pm.LauncherApps::class.java,
             ) ?: return outcome("target_unavailable", null)
             launcherApps.startShortcut(
-                packageName, shortcutId, null, null,
+                packageName, shortcutId, DikcizOpeningOrigin.bounds, DikcizOpeningOrigin.options,
                 android.os.Process.myUserHandle(),
             )
             DikcizGraphSessionHooks.notifyUnknownStart()
@@ -1519,7 +1519,7 @@ internal object DikcizSearchProviders {
         intent: Intent,
         success: JSONObject,
     ): JSONObject? = try {
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), DikcizOpeningOrigin.options)
         // A-2: provider starts bypass recordLaunchEvent;
         // end the graph session so nothing links across.
         DikcizGraphSessionHooks.notifyUnknownStart()

@@ -46,6 +46,17 @@ nav_order: 10
   or a backup of it.
 - **Search** and **Settings** app shortcuts on
   Frecency's own icon.
+- **Picture fit** and **Picture dim** under
+  Settings, Appearance, for Home's own picture.
+  Configuration keys `background.fit` and
+  `background.dim`, written only when changed; an
+  older version cannot read a configuration or a
+  backup that has them.
+- An opened app grows out of its icon. Reduce
+  motion turns that off.
+- Paused apps show a grey icon. A Home tile of an
+  app turned off in Android says so and offers
+  App info, instead of "App is not installed".
 
 ### Changed
 
@@ -55,6 +66,16 @@ nav_order: 10
   screens).
 - A long press that has its own gesture action no
   longer also opens the Home menu.
+- **Wallpaper** in the Home menu shows Android's
+  choice of wallpaper apps, as Settings does, and
+  says so when none can open.
+- Sheets, dialogs, menus, messages and the
+  Activity screen stay clear of a camera cut-out
+  and side bars in landscape, and a tall sheet
+  stops below the status bar.
+- An app icon that loads late shows at once
+  instead of staying a blank shape until the next
+  redraw.
 - Automation learns which app is in front from the
   accessibility service only with the accessibility
   second gate on. Before, the service being on was

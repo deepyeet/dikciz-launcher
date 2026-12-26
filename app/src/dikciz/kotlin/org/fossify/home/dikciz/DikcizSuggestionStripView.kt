@@ -158,7 +158,7 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
         ) {
             entries = newEntries
             buttons.zip(newEntries).forEach { (cell, entry) ->
-                cell.setOnClickListener { entry.onSelected() }
+                cell.setOnClickListener { view -> DikcizOpeningOrigin.from(view) { entry.onSelected() } }
                 cell.setOnLongClickListener {
                     entry.onLongPressed(cell)
                     true
@@ -645,7 +645,7 @@ internal fun suggestionCell(
         )
         isClickable = true
         isLongClickable = true
-        setOnClickListener { entry.onSelected() }
+        setOnClickListener { view -> DikcizOpeningOrigin.from(view) { entry.onSelected() } }
         setOnLongClickListener {
             entry.onLongPressed(this)
             true

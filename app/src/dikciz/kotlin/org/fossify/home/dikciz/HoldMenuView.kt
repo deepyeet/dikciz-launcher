@@ -1,6 +1,5 @@
 package org.fossify.home.dikciz
 
-import android.content.Intent
 import android.graphics.Rect
 import android.view.View
 import android.widget.LinearLayout
@@ -809,16 +808,11 @@ internal fun DikcizHomeActivity.showFreeSpaceMenu(
         when (action) {
             HoldMenuAction.AddWidget ->
                 showWidgetPicker(current, current.widgets.size)
-            HoldMenuAction.Wallpaper -> {
-                val intent = Intent(Intent.ACTION_SET_WALLPAPER)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                if (runCatching { startActivity(intent) }
-                        .isFailure
-                ) {
-                    showSettingsDialog()
-                } else {
-                    DikcizGraphSessionHooks.notifyUnknownStart()
+            HoldMenuAction.Wallpaper -> if (openWallpaperChooser()) {
+                if (homeConfiguration?.launcherBackground != null) {
+                    DikcizMessages.show(this, R.string.dikciz_settings_wallpaper_hidden, long = true)
                 }
+                DikcizGraphSessionHooks.notifyUnknownStart()
             }
             HoldMenuAction.Pages -> showPageOverview(current.id)
             HoldMenuAction.HomeSettings -> showSettingsDialog()

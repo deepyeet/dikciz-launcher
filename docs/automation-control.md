@@ -692,7 +692,9 @@ unenrolled node is phone-only, and enabled/hostname/tags changes
 on an enrolled node are sensitive owner-only. `appearanceSet` with
 `scope: themeFile` is refused (no undo pre-image exists for theme
 files); `appearanceGet`/`appearanceSet` for `themeFile` pass only
-with an explicit grant, never via a bundle. `loggingSet` enforces
+with an explicit grant, never via a bundle. `appearanceSet` with
+`scope: background` takes `color`, `wallpaper`, `fit` and `dim`
+([background keys](configuration.md#themes-and-fonts)). `loggingSet` enforces
 hard caps (retention 1-90 days, total bytes 64 KiB-128 MiB); `limitsSet` enforces
 per-field hard caps. All settings writes go through whole-config
 validation, CAS (`expectedConfigRevision`), and the undo journal.

@@ -177,6 +177,10 @@
     <string name="dikciz_last_good_read_only">This home is read-only. Keep the working version or fix the config to make changes.</string>
     <string name="dikciz_last_page">Frecency keeps one page alive.</string>
     <string name="dikciz_unavailable_app">App is not installed</string>
+    <string name="dikciz_app_turned_off">%1$s is turned off in Android.</string>
+    <string name="dikciz_app_turned_off_action">App info</string>
+    <string name="dikciz_app_state_turned_off">turned off</string>
+    <string name="dikciz_app_state_paused">paused</string>
     <string name="dikciz_app_group_unavailable">No apps in this folder are installed.</string>
     <string name="dikciz_app_group_rejected">Choose at least one app, up to 32 apps.</string>
     <string name="dikciz_empty_page">Long press empty space for page actions.</string>

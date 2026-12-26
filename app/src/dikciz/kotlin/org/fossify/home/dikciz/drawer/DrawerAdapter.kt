@@ -24,6 +24,7 @@ import org.fossify.home.R
 import org.fossify.home.dikciz.DikcizDots
 import org.fossify.home.dikciz.dotApp
 import org.fossify.home.dikciz.DikcizLaunchableApp
+import org.fossify.home.dikciz.DikcizOpeningOrigin
 import org.fossify.home.dikciz.DikcizSearchResult
 import org.fossify.home.dikciz.LauncherDesignTokens
 import org.fossify.home.dikciz.LauncherSurface
@@ -270,7 +271,7 @@ internal class DrawerAdapter(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                 ).apply { topMargin = root.uiDp(2) },
             )
-            root.setOnClickListener { boundApp?.let(callbacks.onAppClick) }
+            root.setOnClickListener { DikcizOpeningOrigin.from(root) { boundApp?.let(callbacks.onAppClick) } }
             root.setOnLongClickListener {
                 boundApp?.let { app -> callbacks.onAppLongClick(app, root) }
                 true
@@ -379,7 +380,7 @@ internal class DrawerAdapter(
             val touchPx = root.uiDp(UiSize.TOUCH_TARGET_DP)
             root.addView(overflowButton, LinearLayout.LayoutParams(touchPx, touchPx))
 
-            root.setOnClickListener { boundApp?.let(callbacks.onAppClick) }
+            root.setOnClickListener { DikcizOpeningOrigin.from(root) { boundApp?.let(callbacks.onAppClick) } }
             root.setOnLongClickListener {
                 boundApp?.let { app -> callbacks.onAppLongClick(app, root) }
                 true
@@ -538,7 +539,7 @@ internal class DrawerAdapter(
                 texts,
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
-            root.setOnClickListener { boundResult?.let(callbacks.onProviderClick) }
+            root.setOnClickListener { DikcizOpeningOrigin.from(root) { boundResult?.let(callbacks.onProviderClick) } }
             root.setOnLongClickListener {
                 boundResult?.let { result -> callbacks.onProviderLongClick(result, root) }
                 true

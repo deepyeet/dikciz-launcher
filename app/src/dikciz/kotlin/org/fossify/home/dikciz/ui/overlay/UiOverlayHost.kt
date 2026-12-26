@@ -14,6 +14,7 @@ import org.fossify.home.dikciz.ui.UiMotion
 import org.fossify.home.dikciz.ui.UiSize
 import org.fossify.home.dikciz.ui.UiTheme
 import org.fossify.home.dikciz.ui.uiDp
+import org.fossify.home.dikciz.ui.uiEdgeInsets
 
 internal enum class UiOverlayKind {
     Menu,
@@ -99,6 +100,8 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
     private var imeBottomPx: Int = 0
     private var systemTopPx: Int = 0
     private var systemBottomPx: Int = 0
+    private var systemLeftPx: Int = 0
+    private var systemRightPx: Int = 0
     private var hostFullHeightPx: Int = 0
     private val blockedSiblingStates = mutableMapOf<View, Int>()
 
@@ -165,13 +168,8 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         onDismiss: () -> Unit = {},
     ): Entry {
         val container = container(scrimAlpha = scrimAlpha())
-        val sheetWidth = if (width > 0) {
-            minOf(width, uiDp(UiSize.SHEET_MAX_WIDTH_DP))
-        } else {
-            LayoutParams.MATCH_PARENT
-        }
         val params = LayoutParams(
-            sheetWidth,
+            sheetWidth(),
             LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
         )
@@ -187,6 +185,22 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         )
         installSheetDrag(entry)
         return entry
+    }
+
+    private fun sheetWidth(): Int = if (width > 0) {
+        minOf(width - systemLeftPx - systemRightPx, uiDp(UiSize.SHEET_MAX_WIDTH_DP))
+    } else {
+        LayoutParams.MATCH_PARENT
+    }
+
+    /** Edges change with rotation; a sheet with a fixed width follows. A full-screen panel stays full. */
+    private fun fitSheetWidth(card: View) {
+        val params = card.layoutParams
+        val wanted = sheetWidth()
+        if (params.width > 0 && wanted > 0 && params.width != wanted) {
+            params.width = wanted
+            card.layoutParams = params
+        }
     }
 
     fun showFullScreenPanel(
@@ -619,16 +633,17 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
             val usableHeight = (height - keyboardLiftPx() -
                 if (imeBottomPx > 0) 0 else systemBottomPx)
                 .coerceAtLeast(0)
+            // Placed within the side edges, then moved back into the host's own coordinates.
             val placement = UiMenuPlacement.place(
-                hostWidth = width,
+                hostWidth = width - systemLeftPx - systemRightPx,
                 hostHeight = usableHeight,
-                anchor = anchor,
+                anchor = Rect(anchor).apply { offset(-systemLeftPx, 0) },
                 menuWidth = menuWidth,
                 menuHeight = menuHeight,
                 margin = margin,
             )
             params.topMargin = placement.top
-            params.leftMargin = placement.left
+            params.leftMargin = placement.left + systemLeftPx
             params.height = if (placement.height < menuHeight) {
                 placement.height
             } else {
@@ -706,11 +721,11 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
      * from the root.
      */
     fun applyWindowInsets(insets: WindowInsetsCompat) {
-        val bars = insets.getInsets(
-            WindowInsetsCompat.Type.systemBars(),
-        )
+        val bars = insets.uiEdgeInsets()
         systemTopPx = bars.top
         systemBottomPx = bars.bottom
+        systemLeftPx = bars.left
+        systemRightPx = bars.right
         val ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
         if (ime == 0 && height > 0) hostFullHeightPx = height
         imeBottomPx = ime
@@ -733,18 +748,27 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         // The keyboard covers the bottom system bar.
         val bottomBar = if (imeBottomPx > 0) 0 else systemBottomPx
         stack.forEach { entry ->
+            // The scrim keeps the whole window; what can be read or touched stays clear of the side edges.
             if (entry.kind == UiOverlayKind.Dialog) {
                 entry.container.setPadding(
-                    0,
+                    systemLeftPx,
                     systemTopPx,
-                    0,
+                    systemRightPx,
                     maxOf(lift, bottomBar),
                 )
             }
+            if (entry.kind == UiOverlayKind.Message) {
+                entry.container.setPadding(systemLeftPx, 0, systemRightPx, 0)
+            }
             if (entry.kind == UiOverlayKind.Sheet) {
                 // The sheet reaches the window edge: the bar
-                // is padding inside its card.
-                entry.container.setPadding(0, 0, 0, lift)
+                // is padding inside its card. A tall one stops
+                // under the status bar; a full-screen panel
+                // fills the window and keeps its own edges.
+                val fullScreen = entry.card.layoutParams.height == LayoutParams.MATCH_PARENT
+                val top = if (fullScreen) 0 else systemTopPx
+                entry.container.setPadding(systemLeftPx, top, systemRightPx, lift)
+                fitSheetWidth(entry.card)
                 val card = entry.card
                 card.setPadding(
                     card.paddingLeft,

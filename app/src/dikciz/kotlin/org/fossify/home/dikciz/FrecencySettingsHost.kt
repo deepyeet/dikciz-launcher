@@ -57,6 +57,7 @@ import org.fossify.home.dikciz.ui.applyUiType
 import org.fossify.home.dikciz.ui.ensureTouchTarget
 import org.fossify.home.dikciz.ui.overlay.UiDialog
 import org.fossify.home.dikciz.ui.uiDp
+import org.fossify.home.dikciz.ui.uiEdgeInsets
 import org.fossify.home.dikciz.ui.uiIconButtonDrawable
 import org.fossify.home.dikciz.ui.uiRippleColor
 import org.fossify.home.dikciz.ui.uiSearchFieldDrawable
@@ -209,10 +210,7 @@ internal class FrecencySettingsHost(
         lastInsets = insets
         val shell = shellColumn ?: return
         val scroll = scrollView ?: return
-        val bars = insets.getInsets(
-            WindowInsetsCompat.Type.systemBars() or
-                WindowInsetsCompat.Type.displayCutout(),
-        )
+        val bars = insets.uiEdgeInsets()
         val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
         val bottomInset = maxOf(bars.bottom, ime.bottom)
         shell.setPadding(bars.left, bars.top, bars.right, 0)
@@ -1090,6 +1088,12 @@ internal class FrecencySettingsHost(
         row: SettingsRow,
         configuration: HomeConfiguration,
     ): String? = when (row.id) {
+        "settings:item:background-fit" -> configuration.launcherBackground
+            ?.takeIf { it.wallpaper != null }
+            ?.let { activity.backgroundFitLabel(it.fit) }
+        "settings:item:background-dim" -> configuration.launcherBackground
+            ?.takeIf { it.wallpaper != null }
+            ?.let { activity.backgroundDimLabel(it.dim) }
         "settings:item:grid" -> activity.getString(
             R.string.dikciz_settings_row_grid_value,
             configuration.nativeGrid.columns,
@@ -1304,6 +1308,22 @@ internal class FrecencySettingsHost(
                 R.string.dikciz_settings_screen_power_subtitle
             } else {
                 R.string.dikciz_power_mode_off_subtitle
+            },
+        )
+        "settings:item:wallpaper" -> activity.getString(
+            if (configuration.launcherBackground == null) {
+                R.string.dikciz_settings_wallpaper_subtitle
+            } else {
+                R.string.dikciz_settings_wallpaper_hidden
+            },
+        )
+        "settings:item:background-fit", "settings:item:background-dim" -> activity.getString(
+            if (configuration.ownPicture == null) {
+                R.string.dikciz_settings_background_no_picture
+            } else if (row.id == "settings:item:background-fit") {
+                R.string.dikciz_settings_background_fit_subtitle
+            } else {
+                R.string.dikciz_settings_background_dim_subtitle
             },
         )
         "settings:dock-mode" ->
@@ -1610,7 +1630,9 @@ internal class FrecencySettingsHost(
                 activity.showIconShapePicker(back)
             "settings:item:label-lines" ->
                 activity.showLabelLinesPicker(back)
-            "settings:item:wallpaper" -> openWallpaperPicker()
+            "settings:item:wallpaper" -> activity.openWallpaperChooser()
+            "settings:item:background-fit" -> activity.showBackgroundFitPicker(back)
+            "settings:item:background-dim" -> activity.showBackgroundDimPicker(back)
             "settings:item:page-dots" ->
                 activity.showPageDotsPicker(back)
             "settings:item:drawer-layout" ->
@@ -1690,18 +1712,6 @@ internal class FrecencySettingsHost(
                     labelForKind = ::gestureActionLabel,
                 )
             } ?: Unit
-        }
-    }
-
-    private fun openWallpaperPicker() {
-        val intent = Intent(Intent.ACTION_SET_WALLPAPER)
-        runCatching {
-            activity.startActivity(
-                Intent.createChooser(
-                    intent,
-                    activity.getString(R.string.dikciz_settings_wallpaper),
-                ),
-            )
         }
     }
 
@@ -2663,6 +2673,8 @@ internal class FrecencySettingsHost(
             "settings:item:icon-size",
             "settings:item:icon-shape",
             "settings:item:label-lines",
+            "settings:item:background-fit",
+            "settings:item:background-dim",
             "settings:dock-mode",
             "settings:item:dock-count",
             "settings:item:dock-height",

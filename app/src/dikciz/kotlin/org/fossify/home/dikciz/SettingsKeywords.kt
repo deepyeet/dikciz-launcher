@@ -33,6 +33,8 @@ internal object SettingsKeywords {
         "settings:item:icon-shape" to "circle rounded square system icon shape",
         "settings:item:label-lines" to "one line two lines app name label",
         "settings:item:wallpaper" to "wallpaper background picture photo",
+        "settings:item:background-fit" to "background picture fit crop stretch",
+        "settings:item:background-dim" to "background picture dim darken brightness",
         "settings:appearance:widget" to "widget style labels icons",
         "settings:dock-mode" to "taskbar dock static recents frequent frecency predictive",
         "settings:home-return" to "home page return remember last page",

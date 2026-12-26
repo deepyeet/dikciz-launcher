@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -103,7 +104,7 @@ internal object DikcizActivityLaunches {
         Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED,
     )
 
-    fun start(context: Context, intent: Intent, logger: DikcizLogger): Launch {
+    fun start(context: Context, intent: Intent, logger: DikcizLogger, options: Bundle? = null): Launch {
         val target = intent.component ?: intent.resolveActivity(context.packageManager)
         val launch = Launch(context.applicationContext, target?.packageName, target?.flattenToString(), logger)
         if (launches.size >= MAXIMUM_RETAINED_LAUNCHES) {
@@ -115,7 +116,7 @@ internal object DikcizActivityLaunches {
         scope.get()?.add(launch)
         try {
             // External activities must never inherit a HOME task type.
-            context.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options)
             launch.accepted = true
             logger.info(
                 EVENT_REQUESTED,

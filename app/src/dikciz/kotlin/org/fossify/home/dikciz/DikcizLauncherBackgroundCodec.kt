@@ -7,10 +7,12 @@ internal object DikcizLauncherBackgroundCodec {
     const val WALLPAPERS_DIRECTORY_NAME = "wallpapers"
 
     private const val COLOR_KEY = "color"
+    private const val DIM_KEY = "dim"
+    private const val FIT_KEY = "fit"
     private const val MAXIMUM_WALLPAPER_FILE_NAME_LENGTH = 128
     private const val WALLPAPER_KEY = "wallpaper"
 
-    private val BACKGROUND_KEYS = setOf(COLOR_KEY, WALLPAPER_KEY)
+    private val BACKGROUND_KEYS = setOf(COLOR_KEY, WALLPAPER_KEY, FIT_KEY, DIM_KEY)
     private val COLOR_PATTERN = Regex("^#[0-9A-Fa-f]{6}$")
     private val WALLPAPER_FILE_NAME_PATTERN = Regex("^[A-Za-z0-9][A-Za-z0-9_.-]*$")
     private val WALLPAPER_FILE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
@@ -24,7 +26,12 @@ internal object DikcizLauncherBackgroundCodec {
         document.requireOnlyBackgroundKeys(backgroundContext)
         val color = document.requireColor(backgroundContext)
         val wallpaper = document.optionalWallpaper(backgroundContext)
-        return DikcizLauncherBackground(color, wallpaper)
+        return DikcizLauncherBackground(
+            color = color,
+            wallpaper = wallpaper,
+            fit = document.optionalFit(backgroundContext),
+            dim = document.optionalDim(backgroundContext),
+        )
     }
 
     fun parseRequired(document: JSONObject, context: String): DikcizLauncherBackground {
@@ -37,6 +44,7 @@ internal object DikcizLauncherBackgroundCodec {
 
     fun validate(background: DikcizLauncherBackground, context: String) {
         validateColor(background.color, "$context.$COLOR_KEY")
+        validateDim(background.dim, "$context.$DIM_KEY")
         background.wallpaper?.let { wallpaper ->
             if (!isSupportedWallpaperFileName(wallpaper)) {
                 throw HomeConfigException(
@@ -62,6 +70,9 @@ internal object DikcizLauncherBackgroundCodec {
             .put(COLOR_KEY, color)
             .apply {
                 wallpaper?.let { value -> put(WALLPAPER_KEY, value) }
+                // Written only when changed, so an untouched configuration keeps its bytes.
+                if (fit != DikcizBackgroundFit.Crop) put(FIT_KEY, fit.persistedValue)
+                if (dim != 0) put(DIM_KEY, dim)
             }
     }
 
@@ -110,6 +121,30 @@ internal object DikcizLauncherBackgroundCodec {
         }
         return value
     }
+
+    private fun JSONObject.optionalFit(context: String): DikcizBackgroundFit {
+        if (!has(FIT_KEY)) return DikcizBackgroundFit.Crop
+        val value = get(FIT_KEY)
+        return DikcizBackgroundFit.entries.firstOrNull { it.persistedValue == value }
+            ?: throw HomeConfigException("$context.$FIT_KEY must be crop, fit or stretch")
+    }
+
+    private fun JSONObject.optionalDim(context: String): Int {
+        if (!has(DIM_KEY)) return 0
+        val value = get(DIM_KEY) as? Int
+            ?: throw HomeConfigException(dimMessage("$context.$DIM_KEY"))
+        validateDim(value, "$context.$DIM_KEY")
+        return value
+    }
+
+    private fun validateDim(dim: Int, context: String) {
+        if (dim !in 0..DikcizLauncherBackground.MAXIMUM_DIM_PERCENT) {
+            throw HomeConfigException(dimMessage(context))
+        }
+    }
+
+    private fun dimMessage(context: String): String =
+        "$context must be a whole number from 0 to ${DikcizLauncherBackground.MAXIMUM_DIM_PERCENT}"
 
     private fun validateColor(color: String, context: String) {
         if (!COLOR_PATTERN.matches(color)) {

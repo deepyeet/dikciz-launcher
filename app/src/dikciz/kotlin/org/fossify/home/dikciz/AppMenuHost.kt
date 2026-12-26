@@ -71,10 +71,10 @@ internal fun DikcizHomeActivity.appMenuController(): AppActionSheetController {
                     request.anchorBoundsPx.right.toInt(),
                     request.anchorBoundsPx.bottom.toInt(),
                 )
-                if (AppShortcutFetcher.launchShortcut(
-                        this@appMenuController, shortcut, bounds,
-                    )
-                ) {
+                val started = DikcizOpeningOrigin.from(window.decorView, bounds) {
+                    AppShortcutFetcher.launchShortcut(this@appMenuController, shortcut, bounds)
+                }
+                if (started) {
                     DikcizGraphSessionHooks.notifyUnknownStart()
                 } else {
                     DikcizMessages.show(

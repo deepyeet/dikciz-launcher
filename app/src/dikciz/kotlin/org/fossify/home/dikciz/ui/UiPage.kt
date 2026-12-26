@@ -177,10 +177,7 @@ internal class UiPage(
             ),
         )
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
-            val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or
-                    WindowInsetsCompat.Type.displayCutout(),
-            )
+            val bars = insets.uiEdgeInsets()
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             column.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
             insets

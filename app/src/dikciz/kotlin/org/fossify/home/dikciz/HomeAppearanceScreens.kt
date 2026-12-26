@@ -5,11 +5,14 @@ package org.fossify.home.dikciz
 // no behavior change.
 
 import android.app.AlertDialog
+import android.content.Context
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.io.File
 import org.fossify.home.R
 import org.fossify.home.dikciz.home.PageDotsChoice
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_SETTINGS_PAGES_SAVED
@@ -32,6 +35,11 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_REJECTED_THEMES
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PADDING
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.REASON_GRID_VALUE_OUT_OF_RANGE
 import org.fossify.home.dikciz.DikcizHomeActivity.AppearanceEditorTarget
+import org.fossify.home.dikciz.ui.uiDp
+
+private val BACKGROUND_DIM_CHOICES = listOf(0, 20, 40, 60)
+private const val BACKGROUND_SAMPLE_WIDTH_DP = 80
+private const val BACKGROUND_SAMPLE_HEIGHT_DP = 150
 
 internal fun DikcizHomeActivity.showDefaultAppearanceDialog(scope: AppearanceDefaultScope, settingsBack: SettingsBack = SettingsBack.Clear) {
     val configuration = homeConfiguration ?: return
@@ -265,6 +273,95 @@ internal fun DikcizHomeActivity.showLabelLinesPicker(
         updateConfiguration {
             it.copy(appearance = it.appearance.copy(labelLines = lines))
         }
+    }
+}
+
+/** Home's own picture, if one is set. Android's wallpaper is not one: Frecency cannot redraw that. */
+internal val HomeConfiguration.ownPicture: String?
+    get() = launcherBackground?.wallpaper
+
+internal fun Context.backgroundFitLabel(fit: DikcizBackgroundFit): String = getString(
+    when (fit) {
+        DikcizBackgroundFit.Crop -> R.string.dikciz_settings_background_fit_crop
+        DikcizBackgroundFit.Fit -> R.string.dikciz_settings_background_fit_fit
+        DikcizBackgroundFit.Stretch -> R.string.dikciz_settings_background_fit_stretch
+    },
+)
+
+internal fun Context.backgroundDimLabel(dim: Int): String =
+    if (dim == 0) {
+        getString(R.string.dikciz_settings_background_dim_none)
+    } else {
+        getString(R.string.dikciz_settings_background_dim_percent, dim)
+    }
+
+/** PL-9.4 how Home's own picture meets the screen. */
+internal fun DikcizHomeActivity.showBackgroundFitPicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
+    val background = ownPictureBackground() ?: return
+    showKitChoiceSheet(
+        title = getString(R.string.dikciz_settings_background_fit),
+        options = DikcizBackgroundFit.entries.map { it to backgroundFitLabel(it) },
+        current = background.fit,
+        sampleView = backgroundSampleView(background),
+        semanticIdFor = { "settings:background-fit:${it.persistedValue}" },
+        clearSemanticPrefix = "settings:background-fit:",
+        settingsBack = settingsBack,
+    ) { fit ->
+        updateOwnPicture { it.copy(fit = fit) }
+    }
+}
+
+/** PL-9.4 darkening of Home's own picture, so names stay readable. */
+internal fun DikcizHomeActivity.showBackgroundDimPicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
+    val background = ownPictureBackground() ?: return
+    // A value written by a file or a remote command stays selectable.
+    val choices = (BACKGROUND_DIM_CHOICES + background.dim).distinct().sorted()
+    showKitChoiceSheet(
+        title = getString(R.string.dikciz_settings_background_dim),
+        options = choices.map { it to backgroundDimLabel(it) },
+        current = background.dim,
+        sampleView = backgroundSampleView(background),
+        semanticIdFor = { "settings:background-dim:$it" },
+        clearSemanticPrefix = "settings:background-dim:",
+        settingsBack = settingsBack,
+    ) { dim ->
+        updateOwnPicture { it.copy(dim = dim) }
+    }
+}
+
+/** The background with Home's own picture; says why there is nothing to change when there is none (P-7). */
+private fun DikcizHomeActivity.ownPictureBackground(): DikcizLauncherBackground? {
+    val background = homeConfiguration?.launcherBackground?.takeIf { it.wallpaper != null }
+    if (background == null) {
+        DikcizMessages.show(this, R.string.dikciz_settings_background_no_picture_message, long = true)
+    }
+    return background
+}
+
+private fun DikcizHomeActivity.updateOwnPicture(change: (DikcizLauncherBackground) -> DikcizLauncherBackground) {
+    updateConfiguration { current ->
+        current.copy(launcherBackground = current.launcherBackground?.let(change))
+    }
+}
+
+/** The picture as it is now, in a small screen of this phone's shape. */
+private fun DikcizHomeActivity.backgroundSampleView(background: DikcizLauncherBackground): View? {
+    val name = background.wallpaper ?: return null
+    val bitmap = loadLauncherWallpaper(File(homeConfigStore.wallpaperDirectory, name)) ?: return null
+    val metrics = resources.displayMetrics
+    val width = uiDp(BACKGROUND_SAMPLE_WIDTH_DP)
+    val height = (width.toFloat() * metrics.heightPixels / metrics.widthPixels).toInt()
+        .coerceAtMost(uiDp(BACKGROUND_SAMPLE_HEIGHT_DP))
+    return choiceSampleCard {
+        val picture = ImageView(context).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            showBackgroundPicture(bitmap, background)
+        }
+        addView(picture, LinearLayout.LayoutParams(width, height))
     }
 }
 

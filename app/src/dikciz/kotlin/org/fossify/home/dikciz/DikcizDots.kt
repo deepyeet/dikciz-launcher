@@ -124,6 +124,7 @@ internal object DikcizDots {
 
     private fun describe(host: View) {
         val apps = host.getTag(R.id.dikciz_dot_apps) as? List<*> ?: return
+        describePaused(host, apps.singleOrNull() as? DikcizDotApp)
         val current = host.contentDescription?.toString() ?: return
         val base = (host.getTag(R.id.dikciz_dot_base) as? String)
             ?.takeIf { current == host.getTag(R.id.dikciz_dot_spoken) }
@@ -139,6 +140,15 @@ internal object DikcizDots {
         host.setTag(R.id.dikciz_dot_base, base)
         host.setTag(R.id.dikciz_dot_spoken, next.takeIf { dotted })
         if (next != current) host.contentDescription = next
+    }
+
+    /** PL-9.5: a grey icon says nothing to TalkBack, so the view holding it does. Redraws start from fresh words. */
+    private fun describePaused(host: View, app: DikcizDotApp?) {
+        app ?: return
+        if (!DikcizAppState.isPaused(host.context, app.packageName, app.userSerialNumber)) return
+        val current = host.contentDescription?.toString() ?: return
+        val suffix = ", " + host.context.getString(R.string.dikciz_app_state_paused)
+        if (suffix !in current) host.contentDescription = current + suffix
     }
 
     private fun invalidateTree(view: View) {

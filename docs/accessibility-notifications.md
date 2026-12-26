@@ -107,6 +107,9 @@ below. Frecency's own screen description (`uiDump`, semantic and accessibility s
 command leave dots out. A capture of the real display, through Android's accessibility service and its own gate,
 sees the screen as you do.
 
+An icon can also be grey because Android has paused the app or work apps are paused; screen readers add "paused".
+A Home tile of an app turned off in Android adds "turned off", and activating it offers App info.
+
 ## Notification listener and triage
 
 The notification listener service is declared again; Android

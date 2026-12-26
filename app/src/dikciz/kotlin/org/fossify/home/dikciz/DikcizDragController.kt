@@ -1756,7 +1756,8 @@ internal fun DikcizHomeActivity.installExternalDragSource(
                         true
                     }
                     else -> {
-                        onTap()
+                        // A finger never reaches performClick here, so the opening origin is set here too.
+                        DikcizOpeningOrigin.from(view) { onTap() }
                         true
                     }
                 }
@@ -2131,7 +2132,7 @@ internal fun DikcizHomeActivity.installDynamicExternalDragSource(
                         true
                     }
                     else -> {
-                        onTap(application)
+                        DikcizOpeningOrigin.from(view) { onTap(application) }
                         true
                     }
                 }

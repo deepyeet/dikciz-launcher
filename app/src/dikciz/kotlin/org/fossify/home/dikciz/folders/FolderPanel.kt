@@ -22,6 +22,7 @@ import org.fossify.home.dikciz.AppGroupHomeWidget
 import org.fossify.home.dikciz.AppGroupLimits
 import org.fossify.home.dikciz.DikcizAppCategory
 import org.fossify.home.dikciz.DikcizLaunchableApp
+import org.fossify.home.dikciz.DikcizOpeningOrigin
 import org.fossify.home.dikciz.ui.UiHaptic
 import org.fossify.home.dikciz.ui.UiHaptics
 import org.fossify.home.dikciz.ui.UiIcon
@@ -507,7 +508,7 @@ internal class FolderPanelView(
                                 },
                             )
                         }
-                        setOnClickListener { onTap(entry) }
+                        setOnClickListener { view -> DikcizOpeningOrigin.from(view) { onTap(entry) } }
                     }
                     onBindMemberView(itemIndex, entry, cell)
                     memberViews += entry to cell

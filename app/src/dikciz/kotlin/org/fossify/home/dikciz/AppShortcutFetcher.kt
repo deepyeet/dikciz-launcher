@@ -115,7 +115,8 @@ internal object AppShortcutFetcher {
         ) ?: return false
         return runCatching {
             launcherApps.startShortcut(
-                item.packageName, item.id, sourceBounds, null, handle,
+                item.packageName, item.id, sourceBounds ?: DikcizOpeningOrigin.bounds,
+                DikcizOpeningOrigin.options, handle,
             )
             true
         }.getOrDefault(false)
@@ -134,7 +135,7 @@ internal object AppShortcutFetcher {
         val handle = userHandleFor(context, target) ?: return false
         return runCatching {
             launcherApps.startMainActivity(
-                component, handle, sourceBounds, null,
+                component, handle, sourceBounds ?: DikcizOpeningOrigin.bounds, DikcizOpeningOrigin.options,
             )
             true
         }.getOrDefault(false)

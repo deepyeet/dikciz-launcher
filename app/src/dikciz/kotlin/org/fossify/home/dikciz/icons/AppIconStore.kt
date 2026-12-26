@@ -392,7 +392,10 @@ internal class MarkedIconDrawable(
         colorFilter: android.graphics.ColorFilter?,
     ) {
         base.colorFilter = colorFilter
+        cornerIcon?.colorFilter = colorFilter
     }
+
+    override fun getColorFilter(): android.graphics.ColorFilter? = base.colorFilter
 
     @Deprecated("Deprecated in Java")
     override fun getOpacity(): Int = base.opacity

@@ -22,6 +22,7 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import org.fossify.home.dikciz.ui.uiEdgeInsets
 import java.util.concurrent.Executors
 import org.json.JSONObject
 
@@ -134,8 +135,9 @@ internal class DikcizOperationsActivity : Activity() {
         tools = DikcizOperationsTools(this, content, status, views, worker, handler, ::showModal)
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(dp(20) + bars.left, dp(12) + bars.top, dp(20) + bars.right, bars.bottom)
+            val bars = insets.uiEdgeInsets()
+            val bottom = maxOf(bars.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
+            view.setPadding(dp(20) + bars.left, dp(12) + bars.top, dp(20) + bars.right, bottom)
             insets
         }
     }

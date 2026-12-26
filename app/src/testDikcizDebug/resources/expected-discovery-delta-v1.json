@@ -63,7 +63,8 @@
     "frecency_app_shortcuts",
     "frecency_tasker_run",
     "frecency_tasker_list",
-    "frecency_gestures_get"
+    "frecency_gestures_get",
+    "frecency_appearance_set"
   ],
   "answerOnly": [
     "compact answer compact",
@@ -102,9 +103,23 @@
     "frecency_tasker_list result globalsSource",
     "frecency_tasker_list result globalsOmitted",
     "frecency_tasker_list result globalsError",
-    "frecency_tasker_list result globalsDetail"
+    "frecency_tasker_list result globalsDetail",
+    "settings:background-fit:<value> IDs",
+    "settings:background-dim:<percent> IDs"
   ],
   "units": {
+    "description:frecency_appearance_set": {
+      "unit": "PL-9.4",
+      "discoveryChange": "discovery change: description of frecency_appearance_set names background fit and dim"
+    },
+    "settings:background-fit:<value> IDs": {
+      "unit": "PL-9.4",
+      "discoveryChange": "choices of the picture-fit sheet"
+    },
+    "settings:background-dim:<percent> IDs": {
+      "unit": "PL-9.4",
+      "discoveryChange": "choices of the picture-dim sheet"
+    },
     "frecency_find_act": {
       "unit": "PA4",
       "discoveryChange": "discovery change: new tool frecency_find_act; new permission name command.findAct"

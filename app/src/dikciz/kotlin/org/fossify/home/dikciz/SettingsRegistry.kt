@@ -587,6 +587,20 @@ internal object SettingsRegistry {
             R.string.dikciz_settings_wallpaper_subtitle,
         ),
         dialogRow(
+            "settings:item:background-fit",
+            SettingsScreenId.APPEARANCE,
+            null,
+            R.string.dikciz_settings_background_fit,
+            R.string.dikciz_settings_background_fit_subtitle,
+        ),
+        dialogRow(
+            "settings:item:background-dim",
+            SettingsScreenId.APPEARANCE,
+            null,
+            R.string.dikciz_settings_background_dim,
+            R.string.dikciz_settings_background_dim_subtitle,
+        ),
+        dialogRow(
             "settings:appearance:widget", SettingsScreenId.APPEARANCE,
             null,
             R.string.dikciz_appearance_widget_default_title,

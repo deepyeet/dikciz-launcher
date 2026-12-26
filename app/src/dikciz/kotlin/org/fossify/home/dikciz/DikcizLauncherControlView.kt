@@ -240,7 +240,7 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
             if (entry.toggleOn == true) {
                 imageTintList = ColorStateList.valueOf(palette.onAccentContainer)
             }
-            setOnClickListener { entry.onSelected() }
+            setOnClickListener { view -> DikcizOpeningOrigin.from(view) { entry.onSelected() } }
             entry.onLongPressed?.let { longPress ->
                 isLongClickable = true
                 setOnLongClickListener {

@@ -167,6 +167,24 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
+    /** PL-9.5: Android paused or resumed these apps; every icon that shows one is drawn again. */
+    internal fun refreshPausedApps(packageNames: Array<out String>) {
+        packageNames.forEach { packageName ->
+            appIconCache.evictPackage(packageName)
+            DikcizAppIcon.evictPackage(packageName)
+            refreshHomeAppTiles(packageName)
+        }
+        cachedPageAutomationViews.values.forEach { views ->
+            views.values.filterIsInstance<AppGroupTile>().forEach(::refreshAppGroupTile)
+        }
+        renderedChromeShortcuts = null
+        renderedChromeShowLabels = null
+        configureLauncherControl()
+        refreshDock(userInitiated = false)
+        bindCategoriesWidgets(adoptNewOrder = false)
+        if (appDrawerInitialized()) drawerHost.redrawIcons()
+    }
+
     private val launcherAppsPackageCallback =
         dikcizLauncherAppsPackageCallback(this)
 
@@ -524,7 +542,7 @@ class DikcizHomeActivity : Activity() {
     // events bind the pruned snapshot first, refill after).
     internal val cataloguePrewarmCallbacks =
         mutableMapOf<Int, MutableList<(List<DikcizLaunchableApp>) -> Unit>>()
-    internal val appIconCache by lazy { DikcizAppIconCache.shared(this) }
+    internal val appIconCache by lazy { DikcizAppIconCache.shared(this).apply { redrawOnLoad(window) } }
     internal val appCatalogueLock = Any()
     internal var cachedLaunchableApps: List<DikcizLaunchableApp>? = null
     // Last catalogue actually displayed, retained across
@@ -3745,17 +3763,17 @@ class DikcizHomeActivity : Activity() {
             )
             return
         }
-        launcherWallpaper.setImageBitmap(bitmap)
+        launcherWallpaper.showBackgroundPicture(bitmap, background)
         launcherWallpaper.visibility = View.VISIBLE
-        // Config picture: judge the picture itself
+        // Config picture: judge what is on the screen, fit and dim included
         // (lower and middle parts carry the labels).
         wallpaperTone = org.fossify.home.dikciz.ui
-            .WallpaperToneJudge.bitmapTone(bitmap)
+            .WallpaperToneJudge.pictureTone(bitmap, background, resources.displayMetrics)
         applyWallpaperTone()
         dikcizLogger.debug(EVENT_LAUNCHER_BACKGROUND_RENDERED)
     }
 
-    private fun loadLauncherWallpaper(file: File): Bitmap? {
+    internal fun loadLauncherWallpaper(file: File): Bitmap? {
         if (!file.isFile) {
             return null
         }
@@ -3980,7 +3998,7 @@ class DikcizHomeActivity : Activity() {
                             widget = widget,
                             widgetView = this,
                             isFullTile = true,
-                            onTap = iconTileTap,
+                            onTap = { DikcizOpeningOrigin.from(this) { iconTileTap() } },
                         ),
                     )
                 }
@@ -4131,13 +4149,7 @@ class DikcizHomeActivity : Activity() {
         }
         return when (widget) {
             is AppHomeWidget -> {
-                val stored = ComponentName
-                    .unflattenFromString(widget.component)
-                    ?: return null
-                val component = DikcizAppCatalogue
-                    .resolveStoredComponent(
-                        this, packageName, stored,
-                    ) ?: return null
+                val component = tileTarget(widget).first ?: return null
                 { launchAppTile(widget, component) }
             }
 
@@ -4581,21 +4593,12 @@ class DikcizHomeActivity : Activity() {
         container.tag = DikcizAppTileHolder(
             widget, style, isEnabled,
         )
-        val storedComponent =
-            ComponentName.unflattenFromString(widget.component)
-        // Stored-component rot / no-DEFAULT / exported=false
-        // launcher activities must not render "not
-        // installed" while the package is installed: resolve
-        // to the package's current launchable component.
-        val component = storedComponent?.let { stored ->
-            DikcizAppCatalogue.resolveStoredComponent(
-                this, packageName, stored,
-            )
-        }
+        // PL-9.5: a turned-off app keeps its tile, without colour; the tap says why.
+        val (component, turnedOff) = tileTarget(widget)
         val isAvailable = component != null
         val isLaunchEnabled = isEnabled && isAvailable
         val icon = if (component != null) {
-            appShortcutIcon(component, widget)
+            appShortcutIcon(component, widget)?.let { if (turnedOff) DikcizAppState.greyed(it) else it }
         } else {
             null
         }
@@ -4999,7 +5002,7 @@ class DikcizHomeActivity : Activity() {
         if (view is DikcizAppShortcutTileView) {
             view.foreground = view.uiRowFeedbackDrawable()
         }
-        view.setOnClickListener { launchAppTile(widget, component) }
+        view.setOnClickListener { DikcizOpeningOrigin.from(view) { launchAppTile(widget, component) } }
         // TalkBack parity with touch long-press on the tile
         // frame (P2.2 unified popup; widget edit is its
         // More > Edit tile row). The host resolves the
@@ -5024,7 +5027,7 @@ class DikcizHomeActivity : Activity() {
         component: ComponentName,
     ) {
         val shortcutId = widget.shortcutId
-        if (shortcutId == null) {
+        if (shortcutId == null || DikcizAppState.isTurnedOff(this, component.packageName)) {
             launchExplicitComponent(component)
             return
         }
@@ -5037,7 +5040,7 @@ class DikcizHomeActivity : Activity() {
                     return@runCatching false
                 }
                 launcherApps.startShortcut(
-                    component.packageName, shortcutId, null, null,
+                    component.packageName, shortcutId, DikcizOpeningOrigin.bounds, DikcizOpeningOrigin.options,
                     android.os.Process.myUserHandle(),
                 )
                 true
@@ -5078,12 +5081,29 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
+    /**
+     * The component a tile stands for, and whether it is only there because Android has the app turned off. A stale
+     * component (an update renamed it) resolves to the app's current one; null means the app is not installed.
+     */
+    private fun tileTarget(widget: AppHomeWidget): Pair<ComponentName?, Boolean> {
+        val stored = ComponentName.unflattenFromString(widget.component) ?: return null to false
+        DikcizAppCatalogue.resolveStoredComponent(this, packageName, stored)?.let { return it to false }
+        val turnedOff = DikcizAppState.isTurnedOff(this, stored.packageName)
+        return stored.takeIf { turnedOff } to turnedOff
+    }
+
     private fun appShortcutContentDescription(widget: AppHomeWidget): String {
-        return getString(
+        val described = getString(
             R.string.dikciz_app_widget_content_description,
             widget.title,
             appWidgetDisplayStyleLabel(widget.displayStyle),
         )
+        val stored = AppTargetKey.parse(widget.component) ?: return described
+        return if (DikcizAppState.isTurnedOff(this, stored.packageName)) {
+            described + ", " + getString(R.string.dikciz_app_state_turned_off)
+        } else {
+            described
+        }
     }
 
     internal fun appWidgetDisplayStyleLabel(displayStyle: AppWidgetDisplayStyle): String {
@@ -11858,8 +11878,8 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
-    internal fun startTrackedActivity(intent: Intent): DikcizActivityLaunches.Launch =
-        DikcizActivityLaunches.start(this, intent, dikcizLogger)
+    internal fun startTrackedActivity(intent: Intent, options: Bundle? = null): DikcizActivityLaunches.Launch =
+        DikcizActivityLaunches.start(this, intent, dikcizLogger, options)
 
     /**
      * Record one owner launch into the private event log

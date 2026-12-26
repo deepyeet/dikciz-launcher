@@ -9,6 +9,8 @@ package org.fossify.home.dikciz
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.widget.LinearLayout
 import org.fossify.home.R
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.APP_SHORTCUT_ICON_MAXIMUM_DP
@@ -483,12 +485,13 @@ internal fun DikcizHomeActivity.launchExplicitComponent(
                     storedComponent.packageName,
             ),
         )
-        DikcizMessages.show(this, R.string.dikciz_unavailable_app)
+        sayWhyUnavailable(storedComponent.packageName)
         return false
     }
     try {
         startTrackedActivity(
-            DikcizActivityLaunches.appIntent(component),
+            DikcizActivityLaunches.appIntent(component).apply { sourceBounds = DikcizOpeningOrigin.bounds },
+            DikcizOpeningOrigin.options,
         )
         DikcizChangeFeed.appLaunched(
             this, component.flattenToString(),
@@ -531,7 +534,7 @@ internal fun DikcizHomeActivity.launchExplicitComponent(
             launcherApps.startMainActivity(
                 component,
                 android.os.Process.myUserHandle(),
-                null, null,
+                DikcizOpeningOrigin.bounds, DikcizOpeningOrigin.options,
             )
             true
         }.getOrDefault(false)
@@ -557,6 +560,29 @@ internal fun DikcizHomeActivity.launchExplicitComponent(
         )
         DikcizMessages.show(this, R.string.dikciz_unavailable_app)
         return false
+    }
+}
+
+/** PL-9.5: a turned-off app is still installed; saying otherwise would send the owner to install it again. */
+private fun DikcizHomeActivity.sayWhyUnavailable(packageName: String) {
+    if (!DikcizAppState.isTurnedOff(this, packageName)) {
+        DikcizMessages.show(this, R.string.dikciz_unavailable_app)
+        return
+    }
+    val name = applicationLabel(packageName) ?: packageName
+    DikcizMessages.showAction(
+        this,
+        getString(R.string.dikciz_app_turned_off, name),
+        getString(R.string.dikciz_app_turned_off_action),
+    ) {
+        try {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")),
+            )
+            // detekt: a phone without the App info screen is told so in the message below.
+        } catch (ignored: ActivityNotFoundException) {
+            DikcizMessages.show(this, R.string.dikciz_device_access_request_unavailable, long = true)
+        }
     }
 }
 
@@ -588,6 +614,12 @@ internal fun dikcizLauncherAppsPackageCallback(
             packageName: String,
             user: android.os.UserHandle,
         ) = activity.onProfilePackageEvent(packageName, user, false)
+
+        override fun onPackagesSuspended(packageNames: Array<out String>, user: android.os.UserHandle) =
+            activity.refreshPausedApps(packageNames)
+
+        override fun onPackagesUnsuspended(packageNames: Array<out String>, user: android.os.UserHandle) =
+            activity.refreshPausedApps(packageNames)
 
         override fun onShortcutsChanged(
             packageName: String,

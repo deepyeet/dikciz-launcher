@@ -467,6 +467,15 @@ Fonts can be bundled, Android system choices, or a plain `.ttf`, `.otf`, or `.tt
 
 The home surface is transparent over the system wallpaper by default, including the starting window, so returning home never flashes black over the wallpaper. Theme background colours apply to sheets, dialogs and widgets, not the home surface. Only an explicit launcher background override paints home: a wallpaper file from `wallpapers/` renders as the home background, and an explicit background colour with no wallpaper file paints it opaque, as an owner choice.
 
+The override is the `launcher.home.background` object. `color` (`#RRGGBB`) is required and `wallpaper` names a file in `wallpapers/`. Two optional keys act on that file:
+
+| Key | Values | Default | Effect |
+|---|---|---|---|
+| `fit` | `crop`, `fit`, `stretch` | `crop` | Fill the screen and cut the overhang; show the whole picture with `color` around it; or stretch it to the screen |
+| `dim` | whole number `0` to `80` | `0` | Percent of black laid over the picture and the colour around it |
+
+Frecency writes `fit` and `dim` only when they differ from the default. The colour of names on Home is judged on the picture as drawn, fit and dim included. An older version rejects a background that carries either key.
+
 Names that sit straight on the wallpaper (app and folder tiles, Frequent without a card, shortcut row names, the empty page) are white with a shadow on a dark wallpaper and dark on a pale one, in both light and dark mode. A theme's text colour applies where the theme's widget card is painted; a text colour set in `styleDefaults.widget` or in a widget's `style` always wins. The top search bar takes its fill and text from the palette, or from `styleDefaults.widget` when you set them there.
 
 Remotely, `launcherCatalogue` lists template packages, themes (with selected state), fonts, wallpapers and limits without exposing template source; `themeApply` applies a theme like the picker except style overrides on locked pages/widgets are preserved. `pageManage`/`widgetManage` edit page and widget structure (create/delete/rename/move/lock/set-home; delete/patch/save-to-library) with the same lock rules as the native menus, and `configValidate` dry-runs a complete document before `configReplace`. See [automation control](automation-control.md#page-and-widget-management).

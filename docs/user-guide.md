@@ -74,6 +74,12 @@ Notifications and Quick settings open through the status bar. **Recent apps** an
 
 Holding and double tapping follow Android's own touch and hold time and double-tap timing and distance.
 
+### How apps open, and apps that cannot
+
+An app tapped on Home, in the taskbar, Frequent, the app list, a folder or a shortcut grows out of its icon. **Settings, Appearance, Reduce motion** (or turning animations off in Android) turns that off. Some phone makers ignore it and use their own transition.
+
+An app that Android has paused (a focus mode or app timer), and a work app while work apps are paused, shows a grey icon; tapping it lets Android say why and how to get it back. A Home tile for an app you turned off in Android stays, grey, and tapping it offers **App info** so you can turn it on again.
+
 ### Create, name, reorder, or lock a page
 
 Long press a rail beyond its last dot to create a page at that edge. Long press before its first dot to create one on the other edge. Frecency selects and saves the new page immediately.
@@ -230,6 +236,12 @@ Settings contains the grid controls, themes, remote-control settings, diagnostic
 Choose a theme to apply its saved colors, fonts, and style defaults. Applying a theme clears the launcher background override, appearance defaults, and every widget style override. Edit individual widget appearance afterwards to customize it.
 
 ![Themes](images/user-guide/29-themes.png)
+
+### Wallpaper and Home's own picture
+
+**Settings, Appearance, Wallpaper** (also in the menu that holding an empty place opens) shows Android's choice of wallpaper apps. Frecency needs no extra access for it.
+
+A configuration file or a remote command can give Home a [picture or colour of its own](configuration.md#themes-and-fonts). Android's wallpaper is then hidden behind it, and the Wallpaper row says so. For a picture, **Picture fit** chooses between filling the screen, showing the whole picture and stretching it, and **Picture dim** darkens it so names stay readable. Without a picture of its own both rows say there is none. Applying a theme removes Home's own picture.
 
 ### Recover from a broken configuration
 

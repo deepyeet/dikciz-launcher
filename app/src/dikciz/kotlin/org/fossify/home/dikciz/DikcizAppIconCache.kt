@@ -9,6 +9,8 @@ import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
+import android.view.Window
+import java.lang.ref.WeakReference
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import org.fossify.home.dikciz.ui.UiTheme
@@ -39,6 +41,7 @@ internal class DikcizAppIconCache(
     private val mainPoster: (Runnable) -> Unit =
         Handler(Looper.getMainLooper())::post,
     maxCacheBytes: Int = defaultMaxBytes(),
+    private val isPaused: (Context, String, Long) -> Boolean = DikcizAppState::isPaused,
 ) {
     private val appContext = context.applicationContext
 
@@ -47,6 +50,15 @@ internal class DikcizAppIconCache(
 
     @Volatile
     var themedIcons: Boolean = false
+
+    /** Told on the main thread each time a loaded icon fills its placeholder. */
+    var onIconLanded: (() -> Unit)? = null
+
+    /** A filled placeholder shows only with a new frame. Weak: this cache outlives [window]. */
+    fun redrawOnLoad(window: Window) {
+        val target = WeakReference(window)
+        onIconLanded = { target.get()?.peekDecorView()?.invalidate() }
+    }
 
     private var themedAccentContainer: Int? = null
     private var themedOnAccentContainer: Int? = null
@@ -81,13 +93,16 @@ internal class DikcizAppIconCache(
      * (PL-3.2: Home/taskbar/Frequent included).
      */
     fun icon(target: AppTargetKey, sizePixels: Int): Drawable {
-        val base = drawableFor(
-            key = "${target.serializedKey()}@$sizePixels",
-            packageName = target.packageName,
-            sizePixels = sizePixels,
-        ) {
-            iconSource.load(appContext, target)
-        }
+        val base = greyWhenPaused(
+            target,
+            drawableFor(
+                key = "${target.serializedKey()}@$sizePixels",
+                packageName = target.packageName,
+                sizePixels = sizePixels,
+            ) {
+                iconSource.load(appContext, target)
+            },
+        )
         // Drawn mark, not the system badged copy: the
         // placeholder bitmap fills in place when the
         // real icon lands, a copied badge would freeze
@@ -138,11 +153,14 @@ internal class DikcizAppIconCache(
             iconSource.load(appContext, target)
         }
         return MarkedIconDrawable(
-            base = base,
-            cornerIcon = appMark,
+            base = greyWhenPaused(target, base),
+            cornerIcon = greyWhenPaused(target, appMark),
             cornerAtStart = target.isWorkProfile,
         )
     }
+
+    private fun greyWhenPaused(target: AppTargetKey, icon: Drawable): Drawable =
+        if (isPaused(appContext, target.packageName, target.userSerialNumber)) DikcizAppState.greyed(icon) else icon
 
     private fun loadShortcutDrawable(
         target: AppTargetKey,
@@ -178,14 +196,20 @@ internal class DikcizAppIconCache(
     }
 
     /** Application icon for a package. */
-    fun packageIcon(packageName: String, sizePixels: Int): Drawable =
-        drawableFor(
+    fun packageIcon(packageName: String, sizePixels: Int): Drawable {
+        val base = drawableFor(
             key = "package:$packageName@$sizePixels",
             packageName = packageName,
             sizePixels = sizePixels,
         ) {
             iconSource.loadPackage(appContext, packageName)
         }
+        return if (isPaused(appContext, packageName, AppTargetKey.PERSONAL_USER_SERIAL)) {
+            DikcizAppState.greyed(base)
+        } else {
+            base
+        }
+    }
 
     private fun drawableFor(
         key: String,
@@ -275,6 +299,7 @@ internal class DikcizAppIconCache(
                     if (!stillValidOnMain) return@Runnable
                     AppIconRenderer.blitInto(entry.bitmap, rendered)
                     entry.loaded = true
+                    onIconLanded?.invoke()
                 },
             )
         }
@@ -287,6 +312,7 @@ internal class DikcizAppIconCache(
             load.packageGeneration
 
     fun evictPackage(packageName: String) {
+        DikcizAppState.forget(packageName)
         synchronized(lock) {
             evictionGenerations[packageName] =
                 (evictionGenerations[packageName] ?: 0) + 1
@@ -329,6 +355,7 @@ internal class DikcizAppIconCache(
     }
 
     fun clear() {
+        DikcizAppState.forgetAll()
         synchronized(lock) {
             globalGeneration++
             cache.evictAll()

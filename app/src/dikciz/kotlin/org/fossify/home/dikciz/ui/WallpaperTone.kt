@@ -5,7 +5,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
+import android.util.DisplayMetrics
 import kotlin.math.pow
+import org.fossify.home.dikciz.DikcizBackgroundFit
+import org.fossify.home.dikciz.DikcizLauncherBackground
 
 /**
  * PL-3.5 text on wallpaper (plan 1.8): white with a
@@ -47,6 +50,10 @@ internal val WALLPAPER_GRADIENT_STOPS = intArrayOf(
 internal const val WORK_MARK_BADGE = 0xFF3F51B5.toInt()
 internal const val WORK_MARK_GLYPH = 0xFFFFFFFF.toInt()
 
+/** The background colour as Android draws it. */
+internal val DikcizLauncherBackground.colorValue: Int
+    get() = Color.parseColor(color)
+
 internal object WallpaperToneJudge {
     /**
      * Android's judgement for the system wallpaper:
@@ -81,9 +88,44 @@ internal object WallpaperToneJudge {
      * and middle parts carry the labels and taskbar.
      * Bright and dark areas together mean Mixed.
      */
-    fun bitmapTone(bitmap: Bitmap): WallpaperTone {
-        val width = bitmap.width
-        val height = bitmap.height
+    fun bitmapTone(bitmap: Bitmap): WallpaperTone =
+        areaTone(bitmap.width, bitmap.height) { x, y -> bitmap.getPixel(x, y) }
+
+    /**
+     * PL-9.4: the tone of a config picture as the screen shows it. Dim darkens every point; with fit, the points
+     * outside the picture are the background colour.
+     */
+    fun pictureTone(bitmap: Bitmap, background: DikcizLauncherBackground, screen: DisplayMetrics): WallpaperTone {
+        val dimmed = { argb: Int -> dim(argb, background.dim) }
+        if (background.fit != DikcizBackgroundFit.Fit || bitmap.width == 0 || bitmap.height == 0) {
+            return areaTone(bitmap.width, bitmap.height) { x, y -> dimmed(bitmap.getPixel(x, y)) }
+        }
+        val bars = background.colorValue
+        val scale = minOf(
+            screen.widthPixels.toFloat() / bitmap.width,
+            screen.heightPixels.toFloat() / bitmap.height,
+        )
+        val left = (screen.widthPixels - bitmap.width * scale) / 2
+        val top = (screen.heightPixels - bitmap.height * scale) / 2
+        return areaTone(screen.widthPixels, screen.heightPixels) { x, y ->
+            val pictureX = ((x - left) / scale).toInt()
+            val pictureY = ((y - top) / scale).toInt()
+            val inside = x >= left && y >= top && pictureX < bitmap.width && pictureY < bitmap.height
+            dimmed(if (inside) bitmap.getPixel(pictureX, pictureY) else bars)
+        }
+    }
+
+    private fun dim(argb: Int, percent: Int): Int {
+        if (percent == 0) return argb
+        val keep = (100 - percent) / 100f
+        return Color.rgb(
+            (Color.red(argb) * keep).toInt(),
+            (Color.green(argb) * keep).toInt(),
+            (Color.blue(argb) * keep).toInt(),
+        )
+    }
+
+    private fun areaTone(width: Int, height: Int, colorAt: (Int, Int) -> Int): WallpaperTone {
         if (width == 0 || height == 0) return WallpaperTone.Dark
         var bright = 0
         var dark = 0
@@ -94,9 +136,7 @@ internal object WallpaperToneJudge {
         while (y < height) {
             var x = 0
             while (x < width) {
-                val luminance = relativeLuminance(
-                    bitmap.getPixel(x, y),
-                )
+                val luminance = relativeLuminance(colorAt(x, y))
                 when {
                     luminance >= BRIGHT_LUMINANCE -> bright++
                     luminance <= DARK_LUMINANCE -> dark++

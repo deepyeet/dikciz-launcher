@@ -123,7 +123,8 @@ internal object DikcizSettingsCommands {
             TYPE_APPEARANCE_SET, "frecency_appearance_set",
             "Write appearance by scope: widgetDefault, background, " +
                 "mode or drawer (launcher.edit.v6). document is the style/background " +
-                "object, or {mode light|dark|system, reduceMotion, " +
+                "object ({color #RRGGBB, wallpaper file name, fit crop|fit|stretch, dim 0-80} for " +
+                "scope=background; fit and dim act on the wallpaper file), or {mode light|dark|system, reduceMotion, " +
                 "haptics, iconSize, iconShape, themedIcons, labelLines} for scope=mode, " +
                 "or {layout grid|list, openKeyboard, showSuggestions, searchHidden} for scope=drawer; " +
                 "clear=true resets the scope to factory defaults. scope=themeFile is " +

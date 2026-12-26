@@ -1288,7 +1288,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                             true
                         }
                         CategoryTileReleaseOutcome.Launch -> {
-                            onLaunch(entry)
+                            DikcizOpeningOrigin.from(view) { onLaunch(entry) }
                             true
                         }
                         CategoryTileReleaseOutcome.Nothing ->
