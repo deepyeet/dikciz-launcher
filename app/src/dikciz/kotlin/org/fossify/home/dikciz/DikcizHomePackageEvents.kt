@@ -429,6 +429,13 @@ internal fun DikcizHomeActivity.onProfilePackageEvent(
     notifyHtmlWidgetsPackageChange()
 }
 
+/** An app added, renamed or dropped shortcuts: cached lists and its tiles are read again (PL-9.6). */
+internal fun DikcizHomeActivity.onShortcutsChanged(packageName: String) {
+    DikcizSearchProviders.forgetShortcuts()
+    appIconCache.evictPackage(packageName)
+    refreshHomeAppTiles(packageName)
+}
+
 internal fun DikcizHomeActivity.applicationLabel(packageName: String): String? =
     try {
         packageManager.getApplicationLabel(
@@ -581,6 +588,12 @@ internal fun dikcizLauncherAppsPackageCallback(
             packageName: String,
             user: android.os.UserHandle,
         ) = activity.onProfilePackageEvent(packageName, user, false)
+
+        override fun onShortcutsChanged(
+            packageName: String,
+            shortcuts: MutableList<android.content.pm.ShortcutInfo>,
+            user: android.os.UserHandle,
+        ) = activity.onShortcutsChanged(packageName)
 
         override fun onPackagesAvailable(
             packageNames: Array<out String>,

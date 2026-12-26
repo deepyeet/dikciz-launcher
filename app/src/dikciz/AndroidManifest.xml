@@ -258,6 +258,24 @@
         </activity>
 
 
+        <!-- PL-9.2: Android sends another app's request to pin a
+             shortcut or widget to the default home app. Exported as
+             the platform launcher's is; nothing is added until the
+             owner taps Add. No new permission. -->
+        <activity
+            android:name=".dikciz.DikcizPinRequestActivity"
+            android:autoRemoveFromRecents="true"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/dikciz_app_name"
+            android:taskAffinity=""
+            android:theme="@style/DikcizPinTheme">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+                <action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET" />
+            </intent-filter>
+        </activity>
+
         <!-- The app-drawer icon. It opens the Frecency home, never a Fossify screen. -->
         <activity-alias
             android:name=".dikciz.DikcizLauncherEntry"
@@ -271,6 +289,9 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/dikciz_shortcuts" />
         </activity-alias>
 
         <!-- T6 bridges: exported surface is checked per component

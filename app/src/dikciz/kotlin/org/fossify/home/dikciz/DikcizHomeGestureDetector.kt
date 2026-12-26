@@ -72,7 +72,18 @@ internal class DikcizHomeGestureDetector(
     private val onPaging: (PageMoveDirection) -> Unit = {},
     private val drawerDrag: DikcizDrawerDrag? = null,
     private val pageDrag: DikcizPageDrag? = null,
+    /**
+     * A mapped hold fired under a still finger. No further event
+     * may come, so the child under it must be cancelled now or its
+     * own long press (the Home menu) runs as well.
+     */
+    private val onHoldClaimed: () -> Unit = {},
 ) {
+    // Android's own hold time (an accessibility setting) and
+    // double-tap distance (given in dp), read per device.
+    private val longPressMilliseconds = ViewConfiguration.getLongPressTimeout().toLong()
+    private val doubleTapMilliseconds = ViewConfiguration.getDoubleTapTimeout().toLong()
+    private val doubleTapSlopPixels = ViewConfiguration.get(context).scaledDoubleTapSlop
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val pagingSlop = ViewConfiguration.get(context).scaledPagingTouchSlop
     private val triggerDistancePixels = densityPixels(context, TRIGGER_DISTANCE_DP)
@@ -107,7 +118,7 @@ internal class DikcizHomeGestureDetector(
         if (!isTrackingCandidate || hasClaimedGesture || sawSecondPointer) {
             return@Runnable
         }
-        fireIfAllowed(DikcizGesture.LongPressEmpty)
+        if (fireIfAllowed(DikcizGesture.LongPressEmpty)) onHoldClaimed()
     }
 
     fun onTouchEvent(event: MotionEvent): Boolean {
@@ -164,7 +175,7 @@ internal class DikcizHomeGestureDetector(
             !context.startOnDock && !context.startOnCards &&
             !context.startOnChrome
         ) {
-            handler.postDelayed(longPressRunnable, LONG_PRESS_MILLISECONDS)
+            handler.postDelayed(longPressRunnable, longPressMilliseconds)
         }
     }
 
@@ -505,14 +516,15 @@ internal class DikcizHomeGestureDetector(
             abs(event.rawY - initialY),
         ) > touchSlop
         val held = event.eventTime - downTimeMilliseconds
-        if (moved || held > TAP_MAXIMUM_MILLISECONDS || sawSecondPointer) {
+        if (moved || held >= longPressMilliseconds || sawSecondPointer) {
             lastTapUpTimeMilliseconds = 0L
             return
         }
-        val sinceLastTap = event.eventTime - lastTapUpTimeMilliseconds
-        val nearLastTap = abs(event.rawX - lastTapX) <= DOUBLE_TAP_SLOP_PIXELS &&
-            abs(event.rawY - lastTapY) <= DOUBLE_TAP_SLOP_PIXELS
-        if (lastTapUpTimeMilliseconds > 0 && sinceLastTap <= DOUBLE_TAP_MILLISECONDS &&
+        // Android counts from the first lift to the second touch.
+        val sinceLastTap = downTimeMilliseconds - lastTapUpTimeMilliseconds
+        val nearLastTap = abs(event.rawX - lastTapX) <= doubleTapSlopPixels &&
+            abs(event.rawY - lastTapY) <= doubleTapSlopPixels
+        if (lastTapUpTimeMilliseconds > 0 && sinceLastTap <= doubleTapMilliseconds &&
             nearLastTap
         ) {
             lastTapUpTimeMilliseconds = 0L
@@ -575,10 +587,6 @@ internal class DikcizHomeGestureDetector(
         const val ACTIVATION_HEIGHT_DP = 140
         private const val NO_COORDINATE = 0F
         private const val TRIGGER_DISTANCE_DP = 64
-        private const val LONG_PRESS_MILLISECONDS = 500L
-        private const val TAP_MAXIMUM_MILLISECONDS = 300L
-        private const val DOUBLE_TAP_MILLISECONDS = 350L
-        private const val DOUBLE_TAP_SLOP_PIXELS = 120F
         private const val DRAWER_DRAG_STEEPNESS = 1.5F
         private const val PAGE_DRAG_STEEPNESS = 1.2F
         private const val VELOCITY_UNITS_PER_SECOND = 1000

@@ -395,7 +395,10 @@ internal class DikcizShortcutActivity : Activity() {
         DikcizBridges.attach(this)
         val kind = intent.getStringExtra(EXTRA_KIND)
         when (kind) {
-            "home", "drawer" -> startHome(kind)
+            "home", "drawer", "search" -> startHome(kind)
+            // The same screen Android's own Settings entry opens,
+            // which any app may already ask for.
+            "settings" -> startSettings()
             "askMuse" -> {
                 // Owner tap on own shortcut: bridge gate applies
                 // (owner never dormant-suspended); disabled bridge
@@ -430,6 +433,13 @@ internal class DikcizShortcutActivity : Activity() {
             else -> Unit
         }
         finish()
+    }
+
+    private fun startSettings() {
+        val intent = Intent(this, DikcizHomeActivity::class.java)
+            .setAction(Intent.ACTION_APPLICATION_PREFERENCES)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        runCatching { startActivity(intent) }
     }
 
     private fun startHome(kind: String) {

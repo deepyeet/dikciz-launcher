@@ -66,6 +66,14 @@ Swipe across a page toward a neighbouring page, or tap a rail dot, to move one p
 ![Tools page](images/user-guide/03-insights-page.png)
 
 
+### Choose what a gesture does
+
+Under **Settings, Gestures and taskbar**, each gesture (swipes, double tap and long press on an empty place, two-finger swipes) has its own action. Nothing new is assigned for you. Besides opening the app list or search, going to a page, launching an app and the others, a gesture can open Android's **Notifications**, **Quick settings** or **Recent apps**, **Lock screen**, or open the **Home menu** (the one that holding an empty place opens). A gesture that did something gives one short vibration.
+
+Notifications and Quick settings open through the status bar. **Recent apps** and **Lock screen** work only while Frecency's accessibility service is on in Android's Accessibility settings (lock needs Android 9 or later). Without it, the list says so next to the action, and the gesture says so with an **Open settings** button instead of doing nothing. Turning the service on for a gesture does not give automation anything: remote clients still need the [phone-only second gate](accessibility-notifications.md#accessibility-second-gate).
+
+Holding and double tapping follow Android's own touch and hold time and double-tap timing and distance.
+
 ### Create, name, reorder, or lock a page
 
 Long press a rail beyond its last dot to create a page at that edge. Long press before its first dot to create one on the other edge. Frecency selects and saves the new page immediately.
@@ -132,6 +140,14 @@ Apps that publish Android widgets have their own category. Frecency hosts their 
 If the page has no free grid rectangle, Frecency shows a refusal. It does not place a widget off-screen, on top of another widget, or outside the page.
 
 ![Full-page refusal](images/user-guide/24-page-full.png)
+
+### Accept a shortcut or widget another app offers
+
+When Frecency is your Home app, an app can ask to add a shortcut or a widget (for example a browser's **Add to Home screen**). Frecency shows the question as a sheet over that app: what it is, which page, and **Add**. Locked and full pages are named and cannot be chosen; if every page is locked, the sheet says so and nothing is added. **Cancel**, Back or a tap outside leaves nothing behind. The new item takes the first free place on the page, and the next time you are on Home a message offers **Undo** (for ten minutes). Shortcuts from a work profile are refused with a message.
+
+### Search and Settings from the app icon
+
+Holding Frecency's icon in another launcher or in Android's app list offers **Search** and **Settings** shortcuts.
 
 ### Move, resize, group, lock, or remove an item
 

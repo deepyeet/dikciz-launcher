@@ -299,4 +299,16 @@
     <string name="dikciz_dots_on_verb">Turn on dots</string>
     <string name="dikciz_dots_on_open_verb">Turn on and open Android settings</string>
     <string name="dikciz_has_notifications">has notifications</string>
+    <!-- PL-9.3 Android's own screens as gesture actions -->
+    <string name="dikciz_settings_gesture_action_notifications">Notifications</string>
+    <string name="dikciz_settings_gesture_action_quick_settings">Quick settings</string>
+    <string name="dikciz_settings_gesture_action_recents">Recent apps</string>
+    <string name="dikciz_settings_gesture_action_lock">Lock screen</string>
+    <string name="dikciz_settings_gesture_action_home_menu">Home menu</string>
+    <string name="dikciz_settings_gesture_needs_accessibility">%1$s (needs the accessibility service)</string>
+    <string name="dikciz_gesture_needs_accessibility">%1$s needs Frecency\'s accessibility service, which is off.</string>
+    <string name="dikciz_gesture_service_not_ready">%1$s: Frecency\'s accessibility service is still starting. Try again.</string>
+    <string name="dikciz_gesture_needs_android_9">%1$s needs Android 9 or newer.</string>
+    <string name="dikciz_gesture_android_refused">Android did not open %1$s.</string>
+    <string name="dikciz_gesture_open_settings">Open settings</string>
 </resources>

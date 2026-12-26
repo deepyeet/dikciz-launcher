@@ -140,7 +140,7 @@
     <string name="dikciz_access_overlay_title">Show over other apps</string>
     <string name="dikciz_access_overlay_why">Lets Frecency draw on top of other apps.</string>
     <string name="dikciz_access_accessibility_title">Control other apps</string>
-    <string name="dikciz_access_accessibility_why">Lets automation you allow read and tap the app on screen. Your home does not need it.</string>
+    <string name="dikciz_access_accessibility_why">Lets automation you allow read and tap the app on screen. Also lets a Home gesture you set lock the screen or open recent apps.</string>
     <string name="dikciz_access_root_why">For commands that need a rooted phone.</string>
     <string name="dikciz_backups_wrong_password">Wrong password or damaged backup</string>
 </resources>

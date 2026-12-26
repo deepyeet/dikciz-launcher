@@ -721,7 +721,20 @@ internal object DikcizAccessibilityAutomation {
         return out
     }
 
-    fun foregroundPackage(): String? {
+    /**
+     * The app in front, for automation. Turning the service on for
+     * a Home gesture must tell automation nothing (P-12), so this
+     * answers only behind the second gate.
+     */
+    fun foregroundPackage(): String? =
+        if (DikcizPrivileged.state().accessibility.enabled) protectedForegroundPackage() else null
+
+    /**
+     * The app in front, for refusals that protect the owner (policy
+     * conditions, Frecency's own screens). The value never leaves
+     * the device.
+     */
+    fun protectedForegroundPackage(): String? {
         val service = service ?: return null
         val root = runCatching { service.rootInActiveWindow }.getOrNull()
         if (root != null) {
@@ -1771,6 +1784,15 @@ internal object DikcizAccessibilityAutomation {
             .put(KEY_ACTION, action.persistedValue)
             .put(KEY_OUTCOME, if (accepted) OUTCOME_EXECUTED else OUTCOME_ANDROID_REJECTED)
     }
+
+    /**
+     * The owner's own finger (a Home gesture, PL-9.3): Android's
+     * switch for the service is the consent. It opens nothing for
+     * automation, which keeps the second gate above. Null when the
+     * service is not connected.
+     */
+    fun performOwnerGlobalAction(action: DikcizAccessibilityGlobalAction): Boolean? =
+        service?.performGlobalAction(action.androidActionID)
 
     /**
      * Window event entry point. Called on the main thread with

@@ -31,6 +31,7 @@ internal fun DikcizHomeActivity.bindTopSearchBar() {
         getString(R.string.dikciz_p4_top_search_hint)
     view.setOnClickListener {
         openAppDrawer("topSearchBar")
+        DikcizOwnShortcuts.used(this, DikcizOwnShortcuts.SEARCH)
     }
 }
 

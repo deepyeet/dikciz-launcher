@@ -424,8 +424,18 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
 
     internal fun currentDelegate(): UiDelegate? = uiDelegate
 
+    /**
+     * What Home or a restart last published; null in a process where
+     * neither has, where [safeMode] is only automation's fail-closed
+     * default and says nothing about Home.
+     */
+    @Volatile
+    var publishedSafeMode: Boolean? = null
+        private set
+
     /** Publishes safe mode (activity intent / restart) and mirrors it. */
     fun publishSafeMode(value: Boolean) {
+        publishedSafeMode = value
         safeMode = value
         DikcizRuntimeState.safeMode = value
         DikcizAccessibilityDemandCoordinator.setSafeMode(value)

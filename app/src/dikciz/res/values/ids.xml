@@ -15,4 +15,9 @@
     <item name="dikciz_dot_apps" type="id" />
     <item name="dikciz_dot_base" type="id" />
     <item name="dikciz_dot_spoken" type="id" />
+    <!-- PL-9.2 Android's pin question, answered over the asking app. -->
+    <item name="dikciz_pin_sheet" type="id" />
+    <item name="dikciz_pin_pages" type="id" />
+    <item name="dikciz_pin_add" type="id" />
+    <item name="dikciz_pin_cancel" type="id" />
 </resources>

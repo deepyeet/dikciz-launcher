@@ -1075,7 +1075,7 @@ internal object DikcizPolicy {
                     // foreground, never the coarse usage estimate.
                     runCatching {
                         if (DikcizAccessibilityAutomation.isEnabled(it)) {
-                            DikcizAccessibilityAutomation.foregroundPackage()
+                            DikcizAccessibilityAutomation.protectedForegroundPackage()
                         } else {
                             null
                         }

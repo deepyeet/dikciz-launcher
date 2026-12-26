@@ -59,6 +59,27 @@ internal object DikcizMessages {
         UiMessage.showUndo(host, text, onUndo)
     }
 
+    /** Message with one action; outside the window only the text shows. */
+    fun showAction(
+        context: Context,
+        text: CharSequence,
+        actionLabel: CharSequence,
+        onAction: () -> Unit,
+    ) {
+        val host = overlayHost(context)
+        if (host == null || dialogWindowAbove(context)) {
+            toast(context, text)
+            return
+        }
+        UiMessage.show(
+            host,
+            text,
+            actionLabel = actionLabel,
+            onAction = onAction,
+            timeoutMs = LONG_TIMEOUT_MS,
+        )
+    }
+
     /** Message with two actions, e.g. Show and Undo. */
     fun showActions(
         context: Context,

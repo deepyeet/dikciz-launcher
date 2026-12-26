@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PL-9.6: Frecency's own shortcuts. Static, so the dynamic ones
+     ownShortcutsPublish writes never replace them. This is a template:
+     the build writes each variant's application ID in, because Android
+     does not resolve a string resource in a shortcut's targetPackage. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="frecency_search"
+        android:icon="@drawable/ui_search"
+        android:shortcutShortLabel="@string/dikciz_shortcut_search"
+        android:shortcutLongLabel="@string/dikciz_shortcut_search_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="@APPLICATION_ID@"
+            android:targetClass="org.fossify.home.dikciz.DikcizShortcutActivity">
+            <extra
+                android:name="eu.psyb0t.dikciz.launcher.SHORTCUT_KIND"
+                android:value="search" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="frecency_settings"
+        android:icon="@drawable/ui_settings"
+        android:shortcutShortLabel="@string/dikciz_shortcut_settings"
+        android:shortcutLongLabel="@string/dikciz_shortcut_settings_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="@APPLICATION_ID@"
+            android:targetClass="org.fossify.home.dikciz.DikcizShortcutActivity">
+            <extra
+                android:name="eu.psyb0t.dikciz.launcher.SHORTCUT_KIND"
+                android:value="settings" />
+        </intent>
+    </shortcut>
+</shortcuts>

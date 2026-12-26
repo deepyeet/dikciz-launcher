@@ -1578,6 +1578,7 @@ internal fun DikcizHomeActivity.showRenamePageDialog(page: HomePage) {
 @Suppress("UNUSED_PARAMETER")
 internal fun DikcizHomeActivity.showSettingsDialog(settingsBack: SettingsBack = SettingsBack.Clear) {
     openSettingsHost()
+    DikcizOwnShortcuts.used(this, DikcizOwnShortcuts.SETTINGS)
 }
 
 

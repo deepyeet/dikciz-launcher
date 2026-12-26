@@ -41,6 +41,11 @@ internal object UiTheme {
     var hapticsEnabled: Boolean = true
         private set
 
+    /** False until a surface resolved the owner's palette in this process. */
+    @Volatile
+    var installed: Boolean = false
+        private set
+
     fun install(
         palette: UiPalette,
         mode: UiMode?,
@@ -51,6 +56,7 @@ internal object UiTheme {
         this.mode = mode
         this.reduceMotion = reduceMotion
         this.hapticsEnabled = hapticsEnabled
+        installed = true
     }
 
     /**

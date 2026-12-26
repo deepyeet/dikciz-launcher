@@ -86,6 +86,10 @@ Scripts need `commandAccessibilityGesture` /
 `commandAccessibilityGlobal` buckets — existing
 `commandUiControl` scripts gain nothing.
 
+### Home gestures that lock or open recent apps
+
+A Home gesture the owner set to **Lock screen** or **Recent apps** uses this service directly: it is the owner's finger, so it needs the service on in Android but not the second gate. No command reaches that path, so enabling the service for a gesture gives automation nothing: `accessibilityGesture`, `accessibilityGlobalAction` and the accessibility events keep needing the second gate, and Frecency reports the app in front to automation only with that gate on. Refusals that protect the owner (policy conditions, Frecency's own screens) still see it on the phone.
+
 ## Notification dots
 
 Off by default: Settings, Home and grid, **Notification dots**, or `chrome.notificationDots`. Turning the switch on

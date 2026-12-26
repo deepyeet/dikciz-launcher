@@ -1224,9 +1224,17 @@ internal class FrecencySettingsHost(
             else -> null
         }
 
-    private fun gestureActionLabel(
-        kind: DikcizGestureActionKind,
-    ): String = activity.getString(
+    private fun gestureActionLabel(kind: DikcizGestureActionKind): String {
+        val label = activity.getString(gestureActionName(kind))
+        val screen = kind.systemAction ?: return label
+        return if (DikcizSystemActions.lacksAccessibility(activity, screen)) {
+            activity.getString(R.string.dikciz_settings_gesture_needs_accessibility, label)
+        } else {
+            label
+        }
+    }
+
+    private fun gestureActionName(kind: DikcizGestureActionKind): Int =
         when (kind) {
             DikcizGestureActionKind.None ->
                 R.string.dikciz_settings_gesture_none
@@ -1244,8 +1252,17 @@ internal class FrecencySettingsHost(
                 R.string.dikciz_settings_gesture_action_dnd
             DikcizGestureActionKind.ActivateContextMode ->
                 R.string.dikciz_settings_gesture_action_mode
-        },
-    )
+            DikcizGestureActionKind.Notifications ->
+                R.string.dikciz_settings_gesture_action_notifications
+            DikcizGestureActionKind.QuickSettings ->
+                R.string.dikciz_settings_gesture_action_quick_settings
+            DikcizGestureActionKind.RecentApps ->
+                R.string.dikciz_settings_gesture_action_recents
+            DikcizGestureActionKind.LockScreen ->
+                R.string.dikciz_settings_gesture_action_lock
+            DikcizGestureActionKind.HomeMenu ->
+                R.string.dikciz_settings_gesture_action_home_menu
+        }
 
     private fun gestureTargetLabel(
         action: DikcizGestureAction,
@@ -2722,6 +2739,7 @@ internal fun DikcizHomeActivity.openSettingsFromIntent(
     }
     if (intent?.action == Intent.ACTION_APPLICATION_PREFERENCES) {
         intent.action = null
+        DikcizOwnShortcuts.used(this, DikcizOwnShortcuts.SETTINGS)
         mainHandler.post {
             if (!isFinishing && !isDestroyed) openSettingsHost()
         }

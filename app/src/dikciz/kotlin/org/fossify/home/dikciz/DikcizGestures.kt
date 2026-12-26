@@ -216,6 +216,14 @@ internal enum class DikcizGestureActionKind(val persistedValue: String) {
     SwitchProfile("switchProfile"),
     LaunchApp("launchApp"),
     ToggleDnd("toggleDnd"),
+
+    // PL-9.3: Android's own screens and the Home menu. Assigned to
+    // nothing until the owner chooses, so written only then.
+    Notifications("notifications"),
+    QuickSettings("quickSettings"),
+    RecentApps("recentApps"),
+    LockScreen("lockScreen"),
+    HomeMenu("homeMenu"),
     ActivateContextMode("activateContextMode"),
     ;
 

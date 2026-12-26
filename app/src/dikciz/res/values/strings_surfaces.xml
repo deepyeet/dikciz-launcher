@@ -142,4 +142,28 @@
     <string name="dikciz_settings_graph_surfaces">Use this in the taskbar and Frequent</string>
     <string name="dikciz_settings_graph_surfaces_subtitle">The taskbar and Frequent use what you usually open next. Works without the switch for search. What it learns is included in backups with usage history. To delete it from this phone, turn off this switch and “Learn which apps follow each other”. On its own, this switch starts empty and learns as you go.</string>
     <string name="dikciz_settings_switch_failed">Could not save that setting.</string>
+    <!-- PL-9.2 pinning from other apps -->
+    <string name="dikciz_pin_shortcut_title">Add shortcut to Home?</string>
+    <string name="dikciz_pin_widget_title">Add widget to Home?</string>
+    <string name="dikciz_pin_where">Page</string>
+    <string name="dikciz_pin_add">Add</string>
+    <string name="dikciz_pin_close">Close</string>
+    <string name="dikciz_pin_page_locked">%1$s is locked.</string>
+    <string name="dikciz_pin_page_full">%1$s has no room.</string>
+    <string name="dikciz_pin_layout_locked">Your Home layout is locked. Nothing was added. Unlock a page, then ask the app again.</string>
+    <string name="dikciz_pin_no_space">No page has room for this. Nothing was added. Make room, then ask the app again.</string>
+    <string name="dikciz_pin_safe_mode">Safe Mode is on, so nothing can be added.</string>
+    <string name="dikciz_pin_set_up_first">Open Frecency and finish setting it up first. Nothing was added.</string>
+    <string name="dikciz_pin_work_shortcut">Frecency cannot put shortcuts of work apps on Home yet. Nothing was added.</string>
+    <string name="dikciz_pin_no_app">The app for this shortcut cannot be opened. Nothing was added.</string>
+    <string name="dikciz_pin_expired">The app withdrew this request. Nothing was added.</string>
+    <string name="dikciz_pin_page_changed">That page was just locked or filled. Nothing was added.</string>
+    <string name="dikciz_pin_widget_not_allowed">Android did not allow this widget. Nothing was added.</string>
+    <string name="dikciz_pin_failed">Frecency could not save the change. Nothing was added.</string>
+    <string name="dikciz_pin_added">Added %1$s to %2$s</string>
+    <!-- PL-9.6 Frecency's own app shortcuts -->
+    <string name="dikciz_shortcut_search">Search</string>
+    <string name="dikciz_shortcut_search_long">Search apps</string>
+    <string name="dikciz_shortcut_settings">Settings</string>
+    <string name="dikciz_shortcut_settings_long">Frecency settings</string>
 </resources>

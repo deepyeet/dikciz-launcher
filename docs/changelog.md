@@ -32,9 +32,33 @@ nav_order: 10
   Frecency keeps only which app, in memory. It
   opens nothing for widgets or automation.
   Configuration key `chrome.notificationDots`.
+- **Pinning**: other apps' "Add to Home screen"
+  shortcuts and widgets arrive as a sheet where you
+  choose the page. Cancel leaves nothing behind, a
+  locked layout says so, and Home offers Undo.
+- **Android's screens as gestures**: Notifications,
+  Quick settings, Recent apps, Lock screen and the
+  Home menu can be assigned to any Home gesture.
+  None is assigned by default. Recent apps and Lock
+  screen need Frecency's accessibility service and
+  say so without it. Once you use one of these five,
+  an older version cannot read that configuration
+  or a backup of it.
+- **Search** and **Settings** app shortcuts on
+  Frecency's own icon.
 
 ### Changed
 
+- Hold, double-tap time and double-tap distance on
+  Home now follow Android's own values (the distance
+  was fixed pixels, so it was short on dense
+  screens).
+- A long press that has its own gesture action no
+  longer also opens the Home menu.
+- Automation learns which app is in front from the
+  accessibility service only with the accessibility
+  second gate on. Before, the service being on was
+  enough.
 - Notification counts for ranking are recorded
   only while notification access for automation is
   on in Frecency. Android's notification access

@@ -1410,6 +1410,11 @@ internal object DikcizSearchProviders {
     @Volatile
     private var shortcutCache: Pair<Long, List<AppShortcutRow>>? = null
 
+    /** An app changed its shortcuts: the next search asks Android again. */
+    internal fun forgetShortcuts() {
+        shortcutCache = null
+    }
+
     internal fun appShortcuts(
         context: Context,
         hiddenPackages: Set<String>,

@@ -961,7 +961,24 @@ internal fun DikcizHomeActivity.showGestureChoiceSheet(
                     DikcizGestureActionKind.OpenDrawer,
                     DikcizGestureActionKind.OpenSearch,
                     DikcizGestureActionKind.ToggleDnd,
+                    DikcizGestureActionKind.Notifications,
+                    DikcizGestureActionKind.QuickSettings,
+                    DikcizGestureActionKind.HomeMenu,
                     -> persistMapping(DikcizGestureAction(kind))
+                    DikcizGestureActionKind.RecentApps,
+                    DikcizGestureActionKind.LockScreen,
+                    -> {
+                        persistMapping(DikcizGestureAction(kind))
+                        // Assigned, but say now what it still needs.
+                        val screen = kind.systemAction
+                        if (screen != null &&
+                            DikcizSystemActions.lacksAccessibility(this, screen)
+                        ) {
+                            offerAccessibilitySettings(
+                                getString(R.string.dikciz_gesture_needs_accessibility, getString(screen.title)),
+                            )
+                        }
+                    }
                     DikcizGestureActionKind.SelectPage -> renderPagePicker()
                     DikcizGestureActionKind.LaunchApp -> renderAppPicker()
                     DikcizGestureActionKind.SwitchProfile -> renderProfilePicker()
@@ -970,6 +987,9 @@ internal fun DikcizHomeActivity.showGestureChoiceSheet(
             },
         )
         container.addView(choice)
+        kinds.forEachIndexed { index, kind ->
+            registerAutomationView(gestureChoiceID(kind), choice.getChildAt(index))
+        }
         if (gesture in SWIPE_GESTURES) {
             container.addView(
                 UiRow(this).configure(
@@ -999,9 +1019,15 @@ internal fun DikcizHomeActivity.showGestureChoiceSheet(
         host = host,
         title = title,
         content = container,
-        onDismiss = { publishAutomationUIRendered() },
+        onDismiss = {
+            DikcizGestureActionKind.entries.forEach { automationViews.remove(gestureChoiceID(it)) }
+            publishAutomationUIRendered()
+        },
     )
 }
+
+internal fun gestureChoiceID(kind: DikcizGestureActionKind): String =
+    "settings:gesture-action:${kind.persistedValue}"
 
 private val SWIPE_GESTURES = setOf(
     DikcizGesture.SwipeUp,

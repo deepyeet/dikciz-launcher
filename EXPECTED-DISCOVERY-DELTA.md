@@ -70,7 +70,8 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_appearance_set` | PL-4.2 | discovery change: appearance scope=drawer cell (registry 353 to 355) and description |
 | `frecency_config_get` | PL-4.2 | discovery change: description gains launcher.drawer schema |
 | `frecency_config_replace` | PL-4.2 | discovery change: description gains launcher.drawer schema |
-| `frecency_gestures_get` | PL-4.3 | discovery change: description of frecency_gestures_get (swipe-up precedence table) |
+| `frecency_gestures_get` | PL-4.3/PL-9.3 | discovery change: description of frecency_gestures_get (swipe-up precedence table; action kinds notifications, quickSettings, recentApps, lockScreen, homeMenu) |
+| `frecency_gestures_update` | PL-9.3 | discovery change: description of frecency_gestures_update names the five new action kinds |
 
 ## List B — answer-only (not a capture deviation)
 
@@ -101,6 +102,7 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_sequence result lastActionVerified` | PA5 |
 | `settings:screen: IDs` | P3a |
 | `settings:item: IDs` | P3a/F2 |
+| `settings:gesture-action:<kind>` IDs | PL-9.3 |
 | `drag:target:remove` | P2.3 |
 | `drag:target:uninstall` | P2.3 |
 | `drag:target:app-info` | P2.3 |

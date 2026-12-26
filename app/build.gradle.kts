@@ -357,6 +357,36 @@ kover {
 
 
 // PL-1.8: kit counter gate (only the kit draws; shrink-only).
+// Static app shortcuts must name their package literally, which differs per build type.
+abstract class GenerateShortcutsXml : DefaultTask() {
+    @get:InputFile
+    abstract val template: RegularFileProperty
+
+    @get:Input
+    abstract val applicationId: Property<String>
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val directory = output.get().dir("xml").asFile.apply { mkdirs() }
+        directory.resolve("dikciz_shortcuts.xml")
+            .writeText(template.get().asFile.readText().replace("@APPLICATION_ID@", applicationId.get()))
+    }
+}
+
+androidComponents {
+    onVariants(selector().withFlavor("variants" to "dikciz")) { variant ->
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val shortcuts = tasks.register<GenerateShortcutsXml>("generate${name}ShortcutsXml") {
+            template.set(layout.projectDirectory.file("src/dikciz/templates/dikciz_shortcuts.xml"))
+            applicationId.set(variant.applicationId)
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(shortcuts, GenerateShortcutsXml::output)
+    }
+}
+
 val checkUiKit = tasks.register<Exec>("checkUiKit") {
     workingDir = rootDir
     commandLine("python3", "scripts/check-ui-kit.py")

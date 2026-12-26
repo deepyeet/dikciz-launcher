@@ -37,7 +37,7 @@ internal object DikcizPrivilegedExecution {
             return
         }
         val foreground = runCatching {
-            DikcizAccessibilityAutomation.foregroundPackage()
+            DikcizAccessibilityAutomation.protectedForegroundPackage()
         }.getOrNull()
         if (foreground != null &&
             foreground in DikcizBridges.OWN_PACKAGES

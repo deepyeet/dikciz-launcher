@@ -23,6 +23,7 @@ internal fun DikcizHomeActivity.handleHardwareKey(event: KeyEvent): Boolean {
     }
     if (!homeAcceptsTyping()) return false
     openAppDrawer(DRAWER_SOURCE_TYPING, typed)
+    DikcizOwnShortcuts.used(this, DikcizOwnShortcuts.SEARCH)
     return true
 }
 

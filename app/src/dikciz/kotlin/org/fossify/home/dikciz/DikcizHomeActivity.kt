@@ -63,7 +63,6 @@ import java.io.File
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
-import java.text.Normalizer
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -744,6 +743,7 @@ class DikcizHomeActivity : Activity() {
             onPaging = ::performPageSwipe,
             pageDrag = pageHost.slide,
             drawerDrag = drawerGestureDrag,
+            onHoldClaimed = ::cancelHeldTouch,
         )
         appWidgetHost = object : AppWidgetHost(this, APP_WIDGET_HOST_ID) {
             override fun onCreateView(
@@ -1276,6 +1276,7 @@ class DikcizHomeActivity : Activity() {
         refreshCalendarChip()
         onHomeResumed()
         mainHandler.post { showPendingPermissionRequest() }
+        mainHandler.post { if (!isFinishing && !isDestroyed && !isSafeMode) showPendingPinUndo() }
     }
 
     override fun onPause() {
@@ -1347,6 +1348,7 @@ class DikcizHomeActivity : Activity() {
             if (isFinishing || isDestroyed) return@post
             when (surface) {
                 "drawer" -> openAppDrawer("ownShortcut")
+                "search" -> openSearch("ownShortcut")
                 // B6: bridges/shareInbox extras are
                 // unauthenticated (exported activity) and never
                 // auto-open the security dialog; the owner opens
@@ -9936,130 +9938,6 @@ class DikcizHomeActivity : Activity() {
         configuration.neighborPage(selected.id, direction)?.let { selectPage(it.id) }
     }
 
-    /** Execute one resolved gesture action (owner touch, T4). */
-    private fun performGestureAction(
-        gesture: DikcizGesture,
-        action: DikcizGestureAction,
-    ) {
-        val configuration = homeConfiguration ?: return
-        // T5: gesture mappings are config-authored actions, so they
-        // pass policy as the gesture actor (policy-only: the grant
-        // layer for gestures is the pin/activation checks below).
-        // OpenDrawer/OpenSearch are owner-touch navigation with no
-        // command type and are not policy-gated, like tile taps.
-        val policyType = when (action.kind) {
-            DikcizGestureActionKind.SelectPage -> "selectPage"
-            DikcizGestureActionKind.SwitchProfile -> "profileSwitch"
-            DikcizGestureActionKind.LaunchApp -> "launchApp"
-            DikcizGestureActionKind.ToggleDnd -> "dndSet"
-            DikcizGestureActionKind.ActivateContextMode ->
-                "contextModeActivate"
-            else -> null
-        }
-        // One server execution identity for this gesture dispatch,
-        // shared by the policy check and any command it constructs.
-        val gestureExecutionId = DikcizActorPipeline.newExecutionId()
-        if (policyType != null) {
-            try {
-                DikcizPolicy.requireCommandTarget(
-                    DikcizActor(
-                        DikcizActorKind.Gesture, gesture.persistedValue,
-                    ),
-                    policyType,
-                    JSONObject().apply {
-                        action.pageId?.let { put("pageId", it) }
-                        action.profileId?.let { put("profileId", it) }
-                        action.modeId?.let { put("modeId", it) }
-                        action.component?.let { put("component", it) }
-                    },
-                    safeMode = isSafeMode,
-                    executionId = gestureExecutionId,
-                )
-            } catch (exception: DikcizAutomationRequestException) {
-                DikcizMessages.show(this, DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_blocked_by_policy)))
-                return
-            }
-        }
-        when (action.kind) {
-            DikcizGestureActionKind.None -> Unit
-            DikcizGestureActionKind.OpenDrawer ->
-                openAppDrawer(DRAWER_SOURCE_GESTURE)
-            DikcizGestureActionKind.OpenSearch -> {
-                openAppDrawer(DRAWER_SOURCE_GESTURE)
-                appDrawer.searchInput.requestFocus()
-            }
-            DikcizGestureActionKind.SelectPage ->
-                action.pageId?.let { selectPage(it) }
-            DikcizGestureActionKind.SwitchProfile -> {
-                val profileId = action.profileId ?: return
-                val command = DikcizAutomationCommand(
-                    DikcizAutomationControlPlane.TYPE_PROFILE_SWITCH,
-                    JSONObject().put(
-                        DikcizAutomationControlPlane.KEY_PROFILE_ID,
-                        profileId,
-                    ),
-                    actor = DikcizActor(
-                        DikcizActorKind.Gesture, gesture.persistedValue,
-                    ),
-                    executionId = gestureExecutionId,
-                )
-                runCatching { profileSwitchAutomation(command) }
-                    .onFailure {
-                        DikcizMessages.show(this, getString(R.string.dikciz_profile_unavailable))
-                    }
-            }
-            DikcizGestureActionKind.LaunchApp -> {
-                val component = action.component
-                    ?.let(ComponentName::unflattenFromString) ?: return
-                if (component.packageName in
-                    configuration.frecency.hiddenPackages
-                ) {
-                    DikcizMessages.show(this, R.string.dikciz_unavailable_app)
-                    return
-                }
-                launchExplicitComponent(component)
-            }
-            DikcizGestureActionKind.ToggleDnd -> {
-                // Fire-time pin check (B1): only a toggleDnd
-                // mapping pinned by a DND-authorized save toggles.
-                // A mapping planted via config file, backup or an
-                // edit.v5 save that preserved it unpinned is inert.
-                val activeProfile = DikcizProfiles
-                    .activeProfile(configuration)
-                val source = if (activeProfile.gestureMappings
-                        ?.containsKey(gesture) == true
-                ) {
-                    "profile:${activeProfile.id}"
-                } else {
-                    "base"
-                }
-                val mapping = DikcizProfiles
-                    .effectiveGestures(configuration).mapping(gesture)
-                if (!DikcizDndPinStore.toggleDndPinned(
-                        applicationContext, source, gesture, mapping,
-                    )
-                ) {
-                    DikcizMessages.show(this, getString(R.string.dikciz_dnd_gesture_unpinned))
-                    return
-                }
-                val result = DikcizDnd.toggle(applicationContext)
-                val message = when (result.optString("outcome")) {
-                    "applied", "requested" ->
-                        getString(R.string.dikciz_dnd_now, result.optString("filter"))
-                    "permission_required" ->
-                        getString(R.string.dikciz_dnd_grant_first)
-                    else -> getString(R.string.dikciz_dnd_unavailable)
-                }
-                DikcizMessages.show(this, message)
-            }
-            DikcizGestureActionKind.ActivateContextMode -> {
-                // Context modes were removed in 0.53; a legacy
-                // mapping parses but is inert.
-                DikcizMessages.show(this, getString(R.string.dikciz_context_modes_removed))
-            }
-        }
-    }
-
     private fun homeGestureActivationBounds(): Rect? {
         // Bounds come from the launcher content area, never from the
         // chrome row: with empty chromeShortcuts (or the row otherwise
@@ -12259,57 +12137,8 @@ class DikcizHomeActivity : Activity() {
         return null
     }
 
-    internal fun newWidgetID(title: String, configuration: HomeConfiguration? = homeConfiguration): String? {
-        configuration ?: return null
-        // P1.5 RB5: new IDs must not collide with healthy or
-        // quarantined page/widget IDs.
-        val usedIDs = configuration.pages
-            .flatMap(HomePage::widgets)
-            .mapTo(mutableSetOf(), HomeWidget::id)
-        usedIDs += configuration.pages.map { it.id.lowercase() }
-        usedIDs += configuration.quarantinedIds()
-        val usedLowercase = usedIDs.mapTo(mutableSetOf()) {
-            it.lowercase()
-        }
-        val slug = slugifyWidgetTitle(title)
-        for (suffix in FIRST_WIDGET_ID_SUFFIX..MAXIMUM_WIDGET_ID_SUFFIX) {
-            val candidate = suffixedWidgetID(
-                slug = slug,
-                suffix = suffix,
-                maximumLength = configuration.limits.maxIdentifierCharacters,
-            ) ?: return null
-            if (candidate.lowercase() !in usedLowercase) {
-                return candidate
-            }
-        }
-        return null
-    }
-
-    private fun slugifyWidgetTitle(title: String): String {
-        val normalizedTitle = Normalizer.normalize(title, Normalizer.Form.NFKD)
-            .replace(COMBINING_MARKS_PATTERN, EMPTY_QUERY)
-            .lowercase(Locale.ROOT)
-        return normalizedTitle
-            .replace(NON_WIDGET_ID_CHARACTER_PATTERN, WIDGET_ID_SEPARATOR)
-            .trim(WIDGET_ID_SEPARATOR_CHARACTER)
-            .ifEmpty { WIDGET_ID_FALLBACK_SLUG }
-    }
-
-    private fun suffixedWidgetID(
-        slug: String,
-        suffix: Int,
-        maximumLength: Int,
-    ): String? {
-        val suffixText = "$WIDGET_ID_SEPARATOR$suffix"
-        val maximumSlugLength = maximumLength - suffixText.length
-        if (maximumSlugLength < MINIMUM_WIDGET_ID_SLUG_LENGTH) {
-            return null
-        }
-        val prefix = slug.take(maximumSlugLength)
-            .trimEnd(WIDGET_ID_SEPARATOR_CHARACTER)
-            .ifEmpty { WIDGET_ID_FALLBACK_SLUG.take(maximumSlugLength) }
-        return "$prefix$suffixText"
-    }
+    internal fun newWidgetID(title: String, configuration: HomeConfiguration? = homeConfiguration): String? =
+        configuration?.let { dikcizNewWidgetID(title, it) }
 
     internal fun widgetReferenceLabel(page: HomePage, widget: HomeWidget): String {
         return getString(
@@ -12743,7 +12572,6 @@ class DikcizHomeActivity : Activity() {
         const val FULL_LAYOUT_WEIGHT = 1F
         const val EXTRA_SAFE_MODE = "org.fossify.home.dikciz.extra.SAFE_MODE"
         const val FIRST_WIDGET_INDEX = 0
-        const val FIRST_WIDGET_ID_SUFFIX = 1
         const val DIMENSION_DIVISOR = 2
         const val LOCATION_COMPONENT_COUNT = 2
         const val LOCATION_X = 0
@@ -12759,7 +12587,6 @@ class DikcizHomeActivity : Activity() {
         const val MAXIMUM_PROVIDER_AUTOMATION_DEPTH = 12
         const val MAXIMUM_PROVIDER_AUTOMATION_NODE_COUNT = 128
         const val MAXIMUM_PROVIDER_AUTOMATION_RENDER_TOKEN = Long.MAX_VALUE
-        const val MAXIMUM_WIDGET_ID_SUFFIX = 1_000_000
         const val NO_LAYOUT_SIZE = 0
         const val NO_PADDING = 0
         const val NO_DRAWABLE = 0
@@ -12966,10 +12793,6 @@ class DikcizHomeActivity : Activity() {
         const val WIDGET_CORNER_RADIUS_DP = 12
         const val WIDGET_EDGE_STRIP_DP = 20
         const val WIDGET_BORDER_WIDTH_DP = 1
-        const val MINIMUM_WIDGET_ID_SLUG_LENGTH = 1
-        const val WIDGET_ID_FALLBACK_SLUG = "widget"
-        const val WIDGET_ID_SEPARATOR = "-"
-        const val WIDGET_ID_SEPARATOR_CHARACTER = '-'
         const val WIDGET_MOVE_ELEVATION_DP = 12
         const val APP_OP_MANAGE_EXTERNAL_STORAGE = "android:manage_external_storage"
         const val MINIMUM_LAUNCHER_HANDOFF_VERSION_CODE = 1503
@@ -13182,8 +13005,6 @@ class DikcizHomeActivity : Activity() {
         const val SEMANTIC_WIDGET_PREFIX = "widget:"
         const val SEMANTIC_SAFE_MODE_EXIT = "safeMode:exit"
 
-        private val COMBINING_MARKS_PATTERN = Regex("\\p{M}+")
-        private val NON_WIDGET_ID_CHARACTER_PATTERN = Regex("[^a-z0-9]+")
         const val SEMANTIC_SAFE_MODE_RESET = "safeMode:reset"
         const val SEMANTIC_SETTINGS_PAGE_PREFIX = "settings:page:"
         const val SEMANTIC_SETTINGS_APPEARANCE_PREFIX = "settings:appearance:"
