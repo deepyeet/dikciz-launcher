@@ -83,6 +83,7 @@
     <string name="dikciz_dialog_widget_show_labels">Show labels</string>
     <string name="dikciz_categories_title">Categories</string>
     <string name="dikciz_categories_widget_description">Top apps and compact category bubbles on one page. Tap a category to open it; drag apps between categories to reorganise.</string>
+    <string name="dikciz_categories_widget_grandfathered_notice">Categories live in the app drawer now. This widget keeps working, and removing it keeps all your categories.</string>
     <string name="dikciz_categories_top_apps">Top apps</string>
     <string name="dikciz_categories_ungrouped">Ungrouped</string>
     <string name="dikciz_categories_empty">No apps yet</string>

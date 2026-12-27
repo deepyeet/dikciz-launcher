@@ -774,7 +774,7 @@ WebView invocation: `await frecency.command("addWidget", fields)`. `fields` must
 | `packageId` | No | `string` | `Not declared` | Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
 | `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from frecency_snapshot. {"maxLength": 256} |
 | `title` | No | `string` | `Not declared` | Optional appGroup/categories label. Omit it to use the default label. {"maxLength": 8192} |
-| `widgetType` | Yes | `string` | `Not declared` | Item type to create: html, appGroup, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list). {"enum": ["html", "appGroup", "suggestions", "categories"], "maxLength": 256} |
+| `widgetType` | Yes | `string` | `Not declared` | Item type to create: html, appGroup, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list; grandfathered — existing placed widgets keep working and this command can still place one, but it is no longer offered in the on-phone widget picker). {"enum": ["html", "appGroup", "suggestions", "categories"], "maxLength": 256} |
 
 
 
@@ -827,7 +827,7 @@ WebView invocation: `await frecency.command("addWidget", fields)`. `fields` must
       "type": "string"
     },
     "widgetType": {
-      "description": "Item type to create: html, appGroup, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list).",
+      "description": "Item type to create: html, appGroup, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list; grandfathered — existing placed widgets keep working and this command can still place one, but it is no longer offered in the on-phone widget picker).",
       "enum": [
         "html",
         "appGroup",

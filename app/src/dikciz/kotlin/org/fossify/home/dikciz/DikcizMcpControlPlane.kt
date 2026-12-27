@@ -3477,7 +3477,7 @@ internal class DikcizMcpControlPlane private constructor(
 
         private fun widgetTypeArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_WIDGET_TYPE,
-            "Item type to create: html, appGroup, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list).",
+            "Item type to create: html, appGroup, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list; grandfathered — existing placed widgets keep working and this command can still place one, but it is no longer offered in the on-phone widget picker).",
             SCHEMA_TYPE_STRING,
             true,
             maximumLength = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,

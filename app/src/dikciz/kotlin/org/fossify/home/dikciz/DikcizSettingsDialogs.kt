@@ -1806,6 +1806,28 @@ internal fun DikcizHomeActivity.showEditCategoriesWidgetDialog(
             standardPadding(), NO_PADDING,
             standardPadding(), NO_PADDING,
         )
+        // NS-2 slim grandfather: placed Categories widgets
+        // keep working; say where categories live now and
+        // that removing the widget keeps the data.
+        addView(
+            TextView(this@showEditCategoriesWidgetDialog).apply {
+                text = getString(
+                    R.string.dikciz_categories_widget_grandfathered_notice,
+                )
+                contentDescription = text
+                applyUiType(
+                    UiTypeRole.Body,
+                    color = org.fossify.home.dikciz.ui.UiTheme
+                        .current.onSurfaceMuted,
+                )
+                setPadding(
+                    NO_PADDING,
+                    densityPixels(SETTINGS_HEADING_TOP_PADDING_DP),
+                    NO_PADDING,
+                    densityPixels(SETTINGS_HEADING_BOTTOM_PADDING_DP),
+                )
+            },
+        )
         addView(titleInput)
         addView(showSearchInput)
         addView(optionsControls.view)

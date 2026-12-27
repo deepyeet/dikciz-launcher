@@ -89,6 +89,9 @@ class DikcizTranche097Test {
         assertFalse(strings.contains("dikciz_settings_scripts"))
         val picker = kotlin("DikcizWidgetPickerCatalogue.kt")
         assertFalse(picker.contains("ScriptDashboard"))
+        // NS-2 slim grandfather: Categories leaves the
+        // picker catalogue (placed widgets keep working).
+        assertFalse(picker.contains("NativeWidgetType.Categories"))
         // No script event handlers register at startup: the
         // foreground service derives sources from HTML widget
         // subscriptions only.

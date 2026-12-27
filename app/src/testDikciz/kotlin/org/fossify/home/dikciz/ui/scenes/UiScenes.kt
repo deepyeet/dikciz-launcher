@@ -811,12 +811,8 @@ internal object UiScenes {
                     description = context.getString(org.fossify.home.R.string.dikciz_suggestions_widget_description),
                     askedSpan = org.fossify.home.dikciz.DikcizGridSpan(8, 2),
                 ),
-                org.fossify.home.dikciz.NativeWidgetPickerEntry(
-                    type = org.fossify.home.dikciz.NativeWidgetType.Categories,
-                    label = context.getString(org.fossify.home.R.string.dikciz_categories_title),
-                    description = context.getString(org.fossify.home.R.string.dikciz_categories_widget_description),
-                    askedSpan = org.fossify.home.dikciz.DikcizGridSpan(8, 6),
-                ),
+                // NS-2: Categories is grandfathered out of
+                // the picker; the fixture mirrors production.
             ),
         )
         return org.fossify.home.dikciz.widgets.WidgetPickerView(

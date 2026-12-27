@@ -68,6 +68,7 @@
     "frecency_appearance_set",
     "frecency_appearance_get",
     "frecency_config_get",
+    "frecency_add_widget",
     "frecency_config_replace"
   ],
   "answerOnly": [
@@ -480,6 +481,10 @@
     "description:frecency_config_replace": {
       "unit": "PL-2.5/PL-4.2",
       "discoveryChange": "discovery change: description of frecency_config_replace (launcher.appNames, launcher.drawer schema)"
+    },
+    "description:frecency_add_widget": {
+      "unit": "NS-2",
+      "discoveryChange": "discovery change: description of frecency_add_widget widgetType argument (categories grandfathered, no longer in on-phone picker; wire contract identical)"
     }
   }
 }

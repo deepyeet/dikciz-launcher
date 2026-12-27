@@ -81,14 +81,13 @@ internal class DikcizWidgetPickerCatalogue(
                     askedSpan = DikcizWidgetSpans.SUGGESTIONS.boundedBy(grid),
                 ),
             )
-            add(
-                NativeWidgetPickerEntry(
-                    type = NativeWidgetType.Categories,
-                    label = context.getString(R.string.dikciz_categories_title),
-                    description = context.getString(R.string.dikciz_categories_widget_description),
-                    askedSpan = DikcizGridSpan(grid.columns, grid.rows),
-                ),
-            )
+            // NS-2 (D2, slim grandfather): the Categories
+            // widget is no longer offered in the picker —
+            // categories live in the app drawer. Placed
+            // widgets keep parsing, rendering, editing and
+            // backing up exactly as before; restoring this
+            // one entry is the whole revert if the owner
+            // overrides D2.
         }
         val dikcizCategory = WidgetPickerCategory(
             automationID = PICKER_CATEGORY_DIKCIZ,
