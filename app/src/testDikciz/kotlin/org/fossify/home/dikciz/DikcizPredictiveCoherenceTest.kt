@@ -1,0 +1,630 @@
+package org.fossify.home.dikciz
+
+import kotlin.math.sqrt
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * NS-5 predictive coherence: search never double-counts
+ * follow + graph, stale/private anchors produce no
+ * follow lift, new-install constants keep rep-03/rep-17
+ * values, and paired shadow statistics are exact
+ * per-trial differences with a sound 95% interval.
+ */
+class DikcizPredictiveCoherenceTest {
+    private val day = DikcizFrecencyScoring.DAY_MILLISECONDS
+    private val now = 400L * day
+
+    private fun event(
+        packageName: String,
+        atMs: Long,
+        previousPackage: String? = null,
+        source: DikcizLaunchSource = DikcizLaunchSource.Drawer,
+        charging: Boolean? = null,
+        bluetoothBucket: String? = null,
+    ) = DikcizLaunchEvent(
+        packageName = packageName,
+        timestampMilliseconds = atMs,
+        source = source,
+        previousPackage = previousPackage,
+        charging = charging,
+        bluetoothBucket = bluetoothBucket,
+    )
+
+    @Test
+    fun useFollowFalseZeroesOnlyFollowLift() {
+        val events = (0 until 20).map { index ->
+            event(
+                "com.target",
+                now - index * day + 8 * 3_600_000L,
+                previousPackage = "com.anchor",
+                charging = true,
+                bluetoothBucket = "car",
+            )
+        }
+        fun context(useFollow: Boolean) = DikcizSearchContext(
+            hourOfDay = 8,
+            charging = true,
+            previousPackage = "com.anchor",
+            bluetoothBucket = "car",
+            useCharging = true,
+            useBluetooth = true,
+            useFollow = useFollow,
+        )
+        val hourOf: (Long) -> Int = { 8 }
+        val withFollow = DikcizContextBoost.lifts(
+            listOf("com.target"), events, context(true), hourOf,
+        ).getValue("com.target")
+        val withoutFollow = DikcizContextBoost.lifts(
+            listOf("com.target"), events, context(false), hourOf,
+        ).getValue("com.target")
+        assertEquals(0.6, withFollow.follow, 0.0)
+        assertEquals(0.0, withoutFollow.follow, 0.0)
+        // Hour/charging/Bluetooth lifts are untouched.
+        assertEquals(withFollow.hour, withoutFollow.hour, 0.0)
+        assertEquals(withFollow.charging, withoutFollow.charging, 0.0)
+        assertEquals(
+            withFollow.bluetooth, withoutFollow.bluetooth, 0.0,
+        )
+        assertTrue(withFollow.hour > 0.0)
+        assertTrue(withFollow.charging > 0.0)
+        assertTrue(withFollow.bluetooth > 0.0)
+        // Default context is the old behaviour, byte-identical.
+        val defaultMultiplier = DikcizContextBoost.multiplier(
+            "com.target", events,
+            DikcizSearchContext(
+                hourOfDay = 8,
+                charging = true,
+                previousPackage = "com.anchor",
+                bluetoothBucket = "car",
+                useCharging = true,
+                useBluetooth = true,
+            ),
+            hourOf,
+        )
+        val explicitMultiplier = DikcizContextBoost.multiplier(
+            "com.target", events, context(true), hourOf,
+        )
+        assertEquals(explicitMultiplier, defaultMultiplier, 0.0)
+        val graphOwned = DikcizContextBoost.multiplier(
+            "com.target", events, context(false), hourOf,
+        )
+        assertEquals(
+            minOf(
+                2.0,
+                1.0 + (withoutFollow.hour + withoutFollow.charging +
+                    withoutFollow.bluetooth),
+            ),
+            graphOwned,
+            0.0,
+        )
+        // Below the 2.0 cap the follow term is visible in
+        // the multiplier itself: 6 events, half in-bucket.
+        val smallEvents = (0 until 6).map { index ->
+            event(
+                "com.target",
+                now - index * day +
+                    (if (index < 3) 8 else 20) * 3_600_000L,
+                previousPackage = "com.anchor",
+            )
+        }
+        val smallHourOf: (Long) -> Int = { timestamp ->
+            ((timestamp % day) / 3_600_000L).toInt()
+        }
+        fun smallMultiplier(useFollow: Boolean) =
+            DikcizContextBoost.multiplier(
+                "com.target", smallEvents,
+                DikcizSearchContext(
+                    hourOfDay = 8,
+                    previousPackage = "com.anchor",
+                    useFollow = useFollow,
+                ),
+                smallHourOf,
+            )
+        assertTrue(smallMultiplier(false) < smallMultiplier(true))
+        assertEquals(1.25, smallMultiplier(false), 1e-9)
+        assertEquals(1.85, smallMultiplier(true), 1e-9)
+    }
+
+    @Test
+    fun freshAnchorDropsStalePrivateAndFuture() {
+        val fresh = listOf(
+            event("com.a", now - 5 * 60_000L),
+            event("com.b", now - 60_000L),
+        )
+        assertEquals(
+            "com.b",
+            dikcizFreshAnchorPackage(fresh, now, emptySet()),
+        )
+        // Exactly 15 minutes is still fresh; 1 ms more is not.
+        assertEquals(
+            "com.b",
+            dikcizFreshAnchorPackage(
+                listOf(event("com.b", now - 15 * 60_000L)),
+                now, emptySet(),
+            ),
+        )
+        assertNull(
+            dikcizFreshAnchorPackage(
+                listOf(event("com.b", now - 15 * 60_000L - 1)),
+                now, emptySet(),
+            ),
+        )
+        // Stale last launch: no bridging to the older app.
+        assertNull(
+            dikcizFreshAnchorPackage(
+                listOf(
+                    event("com.a", now - 20 * 60_000L),
+                    event("com.b", now - 16 * 60_000L),
+                ),
+                now, emptySet(),
+            ),
+        )
+        // Hidden/dont-learn last launch: no anchor, even
+        // though the app before it is fresh.
+        assertNull(
+            dikcizFreshAnchorPackage(
+                fresh, now, setOf("com.b"),
+            ),
+        )
+        // Future timestamp (clock skew) and empty log.
+        assertNull(
+            dikcizFreshAnchorPackage(
+                listOf(event("com.b", now + 60_000L)),
+                now, emptySet(),
+            ),
+        )
+        assertNull(
+            dikcizFreshAnchorPackage(emptyList(), now, emptySet()),
+        )
+    }
+
+    @Test
+    fun staleOrPrivateAnchorYieldsNoSuggestionTransition() {
+        val events = mutableListOf<DikcizLaunchEvent>()
+        for (index in 0 until 12) {
+            events += event(
+                "com.anchor", now - (12 - index) * day,
+            )
+            events += event(
+                "com.target",
+                now - (12 - index) * day + 60_000L,
+                previousPackage = "com.anchor",
+            )
+        }
+        events += event("com.anchor", now - 60_000L)
+        val scores = mapOf(
+            "com.target" to 0.9,
+            "com.other" to 0.8,
+            "com.anchor" to 0.7,
+        )
+        val labels = mapOf(
+            "com.target" to "Target",
+            "com.other" to "Other",
+            "com.anchor" to "Anchor",
+        )
+        fun suggestions(anchor: String?) = DikcizSuggestions.rank(
+            events = events,
+            scores = scores,
+            labels = labels,
+            previousPackage = anchor,
+            blocked = emptySet(),
+            nowMilliseconds = now,
+        )
+        val freshAnchor = dikcizFreshAnchorPackage(
+            events, now, emptySet(),
+        )
+        assertEquals("com.anchor", freshAnchor)
+        assertTrue(
+            suggestions(freshAnchor).any {
+                it.why.startsWith("After")
+            },
+        )
+        // Six hours later the same log has no live anchor.
+        val staleAnchor = dikcizFreshAnchorPackage(
+            events, now + 6 * 3_600_000L, emptySet(),
+        )
+        assertNull(staleAnchor)
+        assertFalse(
+            suggestions(staleAnchor).any {
+                it.why.startsWith("After")
+            },
+        )
+        // Hidden anchor: also no transition suggestion.
+        val privateAnchor = dikcizFreshAnchorPackage(
+            events, now, setOf("com.anchor"),
+        )
+        assertNull(privateAnchor)
+        assertFalse(
+            suggestions(privateAnchor).any {
+                it.why.startsWith("After")
+            },
+        )
+    }
+
+    @Test
+    fun newInstallPolicyKeepsRep03AndRep17Values() {
+        assertEquals(
+            180.0, DikcizNewInstallPolicy.SEARCH_WINDOW_MINUTES, 0.0,
+        )
+        assertEquals(
+            120.0, DikcizNewInstallPolicy.TAIL_WINDOW_MINUTES, 0.0,
+        )
+        assertEquals(
+            114.0, DikcizNewInstallPolicy.FREQUENT_WINDOW_MINUTES,
+            0.0,
+        )
+        assertEquals(3, DikcizNewInstallPolicy.MAX_BOOSTED_LAUNCHES)
+        assertEquals(
+            0.15, DikcizNewInstallPolicy.MIN_TAIL_DECAY, 0.0,
+        )
+        // Tracker aliases are the same values (rep-03).
+        assertEquals(
+            DikcizNewInstallPolicy.SEARCH_WINDOW_MINUTES,
+            DikcizNewInstallTracker.SEARCH_WINDOW_MINUTES, 0.0,
+        )
+        assertEquals(
+            DikcizNewInstallPolicy.MAX_BOOSTED_LAUNCHES,
+            DikcizNewInstallTracker.MAX_BOOSTED_LAUNCHES,
+        )
+        assertTrue(DikcizNewInstallTracker.decay(180.0, 0) > 0.0)
+        assertEquals(
+            0.0, DikcizNewInstallTracker.decay(180.001, 0), 0.0,
+        )
+        assertEquals(
+            0.25, DikcizNewInstallTracker.decay(0.0, 3), 0.0,
+        )
+        assertEquals(
+            0.0, DikcizNewInstallTracker.decay(0.0, 4), 0.0,
+        )
+        // Frequent cell boundary (rep-17): under 114
+        // minutes and fewer than 4 launches, exactly.
+        fun pick(ageMs: Long, launches: Int) =
+            DikcizFrequentRanker.pickNewInstall(
+                listOf(
+                    NewInstall("com.new", now - ageMs, launches),
+                ),
+                now,
+                emptySet(),
+            )
+        assertEquals("com.new", pick(114 * 60_000L - 1, 0))
+        assertNull(pick(114 * 60_000L, 0))
+        assertEquals("com.new", pick(60_000L, 3))
+        assertNull(pick(60_000L, 4))
+    }
+
+    @Test
+    fun pairedIdenticalArmsHaveZeroDelta() {
+        val events = (0 until 60).map { index ->
+            event(
+                "com.app${index % 6}",
+                now - (60 - index) * day,
+            )
+        }
+        val paired = DikcizShadowEval.comparePaired(
+            events = events,
+            candidateRankAt = DikcizShadowEval::defaultRank,
+        )
+        val replay = DikcizShadowEval.replay(events)
+        // Same trials as the shipped shadow replay.
+        assertEquals(replay.evaluated, paired.evaluated)
+        assertEquals(40, paired.evaluated)
+        assertFalse(paired.insufficientSamples)
+        for (metric in listOf(
+            paired.hitAt4, paired.hitAt8, paired.mrr,
+            paired.top8Churn,
+        )) {
+            assertEquals(0.0, metric.meanDelta, 0.0)
+            assertEquals(0.0, metric.stdDev, 0.0)
+            assertEquals(0.0, metric.ci95Low, 0.0)
+            assertEquals(0.0, metric.ci95High, 0.0)
+            assertEquals(
+                metric.baselineMean, metric.candidateMean, 0.0,
+            )
+        }
+        assertEquals(replay.hitAt4, paired.hitAt4.baselineMean, 0.0)
+        assertEquals(
+            replay.meanReciprocalRank, paired.mrr.baselineMean, 0.0,
+        )
+        assertEquals(
+            replay.meanTop8Churn,
+            paired.top8Churn.baselineMean, 0.0,
+        )
+        assertEquals(paired.evaluated - 1, paired.top8Churn.n)
+    }
+
+    @Test
+    fun pairedCiMatchesHandComputedVector() {
+        // 40 trials; candidate wins Hit@4 on the first
+        // 30, ties the baseline on the last 10.
+        val events = (0 until 40).map { index ->
+            event("com.win", now + index * 60_000L)
+        }
+        val baseline: (List<DikcizLaunchEvent>, Long) ->
+            List<String> = { _, _ ->
+            listOf("com.a", "com.b", "com.c", "com.d", "com.win")
+        }
+        val candidate: (List<DikcizLaunchEvent>, Long) ->
+            List<String> = { prior, _ ->
+            if (prior.size < 30) {
+                listOf("com.win", "com.a", "com.b", "com.c", "com.d")
+            } else {
+                listOf("com.a", "com.b", "com.c", "com.d", "com.win")
+            }
+        }
+        val paired = DikcizShadowEval.comparePaired(
+            events = events,
+            baselineRankAt = baseline,
+            candidateRankAt = candidate,
+            minimumHistory = 0,
+        )
+        assertEquals(40, paired.evaluated)
+        assertFalse(paired.hitAt4.insufficientSamples)
+        assertEquals(0.0, paired.hitAt4.baselineMean, 0.0)
+        assertEquals(0.75, paired.hitAt4.candidateMean, 0.0)
+        assertEquals(0.75, paired.hitAt4.meanDelta, 0.0)
+        val expectedSd = sqrt(7.5 / 39.0)
+        assertEquals(expectedSd, paired.hitAt4.stdDev, 1e-12)
+        val halfWidth = DikcizShadowEval.tCritical95(39) *
+            expectedSd / sqrt(40.0)
+        assertEquals(
+            0.75 - halfWidth, paired.hitAt4.ci95Low, 1e-12,
+        )
+        assertEquals(
+            0.75 + halfWidth, paired.hitAt4.ci95High, 1e-12,
+        )
+        assertTrue(paired.hitAt4.ci95Low > 0.0)
+        // MRR delta: 30 trials of +0.8, 10 of 0.
+        assertEquals(0.6, paired.mrr.meanDelta, 1e-12)
+        // Same top-8 set in both arms: no churn delta.
+        assertEquals(0.0, paired.top8Churn.meanDelta, 0.0)
+        assertEquals(39, paired.top8Churn.n)
+    }
+
+    @Test
+    fun pairedDeterministicShiftAndInsufficientSamples() {
+        val baseline: (List<DikcizLaunchEvent>, Long) ->
+            List<String> = { _, _ ->
+            listOf("com.a", "com.b", "com.c", "com.d", "com.win")
+        }
+        val candidate: (List<DikcizLaunchEvent>, Long) ->
+            List<String> = { _, _ ->
+            listOf("com.win", "com.a", "com.b", "com.c", "com.d")
+        }
+        val forty = (0 until 40).map { index ->
+            event("com.win", now + index * 60_000L)
+        }
+        val shifted = DikcizShadowEval.comparePaired(
+            events = forty,
+            baselineRankAt = baseline,
+            candidateRankAt = candidate,
+            minimumHistory = 0,
+        )
+        assertEquals(1.0, shifted.hitAt4.meanDelta, 0.0)
+        assertEquals(0.0, shifted.hitAt4.stdDev, 0.0)
+        assertEquals(1.0, shifted.hitAt4.ci95Low, 0.0)
+        assertTrue(shifted.hitAt4.ci95Low > 0.0)
+        val ten = forty.take(10)
+        val small = DikcizShadowEval.comparePaired(
+            events = ten,
+            baselineRankAt = baseline,
+            candidateRankAt = candidate,
+            minimumHistory = 0,
+        )
+        assertEquals(10, small.evaluated)
+        assertTrue(small.insufficientSamples)
+        assertTrue(small.hitAt4.insufficientSamples)
+        val empty = DikcizShadowEval.comparePaired(
+            events = emptyList(),
+            baselineRankAt = baseline,
+            candidateRankAt = candidate,
+            minimumHistory = 0,
+        )
+        assertEquals(0, empty.evaluated)
+        assertEquals(0, empty.hitAt4.n)
+        assertTrue(empty.insufficientSamples)
+        assertEquals(0.0, empty.hitAt4.ci95Low, 0.0)
+    }
+
+    @Test
+    fun tCritical95MatchesReferenceValues() {
+        assertEquals(12.706, DikcizShadowEval.tCritical95(1), 0.0)
+        assertEquals(4.303, DikcizShadowEval.tCritical95(2), 0.0)
+        assertTrue(DikcizShadowEval.tCritical95(9) in 2.25..2.27)
+        assertTrue(DikcizShadowEval.tCritical95(29) in 2.04..2.05)
+        assertTrue(DikcizShadowEval.tCritical95(199) in 1.96..1.98)
+        assertTrue(DikcizShadowEval.tCritical95(1000) in 1.96..1.97)
+    }
+
+    @Test
+    fun categorySemanticLinksCapAndExcludeGeneric() {
+        val links = DikcizCategorySemanticLinks(
+            mapOf(
+                "com.a" to setOf("Travel"),
+                "com.b" to setOf(" travel "),
+                "com.c" to setOf("System"),
+                "com.d" to setOf("System", "Ungrouped"),
+                "com.e" to setOf("Finance"),
+            ),
+        )
+        assertEquals(
+            1.0,
+            links.semanticAffinity(
+                listOf("com.a/.Main"), "com.b/.Main",
+            ),
+            0.0,
+        )
+        // Work copy of the same app links by package.
+        assertEquals(
+            1.0,
+            links.semanticAffinity(
+                listOf("com.a/.Main"), "com.b/.Main#u10",
+            ),
+            0.0,
+        )
+        assertEquals(
+            0.0,
+            links.semanticAffinity(
+                listOf("com.c/.Main"), "com.d/.Main",
+            ),
+            0.0,
+        )
+        assertEquals(
+            0.0,
+            links.semanticAffinity(
+                listOf("com.a/.Main"), "com.e/.Main",
+            ),
+            0.0,
+        )
+        assertEquals(
+            0.0,
+            links.semanticAffinity(
+                listOf("com.a/.Main"), "com.unknown/.Main",
+            ),
+            0.0,
+        )
+        // Same app in another profile: no self-link.
+        assertEquals(
+            0.0,
+            links.semanticAffinity(
+                listOf("com.b/.Main#u10"), "com.b/.Main",
+            ),
+            0.0,
+        )
+        // Engine blend caps the contribution at 0.15.
+        val engine = DikcizAppGraphEngine(
+            semanticProvider = links,
+        )
+        assertEquals(
+            DikcizCategorySemanticLinks.MAX_CONTRIBUTION,
+            engine.graphAffinity(
+                candidate = "com.b/.Main",
+                anchor = "com.a/.Main",
+                background = emptyList(),
+                nowMs = now,
+            ),
+            0.0,
+        )
+        // Blocked packages are stripped from categories.
+        val fromCategories =
+            DikcizCategorySemanticLinks.fromCategories(
+                categories = listOf(
+                    DikcizAppCategory(
+                        id = "travel",
+                        title = "Travel",
+                        components = listOf(
+                            "com.a/.Main", "com.b/.Main",
+                        ),
+                    ),
+                    DikcizAppCategory(
+                        id = "system",
+                        title = "System",
+                        components = listOf(
+                            "com.c/.Main", "com.d/.Main",
+                        ),
+                    ),
+                ),
+                blockedPackages = setOf("com.b"),
+            )
+        assertEquals(
+            0.0,
+            fromCategories.semanticAffinity(
+                listOf("com.a/.Main"), "com.b/.Main",
+            ),
+            0.0,
+        )
+        assertEquals(
+            0.0,
+            fromCategories.semanticAffinity(
+                listOf("com.c/.Main"), "com.d/.Main",
+            ),
+            0.0,
+        )
+    }
+
+    private fun graphPrior(): List<DikcizLaunchEvent> {
+        val events = mutableListOf<DikcizLaunchEvent>()
+        // Eight habitual apps with long histories.
+        for (app in 0 until 8) {
+            for (index in 0 until 20) {
+                events += event(
+                    "com.habit$app",
+                    now - (30 - index) * day + app * 3_600_000L,
+                )
+            }
+        }
+        // Anchor -> target, five recent transitions.
+        for (index in 0 until 5) {
+            val at = now - (5 - index) * day
+            events += event("com.anchor", at)
+            events += event(
+                "com.target", at + 5 * 60_000L,
+                previousPackage = "com.anchor",
+            )
+        }
+        events += event("com.anchor", now - 60_000L)
+        return events.sortedBy { it.timestampMilliseconds }
+    }
+
+    @Test
+    fun graphRankerLiftsTransitionTarget() {
+        val prior = graphPrior()
+        val baseline = DikcizShadowEval.defaultRank(prior, now)
+        val candidate = DikcizShadowEval.GraphRanker()
+            .rank(prior, now)
+        assertEquals(baseline.toSet(), candidate.toSet())
+        assertTrue(
+            candidate.indexOf("com.target") <
+                baseline.indexOf("com.target"),
+        )
+        // Stale anchor and no co-open background: the
+        // graph term is exactly zero, candidate == shipped.
+        val staleNow = now + 31 * 60_000L
+        assertEquals(
+            DikcizShadowEval.defaultRank(prior, staleNow),
+            DikcizShadowEval.GraphRanker().rank(prior, staleNow),
+        )
+    }
+
+    @Test
+    fun graphRankerIncrementalMatchesRebuild() {
+        val prior = graphPrior()
+        val half = prior.take(prior.size / 2)
+        val incremental = DikcizShadowEval.GraphRanker()
+        incremental.rank(half, half.last().timestampMilliseconds)
+        val extended = incremental.rank(prior, now)
+        val rebuilt = DikcizShadowEval.GraphRanker().rank(prior, now)
+        assertEquals(rebuilt, extended)
+        // A different sequence resets instead of extending.
+        val other = listOf(
+            event("com.x", now - day),
+            event("com.y", now - 60_000L),
+        )
+        assertEquals(
+            DikcizShadowEval.GraphRanker().rank(other, now),
+            incremental.rank(other, now),
+        )
+    }
+
+    @Test
+    fun semanticRankerLiftsCoCategoryApp() {
+        val prior = graphPrior()
+        val graphOnly = DikcizShadowEval.GraphRanker()
+            .rank(prior, now)
+        val semantic = DikcizShadowEval.GraphRanker(
+            semanticProvider = DikcizCategorySemanticLinks(
+                mapOf(
+                    "com.anchor" to setOf("Travel"),
+                    "com.habit7" to setOf("Travel"),
+                ),
+            ),
+        ).rank(prior, now)
+        assertTrue(
+            semantic.indexOf("com.habit7") <=
+                graphOnly.indexOf("com.habit7"),
+        )
+    }
+}

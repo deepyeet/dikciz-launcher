@@ -336,6 +336,24 @@ internal class DikcizGraphWiring(
     var snapshot: SearchPriorSnapshot = SearchPriorSnapshot.EMPTY
         private set
 
+    /**
+     * Whether the graph can contribute search affinity
+     * (0.116.0, NS-5): a prepared snapshot already has
+     * graph affinities, or a persisted graph exists for
+     * the next prepare to load. Search context uses
+     * this to hand transition affinity to the graph
+     * (useFollow = false) instead of double-counting
+     * followLift + graphBonus. Reads one file-exists
+     * check; callers are off the main thread. A graph
+     * bootstrapped in this process persists on load,
+     * so the only uncovered window is a context scan
+     * racing the very first bootstrap sync.
+     */
+    fun hasGraphData(): Boolean =
+        snapshot.hasGraph ||
+            runCatching { files.graphExists() }
+                .getOrDefault(false)
+
     // -------------------------------------------------
     // Configuration
     // -------------------------------------------------

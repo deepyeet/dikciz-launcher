@@ -6198,13 +6198,12 @@ class DikcizHomeActivity : Activity() {
      * it. Only packages with evidence appear.
      */
     internal fun searchContextByPackage(): Map<String, Double> {
-        val dontLearn = homeConfiguration?.frecency?.dontLearnPackages
-            ?: emptySet()
-        val events = DikcizLaunchEventLog.read(applicationContext)
-            .filter { it.packageName !in dontLearn }
+        val frecency = homeConfiguration?.frecency
+        val dontLearn = frecency?.dontLearnPackages ?: emptySet()
+        val rawEvents = DikcizLaunchEventLog.read(applicationContext)
+        val events = rawEvents.filter { it.packageName !in dontLearn }
         if (events.size < 4) return emptyMap()
         val calendar = java.util.Calendar.getInstance()
-        val frecency = homeConfiguration?.frecency
         val context = DikcizSearchContext(
             hourOfDay = calendar.get(java.util.Calendar.HOUR_OF_DAY),
             charging = if (frecency?.chargingContext == true) {
@@ -6212,7 +6211,13 @@ class DikcizHomeActivity : Activity() {
             } else {
                 false
             },
-            previousPackage = events.lastOrNull()?.packageName,
+            // NS-5 anchor hygiene: a stale (>15 min) or
+            // hidden/dont-learn last launch is no anchor.
+            previousPackage = dikcizFreshAnchorPackage(
+                rawEvents,
+                System.currentTimeMillis(),
+                (frecency?.hiddenPackages ?: emptySet()) + dontLearn,
+            ),
             bluetoothBucket = if (frecency?.bluetoothContext == true) {
                 DikcizLiveContext.bluetoothBucket(applicationContext)
             } else {
@@ -6220,6 +6225,11 @@ class DikcizHomeActivity : Activity() {
             },
             useCharging = frecency?.chargingContext == true,
             useBluetooth = frecency?.bluetoothContext == true,
+            // NS-5: graph search owns transition affinity;
+            // context keeps hour/charging/Bluetooth only.
+            // Default-off configs are byte-identical.
+            useFollow = !(frecency?.graphSearchEnabled == true &&
+                graphWiring.hasGraphData()),
         )
         val hourOf: (Long) -> Int = { timestamp ->
             java.util.Calendar.getInstance().apply {
@@ -8825,8 +8835,8 @@ class DikcizHomeActivity : Activity() {
         val blocked = frecency.hiddenPackages +
             frecency.excludedPackages + frecency.dontLearnPackages +
             packageName
-        val events = DikcizLaunchEventLog.read(applicationContext)
-            .filter { it.packageName !in blocked }
+        val rawEvents = DikcizLaunchEventLog.read(applicationContext)
+        val events = rawEvents.filter { it.packageName !in blocked }
         val labels = applications.associate {
             it.component.packageName to it.label
         }
@@ -8843,7 +8853,14 @@ class DikcizHomeActivity : Activity() {
             events = events,
             scores = scores,
             labels = labels,
-            previousPackage = events.lastOrNull()?.packageName,
+            // NS-5 anchor hygiene, as in search context:
+            // stale/hidden/dont-learn last launch, no anchor
+            // (never bridge over it to an older app).
+            previousPackage = dikcizFreshAnchorPackage(
+                rawEvents,
+                System.currentTimeMillis(),
+                blocked,
+            ),
             blocked = blocked,
             nowMilliseconds = System.currentTimeMillis(),
             limit = limit,

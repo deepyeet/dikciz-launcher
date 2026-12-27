@@ -2927,18 +2927,59 @@ internal fun DikcizHomeActivity.frecencyExplainAutomation(command: DikcizAutomat
         )
     }
     // Shadow evaluation (item 1): walk-forward replay of
-    // the on-device event log against the shipped model.
-    // Aggregates only, same authority as this breakdown;
-    // hidden/dont-learn packages never enter the log.
+    // the on-device event log against the shipped model,
+    // plus NS-5 per-trial paired candidates (graph
+    // single-transition and graph+category-semantic vs
+    // shipped) on the identical trials. Aggregates only,
+    // same authority as this breakdown; hidden/dont-learn
+    // packages never enter the replay, zero new stores,
+    // and no live ranking or default changes.
+    val shadowBlocked = configuration.hiddenPackages +
+        configuration.dontLearnPackages
     val shadowEval = runCatching {
+        val shadowEvents = DikcizLaunchEventLog
+            .read(applicationContext)
+            .filter { it.packageName !in shadowBlocked }
+        val graphRanker = DikcizShadowEval.GraphRanker(
+            blockedPackages = shadowBlocked,
+        )
+        val semanticRanker = DikcizShadowEval.GraphRanker(
+            semanticProvider =
+                DikcizCategorySemanticLinks.fromCategories(
+                    categories = homeConfiguration
+                        ?.let { DikcizCategories.effective(it) }
+                        ?: emptyList(),
+                    blockedPackages = shadowBlocked,
+                ),
+            blockedPackages = shadowBlocked,
+        )
+        val baseline: (List<DikcizLaunchEvent>, Long) ->
+            List<String> = { prior, now ->
+            DikcizShadowEval.defaultRank(prior, now)
+        }
         DikcizShadowEval.replay(
-            DikcizLaunchEventLog.read(applicationContext)
-                .filter {
-                    it.packageName !in configuration.hiddenPackages &&
-                        it.packageName !in
-                        configuration.dontLearnPackages
-                },
-        ).toJson()
+            shadowEvents,
+            rankAt = baseline,
+        ).toJson().put(
+            "pairedCandidates",
+            JSONObject()
+                .put(
+                    "graphSingleTransition",
+                    DikcizShadowEval.comparePaired(
+                        events = shadowEvents,
+                        baselineRankAt = baseline,
+                        candidateRankAt = graphRanker::rank,
+                    ).toJson(),
+                )
+                .put(
+                    "graphPlusCategorySemantic",
+                    DikcizShadowEval.comparePaired(
+                        events = shadowEvents,
+                        baselineRankAt = baseline,
+                        candidateRankAt = semanticRanker::rank,
+                    ).toJson(),
+                ),
+        )
     }.getOrElse { JSONObject().put("evaluated", 0) }
     // Predictive aggregates (0.55.0): the suggestions the
     // strip would show now, group order by aggregate
@@ -2951,10 +2992,11 @@ internal fun DikcizHomeActivity.frecencyExplainAutomation(command: DikcizAutomat
     val explainBlocked = configuration.hiddenPackages +
         configuration.excludedPackages +
         configuration.dontLearnPackages + packageName
-    val explainEvents = runCatching {
+    val explainRawEvents = runCatching {
         DikcizLaunchEventLog.read(applicationContext)
-            .filter { it.packageName !in explainBlocked }
     }.getOrElse { emptyList() }
+    val explainEvents = explainRawEvents
+        .filter { it.packageName !in explainBlocked }
     val explainSuggestions = if (
         configuration.suggestionsEnabled
     ) {
@@ -2964,8 +3006,12 @@ internal fun DikcizHomeActivity.frecencyExplainAutomation(command: DikcizAutomat
             labels = ranked.associate {
                 it.packageName to it.label
             },
-            previousPackage =
-                explainEvents.lastOrNull()?.packageName,
+            // NS-5 anchor hygiene, as on the phone strip.
+            previousPackage = dikcizFreshAnchorPackage(
+                explainRawEvents,
+                explainNow,
+                explainBlocked,
+            ),
             blocked = explainBlocked,
             nowMilliseconds = explainNow,
             explorationCandidates = explainScores.entries

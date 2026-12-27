@@ -32,23 +32,21 @@ import kotlin.math.roundToInt
  * record for the deviation note.)
  */
 internal object DikcizNewInstallTracker {
-    /** Search prior sub-score cap for this signal. */
-    const val MAX_NEW_INSTALL_BONUS = 4
-
-    /** Exponential time constant, minutes. */
-    const val DECAY_TAU_MINUTES = 60.0
-
-    /** Search boost hard expiry, minutes since install. */
-    const val SEARCH_WINDOW_MINUTES = 180.0
-
-    /** Tail-slot eligibility window, minutes since install. */
-    const val TAIL_WINDOW_MINUTES = 120.0
-
-    /** Tail-slot minimum decay. */
-    const val TAIL_MIN_DECAY = 0.15
-
-    /** Boost survives this many launches; the next zeroes it. */
-    const val MAX_BOOSTED_LAUNCHES = 3
+    // Verified constants live in DikcizNewInstallPolicy
+    // (NS-5); these aliases keep existing callers and
+    // the locked rep-03 corpus values byte-identical.
+    const val MAX_NEW_INSTALL_BONUS =
+        DikcizNewInstallPolicy.MAX_NEW_INSTALL_BONUS
+    const val DECAY_TAU_MINUTES =
+        DikcizNewInstallPolicy.DECAY_TAU_MINUTES
+    const val SEARCH_WINDOW_MINUTES =
+        DikcizNewInstallPolicy.SEARCH_WINDOW_MINUTES
+    const val TAIL_WINDOW_MINUTES =
+        DikcizNewInstallPolicy.TAIL_WINDOW_MINUTES
+    const val TAIL_MIN_DECAY =
+        DikcizNewInstallPolicy.MIN_TAIL_DECAY
+    const val MAX_BOOSTED_LAUNCHES =
+        DikcizNewInstallPolicy.MAX_BOOSTED_LAUNCHES
 
     /**
      * Decay in `[0, 1]`: 1.0 at install, `exp(-1) = 0.368`

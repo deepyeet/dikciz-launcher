@@ -6,6 +6,7 @@ import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -370,7 +371,39 @@ internal data class DikcizSearchContext(
     val bluetoothBucket: String? = null,
     val useCharging: Boolean = false,
     val useBluetooth: Boolean = false,
+    /**
+     * Transition (follow) lift switch (0.116.0, NS-5).
+     * False when graph search owns transition affinity,
+     * so search never counts followLift + graphBonus for
+     * the same transition twice; hour/charging/Bluetooth
+     * lifts are unaffected. Default true: every existing
+     * caller and default-off config is byte-identical.
+     */
+    val useFollow: Boolean = true,
 )
+
+/**
+ * The live transition anchor (0.116.0, NS-5): the last
+ * launched package, but only while it is fresh (at most
+ * [DikcizGraphFollow.MAX_ANCHOR_AGE_MS] old, never from
+ * the future) and not hidden/dont-learn. A stale or
+ * private last launch yields no anchor at all rather
+ * than bridging over it to an older app, matching the
+ * graph engine's session-tail rule. [events] is the
+ * launch log in append (chronological) order.
+ */
+internal fun dikcizFreshAnchorPackage(
+    events: List<DikcizLaunchEvent>,
+    nowMilliseconds: Long,
+    blockedPackages: Set<String>,
+): String? {
+    val last = events.lastOrNull() ?: return null
+    if (last.packageName in blockedPackages) return null
+    val ageMs = nowMilliseconds - last.timestampMilliseconds
+    return last.packageName.takeIf {
+        ageMs in 0..DikcizGraphFollow.MAX_ANCHOR_AGE_MS
+    }
+}
 
 /**
  * The separate additive lifts behind [DikcizContextBoost]'s
@@ -491,7 +524,11 @@ internal object DikcizContextBoost {
         for (packageName in packageNames) {
             aggregates.putIfAbsent(packageName, Aggregate())
         }
-        val previous = context.previousPackage
+        val previous = if (context.useFollow) {
+            context.previousPackage
+        } else {
+            null
+        }
         var transitions = 0
         for (event in events) {
             if (previous != null &&
@@ -579,7 +616,8 @@ internal object DikcizContextBoost {
         }
         var follow = 0.0
         val previous = context.previousPackage
-        if (previous != null && previous != packageName &&
+        if (context.useFollow && previous != null &&
+            previous != packageName &&
             transitions >= 3 && aggregate.followed > 0
         ) {
             follow = min(
@@ -631,6 +669,386 @@ internal object DikcizShadowEval {
             .put("searchFallbackRate", searchFallbackRate)
             .put("meanTop8Churn", meanTop8Churn)
             .put("bySource", JSONObject(bySource))
+    }
+
+    /**
+     * One metric's per-trial paired comparison
+     * (0.116.0, NS-5): for each evaluated trial i both
+     * arms score the identical prior history, and the
+     * statistic is over the exact differences
+     * d_i = candidate(i) - baseline(i), never over
+     * per-arm totals. [stdDev] is the sample standard
+     * deviation of d_i; the 95% interval is
+     * meanDelta +/- t(0.975, n-1) * stdDev / sqrt(n).
+     * [insufficientSamples] (n < 30) means the interval
+     * is reported for honesty but must not gate a
+     * default flip; the 0.117 gate additionally needs
+     * n >= 200 real owner trials and ci95Low > 0.
+     * For top-8 churn a positive delta is worse (more
+     * churn), unlike the hit/MRR metrics.
+     */
+    data class PairedMetric(
+        val n: Int,
+        val baselineMean: Double,
+        val candidateMean: Double,
+        val meanDelta: Double,
+        val stdDev: Double,
+        val ci95Low: Double,
+        val ci95High: Double,
+        val insufficientSamples: Boolean,
+    ) {
+        fun toJson(): JSONObject = JSONObject()
+            .put("n", n)
+            .put("baselineMean", baselineMean)
+            .put("candidateMean", candidateMean)
+            .put("meanDelta", meanDelta)
+            .put("stdDev", stdDev)
+            .put("ci95Low", ci95Low)
+            .put("ci95High", ci95High)
+            .put("insufficientSamples", insufficientSamples)
+    }
+
+    /** Paired candidate-vs-baseline result, all metrics. */
+    data class PairedComparison(
+        val evaluated: Int,
+        val hitAt4: PairedMetric,
+        val hitAt8: PairedMetric,
+        val mrr: PairedMetric,
+        val top8Churn: PairedMetric,
+    ) {
+        val insufficientSamples: Boolean
+            get() = evaluated < MINIMUM_PAIRED_SAMPLES
+
+        fun toJson(): JSONObject = JSONObject()
+            .put("evaluated", evaluated)
+            .put("insufficientSamples", insufficientSamples)
+            .put("hitAt4", hitAt4.toJson())
+            .put("hitAt8", hitAt8.toJson())
+            .put("mrr", mrr.toJson())
+            .put(
+                "top8Churn",
+                top8Churn.toJson().put("lowerIsBetter", true),
+            )
+    }
+
+    /** Below this many paired trials, no flip may gate. */
+    const val MINIMUM_PAIRED_SAMPLES = 30
+
+    /**
+     * Exact per-trial paired replay: the same stride
+     * sample and minimum history as [replay], so the
+     * paired trials are the shadow trials, and both
+     * rankers see the identical [prior] list object at
+     * each trial (no leakage, no arm gets a different
+     * history). Top-8 churn is paired per trial from
+     * the second evaluated trial on (the first has no
+     * predecessor), so its n is evaluated - 1.
+     * Aggregates only; zero new stores or config keys.
+     */
+    fun comparePaired(
+        events: List<DikcizLaunchEvent>,
+        baselineRankAt: (List<DikcizLaunchEvent>, Long) ->
+            List<String> = ::defaultRank,
+        candidateRankAt: (List<DikcizLaunchEvent>, Long) ->
+            List<String>,
+        minimumHistory: Int = 20,
+    ): PairedComparison {
+        val sorted = events.sortedBy { it.timestampMilliseconds }
+        val stride = maxOf(1, sorted.size / 300)
+        val hit4 = mutableListOf<Pair<Double, Double>>()
+        val hit8 = mutableListOf<Pair<Double, Double>>()
+        val mrr = mutableListOf<Pair<Double, Double>>()
+        val churn = mutableListOf<Pair<Double, Double>>()
+        var previousBaselineTop8: List<String>? = null
+        var previousCandidateTop8: List<String>? = null
+        var evaluated = 0
+        val prior = mutableListOf<DikcizLaunchEvent>()
+        var index = 0
+        for (event in sorted) {
+            index += 1
+            if (prior.size >= minimumHistory && index % stride == 0) {
+                val now = event.timestampMilliseconds
+                val baseline = baselineRankAt(prior, now)
+                val candidate = candidateRankAt(prior, now)
+                evaluated += 1
+                hit4 += hit(baseline, event.packageName, 4) to
+                    hit(candidate, event.packageName, 4)
+                hit8 += hit(baseline, event.packageName, 8) to
+                    hit(candidate, event.packageName, 8)
+                mrr += reciprocalRank(baseline, event.packageName) to
+                    reciprocalRank(candidate, event.packageName)
+                val prevBase = previousBaselineTop8
+                val prevCand = previousCandidateTop8
+                if (prevBase != null && prevCand != null) {
+                    churn += churnOf(prevBase, baseline) to
+                        churnOf(prevCand, candidate)
+                }
+                previousBaselineTop8 = baseline.take(8)
+                previousCandidateTop8 = candidate.take(8)
+            }
+            prior += event
+        }
+        return PairedComparison(
+            evaluated = evaluated,
+            hitAt4 = pairedMetric(hit4),
+            hitAt8 = pairedMetric(hit8),
+            mrr = pairedMetric(mrr),
+            top8Churn = pairedMetric(churn),
+        )
+    }
+
+    private fun hit(
+        ranked: List<String>,
+        packageName: String,
+        k: Int,
+    ): Double =
+        if (ranked.indexOf(packageName) in 0 until k) 1.0 else 0.0
+
+    private fun reciprocalRank(
+        ranked: List<String>,
+        packageName: String,
+    ): Double {
+        val rank = ranked.indexOf(packageName)
+        return if (rank >= 0) 1.0 / (rank + 1) else 0.0
+    }
+
+    private fun churnOf(
+        previousTop8: List<String>,
+        ranked: List<String>,
+    ): Double =
+        ranked.take(8).count { it !in previousTop8 }.toDouble()
+
+    private fun pairedMetric(
+        pairs: List<Pair<Double, Double>>,
+    ): PairedMetric {
+        val n = pairs.size
+        if (n == 0) {
+            return PairedMetric(
+                n = 0,
+                baselineMean = 0.0,
+                candidateMean = 0.0,
+                meanDelta = 0.0,
+                stdDev = 0.0,
+                ci95Low = 0.0,
+                ci95High = 0.0,
+                insufficientSamples = true,
+            )
+        }
+        val baselineMean = pairs.sumOf { it.first } / n
+        val candidateMean = pairs.sumOf { it.second } / n
+        val differences = pairs.map { it.second - it.first }
+        val meanDelta = differences.sum() / n
+        val stdDev = if (n < 2) {
+            0.0
+        } else {
+            sqrt(
+                differences.sumOf { delta ->
+                    val deviation = delta - meanDelta
+                    deviation * deviation
+                } / (n - 1),
+            )
+        }
+        val halfWidth = if (n < 2) {
+            0.0
+        } else {
+            tCritical95(n - 1) * stdDev / sqrt(n.toDouble())
+        }
+        return PairedMetric(
+            n = n,
+            baselineMean = baselineMean,
+            candidateMean = candidateMean,
+            meanDelta = meanDelta,
+            stdDev = stdDev,
+            ci95Low = meanDelta - halfWidth,
+            ci95High = meanDelta + halfWidth,
+            insufficientSamples = n < MINIMUM_PAIRED_SAMPLES,
+        )
+    }
+
+    /**
+     * Two-sided 95% Student t critical value. Exact
+     * table for df 1..4, Cornish-Fisher expansion
+     * around z = 1.959964 beyond that (error < 0.01
+     * for df >= 5, approaching 1.96 as df grows).
+     */
+    fun tCritical95(degreesOfFreedom: Int): Double {
+        require(degreesOfFreedom >= 1)
+        when (degreesOfFreedom) {
+            1 -> return 12.706
+            2 -> return 4.303
+            3 -> return 3.182
+            4 -> return 2.776
+        }
+        val z = 1.959963984540054
+        val df = degreesOfFreedom.toDouble()
+        val z2 = z * z
+        val g1 = (z2 * z + z) / 4.0
+        val g2 = (5.0 * z2 * z2 * z + 16.0 * z2 * z + 3.0 * z) /
+            96.0
+        val g3 = (3.0 * z2 * z2 * z2 * z +
+            19.0 * z2 * z2 * z + 17.0 * z2 * z - 15.0 * z) /
+            384.0
+        return z + g1 / df + g2 / (df * df) +
+            g3 / (df * df * df)
+    }
+
+    /** Shadow graph bonus weight on the base score. */
+    const val GRAPH_SHADOW_WEIGHT = 1.0
+
+    private const val SHADOW_CO_OPEN_WINDOW_MS = 30 * 60_000L
+    private const val SHADOW_MAX_CO_OPEN = 5
+
+    /**
+     * Graph candidate ranker for paired shadow replay
+     * (0.116.0, NS-5): shipped base score plus
+     * [GRAPH_SHADOW_WEIGHT] * graph affinity from a
+     * [DikcizAppGraphEngine] trained walk-forward on
+     * the prior events only, with the live graph's
+     * launch weights, 15-minute anchor freshness and
+     * 30-minute co-open background. The event log is
+     * package-level, so nodes use a synthetic
+     * `pkg/.Shadow` component key; profile copies are
+     * one node, exactly as the baseline treats them.
+     * Shadow-only: constructing this never touches the
+     * live graph, its store, or any default.
+     *
+     * Incremental: [comparePaired] calls with a growing
+     * prior, so only the delta is recorded per trial.
+     * The recorded prefix is fingerprinted and verified
+     * on every call; a prior that is not an extension
+     * of it (different sequence) resets and rebuilds.
+     * Not thread-safe; one replay at a time.
+     */
+    internal class GraphRanker(
+        private val semanticProvider: DikcizSemanticLinkProvider =
+            DikcizSemanticLinkProvider.NONE,
+        private val blockedPackages: Set<String> = emptySet(),
+        private val configuration: DikcizFrecencyConfiguration =
+            DikcizFrecencyConfiguration(),
+    ) {
+        private var engine = newEngine()
+        private var recordedCount = 0
+        private var recordedFingerprint = FINGERPRINT_SEED
+
+        private fun newEngine() = DikcizAppGraphEngine(
+            blockedKeys = blockedPackages,
+            semanticProvider = semanticProvider,
+        )
+
+        fun rank(
+            prior: List<DikcizLaunchEvent>,
+            nowMilliseconds: Long,
+        ): List<String> {
+            sync(prior)
+            val base = defaultScores(
+                prior, nowMilliseconds, configuration,
+            )
+            val anchor = dikcizFreshAnchorPackage(
+                prior, nowMilliseconds, blockedPackages,
+            )
+            val background = coOpenPackages(
+                prior, nowMilliseconds, anchor,
+            )
+            return base.entries.map { (packageName, score) ->
+                val affinity = engine.graphAffinity(
+                    candidate = shadowKey(packageName),
+                    anchor = anchor?.let { shadowKey(it) },
+                    background = background.map { shadowKey(it) },
+                    nowMs = nowMilliseconds,
+                )
+                packageName to score + GRAPH_SHADOW_WEIGHT * affinity
+            }.sortedWith(
+                compareByDescending<Pair<String, Double>> { it.second }
+                    .thenBy { it.first },
+            ).map { it.first }
+        }
+
+        private fun sync(prior: List<DikcizLaunchEvent>) {
+            val canExtend = recordedCount <= prior.size &&
+                fingerprint(prior, recordedCount) ==
+                recordedFingerprint
+            if (!canExtend) {
+                engine = newEngine()
+                recordedCount = 0
+                recordedFingerprint = FINGERPRINT_SEED
+            }
+            while (recordedCount < prior.size) {
+                val event = prior[recordedCount]
+                val weight = DikcizGraphLaunchPolicy.weight(
+                    event.source, LaunchOrigin.OWNER,
+                )
+                if (weight != null) {
+                    engine.recordLaunch(
+                        shadowKey(event.packageName),
+                        event.timestampMilliseconds,
+                        weight,
+                    )
+                }
+                recordedFingerprint = mix(
+                    recordedFingerprint, event,
+                )
+                recordedCount += 1
+            }
+        }
+
+        private fun fingerprint(
+            prior: List<DikcizLaunchEvent>,
+            count: Int,
+        ): Long {
+            var hash = FINGERPRINT_SEED
+            for (index in 0 until count) {
+                hash = mix(hash, prior[index])
+            }
+            return hash
+        }
+
+        private fun mix(
+            hash: Long,
+            event: DikcizLaunchEvent,
+        ): Long {
+            var result = hash
+            result = (result xor
+                event.packageName.hashCode().toLong()) *
+                FINGERPRINT_PRIME
+            result = (result xor event.timestampMilliseconds) *
+                FINGERPRINT_PRIME
+            result = (result xor event.source.ordinal.toLong()) *
+                FINGERPRINT_PRIME
+            return result
+        }
+
+        private fun coOpenPackages(
+            prior: List<DikcizLaunchEvent>,
+            nowMilliseconds: Long,
+            anchor: String?,
+        ): List<String> {
+            val seen = mutableSetOf<String>()
+            val result = mutableListOf<String>()
+            for (event in prior.asReversed()) {
+                val ageMs = nowMilliseconds -
+                    event.timestampMilliseconds
+                if (ageMs !in 0..SHADOW_CO_OPEN_WINDOW_MS) continue
+                val packageName = event.packageName
+                if (packageName == anchor ||
+                    packageName in blockedPackages
+                ) {
+                    continue
+                }
+                if (seen.add(packageName)) {
+                    result += packageName
+                    if (result.size >= SHADOW_MAX_CO_OPEN) break
+                }
+            }
+            return result
+        }
+
+        private fun shadowKey(packageName: String): String =
+            "$packageName/.Shadow"
+
+        private companion object {
+            const val FINGERPRINT_SEED = -3750763034362895579L
+            const val FINGERPRINT_PRIME = 1099511628211L
+        }
     }
 
     /**
@@ -722,9 +1140,28 @@ internal object DikcizShadowEval {
         nowMilliseconds: Long,
         configuration: DikcizFrecencyConfiguration =
             DikcizFrecencyConfiguration(),
-    ): List<String> {
+    ): List<String> = defaultScores(
+        prior, nowMilliseconds, configuration,
+    ).entries.sortedWith(
+        compareByDescending<Map.Entry<String, Double>> { it.value }
+            .thenBy { it.key },
+    ).map { it.key }
+
+    /**
+     * Shipped-model base scores by package: the exact
+     * arithmetic [defaultRank] sorts, exposed so shadow
+     * candidates add their bonus to the same base the
+     * baseline ranks by (paired arms differ only in the
+     * candidate term).
+     */
+    fun defaultScores(
+        prior: List<DikcizLaunchEvent>,
+        nowMilliseconds: Long,
+        configuration: DikcizFrecencyConfiguration =
+            DikcizFrecencyConfiguration(),
+    ): Map<String, Double> {
         val byPackage = prior.groupBy { it.packageName }
-        return byPackage.entries.map { (packageName, packageEvents) ->
+        return byPackage.entries.associate { (packageName, packageEvents) ->
             val effective = DikcizFrecencyMath.effectiveCountsByDay(
                 packageEvents,
             )
@@ -751,10 +1188,7 @@ internal object DikcizShadowEval {
                     weights.recency * recency +
                     weights.burst * burst
                 )
-        }.sortedWith(
-            compareByDescending<Pair<String, Double>> { it.second }
-                .thenBy { it.first },
-        ).map { it.first }
+        }
     }
 }
 

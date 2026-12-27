@@ -732,7 +732,7 @@ internal class DikcizCatalogSearchWiring(
                 if (installedAt <= launcherFirstRun ||
                     ageMinutes < 0.0 ||
                     ageMinutes >
-                    DikcizNewInstallTracker.SEARCH_WINDOW_MINUTES
+                    DikcizNewInstallPolicy.SEARCH_WINDOW_MINUTES
                 ) {
                     null
                 } else {

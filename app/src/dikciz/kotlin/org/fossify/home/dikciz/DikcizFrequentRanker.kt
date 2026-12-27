@@ -113,11 +113,14 @@ internal object DikcizFrequentRanker {
 
     private const val ABSENT_RANK = 999
 
-    /** §5.4: shown while under 114 minutes old. */
-    private const val NEW_INSTALL_MAX_AGE_MS = 114 * 60_000L
-
-    /** §5.4: shown while launched fewer than 4 times. */
-    private const val NEW_INSTALL_MAX_LAUNCHES = 4
+    // §5.4: shown while under 114 minutes old (rep-17)
+    // and launched fewer than 4 times. Values come from
+    // DikcizNewInstallPolicy (NS-5), unchanged.
+    private const val NEW_INSTALL_MAX_AGE_MS =
+        (DikcizNewInstallPolicy.FREQUENT_WINDOW_MINUTES *
+            60_000.0).toLong()
+    private const val NEW_INSTALL_MAX_LAUNCHES =
+        DikcizNewInstallPolicy.MAX_BOOSTED_LAUNCHES + 1
 
     /**
      * §5.3 commit, step for step. [prev] is the state carried
