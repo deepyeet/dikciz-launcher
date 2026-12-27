@@ -19,6 +19,7 @@ import org.fossify.home.dikciz.ui.UiLabel
 import org.fossify.home.dikciz.ui.UiTheme
 import org.fossify.home.dikciz.ui.UiTypeRole
 import org.fossify.home.dikciz.ui.applyUiType
+import org.fossify.home.dikciz.ui.uiMeasuredLineHeightPx
 import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 import org.fossify.home.dikciz.ui.uiWallpaperShadow
 
@@ -280,8 +281,11 @@ internal fun suggestionLabelLines(): Int =
 
 /**
  * A4: icon, gap, name lines, gap, reason, padding. Every
- * cell of a row gets at least this, so icons stay level and
- * the unused name line falls below the reason.
+ * cell of a row gets at least this, so icons and reasons
+ * stay level. NS-1: the name and reason lines are measured
+ * from the real font (`ceil(descent - ascent)` at
+ * [GRID_LABEL_SP] / [UiTypeRole.Reason]), not estimated by
+ * a factor, so the reserved height is the rendered height.
  */
 internal fun suggestionCellHeightPx(
     context: Context,
@@ -306,6 +310,25 @@ internal fun suggestionCellHeightPx(
         showMetadata = showReason,
         labelLines = labelLines,
         iconDpOverride = iconDp,
+        measuredLabelLinePx = if (showLabels) {
+            uiMeasuredLineHeightPx(
+                context,
+                sizeSp = GRID_LABEL_SP,
+                weight = UiTypeRole.Label.weight,
+            )
+        } else {
+            null
+        },
+        measuredMetadataLinePx = if (showReason) {
+            uiMeasuredLineHeightPx(
+                context,
+                sizeSp = UiTypeRole.Reason.sizeSp,
+                weight = UiTypeRole.Reason.weight,
+                lineHeightSp = UiTypeRole.Reason.lineHeightSp,
+            )
+        } else {
+            null
+        },
     )
     val name = if (showLabels) {
         densityPixels(CELL_NAME_GAP_DP) + geometry.labelHeightPx
@@ -324,6 +347,8 @@ internal fun suggestionCellHeightPx(
 private const val CELL_NAME_GAP_DP = 4
 private const val CELL_REASON_GAP_DP = 2
 private const val CELL_VERTICAL_PADDING_DP = 4
+/** NS-1 step-1 shed padding: rows are kept, chrome thins. */
+private const val TIGHT_VERTICAL_PADDING_DP = 2
 private const val CELL_HORIZONTAL_PADDING_DP = 6
 private const val MINIMUM_FIT_ICON_DP = 16
 
@@ -372,6 +397,20 @@ internal class DikcizSuggestionsWidgetView(
     var onCellBound: ((DikcizSuggestionStripView.Entry, View) -> Unit)? =
         null
 
+    /**
+     * NS-1: measured fitted capacity (whole cells that fit
+     * the placed height at the row-aware fit), reported on
+     * change so Dynamic Frequent commits exactly that many
+     * cells instead of the span-only count. Null until the
+     * widget has a real height.
+     */
+    var onCapacityChanged: ((Int) -> Unit)? = null
+
+    /** Last reported [onCapacityChanged] value. */
+    @Volatile
+    var measuredFittedCapacity: Int? = null
+        private set
+
     /** Why-label visibility, set by the binder (0.69.0). */
     var showWhyLabels: Boolean = true
 
@@ -381,7 +420,7 @@ internal class DikcizSuggestionsWidgetView(
     private var lastColumns: Int = 1
     private var lastEmptyText: String = ""
     private var lastTier: WhyTier? = null
-    private var lastMaxFittedCount: Int? = null
+    private var lastVisibleCount: Int? = null
     private var lastFit: CellFit? = null
 
     /** What one cell can show at the widget's height. */
@@ -391,6 +430,12 @@ internal class DikcizSuggestionsWidgetView(
         val showReasons: Boolean,
         val verticalPadDp: Int = CELL_VERTICAL_PADDING_DP,
         val iconDpOverride: Int? = null,
+    )
+
+    /** NS-1 row-aware fit: the cell shape + whole rows shown. */
+    private data class FitResult(
+        val fit: CellFit,
+        val visibleRows: Int,
     )
 
     /** Unified options (0.75.0): icon size in dp, null = auto. */
@@ -414,7 +459,11 @@ internal class DikcizSuggestionsWidgetView(
 
     init {
         orientation = VERTICAL
-        gravity = Gravity.CENTER
+        // NS-1: rows anchor to the top. Centring a too-tall
+        // grid clipped the first and last rows symmetrically
+        // (the Frequent cutoff); the empty state re-centres
+        // in setEntries.
+        gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         contentDescription =
             context.getString(R.string.dikciz_suggestions_title)
         isLongClickable = true
@@ -447,10 +496,16 @@ internal class DikcizSuggestionsWidgetView(
         // width (§6.2); a resize across the tier boundary
         // re-renders the same entries at the new tier.
         val tier = cellTier(lastColumns)
-        val fitted = fittedCapacity(lastColumns)
         val tierChanged = tier != lastTier && entries.any { it.reason != null }
-        val capacityTighter = fitted != null && entries.size > fitted && fitted != lastMaxFittedCount
-        if (tierChanged || capacityTighter || (lastFit != null && cellFit() != lastFit)) {
+        val result = fitFor(entries.size, lastColumns)
+        val visibleCount = minOf(
+            entries.size, result.visibleRows * lastColumns.coerceAtLeast(1),
+        )
+        reportCapacity(lastColumns)
+        if (tierChanged ||
+            (lastVisibleCount != null && visibleCount != lastVisibleCount) ||
+            (lastFit != null && result.fit != lastFit)
+        ) {
             post {
                 if (entries.isNotEmpty()) {
                     setEntries(entries, lastColumns, lastEmptyText)
@@ -472,34 +527,86 @@ internal class DikcizSuggestionsWidgetView(
     )
 
     /**
-     * A4 / PL-10.5: a widget lower than one full cell drops the
-     * reason line first, then the second name line, then the name,
-     * then cell vertical padding and scales the icon to fit short
-     * landscape/split-screen cells rather than clipping behind the taskbar.
+     * NS-1 row-aware degradation ladder. The old fit compared
+     * the widget height to ONE cell, so a 3-row widget kept
+     * full cells and the grid overflowed (clipped) instead of
+     * shedding chrome. Now, for the rows [entryCount] wants:
+     * 1. preserve every row by shedding optional chrome —
+     *    reasons, then the second name line, then vertical
+     *    padding 4dp -> 2dp;
+     * 2. only then drop whole rows cleanly;
+     * 3. only if even one row is too tall (short landscape /
+     *    split-screen) drop the name, the padding, and scale
+     *    the icon down towards 16dp.
+     * Unmeasured (height 0, wrap-content staging) keeps the
+     * full fit and every row, as before.
      */
-    private fun cellFit(): CellFit {
+    private fun fitFor(entryCount: Int, columns: Int): FitResult {
+        val safeColumns = columns.coerceAtLeast(1)
+        val desiredRows = if (entryCount <= 0) {
+            1
+        } else {
+            (entryCount + safeColumns - 1) / safeColumns
+        }
         var fit = CellFit(showLabels, suggestionLabelLines(), showWhyLabels)
         val available = height - paddingTop - paddingBottom
-        if (available <= 0) return fit
-        if (available < cellHeightPx(fit)) fit = fit.copy(showReasons = false)
-        if (available < cellHeightPx(fit)) fit = fit.copy(labelLines = 1)
-        if (available < cellHeightPx(fit)) fit = fit.copy(showLabels = false)
-        if (available < cellHeightPx(fit)) fit = fit.copy(verticalPadDp = 0)
-        if (available < cellHeightPx(fit)) {
+        if (available <= 0) return FitResult(fit, desiredRows)
+        fun overflows(rows: Int): Boolean =
+            rows.toLong() * cellHeightPx(fit) > available
+        // Step 1: shed chrome, keep every desired row.
+        if (overflows(desiredRows)) fit = fit.copy(showReasons = false)
+        if (overflows(desiredRows)) fit = fit.copy(labelLines = 1)
+        if (overflows(desiredRows)) {
+            fit = fit.copy(verticalPadDp = TIGHT_VERTICAL_PADDING_DP)
+        }
+        if (!overflows(desiredRows)) return FitResult(fit, desiredRows)
+        // Step 2: drop whole rows at the shed fit.
+        val fitting = DikcizAppCellGeometry.fittingRows(
+            available, cellHeightPx(fit),
+        )
+        if (fitting >= 1 && !overflows(1)) {
+            return FitResult(fit, minOf(desiredRows, fitting))
+        }
+        // Step 3: one row still too tall.
+        if (overflows(1)) fit = fit.copy(showLabels = false)
+        if (overflows(1)) fit = fit.copy(verticalPadDp = 0)
+        if (overflows(1)) {
             val density = resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
             val baseIconDp = iconDp() ?: LauncherDesignTokens.metrics(LauncherSurface.FrequentWidget).iconDp
             val fitIconDp = (available / density).toInt().coerceIn(MINIMUM_FIT_ICON_DP, baseIconDp)
             fit = fit.copy(iconDpOverride = fitIconDp)
         }
-        return fit
+        return FitResult(fit, 1)
     }
 
+    /**
+     * NS-1 geometry capacity: whole cells the placed height
+     * holds at the step-1 shed fit, independent of how many
+     * entries are currently bound (a short eligible list must
+     * not trap Dynamic Frequent at that count). The binder
+     * caps it by span / owner maxCount.
+     */
     private fun fittedCapacity(columns: Int): Int? {
         if (height <= 0 || width <= 0) return null
+        val available = height - paddingTop - paddingBottom
+        if (available <= 0) return null
+        val shedFit = CellFit(
+            showLabels = showLabels,
+            labelLines = 1,
+            showReasons = false,
+            verticalPadDp = TIGHT_VERTICAL_PADDING_DP,
+        )
         return DikcizAppCellGeometry.fittingRows(
-            height - paddingTop - paddingBottom,
-            cellHeightPx(cellFit()),
+            available,
+            cellHeightPx(shedFit),
         ) * columns.coerceAtLeast(1)
+    }
+
+    private fun reportCapacity(columns: Int) {
+        val capacity = fittedCapacity(columns) ?: return
+        if (capacity == measuredFittedCapacity) return
+        measuredFittedCapacity = capacity
+        onCapacityChanged?.invoke(capacity)
     }
 
     private fun cellTier(columns: Int): WhyTier {
@@ -524,6 +631,9 @@ internal class DikcizSuggestionsWidgetView(
         removeAllViews()
         if (newEntries.isEmpty()) {
             buttons = emptyList()
+            lastVisibleCount = 0
+            // Empty state only: centre the one line (NS-1).
+            gravity = Gravity.CENTER
             addView(
                 TextView(context).apply {
                     bindWidgetLongPress()
@@ -537,18 +647,18 @@ internal class DikcizSuggestionsWidgetView(
                     LayoutParams.WRAP_CONTENT,
                 ),
             )
+            reportCapacity(columns)
             return
         }
+        gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         val safeColumns = columns.coerceAtLeast(1)
-        val fit = cellFit()
+        val result = fitFor(newEntries.size, safeColumns)
+        val fit = result.fit
         lastFit = fit
-        val fittedCap = fittedCapacity(safeColumns)
-        lastMaxFittedCount = fittedCap
-        val visibleEntries = if (fittedCap != null && newEntries.size > fittedCap) {
-            newEntries.take(fittedCap)
-        } else {
-            newEntries
-        }
+        val visibleEntries = newEntries.take(
+            result.visibleRows * safeColumns,
+        )
+        lastVisibleCount = visibleEntries.size
         val cells = mutableListOf<View>()
         visibleEntries.chunked(safeColumns).forEach { rowEntries ->
             val rowView = LinearLayout(context).apply {
@@ -595,6 +705,7 @@ internal class DikcizSuggestionsWidgetView(
         cells.zip(visibleEntries).forEach { (cell, entry) ->
             onCellBound?.invoke(entry, cell)
         }
+        reportCapacity(safeColumns)
     }
 }
 
@@ -702,8 +813,8 @@ internal fun suggestionCell(
         }
         addView(iconView, LinearLayout.LayoutParams(iconSize, iconSize))
         DikcizDots.bind(this, listOfNotNull(entry.application?.targetKey()?.dotApp), iconView)
-        if (showLabels) addView(
-            UiLabel(context).apply {
+        if (showLabels) {
+            val label = UiLabel(context).apply {
                 configure(
                     name = entry.label,
                     allowSecondLine = labelLines >= 2,
@@ -713,12 +824,19 @@ internal fun suggestionCell(
                 )
                 importantForAccessibility =
                     View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            },
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = densityPixels(CELL_NAME_GAP_DP) },
-        )
+            }
+            addView(
+                label,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    // NS-1: the label box is exactly its
+                    // reserved lines, so reasons stay level
+                    // across the row and no line can paint
+                    // into the reason or the next row.
+                    label.reserveHeightPx(),
+                ).apply { topMargin = densityPixels(CELL_NAME_GAP_DP) },
+            )
+        }
         if (reasonVisible) {
             addView(
                 TextView(context).apply {
@@ -734,7 +852,13 @@ internal fun suggestionCell(
                 },
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    // NS-1: exact measured reason line.
+                    uiMeasuredLineHeightPx(
+                        context,
+                        sizeSp = UiTypeRole.Reason.sizeSp,
+                        weight = UiTypeRole.Reason.weight,
+                        lineHeightSp = UiTypeRole.Reason.lineHeightSp,
+                    ),
                 ).apply { topMargin = densityPixels(CELL_REASON_GAP_DP) },
             )
         }

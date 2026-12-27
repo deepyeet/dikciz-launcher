@@ -1710,17 +1710,29 @@ internal fun DikcizHomeActivity.dynamicFrequentSpecs():
                 it.ranking == DikcizSuggestionsRanking.Dynamic
         }
         .map { widget ->
+            val spanCells = dikcizSuggestionWidgetEffectiveCount(
+                dikcizSuggestionWidgetCapacity(
+                    widget.cell.columnSpan,
+                    widget.cell.rowSpan,
+                    widget.columns,
+                    widget.layoutMode,
+                ),
+                widget.maxCount,
+            )
             DikcizDynamicFrequent.WidgetSpec(
                 widgetId = widget.id,
-                cells = dikcizSuggestionWidgetEffectiveCount(
-                    dikcizSuggestionWidgetCapacity(
-                        widget.cell.columnSpan,
-                        widget.cell.rowSpan,
-                        widget.columns,
-                        widget.layoutMode,
-                    ),
-                    widget.maxCount,
-                ),
+                // NS-1: height-true capacity. The placed
+                // widget reports how many whole cells fit its
+                // real height at the current font scale; the
+                // commit never exceeds that (so FREQUENT_NEW
+                // stays visible at cell N-1), and never
+                // exceeds the span/owner cap either. Before
+                // first layout the span count stands and the
+                // capacity callback re-commits.
+                cells = measuredFrequentCapacity[widget.id]
+                    ?.let { measured ->
+                        minOf(spanCells, measured)
+                    }?.coerceAtLeast(1) ?: spanCells,
                 columns = dikcizSuggestionWidgetColumns(
                     widget.cell.columnSpan, widget.columns,
                 ),

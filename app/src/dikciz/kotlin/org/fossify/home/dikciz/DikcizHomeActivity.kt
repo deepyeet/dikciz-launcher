@@ -226,6 +226,14 @@ class DikcizHomeActivity : Activity() {
     /** Live placed suggestions widgets by widget id (0.68.0). */
     internal val suggestionsWidgetViews =
         mutableMapOf<String, DikcizSuggestionsWidgetView>()
+    /**
+     * NS-1: measured fitted capacity per suggestions widget
+     * id, written on the UI thread by the widget and read on
+     * the dock executor by Dynamic Frequent spec building, so
+     * it is concurrent rather than a view-map read.
+     */
+    internal val measuredFrequentCapacity =
+        java.util.concurrent.ConcurrentHashMap<String, Int>()
     internal var lastSuggestionEntries:
         List<DikcizSuggestionStripView.Entry> = emptyList()
     /** Dynamic Frequent entries by widget id (SURF-F, dark). */
@@ -8162,12 +8170,30 @@ class DikcizHomeActivity : Activity() {
         widgetFrame: View,
         isEditingLocked: Boolean,
     ) {
+        // A rebuilt view re-measures; drop the stale capacity
+        // so a resized/replaced widget never inherits it.
+        measuredFrequentCapacity.remove(widget.id)
         val view = DikcizSuggestionsWidgetView(this).apply {
             id = R.id.dikciz_suggestions
             showWhyLabels = widget.showWhyLabels
             showLabels = widget.showLabels
             iconSizeDp = widget.iconSizeDp
+            gridLayout =
+                widget.layoutMode == DikcizSuggestionsLayoutMode.Grid
             applyFrequentInk(this, widget)
+            // NS-1: height-true capacity feeds Dynamic
+            // Frequent; a change after first layout re-commits
+            // at the fitted count (refresh coalesces).
+            onCapacityChanged = { capacity ->
+                measuredFrequentCapacity[widget.id] = capacity
+                if (widget.ranking ==
+                    DikcizSuggestionsRanking.Dynamic &&
+                    isActivityStarted && !isDestroyed &&
+                    !isFinishing
+                ) {
+                    refreshDock()
+                }
+            }
             // Background/empty/gap long-press opens the same
             // edit actions as the frame and move zone; cells
             // keep the app sheet (with its Edit widget entry).

@@ -85,6 +85,14 @@ internal object DikcizAppCellGeometry {
      * scaled label paint over the next row's icon).
      * [showMetadata] reserves the why/metadata line under
      * the label; [labelLines] is the token's line count.
+     *
+     * NS-1: [measuredLabelLinePx] / [measuredMetadataLinePx]
+     * are exact `ceil(descent - ascent)` line heights from
+     * the rendering font (see `uiMeasuredLineHeightPx`);
+     * when present they win over any factor estimate. The
+     * headless fallback factor is [HEADLESS_LINE_HEIGHT_FACTOR]
+     * (1.38), not the old 1.3, so pure-JVM estimates never
+     * undercount real `Paint.FontMetrics` (~1.333x and up).
      */
     fun compute(
         tokens: TileMetrics,
@@ -96,6 +104,8 @@ internal object DikcizAppCellGeometry {
         showMetadata: Boolean = false,
         labelLines: Int = tokens.labelLines,
         iconDpOverride: Int? = null,
+        measuredLabelLinePx: Int? = null,
+        measuredMetadataLinePx: Int? = null,
     ): Geometry {
         val safeColumns = max(1, columns)
         val safeDensity = if (density > 0f) density else 1f
@@ -117,16 +127,16 @@ internal object DikcizAppCellGeometry {
         val labelHeightPx = if (
             showLabels && tokens.labelSp > 0f
         ) {
-            lineHeightPx(
+            (measuredLabelLinePx?.coerceAtLeast(0) ?: lineHeightPx(
                 tokens.labelSp, safeDensity, safeFontScale,
-            ) * max(1, labelLines)
+            )) * max(1, labelLines)
         } else {
             0
         }
         val metadataHeightPx = if (
             showMetadata && tokens.metadataSp > 0f
         ) {
-            lineHeightPx(
+            measuredMetadataLinePx?.coerceAtLeast(0) ?: lineHeightPx(
                 tokens.metadataSp, safeDensity, safeFontScale,
             )
         } else {
@@ -182,6 +192,8 @@ internal object DikcizAppCellGeometry {
         iconDpOverride: Int? = null,
         hasSearchRow: Boolean = false,
         verticalPaddingPx: Int = 0,
+        measuredLabelLinePx: Int? = null,
+        measuredMetadataLinePx: Int? = null,
     ): Int {
         val geometry = compute(
             tokens = tokens,
@@ -193,6 +205,8 @@ internal object DikcizAppCellGeometry {
             showMetadata = showMetadata,
             labelLines = labelLines,
             iconDpOverride = iconDpOverride,
+            measuredLabelLinePx = measuredLabelLinePx,
+            measuredMetadataLinePx = measuredMetadataLinePx,
         )
         val usableHeight = (heightPx - if (hasSearchRow) geometry.searchRowHeightPx else 0)
             .coerceAtLeast(0)
@@ -203,12 +217,19 @@ internal object DikcizAppCellGeometry {
     private const val SEARCH_TEXT_SP = 15f
     private const val SEARCH_FIELD_PADDING_DP = 16
 
+    /**
+     * NS-1 headless line-height factor: above real Roboto
+     * `FontMetrics` (~1.333x) so an estimate made without a
+     * font can only reserve too much, never clip.
+     */
+    const val HEADLESS_LINE_HEIGHT_FACTOR = 1.38f
+
     private fun lineHeightPx(
         textSp: Float,
         density: Float,
         fontScale: Float,
     ): Int = ceil(
-        textSp * LauncherDesignTokens.LABEL_LINE_HEIGHT_FACTOR *
+        textSp * HEADLESS_LINE_HEIGHT_FACTOR *
             density * fontScale,
     ).toInt()
 }

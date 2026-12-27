@@ -2,6 +2,7 @@ package org.fossify.home.dikciz.ui
 
 import android.content.Context
 import android.graphics.Typeface
+import android.text.TextPaint
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -96,12 +97,18 @@ internal class UiLabel(context: Context) : TextView(context) {
         requestLayout()
     }
 
+    /**
+     * NS-1: one line at this font, from the font's own
+     * measurements, rounded up so a reserved cell never
+     * undercounts the rendered line by a fraction of a pixel.
+     */
+    fun singleLineHeightPx(): Int =
+        uiSingleLineHeightPx(paint)
+
     /** Reserved height for the allowed lines at this font. */
     fun reserveHeightPx(): Int {
         val lines = if (allowSecondLine) 2 else 1
-        val metrics = paint.fontMetrics
-        val linePx = metrics.descent - metrics.ascent
-        return (linePx * lines).toInt().coerceAtLeast(0)
+        return singleLineHeightPx() * lines
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -164,4 +171,47 @@ internal class UiLabel(context: Context) : TextView(context) {
         const val TIGHT_LETTER_SPACING = -0.03f
         val WHITESPACE = Regex("\\s+")
     }
+}
+
+/**
+ * NS-1: exact single-line height for [paint] as configured
+ * (size, face, weight): `ceil(descent - ascent)` from the
+ * font's own metrics, never the 1.3x approximation that
+ * undercounted real lines and clipped Frequent labels.
+ */
+internal fun uiSingleLineHeightPx(paint: TextPaint): Int {
+    val metrics = paint.fontMetrics
+    return kotlin.math.ceil(metrics.descent - metrics.ascent)
+        .toInt().coerceAtLeast(0)
+}
+
+/**
+ * NS-1: measured single-line height for [sizeSp] at [weight]
+ * in [context]'s current font scale, without building a view.
+ * [lineHeightSp] is the role's line-height floor (the reason
+ * line is spaced to 13sp): the result never undercounts
+ * either the natural line or the spaced line.
+ */
+internal fun uiMeasuredLineHeightPx(
+    context: Context,
+    sizeSp: Float,
+    weight: Int,
+    lineHeightSp: Float? = null,
+): Int {
+    val metrics = context.resources.displayMetrics
+    val paint = TextPaint().apply {
+        textSize = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP, sizeSp, metrics,
+        )
+        typeface = uiTypeface(weight).typeface
+    }
+    val natural = uiSingleLineHeightPx(paint)
+    val spaced = lineHeightSp?.let { lineSp ->
+        kotlin.math.ceil(
+            TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP, lineSp, metrics,
+            ),
+        ).toInt()
+    } ?: 0
+    return maxOf(natural, spaced)
 }

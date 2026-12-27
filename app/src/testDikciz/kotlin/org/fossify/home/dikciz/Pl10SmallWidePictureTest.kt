@@ -13,6 +13,7 @@ import androidx.core.view.WindowInsetsCompat
 import java.time.Duration
 import org.fossify.home.dikciz.folders.FolderPanelView
 import org.fossify.home.dikciz.ui.UiFixtures
+import org.fossify.home.dikciz.ui.UiLabel
 import org.fossify.home.dikciz.ui.UiMode
 import org.fossify.home.dikciz.ui.UiPalette
 import org.fossify.home.dikciz.ui.UiStageTest
@@ -28,6 +29,8 @@ import org.fossify.home.dikciz.ui.uiDp
 import org.fossify.home.dikciz.widgets.WidgetPickerCallbacks
 import org.fossify.home.dikciz.widgets.WidgetPickerView
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,6 +46,10 @@ import org.robolectric.shadows.ShadowEnvironment
  * - 178/179: WidgetPicker at 800x600dp wide with status/cutout insets (640dp centered column cap)
  * - 180/181: Free-space Home menu in 640x320dp landscape (all 4 rows visible)
  * - 182/183: Narrow 320x640dp overlay dialog + sheet geometry
+ * - 206-211: NS-1 Frequent cutoff — real Home, top search bar,
+ *   12-entry Frequent at fontScale 1.0/1.3/2.0 (412x915,
+ *   360x640, 640x320) with visible-count floors, zero clipped
+ *   labels, and no search/page/dock overlap asserted per picture
  */
 @RunWith(RobolectricTestRunner::class)
 class Pl10SmallWidePictureTest : UiStageTest() {
@@ -57,6 +64,7 @@ class Pl10SmallWidePictureTest : UiStageTest() {
     fun restore() {
         DikcizAppState.forgetAll()
         UiHomeScenes.reset()
+        applyFontScale(1.0f)
         UiTheme.install(UiPalette.default(dark = true), UiMode.Dark, reduceMotion = false, hapticsEnabled = true)
     }
 
@@ -292,5 +300,198 @@ class Pl10SmallWidePictureTest : UiStageTest() {
             ),
         )
         capture(name, frame, widthDp = 320, heightDp = 640)
+    }
+
+    // --- 206-211: NS-1 Frequent cutoff, real Home ----------------------
+
+    @Test
+    fun frequent12TopSearchFont10() = frequent12(
+        "206-home-topsearch-frequent12-f10",
+        widthDp = 412, heightDp = 915, fontScale = 1.0f,
+        mode = UiMode.Dark, exactVisible = 12,
+    )
+
+    @Test
+    fun frequent12TopSearchFont13() = frequent12(
+        "207-home-topsearch-frequent12-f13",
+        widthDp = 412, heightDp = 915, fontScale = 1.3f,
+        mode = UiMode.Dark, exactVisible = null, minVisible = 8,
+    )
+
+    @Test
+    fun frequent12TopSearchFont20() = frequent12(
+        "208-home-topsearch-frequent12-f20",
+        widthDp = 412, heightDp = 915, fontScale = 2.0f,
+        mode = UiMode.Dark, exactVisible = null, minVisible = 4,
+    )
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun frequent12ShortFont10() = frequent12(
+        "209-home-topsearch-frequent12-short-f10",
+        widthDp = 360, heightDp = 640, fontScale = 1.0f,
+        mode = UiMode.Light, exactVisible = null, minVisible = 8,
+    )
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun frequent12ShortFont20() = frequent12(
+        "210-home-topsearch-frequent12-short-f20",
+        widthDp = 360, heightDp = 640, fontScale = 2.0f,
+        mode = UiMode.Dark, exactVisible = null, minVisible = 4,
+    )
+
+    @Test
+    @Config(qualifiers = "w640dp-h320dp-xhdpi")
+    fun frequent12LandscapeFont10() = frequent12(
+        "211-home-topsearch-frequent12-landscape-f10",
+        widthDp = 640, heightDp = 320, fontScale = 1.0f,
+        mode = UiMode.Light, exactVisible = null, minVisible = 4,
+    )
+
+    private fun frequent12(
+        name: String,
+        widthDp: Int,
+        heightDp: Int,
+        fontScale: Float,
+        mode: UiMode,
+        exactVisible: Int?,
+        minVisible: Int = 0,
+    ) {
+        applyFontScale(fontScale)
+        var homeActivity: DikcizHomeActivity? = null
+        val root = UiHomeScenes.build(
+            context,
+            UiHomeScene(
+                mode = mode,
+                wallpaper = if (mode == UiMode.Light) {
+                    UiHomeWallpaper.Pale
+                } else {
+                    UiHomeWallpaper.Night
+                },
+                widgets = listOf(UiHomeScenes.frequent(row = 3, rowSpan = 3)),
+                configure = {
+                    it.copy(chrome = it.chrome.copy(topSearchBar = true))
+                },
+                after = { activity ->
+                    homeActivity = activity
+                    val entries = (0 until 12).map { index ->
+                        DikcizSuggestionStripView.Entry(
+                            key = "example.invented.app$index",
+                            label = UiFixtures.labels[index],
+                            why = "Often used",
+                            icon = UiFixtures.icon(index),
+                            semanticID = "launcher:suggestion:frequent:$index",
+                            onSelected = {},
+                            onLongPressed = {},
+                        )
+                    }
+                    activity.suggestionsWidgetViews[
+                        DikcizStarter.FREQUENT_WIDGET_ID
+                    ]?.setEntries(entries, columns = 4, emptyText = "")
+                    val decor = activity.findViewById<View>(
+                        org.fossify.home.R.id.dikciz_home_root,
+                    )
+                    val density = activity.resources.displayMetrics.density
+                    val widthPx = (widthDp * density).toInt()
+                    val heightPx = (heightDp * density).toInt()
+                    // Settle the onSizeChanged fit rebind at the
+                    // exact viewport before asserting/capturing.
+                    repeat(2) {
+                        decor.measure(
+                            View.MeasureSpec.makeMeasureSpec(
+                                widthPx, View.MeasureSpec.EXACTLY,
+                            ),
+                            View.MeasureSpec.makeMeasureSpec(
+                                heightPx, View.MeasureSpec.EXACTLY,
+                            ),
+                        )
+                        decor.layout(0, 0, widthPx, heightPx)
+                        idle()
+                    }
+                },
+            ),
+        )
+        val activity = checkNotNull(homeActivity)
+        val frequent = checkNotNull(
+            activity.suggestionsWidgetViews[DikcizStarter.FREQUENT_WIDGET_ID],
+        )
+        val visible = frequent.buttons.size
+        if (exactVisible != null) {
+            assertEquals("$name visible", exactVisible, visible)
+        }
+        assertTrue("$name visible $visible < $minVisible", visible >= minVisible)
+        assertFrequentNoClipping(name, frequent)
+        assertChromeNoOverlap(name, activity)
+        (root.parent as? ViewGroup)?.removeView(root)
+        root.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+        capture(name, root, widthDp = widthDp, heightDp = heightDp, fontScale = fontScale)
+    }
+
+    private fun screenRect(view: View): Rect {
+        val location = IntArray(2)
+        view.getLocationOnScreen(location)
+        return Rect(
+            location[0], location[1],
+            location[0] + view.width, location[1] + view.height,
+        )
+    }
+
+    private fun assertFrequentNoClipping(
+        name: String,
+        frequent: DikcizSuggestionsWidgetView,
+    ) {
+        val frame = screenRect(frequent)
+        frequent.buttons.forEach { cell ->
+            val cellRect = screenRect(cell)
+            assertTrue(
+                "$name cell $cellRect outside widget $frame",
+                cellRect.top >= frame.top + frequent.paddingTop &&
+                    cellRect.bottom <= frame.bottom - frequent.paddingBottom,
+            )
+            if (cell is ViewGroup) {
+                (0 until cell.childCount).forEach { index ->
+                    val child = cell.getChildAt(index)
+                    if (child is TextView) {
+                        assertTrue(
+                            "$name text clipped in cell",
+                            child.bottom <= cell.height - cell.paddingBottom,
+                        )
+                    }
+                    if (child is UiLabel) {
+                        assertTrue(
+                            "$name label box below reserve",
+                            child.height >= child.reserveHeightPx(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun assertChromeNoOverlap(
+        name: String,
+        activity: DikcizHomeActivity,
+    ) {
+        val rects = listOf(
+            org.fossify.home.R.id.dikciz_top_search_bar,
+            org.fossify.home.R.id.dikciz_page_area_row,
+            org.fossify.home.R.id.dikciz_dock,
+        ).mapNotNull { id ->
+            activity.findViewById<View>(id)
+                ?.takeIf { it.visibility == View.VISIBLE && it.height > 0 }
+                ?.let { id to screenRect(it) }
+        }
+        for (i in rects.indices) {
+            for (j in i + 1 until rects.size) {
+                assertTrue(
+                    "$name chrome overlap ${rects[i]} ${rects[j]}",
+                    !Rect.intersects(rects[i].second, rects[j].second),
+                )
+            }
+        }
     }
 }
