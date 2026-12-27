@@ -974,6 +974,14 @@ internal object SettingsRegistry {
             rendered = false,
         ),
         dialogRow(
+            "settings:automation:stop-all",
+            SettingsScreenId.POWER_AUTOMATION,
+            R.string.dikciz_settings_section_access,
+            R.string.dikciz_stop_all,
+            guarded = true,
+            rendered = false,
+        ),
+        dialogRow(
             "settings:automation:grant-bluetooth",
             SettingsScreenId.POWER_AUTOMATION,
             R.string.dikciz_settings_section_access,
@@ -1126,6 +1134,15 @@ internal object SettingsRegistry {
             R.string.dikciz_settings_section_access,
             R.string.dikciz_settings_row_device_access,
             guarded = true,
+            rendered = false,
+        ),
+        // Automation-only: puts the "next" requirement off,
+        // grants nothing, never drawn (DikcizDeviceAccessActivity).
+        dialogRow(
+            "settings:device-access:skip",
+            SettingsScreenId.POWER_AUTOMATION,
+            R.string.dikciz_settings_section_access,
+            R.string.dikciz_settings_row_device_access,
             rendered = false,
         ),
 

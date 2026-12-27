@@ -73,6 +73,9 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_gestures_get` | PL-4.3/PL-9.3 | discovery change: description of frecency_gestures_get (swipe-up precedence table; action kinds notifications, quickSettings, recentApps, lockScreen, homeMenu) |
 | `frecency_gestures_update` | PL-9.3 | discovery change: description of frecency_gestures_update names the five new action kinds |
 | `frecency_appearance_set` | PL-9.4 | discovery change: description of frecency_appearance_set names background fit and dim |
+| `frecency_add_widget` | NS-2 | discovery change: description of frecency_add_widget widgetType argument (categories grandfathered, no longer in on-phone picker; wire contract identical) |
+| `frecency_category_suggest` | NS-4 | discovery change: description of frecency_category_suggest (evidenceTier, ordinal score/confidence, suggest-only, pinned/dismissed suppression) |
+| `frecency_frecency_explain` | NS-5 | discovery change: description of frecency_frecency_explain (shadowEval pairedCandidates, flip-gate labelling) |
 
 ## List B — answer-only (not a capture deviation)
 
@@ -119,5 +122,7 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_tasker_list result globalsError` | Tasker-fix |
 | `frecency_tasker_list result globalsDetail` | Tasker-fix |
 | `remote-tokens:sms-addresses` removed with the SMS field of the token form | PL-10 E6 C8 |
+| `frecency_category_suggest result evidenceTier` | NS-4 |
+| `frecency_frecency_explain shadowEval pairedCandidates` | NS-5 |
 
 At capture: review the live diff against List A only. Any List A difference not listed here, and any listed List A difference absent from the capture, is a finding. List B appearing in answers is expected and must not be treated as a capture deviation.

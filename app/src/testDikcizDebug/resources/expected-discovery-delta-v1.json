@@ -69,7 +69,9 @@
     "frecency_appearance_get",
     "frecency_config_get",
     "frecency_add_widget",
-    "frecency_config_replace"
+    "frecency_config_replace",
+    "frecency_category_suggest",
+    "frecency_frecency_explain"
   ],
   "answerOnly": [
     "compact answer compact",
@@ -111,7 +113,9 @@
     "frecency_tasker_list result globalsError",
     "frecency_tasker_list result globalsDetail",
     "settings:background-fit:<value> IDs",
-    "settings:background-dim:<percent> IDs"
+    "settings:background-dim:<percent> IDs",
+    "frecency_category_suggest result evidenceTier",
+    "frecency_frecency_explain shadowEval pairedCandidates"
   ],
   "units": {
     "description:frecency_appearance_set": {
@@ -485,6 +489,22 @@
     "description:frecency_add_widget": {
       "unit": "NS-2",
       "discoveryChange": "discovery change: description of frecency_add_widget widgetType argument (categories grandfathered, no longer in on-phone picker; wire contract identical)"
+    },
+    "description:frecency_category_suggest": {
+      "unit": "NS-4",
+      "discoveryChange": "discovery change: description of frecency_category_suggest (evidenceTier, ordinal score/confidence, suggest-only, pinned/dismissed suppression)"
+    },
+    "description:frecency_frecency_explain": {
+      "unit": "NS-5",
+      "discoveryChange": "discovery change: description of frecency_frecency_explain (shadowEval pairedCandidates, flip-gate labelling)"
+    },
+    "frecency_category_suggest result evidenceTier": {
+      "unit": "NS-4",
+      "discoveryChange": "discovery change: frecency_category_suggest suggestions carry evidenceTier"
+    },
+    "frecency_frecency_explain shadowEval pairedCandidates": {
+      "unit": "NS-5",
+      "discoveryChange": "discovery change: frecency_frecency_explain shadowEval carries pairedCandidates aggregates"
     }
   }
 }

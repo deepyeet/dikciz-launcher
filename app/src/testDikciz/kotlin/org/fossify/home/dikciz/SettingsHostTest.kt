@@ -37,9 +37,9 @@ class SettingsHostTest {
     }
 
     @Test
-    fun all44PinnedValuesAreRegisteredExactlyOnce() {
+    fun all46PinnedValuesAreRegisteredExactlyOnce() {
         val pinned = pinnedValues()
-        assertEquals(44, pinned.size)
+        assertEquals(46, pinned.size)
         val registered = SettingsRegistry.rows.map { it.id }
         assertEquals(
             "registry IDs must be unique",

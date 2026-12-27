@@ -7,6 +7,95 @@ nav_order: 10
 
 # Changelog
 
+## [0.116.0] - 2026-12-28
+
+### Added
+
+- **Grouped app list**: the app list can show one
+  icon section per category, in your category
+  order, then Work, then Ungrouped. Tap a header
+  to collapse it, tap a category chip to jump to
+  its section, and hold a header for the category
+  options. An app in several categories appears
+  in each. Typing still searches the whole list.
+  An installation that already had a configuration
+  stays A–Z until you tap **Grouped** or choose
+  **App list grouping** under Settings, Search
+  and predictions; a new configuration starts
+  grouped, and sections appear once at least two
+  categories hold an installed app. The choice is
+  stored in `launcher.categoryOrganization`,
+  which 0.115.0 keeps verbatim and ignores, so
+  going back to 0.115.0 does not lose it.
+- **Review suggestions**: when ungrouped apps
+  have a suggested category, the Ungrouped header
+  carries a **Suggest** pill. It opens a review
+  sheet showing each suggested app and why —
+  an exact catalog match, Android's own app
+  category, keywords, or similarity to one of
+  your categories. Nothing changes until you tap
+  **Apply selected**, and Undo takes it back.
+  Unchecked rows are remembered as dismissed.
+  Adding or moving an app yourself pins that
+  membership, so suggestions never propose
+  undoing it; **Unpin / Allow suggestions** in
+  the app's **Add to category** sheet releases
+  it, and Settings, Apps, Categories can reset
+  dismissed suggestions. A shared layout leaves
+  pins and dismissals out; a full backup keeps
+  them.
+- Automation: `frecency_category_suggest` now
+  reports an `evidenceTier` per suggestion. Its
+  score and confidence are ordinal encodings of
+  that tier only, not probabilities.
+  `frecency_frecency_explain` gains paired
+  shadow comparisons (`pairedCandidates`)
+  against the shipped ranker on your own launch
+  history. Aggregates only, shadow-only; live
+  ranking does not change.
+
+### Changed
+
+- The Categories widget is no longer offered in
+  the widget picker; categories live in the app
+  list now. A Categories widget already placed
+  keeps working, and removing it keeps all
+  categories. Automation can still place one.
+- Search no longer counts the same transition
+  twice when graph search is on, and a stale,
+  hidden or don't-learn last app no longer
+  anchors search or suggestions. With graph
+  search off, ranking is unchanged.
+
+### Fixed
+
+- Frequent and suggestion labels are no longer
+  cut off when the search bar is at the top or
+  the font is large. Whole rows drop instead of
+  slicing a label, and the widget reports how
+  many cells really fit.
+- `frecency_category_manage` now treats the
+  personal and work copies of an app as separate
+  memberships instead of mixing them up.
+
+### Known limits
+
+- Category suggestions are suggest-only. There
+  is no automatic assignment of new apps
+  (`autoNew`), no agent proposal workflow, and
+  no trained student classifier in this release;
+  all three are deferred until they can be
+  measured honestly on a real phone. On a frozen
+  held-out split of the catalog, the classifier
+  suggested for about 28% of apps and was right
+  about 85% of the time it suggested; the rest
+  abstained rather than guess.
+- Graph search, query prior and graph surfaces
+  stay off by default. The paired shadow numbers
+  exist to decide that later, on real launches.
+- No new permissions, tools or grants in this
+  release.
+
 ## [0.115.0] - 2026-12-27
 
 ### Added

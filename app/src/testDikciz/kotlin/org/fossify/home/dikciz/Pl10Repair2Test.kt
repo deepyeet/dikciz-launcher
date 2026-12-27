@@ -315,7 +315,10 @@ class Pl10Repair2Test : UiStageTest() {
                         DikcizAgentCards.TYPE_POST,
                         JSONObject()
                             .put("kind", "approval")
-                            .put("priority", "normal")
+                            // Urgent shows during default quiet
+                            // hours (23:00-07:00); a normal card
+                            // made this test fail by wall clock.
+                            .put("priority", "urgent")
                             .put("title", "Approve test action")
                             .put("body", "Invented card body")
                             .put(
