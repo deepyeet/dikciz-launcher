@@ -1727,8 +1727,11 @@ internal fun DikcizHomeActivity.dynamicFrequentSpecs():
                 // commit never exceeds that (so FREQUENT_NEW
                 // stays visible at cell N-1), and never
                 // exceeds the span/owner cap either. Before
-                // first layout the span count stands and the
-                // capacity callback re-commits.
+                // first layout the span count stands; the
+                // capacity callback then asks for a re-commit
+                // at the fitted count, which holds pending
+                // while Home is visible if the grid changed
+                // (adjudicated at the callback, NS-1 review).
                 cells = measuredFrequentCapacity[widget.id]
                     ?.let { measured ->
                         minOf(spanCells, measured)
@@ -1990,6 +1993,8 @@ internal fun DikcizHomeActivity.bindSuggestionsWidgetsImpl() {
 internal fun DikcizHomeActivity.pruneSuggestionsWidgetViewsImpl() {
     if (!pageCanvasHostInitialized) {
         suggestionsWidgetViews.clear()
+        // No live view owns a measured capacity either.
+        measuredFrequentCapacity.clear()
         return
     }
     val liveIDs = homeConfiguration?.pages
@@ -2012,7 +2017,17 @@ internal fun DikcizHomeActivity.pruneSuggestionsWidgetViewsImpl() {
             (liveIDs != null && widgetID !in liveIDs)
         ) {
             iterator.remove()
+            // NS-1 review: a deleted (or detached) widget's
+            // measured capacity dies with its view, so a
+            // later widget reusing the id — or a spec built
+            // before the next layout — never inherits it.
+            measuredFrequentCapacity.remove(widgetID)
         }
+    }
+    // Capacities whose view was already gone (deleted
+    // between prunes) are pruned by live id as well.
+    if (liveIDs != null) {
+        measuredFrequentCapacity.keys.retainAll(liveIDs)
     }
 }
 

@@ -350,7 +350,6 @@ private const val CELL_VERTICAL_PADDING_DP = 4
 /** NS-1 step-1 shed padding: rows are kept, chrome thins. */
 private const val TIGHT_VERTICAL_PADDING_DP = 2
 private const val CELL_HORIZONTAL_PADDING_DP = 6
-private const val MINIMUM_FIT_ICON_DP = 16
 
 /**
  * Opaque suggestion semantic ID: slot index only, never the
@@ -537,7 +536,9 @@ internal class DikcizSuggestionsWidgetView(
      * 2. only then drop whole rows cleanly;
      * 3. only if even one row is too tall (short landscape /
      *    split-screen) drop the name, the padding, and scale
-     *    the icon down towards 16dp.
+     *    the icon down to the available height — below 16dp
+     *    when the widget itself is shorter than that, so the
+     *    icon-only row never clips.
      * Unmeasured (height 0, wrap-content staging) keeps the
      * full fit and every row, as before.
      */
@@ -573,7 +574,19 @@ internal class DikcizSuggestionsWidgetView(
         if (overflows(1)) {
             val density = resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
             val baseIconDp = iconDp() ?: LauncherDesignTokens.metrics(LauncherSurface.FrequentWidget).iconDp
-            val fitIconDp = (available / density).toInt().coerceIn(MINIMUM_FIT_ICON_DP, baseIconDp)
+            // No 16dp floor: a widget shorter than 16dp must
+            // shrink the icon below it, or the one icon-only
+            // row clips. Round-to-nearest dp conversion can
+            // still overshoot the available pixels, so step
+            // down until the rendered icon height fits.
+            var fitIconDp = (available / density).toInt()
+                .coerceIn(1, baseIconDp)
+            while (fitIconDp > 1 &&
+                LauncherDesignTokens.dpToPx(fitIconDp, density) >
+                available
+            ) {
+                fitIconDp -= 1
+            }
             fit = fit.copy(iconDpOverride = fitIconDp)
         }
         return FitResult(fit, 1)
@@ -585,6 +598,13 @@ internal class DikcizSuggestionsWidgetView(
      * entries are currently bound (a short eligible list must
      * not trap Dynamic Frequent at that count). The binder
      * caps it by span / owner maxCount.
+     *
+     * When not even one shed (labelled) row fits, [fitFor]
+     * is in its step-3 icon-only regime and renders exactly
+     * one row, so the capacity is [columns] — never zero.
+     * That terminal row is spelled out here rather than
+     * inherited from a fitting-rows floor, so the reported
+     * capacity always matches the cells actually shown.
      */
     private fun fittedCapacity(columns: Int): Int? {
         if (height <= 0 || width <= 0) return null
@@ -596,10 +616,9 @@ internal class DikcizSuggestionsWidgetView(
             showReasons = false,
             verticalPadDp = TIGHT_VERTICAL_PADDING_DP,
         )
-        return DikcizAppCellGeometry.fittingRows(
-            available,
-            cellHeightPx(shedFit),
-        ) * columns.coerceAtLeast(1)
+        val shedRows = available /
+            cellHeightPx(shedFit).coerceAtLeast(1)
+        return maxOf(1, shedRows) * columns.coerceAtLeast(1)
     }
 
     private fun reportCapacity(columns: Int) {

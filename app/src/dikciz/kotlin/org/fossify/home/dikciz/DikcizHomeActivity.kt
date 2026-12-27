@@ -8182,8 +8182,19 @@ class DikcizHomeActivity : Activity() {
                 widget.layoutMode == DikcizSuggestionsLayoutMode.Grid
             applyFrequentInk(this, widget)
             // NS-1: height-true capacity feeds Dynamic
-            // Frequent; a change after first layout re-commits
-            // at the fitted count (refresh coalesces).
+            // Frequent; a change after first layout asks for
+            // a re-commit at the fitted count (refresh
+            // coalesces). Adjudicated: this is deliberately
+            // NOT user-initiated, so it does not bypass the
+            // Frequent hold — a geometry-driven re-commit
+            // whose grid changed holds pending while Home is
+            // visible, exactly like any other Frequent change
+            // (frequentChangeMustHold), and lands at the
+            // first-fill / off-screen / idle / next-return
+            // boundary. The view's own row-aware fit already
+            // truncates to whole rows meanwhile, so holding
+            // can hide the new-install cell until that
+            // boundary but can never clip a label.
             onCapacityChanged = { capacity ->
                 measuredFrequentCapacity[widget.id] = capacity
                 if (widget.ranking ==
@@ -8191,7 +8202,7 @@ class DikcizHomeActivity : Activity() {
                     isActivityStarted && !isDestroyed &&
                     !isFinishing
                 ) {
-                    refreshDock()
+                    refreshDock(userInitiated = false)
                 }
             }
             // Background/empty/gap long-press opens the same

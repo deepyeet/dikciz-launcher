@@ -30,6 +30,7 @@ import org.fossify.home.dikciz.widgets.WidgetPickerCallbacks
 import org.fossify.home.dikciz.widgets.WidgetPickerView
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -346,8 +347,64 @@ class Pl10SmallWidePictureTest : UiStageTest() {
     fun frequent12LandscapeFont10() = frequent12(
         "211-home-topsearch-frequent12-landscape-f10",
         widthDp = 640, heightDp = 320, fontScale = 1.0f,
-        mode = UiMode.Light, exactVisible = null, minVisible = 4,
+        // Icon-only regime: exactly one row of 4 columns.
+        mode = UiMode.Light, exactVisible = 4, minVisible = 4,
     )
+
+    /**
+     * NS-1 review: deleting a suggestions widget prunes
+     * its measured Frequent capacity with its view (and a
+     * capacity whose view is already gone), so no stale
+     * fitted count survives into a later spec.
+     */
+    @Test
+    fun deletingFrequentWidgetPrunesMeasuredCapacity() {
+        theme(dark = true)
+        var homeActivity: DikcizHomeActivity? = null
+        UiHomeScenes.build(
+            context,
+            UiHomeScene(
+                mode = UiMode.Dark,
+                wallpaper = UiHomeWallpaper.Night,
+                widgets = listOf(
+                    UiHomeScenes.frequent(row = 3, rowSpan = 3),
+                ),
+                after = { activity -> homeActivity = activity },
+            ),
+        )
+        val activity = checkNotNull(homeActivity)
+        val widgetId = DikcizStarter.FREQUENT_WIDGET_ID
+        assertTrue(
+            activity.suggestionsWidgetViews.containsKey(widgetId),
+        )
+        activity.measuredFrequentCapacity[widgetId] = 4
+        activity.measuredFrequentCapacity["already-gone"] = 8
+
+        // Delete the widget from the configuration, then
+        // prune as the page host does after a render.
+        val configuration = checkNotNull(activity.homeConfiguration)
+        activity.homeConfiguration = configuration.copy(
+            pages = configuration.pages.map { page ->
+                page.copy(
+                    widgets = page.widgets.filterNot {
+                        it.id == widgetId
+                    },
+                )
+            },
+        )
+        activity.pruneSuggestionsWidgetViews()
+
+        assertFalse(
+            activity.suggestionsWidgetViews.containsKey(widgetId),
+        )
+        assertFalse(
+            activity.measuredFrequentCapacity.containsKey(widgetId),
+        )
+        assertFalse(
+            activity.measuredFrequentCapacity
+                .containsKey("already-gone"),
+        )
+    }
 
     private fun frequent12(
         name: String,
@@ -421,6 +478,21 @@ class Pl10SmallWidePictureTest : UiStageTest() {
             assertEquals("$name visible", exactVisible, visible)
         }
         assertTrue("$name visible $visible < $minVisible", visible >= minVisible)
+        // NS-1 review: the measured fitted capacity never
+        // undercuts the cells shown, and when the height
+        // truncates the 12 bound entries it equals them
+        // exactly — in the landscape icon-only regime that
+        // is one row of 4, never 0. (A taller widget can
+        // report more than 12; the span cap in the spec
+        // builder is what bounds the commit.)
+        val capacity = checkNotNull(frequent.measuredFittedCapacity)
+        assertTrue(
+            "$name capacity $capacity < visible $visible",
+            capacity >= visible,
+        )
+        if (visible < 12) {
+            assertEquals("$name measured capacity", visible, capacity)
+        }
         assertFrequentNoClipping(name, frequent)
         assertChromeNoOverlap(name, activity)
         (root.parent as? ViewGroup)?.removeView(root)
