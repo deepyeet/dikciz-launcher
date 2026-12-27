@@ -7,7 +7,7 @@ nav_order: 10
 
 # Changelog
 
-## [Unreleased]
+## [0.115.0] - 2026-12-27
 
 ### Added
 
@@ -240,14 +240,18 @@ nav_order: 10
 ### Known limits
 
 - Turning on remote access, Tailscale or another
-  access switch needs a finger on the screen.
-  TalkBack, a keyboard and automation are refused
-  with a message, and nothing changes. Turning one
-  off with its shortcut needs no finger; some
-  Settings pages ask for one.
+  access switch on the phone needs a finger on the
+  screen. TalkBack, a keyboard and automation taps
+  are refused with a message, and nothing changes.
+  Turning one off with its shortcut needs no finger;
+  some Settings pages ask for one. One exception: a
+  program with your remote password or an owner token
+  can still turn on, by command, a Tailscale node
+  that is already set up.
 - Automation cannot change the remote password or
-  the listen address. On the phone, TalkBack and a
-  keyboard can.
+  the listen address through Frecency's screens or
+  commands. On the phone, TalkBack and a keyboard
+  can.
 - The app is about 1 MB larger than 0.114.0.
 - On an emulator, a cold start took 15 ms longer
   than with 0.114.0 (391 against 376 ms). The first
