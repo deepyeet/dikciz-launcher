@@ -65,6 +65,11 @@ internal data class DikcizCategoriesConfiguration(
     }
 }
 
+/** Copy identity of a member key: package + profile serial. */
+internal fun dikcizCopyKey(component: String): String =
+    component.substringBefore('/') + "#" +
+        component.substringAfter("#u", "0")
+
 internal object DikcizCategories {
     /**
      * The categories in effect: the materialised list, or the
@@ -319,8 +324,7 @@ internal object DikcizCategoriesCodec {
             // Both copies may be members; the same copy
             // twice (same package and serial, any
             // activity) is a duplicate (PL-2.6 review).
-            val copyKey = component.substringBefore('/') +
-                "#" + component.substringAfter("#u", "0")
+            val copyKey = dikcizCopyKey(component)
             if (!members.add(copyKey)) {
                 throw HomeConfigException(
                     "$context.components has duplicate members",
@@ -470,6 +474,7 @@ internal object DikcizCategoriesWidgetCodec {
 /** One ungrouped app with its suggested category, if any. */
 internal data class DikcizCategorySuggestion(
     val label: String,
+    /** Serialized target key: work copies stay distinct. */
     val component: String,
     val packageName: String,
     val categoryId: String?,
@@ -479,313 +484,127 @@ internal data class DikcizCategorySuggestion(
     val score: Int,
     val confidence: String,
     val reasons: List<String>,
-)
+    val tier: DikcizCategoryEvidenceTier =
+        DikcizCategoryEvidenceTier.NONE,
+) {
+    /** The category this suggestion would add the app to. */
+    val targetTitle: String?
+        get() = categoryTitle ?: suggestedNewCategory
+}
 
 /**
- * Membership suggestions for ungrouped apps (0.78.0): a local
- * heuristic over the app label, its package segments, the
- * existing category titles and their members' labels/packages,
- * plus a small curated lexicon for common category names. No
- * network, no usage data. Scoring: a lexicon hit against an
- * existing category title is strongest, then label/package
- * token overlap with the category's member profile; a lexicon
- * hit with no matching existing category suggests creating
- * that canonical category instead.
+ * Membership suggestions for ungrouped apps: a thin
+ * adapter over [DikcizCategoryClassifier] (NS-4). The
+ * classifier names a canonical category (or an existing
+ * one, by member centroid); here a canonical title is
+ * resolved to the owner's existing category covering it
+ * (title match, e.g. "Money" covers Finance) or proposed
+ * as a new category. Suggest-only: nothing here writes.
+ *
+ * A per-membership pin or a dismissed suggestion for the
+ * exact (category, copy) pair suppresses the suggestion:
+ * the owner already decided that membership, and the
+ * classifier never proposes undoing a manual decision.
+ * For a proposed new category the pair is keyed by the
+ * slug its creation would use.
  */
 internal object DikcizCategorySuggester {
-    /** Canonical title -> label/package keywords. */
-    private val LEXICON: Map<String, Set<String>> = mapOf(
-        "Finance" to setOf(
-            "bank", "banking", "wallet", "pay", "payment", "payments",
-            "money", "finance", "financial", "invest", "investing",
-            "stock", "stocks", "trading", "crypto", "bitcoin", "tax",
-            "budget", "credit", "card", "loan", "insurance", "venmo",
-            "paypal", "cash", "mint", "alipay", "amex", "capital",
-            "progressive", "commbank", "wallet", "fidelity", "schwab", "chase",
-            "wells", "fargo", "citi", "amex", "robinhood", "coinbase",
-        ),
-        // Password managers/authenticators are Security,
-        // not Finance (1Password sat in Finance in the
-        // hand-built groups) and not System: the keywords
-        // live here only, so the suggester proposes
-        // creating Security when no such category exists.
-        "Security" to setOf(
-            "security", "password", "passwords", "1password",
-            "onepassword", "bitwarden", "lastpass", "dashlane",
-            "keeper", "authenticator", "authy", "passkey",
-            "passkeys", "vault", "vpn", "adguard",
-        ),
-        "Travel" to setOf(
-            "travel", "flight", "flights", "hotel", "hotels", "airline",
-            "airlines", "booking", "trip", "trips", "airbnb", "expedia",
-            "united", "delta", "american", "southwest", "alaska",
-            "marriott", "hilton", "hyatt", "maps", "navigation", "gps",
-            "transit", "train", "bus", "uber", "lyft", "rental", "kakao",
-            "gigsky", "esim", "parking", "park", "paybyphone",
-            "mobilex", "amaysim", "zoox", "translate",
-        ),
-        "Shopping" to setOf(
-            "shop", "shopping", "store", "amazon", "ebay", "walmart",
-            "target", "costco", "etsy", "deal", "deals", "coupon",
-            "coupons", "market", "marketplace", "retail", "grocery",
-            "groceries", "instacart", "temu", "lowes", "homedepot",
-            "harbor", "freight", "qfc", "safeway", "gasbuddy",
-            "mcdonalds", "earnify", "shopper",
-        ),
-        "Food" to setOf(
-            "food", "restaurant", "restaurants", "recipe", "recipes",
-            "cooking", "kitchen", "doordash", "grubhub", "eats",
-            "coffee", "starbucks", "pizza", "delivery", "dining",
-            "yelp", "menu", "meituan",
-        ),
-        "Health" to setOf(
-            "health", "fitness", "workout", "exercise", "running",
-            "run", "sleep", "meditation", "medical", "doctor",
-            "pharmacy", "period", "cycle", "weight", "steps",
-            "strava", "fitbit", "myfitnesspal", "calm", "headspace",
-            "oura", "therabody",
-        ),
-        "Media" to setOf(
-            "music", "video", "videos", "movie", "movies", "tv",
-            "streaming", "podcast", "podcasts", "radio", "spotify",
-            "youtube", "netflix", "hulu", "disney", "hbo", "twitch",
-            "audible", "books", "reading", "kindle", "news", "revanced",
-            "snapseed", "recorder", "photos",
-        ),
-        "Games" to setOf(
-            "game", "games", "gaming", "puzzle", "chess", "cards",
-            "casino", "racing", "arcade", "steam", "xbox",
-            "playstation", "nintendo",
-        ),
-        "Productivity" to setOf(
-            "work", "office", "docs", "document", "documents",
-            "spreadsheet", "sheets", "slides", "presentation",
-            "email", "mail", "calendar", "meeting", "meetings",
-            "zoom", "slack", "teams", "notion", "drive", "files",
-            "notes", "note", "tasks", "todo", "productivity", "work",
-            "fastmail", "gmail", "outlook", "keep", "obsidian",
-            // Browser is a work tool, not System (Chrome
-            // sat in System in the hand-built groups).
-            "chrome", "browser", "firefox",
-        ),
-        "Social" to setOf(
-            "social", "chat", "message", "messages", "messenger",
-            "whatsapp", "telegram", "signal", "facebook", "instagram",
-            "twitter", "reddit", "discord", "snapchat", "tiktok", "wechat",
-            "groupme", "blind", "life360", "rednote", "contacts",
-            "phone", "dialer",
-            "threads", "dating",
-        ),
-        "System" to setOf(
-            "system", "tools", "tool", "utility", "utilities",
-            "calculator", "clock", "alarm", "weather",
-            "flashlight", "scanner", "qr", "settings",
-            "backup", "cleaner", "battery", "play", "store",
-            "pixel", "buds", "safety", "find", "device", "one",
-            "google", "search", "launcher", "shizuku",
-            "ashell", "obdlink", "battery", "monitor",
-        ),
-        "AI" to setOf(
-            "ai", "gemini", "claude", "chatgpt", "gpt", "copilot",
-            "perplexity", "assistant", "muse", "bard", "llm",
-            "chatbot", "anthropic", "openai",
-        ),
-        "Dev" to setOf(
-            "dev", "developer", "code", "coding", "terminal",
-            "termux", "ssh", "github", "git", "tailscale",
-            "adguard", "davx", "syncthing", "server", "docker",
-            "linux", "shell", "console", "api", "debug",
-        ),
-        "Home" to setOf(
-            "home", "smart", "thermostat", "lights", "lighting",
-            "camera", "cameras", "security", "doorbell", "lock",
-            "locks", "garage", "ecobee", "nest", "ring", "hue", "lutron", "myq", "schlage",
-            "unifi", "wifiman", "anker", "bhyve", "tile", "xfinity",
-            "adt", "depstech", "soundbar", "fridge",
-            "alexa",
-        ),
-        "Auto" to setOf(
-            "auto", "car", "cars", "vehicle", "driving", "parking",
-            "gas", "fuel", "ev", "charging", "tesla", "honda",
-            "subaru", "toyota",
-        ),
-        "Kids" to setOf(
-            "kids", "kid", "children", "child", "baby", "family",
-            "school", "learning", "education", "abc", "story",
-            "stories",
-        ),
-        "Photos" to setOf(
-            "photo", "photos", "camera", "gallery", "image",
-            "images", "editor", "editing", "video", "filter",
-            "filters", "instagram",
-        ),
-    )
-
-    private val STOP_TOKENS = setOf(
-        "app", "apps", "android", "mobile", "com", "org", "net",
-        "io", "co", "the", "and", "for", "free", "pro", "plus",
-        "lite", "beta", "google", "samsung", "microsoft", "meta",
-        "main", "activity", "launcher",
-    )
-
     fun tokens(text: String): Set<String> =
-        text.lowercase()
-            // Split digit/letter boundaries too, so
-            // "1password" yields "password" (it previously
-            // tokenized as one opaque word and matched no
-            // keyword at all).
-            .replace(Regex("([0-9])([a-z])"), "$1 $2")
-            .replace(Regex("([a-z])([0-9])"), "$1 $2")
-            .split(Regex("[^a-z0-9]+"))
-            .filter { it.length >= 2 && it !in STOP_TOKENS }
-            .toSet()
+        DikcizCategoryClassifier.tokens(text)
 
-    private fun packageTokens(packageName: String): Set<String> =
-        packageName.split('.')
-            .flatMap { segment ->
-                // Split camelCase / digit boundaries in a segment.
-                segment.replace(
-                    Regex("([a-z])([A-Z])"), "$1 $2",
-                ).split(' ')
-            }
-            .flatMap { tokens(it) }
-            .toSet()
-
-    /**
-     * Suggests a category for each app in [ungrouped].
-     * [memberApps] resolves a category's member components to
-     * (label, packageName) for the profile; unresolved members
-     * still contribute their package tokens.
-     */
     fun suggest(
         ungrouped: List<DikcizLaunchableApp>,
         categories: List<DikcizAppCategory>,
+        catalogHintsByPackage: Map<String, String> = emptyMap(),
+        organization: DikcizCategoryOrganization =
+            DikcizCategoryOrganization(),
         memberApps: (DikcizAppCategory) -> List<DikcizLaunchableApp>,
     ): List<DikcizCategorySuggestion> {
-        // Per-category token profile from title + members.
         val profiles = categories.map { category ->
-            val titleTokens = tokens(category.title)
-            val memberTokens = mutableSetOf<String>()
-            for (member in memberApps(category)) {
-                memberTokens += tokens(member.label)
-                memberTokens += packageTokens(
-                    member.packageName,
-                )
-            }
-            for (component in category.components) {
-                memberTokens += packageTokens(
-                    component.substringBefore('/'),
-                )
-            }
-            CategoryProfile(category, titleTokens, memberTokens)
+            DikcizCategoryMemberProfile(
+                category = category,
+                memberTexts = memberApps(category).flatMap {
+                    listOf(it.label, it.packageName)
+                } + category.components.map {
+                    it.substringBefore('/')
+                },
+            )
         }
-        // Lexicon titles an existing category already covers:
-        // title token overlap with the canonical name or its
-        // keywords (e.g. "Money" covers Finance).
-        val coveredLexicon = mutableMapOf<String, DikcizAppCategory>()
-        for ((canonical, keywords) in LEXICON) {
-            val canonicalTokens = tokens(canonical) + keywords
-            val match = profiles.firstOrNull { profile ->
-                profile.titleTokens.any { it in canonicalTokens }
-            }
-            if (match != null) {
-                coveredLexicon[canonical] = match.category
-            }
-        }
+        val covered = coveredCanonicals(categories)
         return ungrouped.map { app ->
-            suggestOne(app, profiles, coveredLexicon)
+            suggestOne(
+                app, categories, covered, profiles,
+                catalogHintsByPackage, organization,
+            )
         }
     }
 
-    private data class CategoryProfile(
-        val category: DikcizAppCategory,
-        val titleTokens: Set<String>,
-        val memberTokens: Set<String>,
-    )
+    /** Canonical title -> the existing category covering it. */
+    internal fun coveredCanonicals(
+        categories: List<DikcizAppCategory>,
+    ): Map<String, DikcizAppCategory> {
+        val covered = mutableMapOf<String, DikcizAppCategory>()
+        for (canonical in DikcizCategoryTaxonomy.CANONICAL) {
+            val canonicalTokens = tokens(canonical) +
+                DikcizCategoryTaxonomy.LEXICON.getValue(canonical)
+            val match = categories.firstOrNull { category ->
+                category.title.equals(canonical, ignoreCase = true) ||
+                    tokens(category.title)
+                        .any { it in canonicalTokens }
+            }
+            if (match != null) covered[canonical] = match
+        }
+        return covered
+    }
 
     private fun suggestOne(
         app: DikcizLaunchableApp,
-        profiles: List<CategoryProfile>,
-        coveredLexicon: Map<String, DikcizAppCategory>,
+        categories: List<DikcizAppCategory>,
+        covered: Map<String, DikcizAppCategory>,
+        profiles: List<DikcizCategoryMemberProfile>,
+        catalogHintsByPackage: Map<String, String>,
+        organization: DikcizCategoryOrganization,
     ): DikcizCategorySuggestion {
-        val labelTokens = tokens(app.label)
-        val appPackageTokens = packageTokens(app.packageName)
-        val appTokens = labelTokens + appPackageTokens
-        // Lexicon hits: canonical -> matched keywords.
-        val lexiconHits = LEXICON.mapNotNull { (canonical, keywords) ->
-            val matched = keywords intersect appTokens
-            if (matched.isEmpty()) null else canonical to matched
-        }.sortedByDescending { it.second.size }
-
-        var best: CategoryProfile? = null
-        var bestScore = 0
-        var bestReasons = emptyList<String>()
-        for (profile in profiles) {
-            var score = 0
-            val reasons = mutableListOf<String>()
-            val titleHits = profile.titleTokens intersect appTokens
-            if (titleHits.isNotEmpty()) {
-                score += 4 * titleHits.size
-                reasons += "label/package matches category title " +
-                    titleHits.sorted().joinToString()
-            }
-            for ((canonical, matched) in lexiconHits) {
-                if (coveredLexicon[canonical]?.id == profile.category.id) {
-                    score += 3 + matched.size
-                    reasons += "matches $canonical keywords " +
-                        matched.sorted().joinToString()
-                }
-            }
-            val memberHits = profile.memberTokens intersect appTokens
-            if (memberHits.isNotEmpty()) {
-                // Member-profile overlap is weaker evidence and
-                // capped so a big category cannot win on noise.
-                score += minOf(memberHits.size, 3)
-                reasons += "shares tokens with members: " +
-                    memberHits.sorted().take(4).joinToString()
-            }
-            if (score > bestScore) {
-                best = profile
-                bestScore = score
-                bestReasons = reasons
-            }
-        }
-        val component = app.componentString
-        if (best != null && bestScore >= 3) {
-            return DikcizCategorySuggestion(
-                label = app.label,
-                component = component,
-                packageName = app.packageName,
-                categoryId = best.category.id,
-                categoryTitle = best.category.title,
-                suggestedNewCategory = null,
-                score = bestScore,
-                confidence = when {
-                    bestScore >= 7 -> "high"
-                    bestScore >= 4 -> "medium"
-                    else -> "low"
-                },
-                reasons = bestReasons,
-            )
-        }
-        val newCategory = lexiconHits.firstOrNull {
-            it.first !in coveredLexicon
-        }
-        if (newCategory != null) {
-            val (canonical, matched) = newCategory
-            return DikcizCategorySuggestion(
+        val component = app.serializedTargetKey
+        fun none(reasons: List<String> = emptyList()) =
+            DikcizCategorySuggestion(
                 label = app.label,
                 component = component,
                 packageName = app.packageName,
                 categoryId = null,
                 categoryTitle = null,
-                suggestedNewCategory = canonical,
-                score = 2 + matched.size,
-                confidence = if (matched.size >= 2) "medium" else "low",
-                reasons = listOf(
-                    "matches $canonical keywords " +
-                        matched.sorted().joinToString() +
-                        "; no existing category covers it",
+                suggestedNewCategory = null,
+                score = 0,
+                confidence = "none",
+                reasons = reasons,
+            )
+        val result = DikcizCategoryClassifier.classify(
+            label = app.label,
+            packageName = app.packageName,
+            catalogHint = catalogHintsByPackage[
+                DikcizAliasCatalog.basePackageName(app.packageName)
+            ],
+            androidCategory = app.androidCategory,
+            profiles = profiles,
+        )
+        val existing = result.categoryId
+            ?.let { id -> categories.firstOrNull { it.id == id } }
+            ?: result.canonical?.let { covered[it] }
+        val newCategory = if (existing == null) {
+            result.canonical
+        } else {
+            null
+        }
+        if (existing == null && newCategory == null) return none()
+        val targetId = existing?.id
+            ?: DikcizCategories.newCategoryId(newCategory!!, categories)
+        val pair = DikcizCategoryMembership(targetId, component)
+        if (pair in organization.pinnedMemberships ||
+            pair in organization.dismissedSuggestions
+        ) {
+            return none(
+                listOf(
+                    "Suppressed by a pin or dismissed suggestion",
                 ),
             )
         }
@@ -793,12 +612,13 @@ internal object DikcizCategorySuggester {
             label = app.label,
             component = component,
             packageName = app.packageName,
-            categoryId = null,
-            categoryTitle = null,
-            suggestedNewCategory = null,
-            score = bestScore,
-            confidence = "none",
-            reasons = emptyList(),
+            categoryId = existing?.id,
+            categoryTitle = existing?.title,
+            suggestedNewCategory = newCategory,
+            score = result.tier.score,
+            confidence = result.tier.confidence,
+            reasons = result.reasons,
+            tier = result.tier,
         )
     }
 }

@@ -670,6 +670,8 @@ internal fun dikcizLauncherAppsPackageCallback(
 internal data class DikcizSearchWiringSnapshot(
     val catalogAliasesByPackage:
         Map<String, List<DikcizCatalogAliasEntry>> = emptyMap(),
+    /** NS-4 classifier hints, pruned to installed packages. */
+    val categoryHintsByPackage: Map<String, String> = emptyMap(),
     val newInstallFacts: List<DikcizNewInstallTracker.Fact> =
         emptyList(),
     val launcherFirstRunMs: Long = 0L,
@@ -745,6 +747,8 @@ internal class DikcizCatalogSearchWiring(
             val published = DikcizSearchWiringSnapshot(
                 catalogAliasesByPackage =
                     loader.installedSnapshot(),
+                categoryHintsByPackage =
+                    loader.installedCategoryHints(),
                 newInstallFacts = fresh.map { (pkg, at) ->
                     DikcizNewInstallTracker.Fact(
                         packageName = pkg,
@@ -787,6 +791,8 @@ internal class DikcizCatalogSearchWiring(
         snapshot = snapshot.copy(
             catalogAliasesByPackage =
                 snapshot.catalogAliasesByPackage - base,
+            categoryHintsByPackage =
+                snapshot.categoryHintsByPackage - base,
             newInstallFacts = snapshot.newInstallFacts
                 .filter { it.packageName != packageName },
         )
@@ -1051,3 +1057,16 @@ internal fun DikcizHomeActivity.syncGraphWiring() {
         lastSyncedGraphFrecency = frecency
     }
 }
+
+/**
+ * Catalog category hints for the suggest-only classifier,
+ * gated by the same switch as catalog aliases: turning the
+ * catalog off turns its hints off too.
+ */
+internal fun DikcizHomeActivity.categoryHintsByPackage():
+    Map<String, String> =
+    if (homeConfiguration?.frecency?.catalogAliasesEnabled == false) {
+        emptyMap()
+    } else {
+        searchWiring.snapshot.categoryHintsByPackage
+    }

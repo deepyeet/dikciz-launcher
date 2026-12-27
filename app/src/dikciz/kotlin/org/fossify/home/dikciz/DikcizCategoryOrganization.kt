@@ -43,6 +43,48 @@ internal data class DikcizCategoryOrganization(
     val effectiveDrawerBrowseMode: DrawerBrowseMode
         get() = drawerBrowseMode ?: DrawerBrowseMode.Alphabetical
 
+    fun isPinned(categoryId: String, component: String): Boolean =
+        DikcizCategoryMembership(categoryId, component) in
+            pinnedMemberships
+
+    /** Pin one membership decision; capped, oldest kept. */
+    fun withPin(
+        categoryId: String,
+        component: String,
+    ): DikcizCategoryOrganization {
+        val pair = DikcizCategoryMembership(categoryId, component)
+        if (pair in pinnedMemberships ||
+            pinnedMemberships.size >= MAXIMUM_MEMBERSHIPS
+        ) {
+            return this
+        }
+        return copy(pinnedMemberships = pinnedMemberships + pair)
+    }
+
+    /** Unpin: suggestions may propose this membership again. */
+    fun withoutPin(
+        categoryId: String,
+        component: String,
+    ): DikcizCategoryOrganization = copy(
+        pinnedMemberships = pinnedMemberships -
+            DikcizCategoryMembership(categoryId, component),
+    )
+
+    fun withDismissed(
+        pairs: List<DikcizCategoryMembership>,
+    ): DikcizCategoryOrganization {
+        val next = (dismissedSuggestions + pairs).distinct()
+            .take(MAXIMUM_MEMBERSHIPS)
+        return if (next == dismissedSuggestions) {
+            this
+        } else {
+            copy(dismissedSuggestions = next)
+        }
+    }
+
+    fun withoutDismissed(): DikcizCategoryOrganization =
+        copy(dismissedSuggestions = emptyList())
+
     companion object {
         const val MAXIMUM_MEMBERSHIPS = 512
     }

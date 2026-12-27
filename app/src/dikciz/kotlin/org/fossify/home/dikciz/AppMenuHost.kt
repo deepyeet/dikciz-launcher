@@ -973,13 +973,24 @@ private fun DikcizHomeActivity.showAddToCategory(
     val column = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
     }
+    val organization = configuration.categoryOrganization
     categories.forEach { category ->
         val member = category.components.any {
             membershipEntryMatches(it, request.target)
         }
+        val pinned = organization.isPinned(category.id, component)
         column.addView(
             UiRow(this).configure(
                 title = category.title,
+                subtitle = when {
+                    member && pinned -> getString(
+                        R.string.dikciz_category_unpin,
+                    )
+                    member -> getString(
+                        R.string.dikciz_category_pin,
+                    )
+                    else -> null
+                },
                 icon = UiIcon.Category,
                 trailing = if (member) {
                     UiRowTrailing.Value
@@ -990,11 +1001,36 @@ private fun DikcizHomeActivity.showAddToCategory(
                 onClick = {
                     overlayHostOrNull()?.dismiss(entry)
                     if (member) {
+                        // Explicit pin/unpin: membership
+                        // itself does not change (NS-4).
+                        updateConfiguration { current ->
+                            current.copy(
+                                categoryOrganization =
+                                    if (pinned) {
+                                        current.categoryOrganization
+                                            .withoutPin(
+                                                category.id,
+                                                component,
+                                            )
+                                    } else {
+                                        current.categoryOrganization
+                                            .withPin(
+                                                category.id,
+                                                component,
+                                            )
+                                    },
+                            )
+                        }
                         DikcizMessages.show(
                             this,
                             getString(
-                                R.string
-                                    .frecency_app_menu_already_there,
+                                if (pinned) {
+                                    R.string
+                                        .dikciz_category_unpinned
+                                } else {
+                                    R.string
+                                        .dikciz_category_pinned_message
+                                },
                                 application.label, category.title,
                             ),
                         )
@@ -1049,6 +1085,11 @@ private fun DikcizHomeActivity.addToCategory(
                 }
             }
         DikcizCategories.withCategories(configuration, categories)
+            .copy(
+                categoryOrganization = configuration
+                    .categoryOrganization
+                    .withPin(categoryId, component),
+            )
     }
     if (!updated) return
     refreshDock(userInitiated = true)
@@ -1074,6 +1115,10 @@ private fun DikcizHomeActivity.addToCategory(
                     }
             DikcizCategories.withCategories(
                 configuration, categories,
+            ).copy(
+                categoryOrganization = configuration
+                    .categoryOrganization
+                    .withoutPin(categoryId, component),
             )
         }
         refreshDock(userInitiated = true)
@@ -1121,6 +1166,10 @@ private fun DikcizHomeActivity.showNewCategory(
                                 title = title.take(120),
                                 components = listOf(component),
                             ),
+                    ).copy(
+                        categoryOrganization = current
+                            .categoryOrganization
+                            .withPin(id, component),
                     )
                 }
                 if (updated) {

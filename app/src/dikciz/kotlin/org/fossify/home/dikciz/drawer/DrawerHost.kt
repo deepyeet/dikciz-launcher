@@ -87,6 +87,8 @@ import org.fossify.home.dikciz.showActiveDialog
 import org.fossify.home.dikciz.showAppMenu
 import org.fossify.home.dikciz.showCategoryAddApps
 import org.fossify.home.dikciz.showCategoryMenu
+import org.fossify.home.dikciz.categorySuggestions
+import org.fossify.home.dikciz.showCategorySuggestionsDialog
 import org.fossify.home.dikciz.syncGraphWiring
 import org.fossify.home.dikciz.ui.UiButtonKind
 import org.fossify.home.dikciz.ui.UiField
@@ -153,6 +155,9 @@ internal class DrawerHost(
         view.onWorkPauseRequested = ::toggleWorkPause
         view.onChipsChanged = { view.post(::registerChipAutomationViews) }
         view.onBrowseModeRequested = ::saveBrowseMode
+        view.onSuggestCategoriesRequested = {
+            activity.showCategorySuggestionsDialog()
+        }
         view.onCollapsedSectionsChanged = collapseStore::save
         view.onSectionBound = { sectionKey, header ->
             activity.registerAutomationView(SEMANTIC_DRAWER_SECTION_PREFIX + sectionKey, header)
@@ -584,6 +589,9 @@ internal class DrawerHost(
         view.newInstallDecayByPackage = newInstall
         view.providerNamesById = providerNamesById()
         activity.homeConfiguration?.drawer?.let(view::applyDrawerConfiguration)
+        view.hasCategorySuggestions =
+            runCatching { activity.categorySuggestions().isNotEmpty() }
+                .getOrDefault(false)
         applySavedBrowseMode()
     }
 

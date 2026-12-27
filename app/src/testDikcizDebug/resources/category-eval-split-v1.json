@@ -1,0 +1,1881 @@
+{
+ "version": 1,
+ "seed": 20261228,
+ "note": "Stratified 70/30 split of the 468 categoryHint entries in app-aliases.json, per hint, seed 20261228. Frozen: never tune on heldOut. Tier 1 (exact hint) is masked during eval; the hint is ground truth only.",
+ "dev": [
+  {
+   "packageName": "ai.character.app",
+   "categoryHint": "ai_assistant"
+  },
+  {
+   "packageName": "ai.perplexity.app.android",
+   "categoryHint": "ai_assistant"
+  },
+  {
+   "packageName": "ai.x.grok",
+   "categoryHint": "ai_assistant"
+  },
+  {
+   "packageName": "chat.simplex.app",
+   "categoryHint": "messaging"
+  },
+  {
+   "packageName": "co.hinge.app",
+   "categoryHint": "dating"
+  },
+  {
+   "packageName": "co.mangotechnologies.clickup",
+   "categoryHint": "tasks"
+  },
+  {
+   "packageName": "com.HoYoverse.hkrpgoversea",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.UCMobile.intl",
+   "categoryHint": "browser"
+  },
+  {
+   "packageName": "com.accuweather.android",
+   "categoryHint": "weather"
+  },
+  {
+   "packageName": "com.actionlauncher.playstore",
+   "categoryHint": "launcher"
+  },
+  {
+   "packageName": "com.adobe.lrmobile",
+   "categoryHint": "photos"
+  },
+  {
+   "packageName": "com.adobe.reader",
+   "categoryHint": "books"
+  },
+  {
+   "packageName": "com.afklm.mobile.android.gomobile.klm",
+   "categoryHint": "travel"
+  },
+  {
+   "packageName": "com.airbnb.android",
+   "categoryHint": "transit"
+  },
+  {
+   "packageName": "com.alaskaairlines.android",
+   "categoryHint": "travel"
+  },
+  {
+   "packageName": "com.alibaba.aliexpresshd",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.alltrails.alltrails",
+   "categoryHint": "maps"
+  },
+  {
+   "packageName": "com.ally.MobileBanking",
+   "categoryHint": "banking"
+  },
+  {
+   "packageName": "com.alphainventor.filemanager",
+   "categoryHint": "files"
+  },
+  {
+   "packageName": "com.amazon.avod.thirdpartyclient",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.amazon.clouddrive.photos",
+   "categoryHint": "photos"
+  },
+  {
+   "packageName": "com.amazon.dee.app",
+   "categoryHint": "smart_home"
+  },
+  {
+   "packageName": "com.americanexpress.android.acctsvcs.us",
+   "categoryHint": "banking"
+  },
+  {
+   "packageName": "com.amtrak.rider",
+   "categoryHint": "transit"
+  },
+  {
+   "packageName": "com.anydo",
+   "categoryHint": "calendar"
+  },
+  {
+   "packageName": "com.apple.android.music",
+   "categoryHint": "music"
+  },
+  {
+   "packageName": "com.apple.atve.androidtv.appletv",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.asana.app",
+   "categoryHint": "tasks"
+  },
+  {
+   "packageName": "com.aspiro.tidal",
+   "categoryHint": "music"
+  },
+  {
+   "packageName": "com.atlassian.android.jira.core",
+   "categoryHint": "dev"
+  },
+  {
+   "packageName": "com.avast.android.mobilesecurity",
+   "categoryHint": "security"
+  },
+  {
+   "packageName": "com.avg.android.vpn",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "com.azirevpn.android",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "com.babbel.mobile.android.en",
+   "categoryHint": "learning"
+  },
+  {
+   "packageName": "com.bambuna.podcastaddict",
+   "categoryHint": "podcast"
+  },
+  {
+   "packageName": "com.bandcamp.android",
+   "categoryHint": "music"
+  },
+  {
+   "packageName": "com.basecamp.bc3",
+   "categoryHint": "work"
+  },
+  {
+   "packageName": "com.bbc.sounds",
+   "categoryHint": "radio"
+  },
+  {
+   "packageName": "com.bbva.bbvacontigo",
+   "categoryHint": "banking"
+  },
+  {
+   "packageName": "com.bereal.ft",
+   "categoryHint": "social"
+  },
+  {
+   "packageName": "com.bestbuy.android",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.betterment",
+   "categoryHint": "investing"
+  },
+  {
+   "packageName": "com.bitdefender.vpn",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "com.bittorrent.client",
+   "categoryHint": "torrent"
+  },
+  {
+   "packageName": "com.booking",
+   "categoryHint": "transit"
+  },
+  {
+   "packageName": "com.bumble.app",
+   "categoryHint": "dating"
+  },
+  {
+   "packageName": "com.buzzfeed.android",
+   "categoryHint": "news"
+  },
+  {
+   "packageName": "com.callpod.android_apps.keeper",
+   "categoryHint": "password_manager"
+  },
+  {
+   "packageName": "com.camerasideas.instashot",
+   "categoryHint": "camera"
+  },
+  {
+   "packageName": "com.chase.sig.android",
+   "categoryHint": "banking"
+  },
+  {
+   "packageName": "com.chegg",
+   "categoryHint": "learning"
+  },
+  {
+   "packageName": "com.chipotle.ordering",
+   "categoryHint": "food"
+  },
+  {
+   "packageName": "com.cisco.webex.meetings",
+   "categoryHint": "messaging"
+  },
+  {
+   "packageName": "com.citymapper.app.release",
+   "categoryHint": "maps"
+  },
+  {
+   "packageName": "com.cloudflare.onedotonedotonedotone",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "com.clubhouse.app",
+   "categoryHint": "social"
+  },
+  {
+   "packageName": "com.cnn.mobile.android.phone",
+   "categoryHint": "news"
+  },
+  {
+   "packageName": "com.costco.app.android",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.creditkarma.mobile",
+   "categoryHint": "finance"
+  },
+  {
+   "packageName": "com.crunchyroll.crunchyroid",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.cxinventor.file.explorer",
+   "categoryHint": "files"
+  },
+  {
+   "packageName": "com.deepl.mobiletranslator",
+   "categoryHint": "translate"
+  },
+  {
+   "packageName": "com.deepseek.chat",
+   "categoryHint": "ai_assistant"
+  },
+  {
+   "packageName": "com.delta.mobile.android",
+   "categoryHint": "travel"
+  },
+  {
+   "packageName": "com.digipom.easyvoicerecorder.pro",
+   "categoryHint": "recorder"
+  },
+  {
+   "packageName": "com.dropbox.android",
+   "categoryHint": "photos"
+  },
+  {
+   "packageName": "com.dts.freefireth",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.ea.gp.apexlegendsmobilefps",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.ebay.mobile",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.ecobee.athenamobile",
+   "categoryHint": "smart_home"
+  },
+  {
+   "packageName": "com.economist.lamarr",
+   "categoryHint": "news"
+  },
+  {
+   "packageName": "com.emirates.ek.android",
+   "categoryHint": "travel"
+  },
+  {
+   "packageName": "com.eset.ems2.gp",
+   "categoryHint": "security"
+  },
+  {
+   "packageName": "com.estrongs.android.pop",
+   "categoryHint": "files"
+  },
+  {
+   "packageName": "com.etoro.openbook",
+   "categoryHint": "finance"
+  },
+  {
+   "packageName": "com.etrade.mobilepro.activity",
+   "categoryHint": "finance"
+  },
+  {
+   "packageName": "com.etsy.android",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.everydollar.android",
+   "categoryHint": "finance"
+  },
+  {
+   "packageName": "com.expedia.bookings",
+   "categoryHint": "transit"
+  },
+  {
+   "packageName": "com.experian.android",
+   "categoryHint": "finance"
+  },
+  {
+   "packageName": "com.expressvpn.vpn",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "com.facebook.katana",
+   "categoryHint": "social"
+  },
+  {
+   "packageName": "com.fastmail.app",
+   "categoryHint": "mail"
+  },
+  {
+   "packageName": "com.finalwire.aida64",
+   "categoryHint": "utilities"
+  },
+  {
+   "packageName": "com.fitbit.FitbitMobile",
+   "categoryHint": "health"
+  },
+  {
+   "packageName": "com.fivemobile.thescore",
+   "categoryHint": "sports"
+  },
+  {
+   "packageName": "com.flipkart.android",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.flyersoft.moonreader",
+   "categoryHint": "books"
+  },
+  {
+   "packageName": "com.formagrid.airtable",
+   "categoryHint": "work"
+  },
+  {
+   "packageName": "com.gaana",
+   "categoryHint": "music"
+  },
+  {
+   "packageName": "com.gemini.android.app",
+   "categoryHint": "crypto"
+  },
+  {
+   "packageName": "com.google.android.apps.chromecast.app",
+   "categoryHint": "smart_home"
+  },
+  {
+   "packageName": "com.google.android.apps.docs.editors.slides",
+   "categoryHint": "office"
+  },
+  {
+   "packageName": "com.google.android.apps.nbu.files",
+   "categoryHint": "files"
+  },
+  {
+   "packageName": "com.google.android.apps.photos",
+   "categoryHint": "photos"
+  },
+  {
+   "packageName": "com.google.android.apps.weather",
+   "categoryHint": "weather"
+  },
+  {
+   "packageName": "com.google.android.apps.youtube.kids",
+   "categoryHint": "kids"
+  },
+  {
+   "packageName": "com.google.android.inputmethod.latin",
+   "categoryHint": "keyboard"
+  },
+  {
+   "packageName": "com.google.android.music",
+   "categoryHint": "music"
+  },
+  {
+   "packageName": "com.grabtaxi.passenger",
+   "categoryHint": "transit"
+  },
+  {
+   "packageName": "com.grammarly.android.keyboard",
+   "categoryHint": "ai_assistant"
+  },
+  {
+   "packageName": "com.hbo.hbonow",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.hellotalk",
+   "categoryHint": "translate"
+  },
+  {
+   "packageName": "com.hidemyass.hidemyassprovpn",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "com.hulu.plus",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.ibkr.gt.app",
+   "categoryHint": "finance"
+  },
+  {
+   "packageName": "com.icedrive.app",
+   "categoryHint": "cloud"
+  },
+  {
+   "packageName": "com.immediasemi.android.blink",
+   "categoryHint": "smart_home"
+  },
+  {
+   "packageName": "com.inditex.zara",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.ing.mobile",
+   "categoryHint": "banking"
+  },
+  {
+   "packageName": "com.innologica.inoreader",
+   "categoryHint": "news"
+  },
+  {
+   "packageName": "com.instacart.client",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.instagram.android",
+   "categoryHint": "photos"
+  },
+  {
+   "packageName": "com.instagram.barcelona",
+   "categoryHint": "social"
+  },
+  {
+   "packageName": "com.intsig.camscanner",
+   "categoryHint": "camera"
+  },
+  {
+   "packageName": "com.iqiyi.i18n",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.ixolit.ipvanish",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "com.jb.gokeyboard",
+   "categoryHint": "keyboard"
+  },
+  {
+   "packageName": "com.jetblue.JetBlueAndroid",
+   "categoryHint": "travel"
+  },
+  {
+   "packageName": "com.jingdong.app.mall",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.jrummy.root.browserfree",
+   "categoryHint": "files"
+  },
+  {
+   "packageName": "com.kakao.talk",
+   "categoryHint": "social"
+  },
+  {
+   "packageName": "com.kakao.taxi",
+   "categoryHint": "maps"
+  },
+  {
+   "packageName": "com.kayak.android",
+   "categoryHint": "travel"
+  },
+  {
+   "packageName": "com.king.candycrushsodasaga",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.kiwibrowser.browser",
+   "categoryHint": "browser"
+  },
+  {
+   "packageName": "com.kraken.invest.app",
+   "categoryHint": "finance"
+  },
+  {
+   "packageName": "com.kugou.android",
+   "categoryHint": "music"
+  },
+  {
+   "packageName": "com.lastpass.lpandroid",
+   "categoryHint": "password_manager"
+  },
+  {
+   "packageName": "com.lazada.android",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.ledger.live",
+   "categoryHint": "crypto"
+  },
+  {
+   "packageName": "com.lowes.android",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.mapquest.android.ace",
+   "categoryHint": "maps"
+  },
+  {
+   "packageName": "com.mapswithme.maps.pro",
+   "categoryHint": "maps"
+  },
+  {
+   "packageName": "com.maxmpz.audioplayer",
+   "categoryHint": "music"
+  },
+  {
+   "packageName": "com.memrise.android.memrisecompanion",
+   "categoryHint": "learning"
+  },
+  {
+   "packageName": "com.mi.android.globalFileexplorer",
+   "categoryHint": "files"
+  },
+  {
+   "packageName": "com.miHoYo.GenshinImpact",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.microblink.photomath",
+   "categoryHint": "ai_assistant"
+  },
+  {
+   "packageName": "com.microsoft.launcher",
+   "categoryHint": "launcher"
+  },
+  {
+   "packageName": "com.microsoft.office.officehubrow",
+   "categoryHint": "pdf"
+  },
+  {
+   "packageName": "com.microsoft.office.onenote",
+   "categoryHint": "notes"
+  },
+  {
+   "packageName": "com.microsoft.office.outlook",
+   "categoryHint": "mail"
+  },
+  {
+   "packageName": "com.microsoft.rdc.androidx",
+   "categoryHint": "remote"
+  },
+  {
+   "packageName": "com.microsoft.teams",
+   "categoryHint": "messaging"
+  },
+  {
+   "packageName": "com.microsoft.translator",
+   "categoryHint": "translate"
+  },
+  {
+   "packageName": "com.microsoft.xboxone.smartglass",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.mint",
+   "categoryHint": "finance"
+  },
+  {
+   "packageName": "com.miui.calculator",
+   "categoryHint": "calculator"
+  },
+  {
+   "packageName": "com.miui.gallery",
+   "categoryHint": "photos"
+  },
+  {
+   "packageName": "com.miui.home",
+   "categoryHint": "launcher"
+  },
+  {
+   "packageName": "com.miui.player",
+   "categoryHint": "music"
+  },
+  {
+   "packageName": "com.miui.securitycenter",
+   "categoryHint": "utilities"
+  },
+  {
+   "packageName": "com.miui.weather2",
+   "categoryHint": "weather"
+  },
+  {
+   "packageName": "com.mojang.minecraftpe",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.monday.monday",
+   "categoryHint": "tasks"
+  },
+  {
+   "packageName": "com.mxtech.videoplayer.ad",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.my.mail",
+   "categoryHint": "mail"
+  },
+  {
+   "packageName": "com.myfitnesspal.android",
+   "categoryHint": "health"
+  },
+  {
+   "packageName": "com.naver.whale",
+   "categoryHint": "browser"
+  },
+  {
+   "packageName": "com.nest.android",
+   "categoryHint": "smart_home"
+  },
+  {
+   "packageName": "com.netease.cloudmusic",
+   "categoryHint": "music"
+  },
+  {
+   "packageName": "com.newsblur",
+   "categoryHint": "news"
+  },
+  {
+   "packageName": "com.nexon.bluearchive",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.nextcloud.client",
+   "categoryHint": "cloud"
+  },
+  {
+   "packageName": "com.nhl.gc1112.free",
+   "categoryHint": "sports"
+  },
+  {
+   "packageName": "com.nike.omega",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.nike.plusgps",
+   "categoryHint": "fitness"
+  },
+  {
+   "packageName": "com.nintendo.znca",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.nordpass.android.app.password.manager",
+   "categoryHint": "password_manager"
+  },
+  {
+   "packageName": "com.nordvpn.android",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "com.northcube.sleepcycle",
+   "categoryHint": "health"
+  },
+  {
+   "packageName": "com.notebloc.app",
+   "categoryHint": "scanner"
+  },
+  {
+   "packageName": "com.offsec.nethunter",
+   "categoryHint": "terminal"
+  },
+  {
+   "packageName": "com.okcupid.okcupid",
+   "categoryHint": "dating"
+  },
+  {
+   "packageName": "com.okta.android.auth",
+   "categoryHint": "authenticator"
+  },
+  {
+   "packageName": "com.oneplus.calculator",
+   "categoryHint": "calculator"
+  },
+  {
+   "packageName": "com.oneplus.gallery",
+   "categoryHint": "photos"
+  },
+  {
+   "packageName": "com.oneplus.security",
+   "categoryHint": "utilities"
+  },
+  {
+   "packageName": "com.opentable",
+   "categoryHint": "food"
+  },
+  {
+   "packageName": "com.opera.browser",
+   "categoryHint": "browser"
+  },
+  {
+   "packageName": "com.opera.mini.native",
+   "categoryHint": "browser"
+  },
+  {
+   "packageName": "com.ouraring.oura",
+   "categoryHint": "health"
+  },
+  {
+   "packageName": "com.owncloud.android",
+   "categoryHint": "cloud"
+  },
+  {
+   "packageName": "com.pandora.android",
+   "categoryHint": "music"
+  },
+  {
+   "packageName": "com.pcloud.pcloud",
+   "categoryHint": "cloud"
+  },
+  {
+   "packageName": "com.peacocktv.peacockandroid",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.piriform.ccleaner",
+   "categoryHint": "utilities"
+  },
+  {
+   "packageName": "com.pizzahut.android",
+   "categoryHint": "food"
+  },
+  {
+   "packageName": "com.plarium.raidlegends",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.playrix.township",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.podcast.podcasts",
+   "categoryHint": "podcast"
+  },
+  {
+   "packageName": "com.politico.android",
+   "categoryHint": "news"
+  },
+  {
+   "packageName": "com.privateinternetaccess.android",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "com.psiphon3.subscription",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "com.quillbot.mobile",
+   "categoryHint": "ai_assistant"
+  },
+  {
+   "packageName": "com.qwant.liberty",
+   "categoryHint": "browser"
+  },
+  {
+   "packageName": "com.radio.fmradio",
+   "categoryHint": "radio"
+  },
+  {
+   "packageName": "com.replit.app",
+   "categoryHint": "dev"
+  },
+  {
+   "packageName": "com.resilio.sync",
+   "categoryHint": "cloud"
+  },
+  {
+   "packageName": "com.ringapp",
+   "categoryHint": "smart_home"
+  },
+  {
+   "packageName": "com.robinhood.android",
+   "categoryHint": "finance"
+  },
+  {
+   "packageName": "com.roblox.client",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.rome2rio.www.rome2rio",
+   "categoryHint": "maps"
+  },
+  {
+   "packageName": "com.runtastic.android",
+   "categoryHint": "fitness"
+  },
+  {
+   "packageName": "com.ryanair.cheapflights",
+   "categoryHint": "transit"
+  },
+  {
+   "packageName": "com.samsung.android.app.notes",
+   "categoryHint": "notes"
+  },
+  {
+   "packageName": "com.samsung.android.dialer",
+   "categoryHint": "calls"
+  },
+  {
+   "packageName": "com.samsung.android.email.provider",
+   "categoryHint": "mail"
+  },
+  {
+   "packageName": "com.samsung.android.samsungpass",
+   "categoryHint": "password_manager"
+  },
+  {
+   "packageName": "com.samsung.android.weather",
+   "categoryHint": "weather"
+  },
+  {
+   "packageName": "com.santander.app",
+   "categoryHint": "banking"
+  },
+  {
+   "packageName": "com.schwab.mobile",
+   "categoryHint": "finance"
+  },
+  {
+   "packageName": "com.scopely.monopolygo",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.server.auditor.ssh.client",
+   "categoryHint": "dev"
+  },
+  {
+   "packageName": "com.shopee.id",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.siber.roboform",
+   "categoryHint": "password_manager"
+  },
+  {
+   "packageName": "com.simplemobiletools.calculator",
+   "categoryHint": "calculator"
+  },
+  {
+   "packageName": "com.simplemobiletools.clock",
+   "categoryHint": "clock"
+  },
+  {
+   "packageName": "com.simplemobiletools.contacts.pro",
+   "categoryHint": "contacts"
+  },
+  {
+   "packageName": "com.simplemobiletools.notes.pro",
+   "categoryHint": "notes"
+  },
+  {
+   "packageName": "com.sina.weibo",
+   "categoryHint": "social"
+  },
+  {
+   "packageName": "com.sofascore.results",
+   "categoryHint": "sports"
+  },
+  {
+   "packageName": "com.sofi.mobile",
+   "categoryHint": "investing"
+  },
+  {
+   "packageName": "com.sonyericsson.organizer",
+   "categoryHint": "clock"
+  },
+  {
+   "packageName": "com.sophos.smsec",
+   "categoryHint": "security"
+  },
+  {
+   "packageName": "com.soundcloud.android",
+   "categoryHint": "music"
+  },
+  {
+   "packageName": "com.speedsoftware.explorer",
+   "categoryHint": "files"
+  },
+  {
+   "packageName": "com.splendapps.voicerec",
+   "categoryHint": "recorder"
+  },
+  {
+   "packageName": "com.squareup.cash",
+   "categoryHint": "banking"
+  },
+  {
+   "packageName": "com.starlingbank.android",
+   "categoryHint": "banking"
+  },
+  {
+   "packageName": "com.startpage.app",
+   "categoryHint": "browser"
+  },
+  {
+   "packageName": "com.sygic.aura",
+   "categoryHint": "maps"
+  },
+  {
+   "packageName": "com.tacobell.ordering",
+   "categoryHint": "food"
+  },
+  {
+   "packageName": "com.target.ui",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.teamviewer.teamviewer.market.mobile",
+   "categoryHint": "remote"
+  },
+  {
+   "packageName": "com.tencent.ig",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.tencent.mobileqq",
+   "categoryHint": "social"
+  },
+  {
+   "packageName": "com.tencent.qqlive",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.teslacoilsw.launcher.prime",
+   "categoryHint": "launcher"
+  },
+  {
+   "packageName": "com.thomsonreuters.reuters",
+   "categoryHint": "news"
+  },
+  {
+   "packageName": "com.ticktick.task",
+   "categoryHint": "calendar"
+  },
+  {
+   "packageName": "com.tinder",
+   "categoryHint": "dating"
+  },
+  {
+   "packageName": "com.tomtom.gplay.navapp",
+   "categoryHint": "maps"
+  },
+  {
+   "packageName": "com.touchtype.swiftkey",
+   "categoryHint": "keyboard"
+  },
+  {
+   "packageName": "com.tplink.iot",
+   "categoryHint": "smart_home"
+  },
+  {
+   "packageName": "com.trailbehind.android.gaiagps.pro",
+   "categoryHint": "maps"
+  },
+  {
+   "packageName": "com.trendmicro.tmmspersonal",
+   "categoryHint": "security"
+  },
+  {
+   "packageName": "com.tripadvisor.tripadvisor",
+   "categoryHint": "food"
+  },
+  {
+   "packageName": "com.truecaller",
+   "categoryHint": "calls"
+  },
+  {
+   "packageName": "com.tunnelbear.android",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "com.tuya.smart",
+   "categoryHint": "smart_home"
+  },
+  {
+   "packageName": "com.twitter.android",
+   "categoryHint": "social"
+  },
+  {
+   "packageName": "com.udemy.android",
+   "categoryHint": "learning"
+  },
+  {
+   "packageName": "com.usaa.mobile.android.usaa",
+   "categoryHint": "banking"
+  },
+  {
+   "packageName": "com.utorrent.client",
+   "categoryHint": "torrent"
+  },
+  {
+   "packageName": "com.vanguard",
+   "categoryHint": "finance"
+  },
+  {
+   "packageName": "com.viber.voip",
+   "categoryHint": "social"
+  },
+  {
+   "packageName": "com.vimeo.android.videoapp",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.vivaldi.browser",
+   "categoryHint": "browser"
+  },
+  {
+   "packageName": "com.vmware.view.client.android",
+   "categoryHint": "remote"
+  },
+  {
+   "packageName": "com.vsco.cam",
+   "categoryHint": "photos"
+  },
+  {
+   "packageName": "com.walmart.android",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.wbd.stream",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.wealthfront",
+   "categoryHint": "investing"
+  },
+  {
+   "packageName": "com.wf.wellsfargomobile",
+   "categoryHint": "banking"
+  },
+  {
+   "packageName": "com.whoop.android",
+   "categoryHint": "health"
+  },
+  {
+   "packageName": "com.windyty.android",
+   "categoryHint": "weather"
+  },
+  {
+   "packageName": "com.wire",
+   "categoryHint": "messaging"
+  },
+  {
+   "packageName": "com.withings.wiscale2",
+   "categoryHint": "health"
+  },
+  {
+   "packageName": "com.wolfram.android.alpha",
+   "categoryHint": "ai_assistant"
+  },
+  {
+   "packageName": "com.yahoo.mobile.client.android.weather",
+   "categoryHint": "weather"
+  },
+  {
+   "packageName": "com.yandex.browser",
+   "categoryHint": "browser"
+  },
+  {
+   "packageName": "com.yelp.android",
+   "categoryHint": "food"
+  },
+  {
+   "packageName": "com.youku.phone",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.yubico.yubioath",
+   "categoryHint": "authenticator"
+  },
+  {
+   "packageName": "com.zellepay.zelle",
+   "categoryHint": "banking"
+  },
+  {
+   "packageName": "com.zerotier.one",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "com.zoho.mail",
+   "categoryHint": "mail"
+  },
+  {
+   "packageName": "com.zoho.notebook",
+   "categoryHint": "notes"
+  },
+  {
+   "packageName": "com.zoho.vault",
+   "categoryHint": "password_manager"
+  },
+  {
+   "packageName": "com.zynga.words",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "cz.ackee.ventusky",
+   "categoryHint": "weather"
+  },
+  {
+   "packageName": "de.komoot.android",
+   "categoryHint": "maps"
+  },
+  {
+   "packageName": "de.mobileconcepts.cyberghost",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "dnsfilter.android",
+   "categoryHint": "adblock"
+  },
+  {
+   "packageName": "flar2.devcheck",
+   "categoryHint": "utilities"
+  },
+  {
+   "packageName": "flipboard.app",
+   "categoryHint": "news"
+  },
+  {
+   "packageName": "fm.castbox.audiobook.radio.podcast",
+   "categoryHint": "podcast"
+  },
+  {
+   "packageName": "in.startv.hotstar",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "io.enpass.app",
+   "categoryHint": "password_manager"
+  },
+  {
+   "packageName": "io.filen.app",
+   "categoryHint": "cloud"
+  },
+  {
+   "packageName": "io.homeassistant.companion.android",
+   "categoryHint": "smart_home"
+  },
+  {
+   "packageName": "io.metamask",
+   "categoryHint": "crypto"
+  },
+  {
+   "packageName": "io.netbird.client",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "jp.gocro.smartnews.android",
+   "categoryHint": "news"
+  },
+  {
+   "packageName": "jp.naver.line.android",
+   "categoryHint": "social"
+  },
+  {
+   "packageName": "net.oneplus.weather",
+   "categoryHint": "weather"
+  },
+  {
+   "packageName": "net.tandem",
+   "categoryHint": "translate"
+  },
+  {
+   "packageName": "no.mobitroll.kahoot.android",
+   "categoryHint": "learning"
+  },
+  {
+   "packageName": "org.adaway",
+   "categoryHint": "adblock"
+  },
+  {
+   "packageName": "org.blokada.alarm",
+   "categoryHint": "adblock"
+  },
+  {
+   "packageName": "org.briarproject.briar.android",
+   "categoryHint": "messaging"
+  },
+  {
+   "packageName": "org.coursera.android",
+   "categoryHint": "learning"
+  },
+  {
+   "packageName": "org.dslul.openboard.inputmethod.latin",
+   "categoryHint": "keyboard"
+  },
+  {
+   "packageName": "org.fedorahosted.freeotp",
+   "categoryHint": "authenticator"
+  },
+  {
+   "packageName": "org.fossify.calendar",
+   "categoryHint": "calendar"
+  },
+  {
+   "packageName": "org.fossify.camera",
+   "categoryHint": "utilities"
+  },
+  {
+   "packageName": "org.fossify.clock",
+   "categoryHint": "clock"
+  },
+  {
+   "packageName": "org.fossify.contacts",
+   "categoryHint": "contacts"
+  },
+  {
+   "packageName": "org.fossify.home",
+   "categoryHint": "launcher"
+  },
+  {
+   "packageName": "org.fossify.keyboard",
+   "categoryHint": "utilities"
+  },
+  {
+   "packageName": "org.fossify.messages",
+   "categoryHint": "utilities"
+  },
+  {
+   "packageName": "org.geometerplus.zlibrary.ui.android",
+   "categoryHint": "books"
+  },
+  {
+   "packageName": "org.khanacademy.android",
+   "categoryHint": "learning"
+  },
+  {
+   "packageName": "org.lineageos.aperture",
+   "categoryHint": "camera"
+  },
+  {
+   "packageName": "org.mozilla.focus",
+   "categoryHint": "browser"
+  },
+  {
+   "packageName": "org.tasks",
+   "categoryHint": "tasks"
+  },
+  {
+   "packageName": "org.torproject.torbrowser",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "org.transdroid.full",
+   "categoryHint": "torrent"
+  },
+  {
+   "packageName": "pl.solidexplorer2",
+   "categoryHint": "files"
+  },
+  {
+   "packageName": "ru.yandex.mail",
+   "categoryHint": "mail"
+  }
+ ],
+ "heldOut": [
+  {
+   "packageName": "ai.replika.app",
+   "categoryHint": "ai_assistant"
+  },
+  {
+   "packageName": "cn.kuwo.player",
+   "categoryHint": "music"
+  },
+  {
+   "packageName": "co.brainly",
+   "categoryHint": "learning"
+  },
+  {
+   "packageName": "com.Funimation.FunimationNow",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.aa.android",
+   "categoryHint": "travel"
+  },
+  {
+   "packageName": "com.acorns.android",
+   "categoryHint": "investing"
+  },
+  {
+   "packageName": "com.activision.callofduty.shooter",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.adidas.app",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.adobe.scan.android",
+   "categoryHint": "scanner"
+  },
+  {
+   "packageName": "com.amaze.filemanager",
+   "categoryHint": "files"
+  },
+  {
+   "packageName": "com.amazon.mShop.android",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.amazon.mShop.android.shopping",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.amazon.mp3",
+   "categoryHint": "music"
+  },
+  {
+   "packageName": "com.anydesk.anydeskandroid",
+   "categoryHint": "remote"
+  },
+  {
+   "packageName": "com.arlo.app",
+   "categoryHint": "smart_home"
+  },
+  {
+   "packageName": "com.astrill.astrillvpn",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "com.august.luna",
+   "categoryHint": "smart_home"
+  },
+  {
+   "packageName": "com.autonavi.minimap",
+   "categoryHint": "maps"
+  },
+  {
+   "packageName": "com.badoo.mobile",
+   "categoryHint": "dating"
+  },
+  {
+   "packageName": "com.baidu.BaiduMap",
+   "categoryHint": "maps"
+  },
+  {
+   "packageName": "com.baidu.input",
+   "categoryHint": "keyboard"
+  },
+  {
+   "packageName": "com.barclays.android.barclaysmobilebanking",
+   "categoryHint": "banking"
+  },
+  {
+   "packageName": "com.bilibili.app.in",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.binance.dev",
+   "categoryHint": "finance"
+  },
+  {
+   "packageName": "com.bitdefender.security",
+   "categoryHint": "security"
+  },
+  {
+   "packageName": "com.bloomberg.android.plus",
+   "categoryHint": "news"
+  },
+  {
+   "packageName": "com.box.android",
+   "categoryHint": "cloud"
+  },
+  {
+   "packageName": "com.bunq.android",
+   "categoryHint": "banking"
+  },
+  {
+   "packageName": "com.calm.android",
+   "categoryHint": "health"
+  },
+  {
+   "packageName": "com.citi.citimobile",
+   "categoryHint": "banking"
+  },
+  {
+   "packageName": "com.cleanmaster.mguard",
+   "categoryHint": "utilities"
+  },
+  {
+   "packageName": "com.coinbase.android",
+   "categoryHint": "finance"
+  },
+  {
+   "packageName": "com.cpuid.cpu_z",
+   "categoryHint": "utilities"
+  },
+  {
+   "packageName": "com.dailymotion.dailymotion",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.dashlane",
+   "categoryHint": "password_manager"
+  },
+  {
+   "packageName": "com.didiglobal.passenger",
+   "categoryHint": "transit"
+  },
+  {
+   "packageName": "com.discoverfinancial.mobile",
+   "categoryHint": "banking"
+  },
+  {
+   "packageName": "com.disney.disneyplus",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.duckduckgo.mobile.android",
+   "categoryHint": "browser"
+  },
+  {
+   "packageName": "com.duosecurity.duomobile",
+   "categoryHint": "authenticator"
+  },
+  {
+   "packageName": "com.ecosia.android",
+   "categoryHint": "browser"
+  },
+  {
+   "packageName": "com.epicgames.fortnite",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.espn.score_center",
+   "categoryHint": "sports"
+  },
+  {
+   "packageName": "com.evernote",
+   "categoryHint": "notes"
+  },
+  {
+   "packageName": "com.facebook.orca",
+   "categoryHint": "social"
+  },
+  {
+   "packageName": "com.fidelity.android",
+   "categoryHint": "finance"
+  },
+  {
+   "packageName": "com.fitnow.loseit",
+   "categoryHint": "health"
+  },
+  {
+   "packageName": "com.flickr.android",
+   "categoryHint": "photos"
+  },
+  {
+   "packageName": "com.foxit.mobile.pdf.lite",
+   "categoryHint": "books"
+  },
+  {
+   "packageName": "com.ft.news",
+   "categoryHint": "news"
+  },
+  {
+   "packageName": "com.ftw_and_co.happn",
+   "categoryHint": "dating"
+  },
+  {
+   "packageName": "com.garmin.android.apps.connectmobile",
+   "categoryHint": "health"
+  },
+  {
+   "packageName": "com.gau.go.launcherex",
+   "categoryHint": "launcher"
+  },
+  {
+   "packageName": "com.ghisler.android.TotalCommander",
+   "categoryHint": "files"
+  },
+  {
+   "packageName": "com.google.android.apps.kids.familylink",
+   "categoryHint": "kids"
+  },
+  {
+   "packageName": "com.google.android.apps.nexuslauncher",
+   "categoryHint": "launcher"
+  },
+  {
+   "packageName": "com.grailr.carrotweather",
+   "categoryHint": "weather"
+  },
+  {
+   "packageName": "com.grubhub.android",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.here.app.maps",
+   "categoryHint": "maps"
+  },
+  {
+   "packageName": "com.hm.goe",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.italki.app",
+   "categoryHint": "translate"
+  },
+  {
+   "packageName": "com.jrtstudio.AnotherMusicPlayer",
+   "categoryHint": "music"
+  },
+  {
+   "packageName": "com.kaspersky.passwordmanager",
+   "categoryHint": "password_manager"
+  },
+  {
+   "packageName": "com.king.candycrushsaga",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.lastpass.authenticator",
+   "categoryHint": "authenticator"
+  },
+  {
+   "packageName": "com.linkedin.android",
+   "categoryHint": "social"
+  },
+  {
+   "packageName": "com.lonelycatgames.Xplore",
+   "categoryHint": "files"
+  },
+  {
+   "packageName": "com.lookout",
+   "categoryHint": "security"
+  },
+  {
+   "packageName": "com.lufthansa.android.lufthansa",
+   "categoryHint": "travel"
+  },
+  {
+   "packageName": "com.media.bestrecorder.audiorecorder",
+   "categoryHint": "recorder"
+  },
+  {
+   "packageName": "com.microsoft.copilot",
+   "categoryHint": "ai_assistant"
+  },
+  {
+   "packageName": "com.microsoft.emmx",
+   "categoryHint": "browser"
+  },
+  {
+   "packageName": "com.microsoft.office.officelens",
+   "categoryHint": "camera"
+  },
+  {
+   "packageName": "com.microsoft.skydrive",
+   "categoryHint": "photos"
+  },
+  {
+   "packageName": "com.microsoft.todos",
+   "categoryHint": "tasks"
+  },
+  {
+   "packageName": "com.moonactive.coinmaster",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.mx.browser",
+   "categoryHint": "browser"
+  },
+  {
+   "packageName": "com.nbaimd.gametime.nba2011",
+   "categoryHint": "sports"
+  },
+  {
+   "packageName": "com.nianticlabs.pokemongo",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.nytimes.android",
+   "categoryHint": "news"
+  },
+  {
+   "packageName": "com.oneplus.camera",
+   "categoryHint": "camera"
+  },
+  {
+   "packageName": "com.oneplus.deskclock",
+   "categoryHint": "clock"
+  },
+  {
+   "packageName": "com.overdrive.mobile.android.mediaconsole",
+   "categoryHint": "books"
+  },
+  {
+   "packageName": "com.philips.lighting.hue2",
+   "categoryHint": "smart_home"
+  },
+  {
+   "packageName": "com.pinterest",
+   "categoryHint": "photos"
+  },
+  {
+   "packageName": "com.plexapp.android",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.public.app",
+   "categoryHint": "investing"
+  },
+  {
+   "packageName": "com.quad9.aegis",
+   "categoryHint": "adblock"
+  },
+  {
+   "packageName": "com.quizlet.quizletandroid",
+   "categoryHint": "learning"
+  },
+  {
+   "packageName": "com.readdle.spark",
+   "categoryHint": "mail"
+  },
+  {
+   "packageName": "com.samsung.android.app.contacts",
+   "categoryHint": "contacts"
+  },
+  {
+   "packageName": "com.samsung.android.calendar",
+   "categoryHint": "calendar"
+  },
+  {
+   "packageName": "com.samsung.android.honeyboard",
+   "categoryHint": "keyboard"
+  },
+  {
+   "packageName": "com.samsung.android.lool",
+   "categoryHint": "utilities"
+  },
+  {
+   "packageName": "com.samsung.android.oneconnect",
+   "categoryHint": "smart_home"
+  },
+  {
+   "packageName": "com.seafile.seadroid2",
+   "categoryHint": "cloud"
+  },
+  {
+   "packageName": "com.shopify.mobile",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.simplemobiletools.calendar.pro",
+   "categoryHint": "calendar"
+  },
+  {
+   "packageName": "com.skype.raider",
+   "categoryHint": "messaging"
+  },
+  {
+   "packageName": "com.snapchat.android",
+   "categoryHint": "ai_assistant"
+  },
+  {
+   "packageName": "com.sonelli.juicessh",
+   "categoryHint": "dev"
+  },
+  {
+   "packageName": "com.sonyericsson.album",
+   "categoryHint": "photos"
+  },
+  {
+   "packageName": "com.sonyliv",
+   "categoryHint": "video"
+  },
+  {
+   "packageName": "com.southwestairlines.mobile",
+   "categoryHint": "travel"
+  },
+  {
+   "packageName": "com.standardnotes",
+   "categoryHint": "notes"
+  },
+  {
+   "packageName": "com.starbucks.mobilecard",
+   "categoryHint": "food"
+  },
+  {
+   "packageName": "com.strongvpn",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "com.supercell.clashofclans",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.supercell.clashroyale",
+   "categoryHint": "games"
+  },
+  {
+   "packageName": "com.surfshark.vpnclient.android",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "com.taobao.taobao",
+   "categoryHint": "shopping"
+  },
+  {
+   "packageName": "com.tencent.qqmusic",
+   "categoryHint": "music"
+  },
+  {
+   "packageName": "com.trello",
+   "categoryHint": "tasks"
+  },
+  {
+   "packageName": "com.tumblr",
+   "categoryHint": "social"
+  },
+  {
+   "packageName": "com.venmo",
+   "categoryHint": "banking"
+  },
+  {
+   "packageName": "com.wealthsimple.trade",
+   "categoryHint": "finance"
+  },
+  {
+   "packageName": "com.weather.Weather",
+   "categoryHint": "weather"
+  },
+  {
+   "packageName": "com.wendys.nutritiontool",
+   "categoryHint": "food"
+  },
+  {
+   "packageName": "com.windscribe.vpn",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "com.wrike",
+   "categoryHint": "work"
+  },
+  {
+   "packageName": "com.wunderground.android.weather",
+   "categoryHint": "weather"
+  },
+  {
+   "packageName": "com.xodo.pdf.reader",
+   "categoryHint": "pdf"
+  },
+  {
+   "packageName": "com.yahoo.mobile.client.android.mail",
+   "categoryHint": "mail"
+  },
+  {
+   "packageName": "com.zhiliaoapp.musically",
+   "categoryHint": "social"
+  },
+  {
+   "packageName": "de.danoeh.antennapod",
+   "categoryHint": "podcast"
+  },
+  {
+   "packageName": "de.flixbus.app",
+   "categoryHint": "transit"
+  },
+  {
+   "packageName": "exodusmovement.exodus",
+   "categoryHint": "crypto"
+  },
+  {
+   "packageName": "io.atomicwallet",
+   "categoryHint": "crypto"
+  },
+  {
+   "packageName": "io.strongapp.strong",
+   "categoryHint": "fitness"
+  },
+  {
+   "packageName": "jackpal.androidterm",
+   "categoryHint": "terminal"
+  },
+  {
+   "packageName": "keepass2android.keepass2android",
+   "categoryHint": "password_manager"
+  },
+  {
+   "packageName": "me.lyft.android",
+   "categoryHint": "transit"
+  },
+  {
+   "packageName": "net.ivpn.client",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "org.deluge.trireme",
+   "categoryHint": "torrent"
+  },
+  {
+   "packageName": "org.edx.mobile",
+   "categoryHint": "learning"
+  },
+  {
+   "packageName": "org.fossify.calculator",
+   "categoryHint": "calculator"
+  },
+  {
+   "packageName": "org.fossify.paint",
+   "categoryHint": "utilities"
+  },
+  {
+   "packageName": "org.fossify.phone",
+   "categoryHint": "calls"
+  },
+  {
+   "packageName": "org.getlantern.lantern",
+   "categoryHint": "vpn"
+  },
+  {
+   "packageName": "org.kman.AquaMail",
+   "categoryHint": "mail"
+  },
+  {
+   "packageName": "org.proninyaroslav.libretorrent",
+   "categoryHint": "torrent"
+  },
+  {
+   "packageName": "org.telegram.messenger.web",
+   "categoryHint": "messaging"
+  },
+  {
+   "packageName": "ru.yandex.translate",
+   "categoryHint": "translate"
+  },
+  {
+   "packageName": "ru.yandex.yandexmaps",
+   "categoryHint": "maps"
+  },
+  {
+   "packageName": "tunein.player",
+   "categoryHint": "radio"
+  },
+  {
+   "packageName": "wsj.reader_sp",
+   "categoryHint": "news"
+  }
+ ]
+}

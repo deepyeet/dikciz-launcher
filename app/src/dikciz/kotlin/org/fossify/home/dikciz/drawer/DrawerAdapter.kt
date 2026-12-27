@@ -59,6 +59,7 @@ internal data class DrawerAdapterCallbacks(
     val onSectionToggle: (String) -> Unit = {},
     val onSectionLongClick: (String, View) -> Unit = { _, _ -> },
     val onSectionBound: (String, View) -> Unit = { _, _ -> },
+    val onSuggestCategoriesClick: () -> Unit = {},
 )
 
 /**
@@ -256,6 +257,32 @@ internal class DrawerAdapter(
             setSingleLine()
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
+        private val suggestView = TextView(context).apply {
+            text = context.getString(
+                R.string.dikciz_category_suggest,
+            )
+            contentDescription = context.getString(
+                R.string.dikciz_category_suggest_description,
+            )
+            applyUiType(
+                UiTypeRole.Button,
+                color = UiTheme.current.onAccent,
+            )
+            background = uiSurfaceDrawable(
+                fill = UiTheme.current.accent,
+                cornerDp = UiSize.CORNER_DIALOG_DP,
+            )
+            gravity = Gravity.CENTER
+            isClickable = true
+            isFocusable = true
+            minimumHeight = uiDp(UiSize.TOUCH_TARGET_DP)
+            val pad = uiDp(UiSize.spacingDp[3])
+            setPadding(pad, 0, pad, 0)
+            visibility = View.GONE
+            setOnClickListener {
+                callbacks.onSuggestCategoriesClick()
+            }
+        }
         private val chevronView = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -292,6 +319,13 @@ internal class DrawerAdapter(
                 words,
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
+            root.addView(
+                suggestView,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { marginEnd = root.uiDp(SECTION_COUNT_GAP_DP) },
+            )
             val slot = root.uiDp(UiSize.TOUCH_TARGET_DP)
             root.addView(chevronView, LinearLayout.LayoutParams(slot, slot))
             root.setOnClickListener {
@@ -302,6 +336,8 @@ internal class DrawerAdapter(
         fun bind(item: DrawerItem.CategorySectionHeader) {
             bound = item
             val resources = root.resources
+            suggestView.visibility =
+                if (item.showSuggest) View.VISIBLE else View.GONE
             titleView.text = item.title
             countView.text = String.format(Locale.getDefault(), "%d", item.count)
             chevronView.setImageResource(

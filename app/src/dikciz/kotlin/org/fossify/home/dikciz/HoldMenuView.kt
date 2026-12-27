@@ -748,6 +748,10 @@ private fun DikcizHomeActivity.addToCategoryPublic(
                     it
                 }
             },
+        ).copy(
+            categoryOrganization = configuration
+                .categoryOrganization
+                .withPin(category.id, component),
         )
     }
     refreshDock(userInitiated = true)

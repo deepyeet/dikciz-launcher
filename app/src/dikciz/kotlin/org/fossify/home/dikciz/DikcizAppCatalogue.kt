@@ -32,6 +32,8 @@ internal data class DikcizLaunchableApp(
     val targetComponentString: String = componentString,
     /** Original label when [label] is the owner's own name. */
     val originalLabel: String? = null,
+    /** ApplicationInfo category; -1 when undeclared. */
+    val androidCategory: Int = -1,
 ) {
     fun targetKey(): AppTargetKey =
         AppTargetKey(componentString, packageName, userSerialNumber)
@@ -114,6 +116,8 @@ internal object DikcizAppCatalogue {
                     label = label,
                     component = component,
                     userSerialNumber = serial,
+                    androidCategory =
+                        info.applicationInfo?.category ?: -1,
                 )
             }
         }
@@ -319,6 +323,8 @@ internal object DikcizAppCatalogue {
                 DikcizLaunchableApp(
                     label = label,
                     component = component,
+                    androidCategory =
+                        activityInfo.applicationInfo?.category ?: -1,
                     targetComponentString =
                         dikcizAliasTargetComponentString(
                             activityInfo.packageName,

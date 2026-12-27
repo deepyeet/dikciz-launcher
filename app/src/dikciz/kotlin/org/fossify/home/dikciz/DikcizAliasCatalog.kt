@@ -84,6 +84,8 @@ internal object DikcizAliasCatalog {
         val catalogVersion: String?,
         /** Non-null when the whole catalog was rejected. */
         val rejection: String?,
+        /** NS-4: package -> catalog categoryHint, when present. */
+        val categoryHintsByPackage: Map<String, String> = emptyMap(),
     )
 
     /**
@@ -125,6 +127,7 @@ internal object DikcizAliasCatalog {
             )
         val byPackage =
             linkedMapOf<String, List<DikcizCatalogAliasEntry>>()
+        val categoryHints = linkedMapOf<String, String>()
         for (index in 0 until entries.length()) {
             val row = entries.optJSONObject(index) ?: continue
             val packageName = row.optString("packageName")
@@ -137,11 +140,16 @@ internal object DikcizAliasCatalog {
             if (aliases.isNotEmpty()) {
                 byPackage[packageName] = aliases
             }
+            val hint = row.optString("categoryHint").trim()
+            if (hint.isNotEmpty() && hint.length <= 40) {
+                categoryHints[packageName] = hint
+            }
         }
         return ParseResult(
             byPackage,
             root.optString("catalogVersion").takeIf(String::isNotEmpty),
             null,
+            categoryHints,
         )
     }
 
@@ -237,6 +245,10 @@ internal class DikcizAssetAliasCatalogLoader(
         Map<String, List<DikcizCatalogAliasEntry>>
         >(emptyMap())
 
+    private val installedHints = AtomicReference<
+        Map<String, String>
+        >(emptyMap())
+
     // Full parsed catalog retained only until the first
     // installed-set prune; package-added lookups after that
     // re-read the asset on the IO executor (rare event).
@@ -255,13 +267,22 @@ internal class DikcizAssetAliasCatalogLoader(
     fun installedSnapshot():
         Map<String, List<DikcizCatalogAliasEntry>> = installed.get()
 
+    /** Pruned category hints for the classifier (NS-4). */
+    fun installedCategoryHints(): Map<String, String> =
+        installedHints.get()
+
     fun loadAsync(installedBasePackages: Set<String>) {
         executor.execute {
-            val parsed = parseOrLog() ?: return@execute
+            val result = parseResultOrLog() ?: return@execute
             installed.set(
                 DikcizAliasCatalog.pruneToInstalled(
-                    parsed, installedBasePackages,
+                    result.byPackage, installedBasePackages,
                 ),
+            )
+            installedHints.set(
+                result.categoryHintsByPackage.filterKeys {
+                    it in installedBasePackages
+                },
             )
             loaded = true
         }
@@ -270,10 +291,15 @@ internal class DikcizAssetAliasCatalogLoader(
     fun onPackageAdded(packageName: String) {
         val base = DikcizAliasCatalog.basePackageName(packageName)
         executor.execute {
-            val parsed = parseOrLog() ?: return@execute
-            val aliases = parsed[base] ?: return@execute
-            installed.updateAndGet { current ->
-                current + (base to aliases)
+            val result = parseResultOrLog() ?: return@execute
+            val aliases = result.byPackage[base]
+            if (aliases != null) {
+                installed.updateAndGet { current ->
+                    current + (base to aliases)
+                }
+            }
+            result.categoryHintsByPackage[base]?.let { hint ->
+                installedHints.updateAndGet { it + (base to hint) }
             }
             loaded = true
         }
@@ -288,13 +314,14 @@ internal class DikcizAssetAliasCatalogLoader(
         // inputs immediately prune their snapshot too.
         executor.execute {
             installed.updateAndGet { current -> current - base }
+            installedHints.updateAndGet { it - base }
         }
     }
 
     // detekt: host asset read may fail with any exception type; loader contract is fail-safe EMPTY + one warning
     @Suppress("TooGenericExceptionCaught")
-    private fun parseOrLog():
-        Map<String, List<DikcizCatalogAliasEntry>>? {
+    private fun parseResultOrLog():
+        DikcizAliasCatalog.ParseResult? {
         val text = try {
             readAsset()
         } catch (error: Exception) {
@@ -309,7 +336,7 @@ internal class DikcizAssetAliasCatalogLoader(
             logWarning("catalog aliases disabled: ${result.rejection}")
             return null
         }
-        return result.byPackage
+        return result
     }
 
     companion object {

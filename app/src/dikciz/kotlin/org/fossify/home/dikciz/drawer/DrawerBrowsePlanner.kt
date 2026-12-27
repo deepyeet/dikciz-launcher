@@ -86,6 +86,8 @@ internal object DrawerBrowsePlanner {
         titles: DrawerSectionTitles = DrawerSectionTitles(),
         collapsed: Set<String> = emptySet(),
         workPauseRow: DrawerItem.WorkPauseRow? = null,
+        /** NS-4: classifier suggestions exist for Ungrouped. */
+        hasCategorySuggestions: Boolean = false,
     ): DrawerGroupedPlan {
         // Collate once; every section filters this one order.
         val ordered = DrawerAlphabet.buildSections(applications, locale).flatMap { it.apps }
@@ -112,6 +114,8 @@ internal object DrawerBrowsePlanner {
                 count = apps.size,
                 collapsed = folded,
                 categoryId = categoryId,
+                showSuggest = hasCategorySuggestions &&
+                    key == DrawerChip.Ungrouped.key,
             )
             if (folded) return
             leading?.let { items += it }

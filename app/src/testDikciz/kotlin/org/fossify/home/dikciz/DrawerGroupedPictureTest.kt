@@ -448,7 +448,7 @@ class DrawerGroupedPictureTest : UiStageTest() {
         val travel = header(drawer, "category.travel") as ViewGroup
         assertEquals(View.LAYOUT_DIRECTION_RTL, travel.layoutDirection)
         val words = travel.getChildAt(0) as ViewGroup
-        val chevron = travel.getChildAt(1)
+        val chevron = travel.getChildAt(travel.childCount - 1)
         assertTrue("chevron leads", chevron.right <= words.left)
         val title = words.getChildAt(0)
         val count = words.getChildAt(1)

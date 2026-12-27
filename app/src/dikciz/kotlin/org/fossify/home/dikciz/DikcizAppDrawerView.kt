@@ -107,6 +107,12 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     var onCollapsedSectionsChanged: ((Set<String>) -> Unit)? = null
     var onSectionBound: ((String, View) -> Unit)? = null
 
+    /** NS-4: Ungrouped Suggest pill tapped. */
+    var onSuggestCategoriesRequested: (() -> Unit)? = null
+
+    /** NS-4: host sets this when suggestions exist. */
+    var hasCategorySuggestions: Boolean = false
+
     /** NS-3: the saved browse choice; A–Z until the configuration says otherwise. */
     var browseMode: DrawerBrowseMode = DrawerBrowseMode.Alphabetical
         private set
@@ -500,6 +506,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 onSectionToggle = ::toggleSection,
                 onSectionLongClick = ::holdSection,
                 onSectionBound = { key, header -> onSectionBound?.invoke(key, header) },
+                onSuggestCategoriesClick = {
+                    onSuggestCategoriesRequested?.invoke()
+                },
             ),
         )
 
@@ -1372,6 +1381,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 collapsed = collapsedSections,
                 workPauseRow = workState
                     ?.let { DrawerItem.WorkPauseRow(it.paused, it.hasHomeRole) },
+                hasCategorySuggestions = hasCategorySuggestions,
             )
             // Sections replace the letters, and take back their lane.
             browseSectionPositions = emptyMap()

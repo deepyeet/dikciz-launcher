@@ -4025,19 +4025,23 @@ internal fun DikcizHomeActivity.categorySuggestAutomation(
 ): JSONObject {
     val configuration = t4Configuration()
     val categories = DikcizCategories.effective(configuration)
-    val grouped = DikcizCategories.groupedPackages(categories)
+    // Per copy, not per package: a grouped personal copy
+    // must not hide its ungrouped work copy (NS-4).
+    val grouped = DikcizCategories.groupedKeys(categories)
     val hidden = configuration.frecency.hiddenPackages
     val redact = !actorMaySeeHidden()
     val ungrouped = launchableApps()
         .filter { app ->
-            app.component.packageName !in grouped &&
+            app.serializedTargetKey !in grouped &&
                 app.component.packageName != packageName &&
                 (!redact || app.component.packageName !in hidden)
         }
-        .distinctBy { it.component.packageName }
+        .distinctBy { it.serializedTargetKey }
     val suggestions = DikcizCategorySuggester.suggest(
         ungrouped,
         categories,
+        catalogHintsByPackage = categoryHintsByPackage(),
+        organization = configuration.categoryOrganization,
     ) { category -> resolveAppGroupMembers(category.components) }
     val limit = command.request.optInt(
         DikcizAutomationControlPlane.KEY_LIMIT, 512,
@@ -4065,6 +4069,7 @@ internal fun DikcizHomeActivity.categorySuggestAutomation(
                     )
                     .put("score", suggestion.score)
                     .put("confidence", suggestion.confidence)
+                    .put("evidenceTier", suggestion.tier.name)
                     .put("reasons", JSONArray(suggestion.reasons))
             }),
         )
@@ -4122,7 +4127,10 @@ internal fun DikcizHomeActivity.categoryManageAutomation(
                     values += array.getString(index)
                 }
             }
-            return values.distinctBy { it.substringBefore('/') }
+            // Dedupe by copy (package + profile serial),
+            // never by package alone: personal and work
+            // copies are distinct members (NS-4).
+            return values.distinctBy { dikcizCopyKey(it) }
         }
         when (action) {
             DikcizAutomationControlPlane.ACTION_CREATE -> {
@@ -4223,15 +4231,15 @@ internal fun DikcizHomeActivity.categoryManageAutomation(
                 )
                 val index = find(id)
                 val category = categories[index]
-                val packages = category.packages.toMutableSet()
+                val copies = category.components
+                    .mapTo(mutableSetOf()) { dikcizCopyKey(it) }
                 var members = category.components
                 for (component in components()) {
-                    val packageName =
-                        component.substringBefore('/')
+                    val copyKey = dikcizCopyKey(component)
                     if (action ==
                         DikcizAutomationControlPlane.ACTION_ASSIGN
                     ) {
-                        if (packageName !in packages) {
+                        if (copyKey !in copies) {
                             if (members.size >=
                                 DikcizCategoriesConfiguration
                                     .MAXIMUM_COMPONENTS
@@ -4243,14 +4251,14 @@ internal fun DikcizHomeActivity.categoryManageAutomation(
                                 )
                             }
                             members = members + component
-                            packages += packageName
+                            copies += copyKey
                             changed = true
                         }
-                    } else if (packageName in packages) {
+                    } else if (copyKey in copies) {
                         members = members.filterNot {
-                            it.substringBefore('/') == packageName
+                            dikcizCopyKey(it) == copyKey
                         }
-                        packages -= packageName
+                        copies -= copyKey
                         changed = true
                     }
                 }

@@ -38,6 +38,8 @@ internal sealed interface DrawerItem {
         val collapsed: Boolean,
         /** Null for Work and Ungrouped: they have no category menu. */
         val categoryId: String?,
+        /** NS-4: Ungrouped header carries a Suggest pill. */
+        val showSuggest: Boolean = false,
         override val stableId: Long = stableHash("cat:$sectionKey"),
     ) : DrawerItem {
         // A fold switch, not a result: Enter never toggles it.

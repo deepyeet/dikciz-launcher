@@ -1001,6 +1001,8 @@ internal object DikcizDataSurfaceCommands {
             val byPackage = applications.associateBy { it.packageName }
             val suggestions = DikcizCategorySuggester.suggest(
                 ungroupedApps, categories,
+                // No catalog hints on this projection path.
+                organization = configuration.categoryOrganization,
             ) { category ->
                 category.components.mapNotNull {
                     byPackage[it.substringBefore('/')]

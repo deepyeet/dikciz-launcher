@@ -8606,13 +8606,30 @@ class DikcizHomeActivity : Activity() {
             toCategoryId,
         ) ?: return
         updateConfiguration { current ->
+            val before = DikcizCategories.effective(current)
             val next = DikcizCategories.moved(
-                DikcizCategories.effective(current),
+                before,
                 memberKey,
                 entry.sourceCategoryId,
                 toCategoryId,
             ) ?: return@updateConfiguration current
+            // A manual move pins every membership it
+            // changed, added or removed (NS-4).
+            var organization = current.categoryOrganization
+            for (category in next) {
+                val was = before.firstOrNull {
+                    it.id == category.id
+                }?.components.orEmpty()
+                if ((memberKey in was) !=
+                    (memberKey in category.components)
+                ) {
+                    organization = organization.withPin(
+                        category.id, memberKey,
+                    )
+                }
+            }
             DikcizCategories.withCategories(current, next)
+                .copy(categoryOrganization = organization)
         }
         dikcizLogger.info(
             EVENT_WIDGET_MANAGED,

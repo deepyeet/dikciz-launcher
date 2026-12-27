@@ -1440,6 +1440,39 @@ internal fun DikcizHomeActivity.showCategoriesSheet() {
                 )
             }
         }
+        if (configuration?.categoryOrganization
+                ?.dismissedSuggestions?.isNotEmpty() == true
+        ) {
+            column.addView(
+                UiRow(this).configure(
+                    title = getString(
+                        R.string.dikciz_category_reset_dismissed,
+                    ),
+                    subtitle = getString(
+                        R.string
+                            .dikciz_category_reset_dismissed_subtitle,
+                    ),
+                    icon = UiIcon.Category,
+                    onClick = {
+                        updateConfiguration { current ->
+                            current.copy(
+                                categoryOrganization = current
+                                    .categoryOrganization
+                                    .withoutDismissed(),
+                            )
+                        }
+                        DikcizMessages.show(
+                            this@showCategoriesSheet,
+                            getString(
+                                R.string
+                                    .dikciz_category_reset_dismissed_done,
+                            ),
+                        )
+                        renderList()
+                    },
+                ),
+            )
+        }
         val footer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END
