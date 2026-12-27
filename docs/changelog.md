@@ -21,7 +21,7 @@ nav_order: 10
   backup that contains them.
 - **Icons and app names**: Small, standard, or
   large icon sizes; system, circle, rounded square,
-  or square icon shapes; wallpaper-tinted icons on
+  or square icon shapes; theme-tinted icons on
   Android 13+; and two-line app names by default
   (with a one-line option). Configuration keys
   `appearance.iconSize`, `appearance.iconShape`,

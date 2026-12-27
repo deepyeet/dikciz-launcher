@@ -29,6 +29,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.io.ByteArrayOutputStream
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.UiRow
+import org.fossify.home.dikciz.ui.UiRowTrailing
+import org.fossify.home.dikciz.ui.UiState
 import org.json.JSONArray
 import org.json.JSONObject
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.APP_WIDGET_BIND_REQUEST_CODE
@@ -471,7 +474,14 @@ internal fun DikcizHomeActivity.describeAutomationView(semanticID: String, view:
         .put(KEY_ROLE, automationRole(view))
         .put(KEY_CLASS_NAME, view.javaClass.name)
         .put(KEY_ENABLED, view.isEnabled)
-        .put(KEY_CHECKED, (view as? CompoundButton)?.isChecked ?: JSONObject.NULL)
+        .put(
+            KEY_CHECKED,
+            when {
+                view is CompoundButton -> view.isChecked
+                view is UiRow && view.trailing == UiRowTrailing.Switch -> view.switchChecked
+                else -> JSONObject.NULL
+            },
+        )
         .put(KEY_CLICKABLE, view.isClickable)
         .put(KEY_VISIBLE, isVisible)
         .put(
@@ -487,8 +497,16 @@ internal fun DikcizHomeActivity.describeAutomationView(semanticID: String, view:
             KEY_TEXT,
             if (redactLabel) {
                 JSONObject.NULL
-            } else boundedAutomationText(if (view is EditText && isSecretField(view)) null
-                else (view as? TextView)?.text?.toString()),
+            } else {
+                boundedAutomationText(
+                    when {
+                        view is EditText && isSecretField(view) -> null
+                        view is TextView -> view.text?.toString()
+                        view is UiState -> view.sentenceText?.toString()
+                        else -> null
+                    },
+                )
+            },
         )
         .put(
             KEY_BOUNDS,

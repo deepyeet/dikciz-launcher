@@ -126,6 +126,9 @@ internal class UiState(context: Context) : LinearLayout(context) {
     private val spinner = ProgressBar(context)
     private val spinnerSlot = LinearLayout(context)
 
+    var sentenceText: CharSequence? = null
+        private set
+
     init {
         orientation = VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
@@ -142,6 +145,7 @@ internal class UiState(context: Context) : LinearLayout(context) {
         onWallpaper: Boolean = false,
     ): UiState {
         removeAllViews()
+        sentenceText = sentence
         val palette = UiTheme.current
         // A1: with no card behind it, the wallpaper pair.
         val ink =

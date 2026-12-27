@@ -633,6 +633,7 @@ internal fun DikcizHomeActivity.discardPendingEmptyPage(
  * in the home root overlay, so the source surface may
  * close (drawer) or hide (popup/dialog) mid-drag.
  */
+@SuppressLint("RtlHardcoded")
 internal fun DikcizHomeActivity.beginExternalDrag(
     application: DikcizLaunchableApp,
     surface: InteractionSurface,
@@ -755,7 +756,7 @@ internal fun DikcizHomeActivity.beginExternalDrag(
         }
         root.addView(
             preview,
-            FrameLayout.LayoutParams(size, size),
+            FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.LEFT),
         )
         drag.preview = preview
         animateDragLift(preview, lifted = true)

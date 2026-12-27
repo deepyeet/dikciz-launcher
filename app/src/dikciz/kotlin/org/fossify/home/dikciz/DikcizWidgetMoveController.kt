@@ -377,6 +377,7 @@ internal fun DikcizHomeActivity.setWidgetTouchInterceptionBlocked(widgetView: Vi
     widgetView.parent?.requestDisallowInterceptTouchEvent(isBlocked)
 }
 
+@SuppressLint("RtlHardcoded")
 internal fun DikcizHomeActivity.startWidgetMove(
     requestedWidget: HomeWidget,
     view: View,
@@ -438,7 +439,11 @@ internal fun DikcizHomeActivity.startWidgetMove(
             }
             root.addView(
                 ghost,
-                FrameLayout.LayoutParams(view.width, view.height),
+                FrameLayout.LayoutParams(
+                    view.width,
+                    view.height,
+                    Gravity.TOP or Gravity.LEFT,
+                ),
             )
             view.alpha = 0f
             dragView = ghost
@@ -1236,6 +1241,7 @@ internal fun DikcizHomeActivity.resetWidgetMovePreview(activeMove: ActiveWidgetM
  * preview is invisible even though routing works.
  * Idempotent; [restoreDraggedViewHome] undoes it exactly.
  */
+@SuppressLint("RtlHardcoded")
 internal fun DikcizHomeActivity.liftDraggedViewToOverlay(
     activeMove: ActiveWidgetMove,
 ) {
@@ -1252,7 +1258,7 @@ internal fun DikcizHomeActivity.liftDraggedViewToOverlay(
     parent.removeView(view)
     root.addView(
         view,
-        FrameLayout.LayoutParams(width, height),
+        FrameLayout.LayoutParams(width, height, Gravity.TOP or Gravity.LEFT),
     )
     activeMove.inOverlay = true
     view.elevation = densityPixels(WIDGET_MOVE_ELEVATION_DP).toFloat()

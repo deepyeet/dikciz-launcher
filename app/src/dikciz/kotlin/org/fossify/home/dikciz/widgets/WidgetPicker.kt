@@ -1022,6 +1022,7 @@ internal fun DikcizHomeActivity.createFolderWithFirstApp(
 }
 
 /** Starts free-placement drag of a widget picker item through the ONE drag controller (PL-6.6). */
+@SuppressLint("RtlHardcoded")
 internal fun DikcizHomeActivity.beginWidgetPickerDrag(
     entry: WidgetPickerEntry,
     rawX: Float,
@@ -1093,6 +1094,7 @@ internal fun DikcizHomeActivity.beginWidgetPickerDrag(
             FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.LEFT,
             ),
         )
         drag.preview = ghost
