@@ -483,6 +483,13 @@ says Frecency.
   enable/disable authentication with an owner credential, but the
   password itself and the listener endpoints change only on the phone
   (Settings > Automation). Do not add remote write paths for either.
+  Taps, long presses and typed text are refused too: for every
+  caller on the password fields, Set password, Clear password and
+  its confirmation, and the listen address; on the access-token and
+  ports pages for every caller without an owner credential. Those
+  pages are security dialogs, so accessibility-service actions and
+  gestures inside them are refused. A shortcut tile that would open
+  an access switch asks first, and the answer needs a finger.
 - Shell `root` defaults to false everywhere.
 - HTML widgets: restrictive CSP (`connect-src 'none'`, no remote
   subresources) plus `shouldInterceptRequest` blocking non-local http(s).

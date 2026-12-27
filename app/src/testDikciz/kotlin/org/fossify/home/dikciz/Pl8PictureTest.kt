@@ -86,6 +86,13 @@ class Pl8PictureTest : UiStageTest() {
         confirmPowerMode(false) {}
     }
 
+    /** The question behind a shortcut tile that would open an access gate. */
+    @Test
+    fun shortcutTurnOnLight() = gateQuestion("204-shortcut-turn-on-light", UiMode.Light)
+
+    @Test
+    fun shortcutTurnOnDark() = gateQuestion("205-shortcut-turn-on-dark", UiMode.Dark)
+
     @Test
     fun adoptLight() = walkthrough("116-first-run-adopt-light", UiMode.Light, WalkthroughState.Adopt)
 
@@ -291,6 +298,13 @@ class Pl8PictureTest : UiStageTest() {
     private fun sheet(name: String, mode: UiMode, powerOn: Boolean, show: DikcizHomeActivity.() -> Unit) {
         DikcizInstallState.setPowerOn(context, powerOn)
         dialog(name, mode, 1.0f, show)
+    }
+
+    private fun gateQuestion(name: String, mode: UiMode) = sheet(name, mode, powerOn = true) {
+        askedBeforeGateOpens(
+            DikcizDockToggleController(this, { remoteAccessAuth.status() }, {}, { false }, {}),
+            DikcizDockToggle.Shizuku,
+        ) {}
     }
 
     private fun walkthrough(name: String, mode: UiMode, state: WalkthroughState, fontScale: Float = 1.0f) {

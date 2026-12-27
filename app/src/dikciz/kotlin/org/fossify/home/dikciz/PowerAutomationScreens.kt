@@ -566,7 +566,7 @@ internal fun DikcizHomeActivity.showRemoteAccessAuthSettings(settingsBack: Setti
     ) {
         var firstTokenDialog = true
         DikcizRemoteTokensSettings(this, remoteAccessAuth) { tokenDialog, views ->
-            showActiveDialog(tokenDialog, settingsBack = if (firstTokenDialog) {
+            showActiveDialog(tokenDialog, policyDialog = true, settingsBack = if (firstTokenDialog) {
                 SettingsBack.To(settingsReopen(this::showRemoteAccessAuthSettings))
             } else {
                 SettingsBack.Keep
@@ -594,6 +594,7 @@ internal fun DikcizHomeActivity.showRemoteAccessAuthSettings(settingsBack: Setti
             verb = getString(R.string.dikciz_remote_auth_clear_password),
             semanticID = SEMANTIC_REMOTE_AUTH_CLEAR_PASSWORD,
             armed = false,
+            policyDialog = true,
             reopen = settingsReopen(this::showRemoteAccessAuthSettings),
         ) {
             try {
@@ -635,6 +636,7 @@ internal fun DikcizHomeActivity.showRemoteAccessAuthSettings(settingsBack: Setti
     showActiveDialog(
         page,
         settingsBack = settingsBack,
+        policyDialog = true,
         onShown = {
             clearRemoteAuthAutomationViews()
             registerAutomationView("remote-auth:tokens", tokensRow)
@@ -825,6 +827,7 @@ internal fun DikcizHomeActivity.showControlPortsSettings(settingsBack: SettingsB
     showActiveDialog(
         page,
         settingsBack = settingsBack,
+        policyDialog = true,
         onShown = {
             clearControlPortsAutomationViews()
             registerAutomationView(SEMANTIC_CONTROL_PORTS_LISTEN_ADDRESS, listenAddressInput)

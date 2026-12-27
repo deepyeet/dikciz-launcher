@@ -218,19 +218,36 @@ nav_order: 10
   sets your pins, boosts and similar choices aside.
   To be able to go back, make a backup with your
   present version before you install this one.
+- Turning on MCP, Tailscale, Accessibility,
+  Notifications, Shizuku, Termux or Tasker from the
+  shortcut row now asks first, and the answer needs
+  a finger. Turning them off works as before.
 
 ### Fixed
 
 - Home no longer closes itself a moment after
   Android recreates its screen (a theme, wallpaper
   colour or display cut-out change, for example).
+- Automation could turn on access shortcuts and
+  change the remote password by tapping Frecency's
+  own screens. A limited token with explicit tap and
+  text rights could make itself owner this way. Both
+  are now refused.
+- Access tokens can be created and edited on the
+  phone again. The form sent an old SMS field, and
+  every save failed.
 
 ### Known limits
 
-- The remote access switch and other security
-  buttons need a finger on the screen. TalkBack, a
-  keyboard and automation are refused with a
-  message, and nothing changes.
+- Turning on remote access, Tailscale or another
+  access switch needs a finger on the screen.
+  TalkBack, a keyboard and automation are refused
+  with a message, and nothing changes. Turning one
+  off with its shortcut needs no finger; some
+  Settings pages ask for one.
+- Automation cannot change the remote password or
+  the listen address. On the phone, TalkBack and a
+  keyboard can.
 - The app is about 1 MB larger than 0.114.0.
 - On an emulator, a cold start took 15 ms longer
   than with 0.114.0 (391 against 376 ms). The first

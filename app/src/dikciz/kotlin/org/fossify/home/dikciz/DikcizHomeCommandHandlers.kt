@@ -225,6 +225,11 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_APPEARANCE_
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_HIDDEN_REDACTED
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_CONTROL_PORTS_PREFIX
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_REMOTE_AUTH_PREFIX
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_CONTROL_PORTS_LISTEN_ADDRESS
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_REMOTE_AUTH_CLEAR_PASSWORD
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_REMOTE_AUTH_PASSWORD
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_REMOTE_AUTH_PASSWORD_CONFIRMATION
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_REMOTE_AUTH_SET_PASSWORD
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_THEME_PREFIX
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.VALUE_HOME_SCREEN
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.VALUE_CONFIGURATION_ERROR_SCREEN
@@ -4599,10 +4604,44 @@ internal fun DikcizHomeActivity.findAutomationView(command: DikcizAutomationComm
     return JSONObject().put(KEY_FOUND, true).put(KEY_NODE, describeAutomationView(semanticID, view))
 }
 
+private val PHONE_ONLY_SEMANTIC_IDS = setOf(
+    SEMANTIC_REMOTE_AUTH_PASSWORD,
+    SEMANTIC_REMOTE_AUTH_PASSWORD_CONFIRMATION,
+    SEMANTIC_REMOTE_AUTH_SET_PASSWORD,
+    SEMANTIC_REMOTE_AUTH_CLEAR_PASSWORD,
+    "$SEMANTIC_REMOTE_AUTH_CLEAR_PASSWORD:confirm",
+    SEMANTIC_CONTROL_PORTS_LISTEN_ADDRESS,
+)
+private const val SEMANTIC_REMOTE_TOKENS_PREFIX = "remote-tokens:"
+
+/**
+ * A tap runs the page's own handler, which acts as the owner.
+ * What a direct command refuses must not be reachable that
+ * way: the owner password and listen address change only by
+ * hand, and tokens and ports need an owner credential.
+ */
+private fun requirePhoneOnlySemantic(semanticID: String) {
+    if (semanticID in PHONE_ONLY_SEMANTIC_IDS) {
+        throw DikcizAutomationRequestException(
+            DikcizActorPipeline.ERROR_DENIED,
+            "The remote password and listen address change only on the phone",
+        )
+    }
+    val ownerOnly = semanticID.startsWith(SEMANTIC_REMOTE_TOKENS_PREFIX) ||
+        semanticID.startsWith(SEMANTIC_CONTROL_PORTS_PREFIX)
+    if (ownerOnly && DikcizActorContext.current()?.effective?.isOwner != true) {
+        throw DikcizAutomationRequestException(
+            DikcizActorPipeline.ERROR_DENIED,
+            "Access tokens and listener settings need an owner credential",
+        )
+    }
+}
+
 internal fun DikcizHomeActivity.tapAutomationView(command: DikcizAutomationCommand): JSONObject {
     val semanticID = command.request.getString(DikcizAutomationControlPlane.KEY_SEMANTIC_ID)
     requireHiddenTapAuthority(semanticID)
     requireRealOwnerTouchSemantic(semanticID)
+    requirePhoneOnlySemantic(semanticID)
     if (isSafeMode && semanticID !in SAFE_MODE_ACTION_SEMANTIC_IDS) {
         dikcizLogger.warn(
             EVENT_SAFE_MODE_MUTATION_REJECTED,
@@ -4748,6 +4787,7 @@ internal fun DikcizHomeActivity.longPressAutomationView(command: DikcizAutomatio
         )
     }
     requireRealOwnerTouchSemantic(semanticID)
+    requirePhoneOnlySemantic(semanticID)
     if (automationViewForSemanticID(semanticID) == null) {
         settingsHostHolder?.reveal(semanticID)
     }
@@ -4826,6 +4866,7 @@ internal fun DikcizHomeActivity.setAutomationText(command: DikcizAutomationComma
     val semanticID = command.request.getString(DikcizAutomationControlPlane.KEY_SEMANTIC_ID)
     requireHiddenTapAuthority(semanticID)
     requireRealOwnerTouchSemantic(semanticID)
+    requirePhoneOnlySemantic(semanticID)
     val text = command.request.getString(DikcizAutomationControlPlane.KEY_TEXT)
     if (automationViewForSemanticID(semanticID) == null) {
         settingsHostHolder?.reveal(semanticID)

@@ -181,6 +181,7 @@ internal fun DikcizHomeActivity.confirmRemoval(
     verb: CharSequence,
     semanticID: String,
     armed: Boolean,
+    policyDialog: Boolean = armed,
     reopen: () -> Unit,
     action: () -> Unit,
 ) {
@@ -217,7 +218,7 @@ internal fun DikcizHomeActivity.confirmRemoval(
         .create()
     showActiveDialog(
         dialog,
-        policyDialog = armed,
+        policyDialog = policyDialog,
         settingsBack = SettingsBack.To(reopen),
         onDismiss = { automationViews.remove("$semanticID:confirm") },
     )

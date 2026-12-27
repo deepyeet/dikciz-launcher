@@ -219,19 +219,6 @@ internal class DikcizRemoteTokensSettings(
             inputType = InputType.TYPE_CLASS_NUMBER,
         )
         rate.contentDescription = text(R.string.dikciz_tokens_rate_description)
-        val values = item?.optJSONArray(DikcizTokenRules.KEY_SMS)
-        val addresses = body.field(
-            label = text(R.string.dikciz_tokens_sms_label),
-            value = if (values == null) {
-                ""
-            } else {
-                (0 until values.length()).joinToString("\n") { values.getString(it) }
-            },
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
-            singleLine = false,
-        )
-        addresses.contentDescription = text(R.string.dikciz_tokens_sms_description)
-        addresses.minLines = 2
         body.heading(text(R.string.dikciz_tokens_permissions))
         val filter = body.field(label = text(R.string.dikciz_tokens_search))
         filter.imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
@@ -297,8 +284,6 @@ internal class DikcizRemoteTokensSettings(
                 val rateValue = rate.text.toString().toIntOrNull()
                     ?: throw IllegalArgumentException(text(R.string.dikciz_tokens_whole_limit))
                 request.put(DikcizTokenRules.KEY_RATE, rateValue)
-                request.put(DikcizTokenRules.KEY_SMS, JSONArray(addresses.text.toString().lineSequence()
-                    .map(String::trim).filter(String::isNotEmpty).toList()))
                 val selection = expiry.selectedItemPosition
                 if (selection > 0) request.put(DikcizTokenRules.KEY_EXPIRES,
                     if (selection == durations.size) 0L else System.currentTimeMillis() + durations[selection])
@@ -309,7 +294,7 @@ internal class DikcizRemoteTokensSettings(
             }
         }
         val views = linkedMapOf<String, View>("remote-tokens:name" to name, "remote-tokens:filter" to filter, "remote-tokens:advanced" to advanced, "remote-tokens:selection" to summary,
-            "remote-tokens:expiry" to expiry, "remote-tokens:rate" to rate, "remote-tokens:sms-addresses" to addresses)
+            "remote-tokens:expiry" to expiry, "remote-tokens:rate" to rate)
         checks.forEach { (id, view) -> views["remote-tokens:grant:$id"] = view }
         val page = context.settingsPage(
             text(if (item == null) R.string.dikciz_tokens_create_title else R.string.dikciz_tokens_edit_title),

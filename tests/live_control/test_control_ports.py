@@ -132,20 +132,14 @@ def test_control_ports_settings_reject_bad_ports_and_move_both_listeners(
         run_device_operation("screenshot")
         shutil.copyfile(ARTIFACT_DIRECTORY / "screenshot.png", ARTIFACT_DIRECTORY / CONTROL_PORTS_ARTIFACT_NAME)
 
-        AUTOMATION.request(
+        # The listen address changes only by hand, also for the owner.
+        _, refused = AUTOMATION.request_error_with_id(
             websocket_control,
             AUTOMATION.TYPE_SET_TEXT,
             semanticId=SEMANTIC_CONTROL_LISTEN_ADDRESS,
-            text="localhost",
+            text="0.0.0.0",
         )
-        submit_ports(websocket_control, SETTINGS_WEBSOCKET_PORT, SETTINGS_MCP_PORT)
-        assert ports_file_state() == FILE_ABSENT
-        AUTOMATION.request(
-            websocket_control,
-            AUTOMATION.TYPE_SET_TEXT,
-            semanticId=SEMANTIC_CONTROL_LISTEN_ADDRESS,
-            text="127.0.0.1",
-        )
+        assert refused["code"] == "capability_denied", refused
         submit_ports(websocket_control, SETTINGS_WEBSOCKET_PORT, SETTINGS_WEBSOCKET_PORT)
         assert ports_file_state() == FILE_ABSENT
         submit_ports(websocket_control, PRIVILEGED_PORT, SETTINGS_MCP_PORT)

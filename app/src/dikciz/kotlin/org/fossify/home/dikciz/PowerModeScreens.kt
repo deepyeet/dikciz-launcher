@@ -67,3 +67,44 @@ internal fun DikcizHomeActivity.applyPowerMode(turnOn: Boolean) {
     }
     homeConfiguration?.let(::syncAutomationService)
 }
+
+/**
+ * The question behind a shortcut tile that would open an access gate. Same rule as Power mode: opening needs a real
+ * finger on the phone, whoever or whatever activated the tile. False when [toggle] opens nothing: nothing is asked.
+ */
+internal fun DikcizHomeActivity.askedBeforeGateOpens(
+    controller: DikcizDockToggleController,
+    toggle: DikcizDockToggle,
+    open: () -> Unit,
+): Boolean {
+    if (!controller.opensGate(toggle)) return false
+    deregisterPolicySemanticViews()
+    var close: () -> Unit = {}
+    val verbButton = styledPolicyButton(
+        getString(R.string.dikciz_power_on_verb),
+        "policy:toggle:${toggle.persistedValue}:turn-on",
+        DikcizButtonRole.Primary,
+    ) {
+        close()
+        // Still off: the confirmed tap can only open it.
+        if (controller.opensGate(toggle)) open()
+    }
+    val holder = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        val side = uiDp(UiSize.spacingDp[4])
+        setPadding(side, uiDp(UiSize.spacingDp[2]), side, 0)
+        addView(
+            verbButton,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
+    }
+    val dialog = DikcizDialogs.builder(this)
+        .setTitle(getString(R.string.dikciz_toggle_on_title, toggle.label))
+        .setMessage(R.string.dikciz_toggle_on_message)
+        .setView(holder)
+        .setNegativeButton(R.string.dikciz_dialog_cancel, null)
+        .create()
+    close = dialog::dismiss
+    showActiveDialog(dialog, policyDialog = true)
+    return true
+}

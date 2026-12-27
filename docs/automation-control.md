@@ -150,6 +150,8 @@ Remote access starts closed: until you set a password on the phone, every WebSoc
 
 Create named credentials with per-token grants through **Manage access tokens**. See [remote access tokens](remote-access-tokens.md) for grant selection, native management, API arguments, revocation and discovery filtering. Local owner bindings keep their direct owner access; read-only actors are restricted independently.
 
+`tap`, `longPress` and `setText` answer `capability_denied` for every caller on the password fields, **Set password**, **Clear password** and its confirmation, and the listen address. On the access-token and ports pages they answer the same to callers without an owner credential. Accessibility actions and gestures are refused on all these pages, and a shortcut tile that would open an access switch asks a question that only a finger can answer.
+
 When enabled, WebSocket upgrades and HTTP/MCP requests need:
 
 ```text
@@ -615,7 +617,7 @@ Read-only actors (for example a read-only actor) hide mutating tools in discover
 
 ## Activity and recoverable automation
 
-[Activity and resources](operations.md) describes persistent command metadata, measured resource use and best-effort cancellation. Commands and MCP tools share these implementations across every ordinary binding. Token expiry, rotation, request limits and exact SMS address restrictions are described in [remote access tokens](remote-access-tokens.md).
+[Activity and resources](operations.md) describes persistent command metadata, measured resource use and best-effort cancellation. Commands and MCP tools share these implementations across every ordinary binding. Token expiry, rotation and request limits are described in [remote access tokens](remote-access-tokens.md).
 
 The event journal persists its epoch, sequence, retained events and configured limits in private SQLite storage. Rapid Android accessibility content changes in one window are grouped into a single update per second, with the latest pending change retained. Window transitions are published immediately, and explicit screenshots and snapshots still read the current display. Process restart preserves replay while normal retention still expires old records. The eventConsumerRead command resumes from a named consumer's durable acknowledged cursor without advancing it. After handling a page, call eventConsumerAck with its nextCursor. Acknowledgements cannot move backwards or beyond the last dispatched event. Inspect historyGap and lostEvents before processing. Acknowledgement does not run or retry side effects.
 
@@ -629,7 +631,7 @@ Every command type is classified by selector cell `(commandType, selectorPredica
 
 HTML widgets have no grants and keep only their allowlisted cells. Safe mode is a registry property and excludes content-bearing reads; recovery commands remain.
 
-Token delegation is attenuated against the parent token (semantic probe over the cell corpus), `owner` is ungrantable by non-owners, restricted `smsAddresses` require non-empty subset children, and parent disable/narrowing/revocation effectively disables descendants (`effectiveEnabled`/`disabledReason` in token list metadata). Subtrees share the nearest finite ancestor rate cap.
+Token delegation is attenuated against the parent token (semantic probe over the cell corpus), `owner` is ungrantable by non-owners, and parent disable/narrowing/revocation effectively disables descendants (`effectiveEnabled`/`disabledReason` in token list metadata). Subtrees share the nearest finite ancestor rate cap.
 
 Owner HTML widgets are pinned by whole-unit hash in private storage and stay inactive after any component change (including the 0.39.0 upgrade) until explicitly activated by the owner. Saving configuration never pins, and scoped tokens/restores without `activateAutomation` never pin. Activate exact units with `resourceControl` `target:"activation"`, `units:["widget:<id>", ...]` (owner credential or phone UI only; Operations > Resources lists inactive units with diff summaries and per-unit Activate). `expectedHashes` maps each unit key to the `currentHash` from `inactiveUnitDetails` that the owner reviewed; when present it must cover exactly the requested units, and any unit changed since review refuses the whole request with `activation_changed_since_review` and pins nothing. The phone surfaces (on-widget card, Operations > Resources) always send it. `automationStatus` lists `inactiveUnits` and `inactiveUnitDetails`. Bundled widgets are grandfathered, including unedited copies of older bundled source versions after an APK update changes the shipped source. An inactive HTML widget shows a native Activate / Not now card on the widget itself; Activate confirms the exact unit and what changed, pins it through the same owner-UI activation path, and a data widget then raises its consent card. See HARDENING.md for the full contract and breakage list.
 

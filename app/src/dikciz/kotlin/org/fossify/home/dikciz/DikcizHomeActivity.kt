@@ -7997,8 +7997,7 @@ class DikcizHomeActivity : Activity() {
 
     private fun onDockToggleTapped(toggle: DikcizDockToggle) {
         // Special-cased before the generic toggle path: the
-        // connectivity flip is async shell work, never a
-        // synchronous main-thread toggle.
+        // connectivity flip is async shell work, not a toggle.
         if (toggle == DikcizDockToggle.Connectivity) {
             onConnectivityTileTapped()
             return
@@ -8012,6 +8011,7 @@ class DikcizHomeActivity : Activity() {
             renderedChromeShowLabels = null
             configureLauncherControl()
         }
+        if (askedBeforeGateOpens(controller, toggle) { apply() }) return
         // B8b: enabled-but-unhealthy MCP keeps on=true so this
         // confirm gate is never bypassed; the owner chooses
         // restart vs pause instead of a silent auth flip.

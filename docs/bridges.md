@@ -114,8 +114,12 @@ existing layouts or the fresh defaults). The tile shows live
 state — not installed / gate off / permission required / ready
 — tap toggles the gate (enabling with the permission missing
 fires the runtime prompt), long-press opens Tasker, or Bridges
-settings when Tasker is not installed. Disabling needs no
-confirm: it is the kill switch, independent of MCP.
+settings when Tasker is not installed. Turning the gate on from
+the tile first asks "Turn on Tasker?", and its button needs a
+finger on the screen; TalkBack, a keyboard and automation are
+refused with a message. The Termux tile works the same way.
+Disabling needs no confirm: it is the kill switch, independent
+of MCP.
 
 `taskerRun` broadcasts to Tasker's external access for **any
 named task**. Explicit `command.taskerRun` only, in no bundle;

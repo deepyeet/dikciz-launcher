@@ -118,5 +118,6 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_tasker_list result globalsOmitted` | Tasker-fix |
 | `frecency_tasker_list result globalsError` | Tasker-fix |
 | `frecency_tasker_list result globalsDetail` | Tasker-fix |
+| `remote-tokens:sms-addresses` removed with the SMS field of the token form | PL-10 E6 C8 |
 
 At capture: review the live diff against List A only. Any List A difference not listed here, and any listed List A difference absent from the capture, is a finding. List B appearing in answers is expected and must not be treated as a capture deviation.

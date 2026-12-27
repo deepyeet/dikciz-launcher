@@ -592,6 +592,34 @@ internal class DikcizDockToggleController private constructor(
         }
     }
 
+    /**
+     * True when a tap would switch an access gate on. Read from
+     * the saved gate: a tile's `on` can mean ready or running.
+     */
+    fun opensGate(toggle: DikcizDockToggle): Boolean {
+        if (powerOffState(toggle) != null) return false
+        return when (toggle) {
+            DikcizDockToggle.Mcp -> remoteAuthStatus().let { it.configured && it.valid && !it.enabled }
+            DikcizDockToggle.Tsnet -> DikcizTsnetNode.isCompiledIn() &&
+                DikcizTsnetNode.isEnrolled(requireContext()) &&
+                !DikcizTsnetNode.config(requireContext()).enabled
+            DikcizDockToggle.AccessibilityGate -> !DikcizPrivileged.state().accessibility.enabled
+            DikcizDockToggle.NotificationGate -> !DikcizPrivileged.state().notification.enabled
+            DikcizDockToggle.Shizuku -> {
+                DikcizPrivileged.attach(requireContext())
+                !DikcizPrivileged.isCorrupt() && !DikcizPrivileged.state().shizuku.enabled
+            }
+            DikcizDockToggle.Termux, DikcizDockToggle.Tasker -> {
+                DikcizBridges.attach(requireContext())
+                val bridges = DikcizBridges.state()
+                !DikcizBridges.isCorrupt() && !(
+                    if (toggle == DikcizDockToggle.Termux) bridges.termux.enabled else bridges.tasker.enabled
+                )
+            }
+            else -> false
+        }
+    }
+
     /** Returns a short honest outcome for the owner. */
     fun toggle(toggle: DikcizDockToggle): String {
         powerOffState(toggle)?.let { return it.detail }

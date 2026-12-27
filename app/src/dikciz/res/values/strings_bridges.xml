@@ -395,8 +395,6 @@
     <string name="dikciz_tokens_expiry_remove">Remove expiry</string>
     <string name="dikciz_tokens_rate_label">Requests per minute. Zero means unlimited.</string>
     <string name="dikciz_tokens_rate_description">Token requests per minute</string>
-    <string name="dikciz_tokens_sms_label">Allowed SMS addresses, one per line. Blank allows all. Restricted reads must specify filter.address.</string>
-    <string name="dikciz_tokens_sms_description">Allowed SMS addresses</string>
     <string name="dikciz_tokens_permissions">Permissions</string>
     <string name="dikciz_tokens_search">Search permissions</string>
     <string name="dikciz_tokens_show_commands">Show command permissions</string>
@@ -425,6 +423,8 @@
     <string name="dikciz_mcp_restart">Restart listeners</string>
     <string name="dikciz_mcp_pause">Pause MCP</string>
     <string name="dikciz_mcp_pause_title">Pause MCP?</string>
+    <string name="dikciz_toggle_on_title">Turn on %1$s?</string>
+    <string name="dikciz_toggle_on_message">Programs you have connected can use it until you turn it off.</string>
     <string name="dikciz_toggle_off_title">Turn off %1$s?</string>
     <string name="dikciz_mcp_pause_message">This pauses remote control and stops the listeners/tailnet node. Your access tokens are kept, not revoked. Tap this tile again to resume with fresh listeners; resuming never needs MCP.</string>
     <string name="dikciz_toggle_off_message">This cuts remote control access. Tap this tile again on the phone to turn it back on; re-enabling never needs MCP.</string>

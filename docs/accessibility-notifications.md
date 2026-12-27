@@ -32,7 +32,11 @@ not installed, not running, permission required, ready, or
 disabled — tap toggles the phone-only owner gate (the kill
 switch, independent of MCP; enabling also fires the Shizuku
 grant prompt when needed), long-press opens the Shizuku
-manager. An ADB-started Shizuku dies on reboot and cannot
+manager. Turning the gate on from the tile first asks "Turn on
+Shizuku?", and its button needs a finger on the screen;
+TalkBack, a keyboard and automation are refused with a message.
+Turning it off does not ask. The Accessibility and
+Notifications tiles work the same way. An ADB-started Shizuku dies on reboot and cannot
 self-start, so not-running after a reboot is normal and shown
 plainly. A root-mode Shizuku server is refused: this bridge is
 shell uid 2000 only. Runs are capped at 120 s / 256 KiB and
