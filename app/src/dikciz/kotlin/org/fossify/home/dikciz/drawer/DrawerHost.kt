@@ -29,6 +29,7 @@ import org.fossify.home.dikciz.DikcizBridgeCommands
 import org.fossify.home.dikciz.DikcizBridges
 import org.fossify.home.dikciz.DikcizCategories
 import org.fossify.home.dikciz.DikcizCategoriesConfiguration
+import org.fossify.home.dikciz.DrawerBrowseMode
 import org.fossify.home.dikciz.DikcizAppActionType
 import org.fossify.home.dikciz.DikcizAppDrawerView
 import org.fossify.home.dikciz.DrawerEntrance
@@ -53,6 +54,7 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_CHIP
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_CLOSE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_EMPTY
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_SEARCH
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_SECTION_PREFIX
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_SUGGESTIONS
 import org.fossify.home.dikciz.DikcizLaunchEventLog
 import org.fossify.home.dikciz.DikcizLaunchOriginClassifier
@@ -131,6 +133,8 @@ internal class DrawerHost(
     private var museAvailable = false
     private var profileReceiver: BroadcastReceiver? = null
 
+    private val collapseStore = DrawerCollapseStore(activity.applicationContext)
+
     init {
         bindView()
     }
@@ -148,6 +152,11 @@ internal class DrawerHost(
         view.onNewCategoryRequested = ::showNewCategory
         view.onWorkPauseRequested = ::toggleWorkPause
         view.onChipsChanged = { view.post(::registerChipAutomationViews) }
+        view.onBrowseModeRequested = ::saveBrowseMode
+        view.onCollapsedSectionsChanged = collapseStore::save
+        view.onSectionBound = { sectionKey, header ->
+            activity.registerAutomationView(SEMANTIC_DRAWER_SECTION_PREFIX + sectionKey, header)
+        }
         view.onLaunchRequested = ::handleAppLaunch
         view.providerResultsProvider = ::queryProviders
         view.syncExactProviderLookup = ::syncExactProviderResults
@@ -240,6 +249,8 @@ internal class DrawerHost(
             emptyList()
         }
         view.applyDrawerConfiguration(drawerConfig)
+        applySavedBrowseMode()
+        view.collapsedSections = collapseStore.load()
         val suggestions = primeableSuggestions(
             cachedDrawerSuggestions,
             frecency,
@@ -573,6 +584,24 @@ internal class DrawerHost(
         view.newInstallDecayByPackage = newInstall
         view.providerNamesById = providerNamesById()
         activity.homeConfiguration?.drawer?.let(view::applyDrawerConfiguration)
+        applySavedBrowseMode()
+    }
+
+    private fun applySavedBrowseMode() {
+        val organization = activity.homeConfiguration?.categoryOrganization ?: return
+        view.applyBrowseMode(organization.effectiveDrawerBrowseMode)
+    }
+
+    /** The Grouped chip. A refused save leaves the list as it was. */
+    private fun saveBrowseMode(mode: DrawerBrowseMode) {
+        activity.updateConfiguration { current ->
+            current.copy(
+                categoryOrganization = current.categoryOrganization.copy(
+                    drawerBrowseMode = mode,
+                ),
+            )
+        }
+        applySavedBrowseMode()
     }
 
     fun refreshMetadata(applications: List<DikcizLaunchableApp>) {
@@ -670,7 +699,8 @@ internal class DrawerHost(
     fun clearRowAutomationViews() {
         activity.automationViews.keys.removeAll { key ->
             key.startsWith(SEMANTIC_DRAWER_APP_PREFIX) ||
-                key.startsWith(SEMANTIC_DRAWER_APP_ACTIONS_PREFIX)
+                key.startsWith(SEMANTIC_DRAWER_APP_ACTIONS_PREFIX) ||
+                key.startsWith(SEMANTIC_DRAWER_SECTION_PREFIX)
         }
     }
 

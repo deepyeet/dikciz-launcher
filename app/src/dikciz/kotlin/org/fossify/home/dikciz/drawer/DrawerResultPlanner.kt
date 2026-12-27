@@ -29,6 +29,21 @@ internal sealed interface DrawerItem {
         override val actionable: Boolean = false
     }
 
+    /** NS-3 grouped browse: one folding header per section. */
+    data class CategorySectionHeader(
+        /** The matching chip key. */
+        val sectionKey: String,
+        val title: String,
+        val count: Int,
+        val collapsed: Boolean,
+        /** Null for Work and Ungrouped: they have no category menu. */
+        val categoryId: String?,
+        override val stableId: Long = stableHash("cat:$sectionKey"),
+    ) : DrawerItem {
+        // A fold switch, not a result: Enter never toggles it.
+        override val actionable: Boolean = false
+    }
+
     data class AppEntry(
         val app: DikcizLaunchableApp,
         val grid: Boolean,

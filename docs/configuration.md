@@ -322,6 +322,21 @@ Optional `launcher.*` namespaces, same strictness as chrome/frecency: unknown ke
 
 `launcher.drawer` holds the PL-4 app list options, each written only when changed from its default (an untouched configuration omits the namespace so it stays byte-identical): `layout` (`grid` default, or `list`), `openKeyboard` (raise keyboard after the app list opens, default `true`), `showSuggestions` (reserved Suggested row above browse content, default `true`) and `searchHidden` (find explicitly hidden apps by exact full-name search only, never in browse, default `false`). Read and written through `appearanceGet`/`appearanceSet` with `scope: drawer`, through Settings > Search and predictions, and through the whole-document config commands (`frecency_config_get` / `frecency_config_replace`).
 
+`launcher.categoryOrganization` holds how your categories organize the app list, in its own namespace so that `launcher.drawer` and `launcher.categories` keep the shape older builds accept. It is written only when something differs from the default:
+
+```json
+"categoryOrganization": {
+  "version": 1,
+  "drawerBrowseMode": "grouped",
+  "pinnedMemberships": [
+    { "categoryId": "travel", "component": "com.example/.Main" }
+  ],
+  "dismissedSuggestions": []
+}
+```
+
+`drawerBrowseMode` is `grouped` or `alphabetical`. Absent means `alphabetical`, so an existing installation keeps its A–Z list until you change it; a new or reset configuration starts as `grouped`. Grouped browsing appears once at least two categories hold an installed app, and the list is A–Z below that. `pinnedMemberships` and `dismissedSuggestions` are reserved lists of at most 512 `{categoryId, component}` pairs each; unknown keys, unknown values and duplicate pairs quarantine the namespace and leave the list A–Z. Change the mode with the **Grouped** chip in the app list, under **Settings** in **Search and predictions**, or through the whole-document config commands. A full backup keeps the namespace; a shared layout keeps only `drawerBrowseMode`. Build 0.115.0 keeps the namespace verbatim and ignores it. Which sections are collapsed is device state and is not part of the configuration or of backups.
+
 `launcher.profiles` holds named views over the shared page set. Absent means one implicit all-pages `default` profile. Pages in no profile are reported as unassigned, not silently dropped; explicit page selection to a profile-hidden page still renders it.
 
 ```json

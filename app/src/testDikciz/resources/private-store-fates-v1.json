@@ -475,6 +475,12 @@
     },
     {
       "location": "shared_prefs",
+      "name": "dikciz_drawer_ui_state",
+      "class": "OUT",
+      "note": "which grouped app-list sections are folded (NS-3); view state only"
+    },
+    {
+      "location": "shared_prefs",
       "name": "frecency_permission_requests",
       "class": "OUT"
     },

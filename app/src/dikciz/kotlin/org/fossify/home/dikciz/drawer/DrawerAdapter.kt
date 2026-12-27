@@ -19,7 +19,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.recyclerview.widget.RecyclerView
+import java.util.Locale
 import org.fossify.home.R
 import org.fossify.home.dikciz.DikcizAccessibilityActions
 import org.fossify.home.dikciz.DikcizDots
@@ -54,6 +56,9 @@ internal data class DrawerAdapterCallbacks(
     val onProviderLongClick: (DikcizSearchResult, View) -> Unit,
     val onClearSearchClick: () -> Unit,
     val onWorkPauseClick: () -> Unit = {},
+    val onSectionToggle: (String) -> Unit = {},
+    val onSectionLongClick: (String, View) -> Unit = { _, _ -> },
+    val onSectionBound: (String, View) -> Unit = { _, _ -> },
 )
 
 /**
@@ -101,6 +106,7 @@ internal class DrawerAdapter(
 
     override fun getItemViewType(position: Int): Int = when (val item = items[position]) {
         is DrawerItem.SectionHeader -> TYPE_SECTION
+        is DrawerItem.CategorySectionHeader -> TYPE_CATEGORY_HEADER
         is DrawerItem.AppEntry -> if (item.grid) TYPE_GRID_APP else TYPE_LIST_APP
         is DrawerItem.ShowAllRow -> TYPE_SHOW_ALL
         is DrawerItem.ProviderEntry -> TYPE_PROVIDER
@@ -121,6 +127,7 @@ internal class DrawerAdapter(
         val context = parent.context
         return when (viewType) {
             TYPE_SECTION -> SectionHolder(context)
+            TYPE_CATEGORY_HEADER -> CategoryHeaderHolder(context)
             TYPE_GRID_APP -> GridAppHolder(context)
             TYPE_LIST_APP -> ListAppHolder(context)
             TYPE_SHOW_ALL -> ShowAllHolder(context)
@@ -137,6 +144,8 @@ internal class DrawerAdapter(
         val marked = position == markedPosition
         when (holder) {
             is SectionHolder -> holder.bind(item as DrawerItem.SectionHeader)
+            is CategoryHeaderHolder ->
+                holder.bind(item as DrawerItem.CategorySectionHeader)
             is GridAppHolder -> holder.bind(item as DrawerItem.AppEntry, marked)
             is ListAppHolder -> holder.bind(item as DrawerItem.AppEntry, marked)
             is ShowAllHolder -> holder.bind(item as DrawerItem.ShowAllRow, marked)
@@ -216,6 +225,138 @@ internal class DrawerAdapter(
             } else {
                 item.letter
             }
+        }
+    }
+
+    private inner class CategoryHeaderHolder(context: Context) : RecyclerView.ViewHolder(
+        LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = uiRowFeedbackDrawable()
+            isClickable = true
+            isFocusable = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            minimumHeight = uiDp(UiSize.TOUCH_TARGET_DP)
+            layoutParams = RecyclerView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+            ViewCompat.setAccessibilityHeading(this, true)
+        },
+    ) {
+        private val root = itemView as LinearLayout
+        private val titleView = TextView(context).apply {
+            applyUiType(UiTypeRole.Section, color = UiTheme.current.accent)
+            maxLines = Int.MAX_VALUE
+            ellipsize = null
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val countView = TextView(context).apply {
+            applyUiType(UiTypeRole.Body, color = UiTheme.current.onSurfaceMuted)
+            setSingleLine()
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val chevronView = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            imageTintList = ColorStateList.valueOf(UiTheme.current.onSurfaceMuted)
+        }
+        private var bound: DrawerItem.CategorySectionHeader? = null
+        private var optionsActionID: Int? = null
+
+        init {
+            // Title and count share the free width, so a long name
+            // wraps beside its count instead of pushing it away.
+            val words = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                importantForAccessibility =
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                addView(
+                    titleView,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        0f,
+                    ),
+                )
+                addView(
+                    countView,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { marginStart = uiDp(SECTION_COUNT_GAP_DP) },
+                )
+            }
+            root.addView(
+                words,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            val slot = root.uiDp(UiSize.TOUCH_TARGET_DP)
+            root.addView(chevronView, LinearLayout.LayoutParams(slot, slot))
+            root.setOnClickListener {
+                bound?.let { callbacks.onSectionToggle(it.sectionKey) }
+            }
+        }
+
+        fun bind(item: DrawerItem.CategorySectionHeader) {
+            bound = item
+            val resources = root.resources
+            titleView.text = item.title
+            countView.text = String.format(Locale.getDefault(), "%d", item.count)
+            chevronView.setImageResource(
+                if (item.collapsed) {
+                    UiIcon.ExpandMore.drawableRes
+                } else {
+                    UiIcon.ExpandLess.drawableRes
+                },
+            )
+            root.contentDescription = item.title
+            ViewCompat.setStateDescription(
+                root,
+                resources.getQuantityString(
+                    if (item.collapsed) {
+                        R.plurals.dikciz_drawer_section_collapsed
+                    } else {
+                        R.plurals.dikciz_drawer_section_expanded
+                    },
+                    item.count,
+                    item.count,
+                ),
+            )
+            ViewCompat.replaceAccessibilityAction(
+                root,
+                AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
+                resources.getString(
+                    if (item.collapsed) {
+                        R.string.dikciz_drawer_section_expand
+                    } else {
+                        R.string.dikciz_drawer_section_collapse
+                    },
+                ),
+                null,
+            )
+            bindOptions(item)
+            callbacks.onSectionBound(item.sectionKey, root)
+        }
+
+        /** Hold and the named action exist only for real categories. */
+        private fun bindOptions(item: DrawerItem.CategorySectionHeader) {
+            optionsActionID?.let { ViewCompat.removeAccessibilityAction(root, it) }
+            optionsActionID = null
+            if (item.categoryId == null) {
+                root.setOnLongClickListener(null)
+                root.isLongClickable = false
+                return
+            }
+            root.setOnLongClickListener {
+                callbacks.onSectionLongClick(item.sectionKey, root)
+                true
+            }
+            optionsActionID = ViewCompat.addAccessibilityAction(
+                root,
+                root.resources.getString(R.string.dikciz_a11y_category_options),
+            ) { host, _ -> host.performLongClick() }
         }
     }
 
@@ -675,6 +816,9 @@ internal class DrawerAdapter(
         const val TYPE_EMPTY = 5
         const val TYPE_SEARCHING = 6
         const val TYPE_WORK_PAUSE = 7
+        const val TYPE_CATEGORY_HEADER = 8
+
+        private const val SECTION_COUNT_GAP_DP = 8
 
         private const val GRID_PAD_H_DP = 4
         private const val GRID_PAD_V_DP = 8

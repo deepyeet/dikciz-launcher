@@ -71,6 +71,11 @@ internal object DikcizStarter {
             frecency = base.frecency.copy(
                 catalogAliasesEnabled = false,
             ),
+            // New installs group the app list once two categories
+            // hold apps; older configs have no key and stay A–Z.
+            categoryOrganization = base.categoryOrganization.copy(
+                drawerBrowseMode = DrawerBrowseMode.Grouped,
+            ),
         )
     }
 }

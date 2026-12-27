@@ -52,6 +52,7 @@ class SettingsConfigKeyCoverageTest {
             "categories" to DikcizCategoriesConfiguration::class.java,
             "appearance" to DikcizAppearanceConfiguration::class.java,
             "drawer" to DikcizDrawerConfiguration::class.java,
+            "categoryOrganization" to DikcizCategoryOrganization::class.java,
         )
         reflectDataClassFieldNames(HomeConfiguration::class.java).forEach { field ->
             when {

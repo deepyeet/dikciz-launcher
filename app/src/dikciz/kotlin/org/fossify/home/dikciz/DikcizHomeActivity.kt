@@ -12695,6 +12695,7 @@ class DikcizHomeActivity : Activity() {
         const val SEMANTIC_DRAWER_CLOSE = "drawer:close"
         const val SEMANTIC_DRAWER_EMPTY = "drawer:empty"
         const val SEMANTIC_DRAWER_SEARCH = "drawer:search"
+        const val SEMANTIC_DRAWER_SECTION_PREFIX = "drawer:section:"
         const val SEMANTIC_APP_GROUP_MEMBER_SEPARATOR = ":member:"
         const val SEMANTIC_LAUNCHER_CONTROL = "launcher:controls"
         const val SEMANTIC_LAUNCHER_CONTROL_PREFIX = "launcher:controls:"

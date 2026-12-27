@@ -345,6 +345,15 @@ internal object SettingsRegistry {
             kind = RowKind.CHOICE,
             configKey = "drawer.layout",
         ),
+        SettingsRow(
+            id = "settings:item:drawer-browse-mode",
+            screen = SettingsScreenId.SEARCH_PREDICTIONS,
+            section = R.string.dikciz_settings_section_search,
+            title = R.string.dikciz_settings_drawer_browse_mode,
+            summary = R.string.dikciz_settings_drawer_browse_mode_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "categoryOrganization.drawerBrowseMode",
+        ),
         switchRow(
             "settings:item:drawer-open-keyboard",
             SettingsScreenId.SEARCH_PREDICTIONS,

@@ -513,6 +513,11 @@ internal object DikcizBackupV3 {
         "catalogAliasesEnabled",
     )
 
+    private val SHARE_ORGANIZATION_KEYS = setOf(
+        DikcizCategoryOrganizationCodec.VERSION_KEY,
+        DikcizCategoryOrganizationCodec.DRAWER_BROWSE_MODE_KEY,
+    )
+
     private fun selectKeys(
         source: JSONObject,
         keys: Set<String>,
@@ -552,6 +557,16 @@ internal object DikcizBackupV3 {
                 selectKeys(frecency, SHARE_FRECENCY_KEYS),
             )
         }
+        // Only the A–Z or grouped choice travels. Pins and dismissed
+        // suggestions name the owner's apps and habits: never shared.
+        launcher.optJSONObject(DikcizCategoryOrganizationCodec.CATEGORY_ORGANIZATION_KEY)
+            ?.takeIf { it.has(DikcizCategoryOrganizationCodec.DRAWER_BROWSE_MODE_KEY) }
+            ?.let { organization ->
+                selectedLauncher.put(
+                    DikcizCategoryOrganizationCodec.CATEGORY_ORGANIZATION_KEY,
+                    selectKeys(organization, SHARE_ORGANIZATION_KEYS),
+                )
+            }
         val selected = JSONObject()
         SHARE_ROOT_KEYS.forEach { key ->
             if (copy.has(key)) selected.put(key, copy.opt(key))

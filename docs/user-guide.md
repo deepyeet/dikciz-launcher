@@ -119,6 +119,12 @@ The chips under the search field filter the list: **All**, **Work** (with a work
 
 ![App drawer](images/user-guide/07-app-drawer.png)
 
+### Browse the app list by category
+
+With at least two categories that hold installed apps, a **Grouped** chip appears first in the row. Tap it to show one section per category, in your category order, then **Work** for work apps without a category, then **Ungrouped** for the rest. An app in several categories appears in each. Tap a section header to collapse or expand it; the choice is remembered on this device. Tap a category chip to jump to its section, and the chip row follows you as you scroll. Hold a header or its chip for the category options. The A–Z letter rail is hidden while sections show.
+
+Typing searches the whole list as usual, and clearing the search brings the sections back. **All** appears beside the chips only while another filter, such as **New** or **Contacts**, is on. Tap **Grouped** again for the A–Z list, or choose **App list grouping** under **Settings**, **Search and predictions**. An installation that already had a configuration stays A–Z until you switch; a new one starts grouped.
+
 Search by app label or package name. For example, `Settings` and `com.android.settings` find the same app.
 
 ![Drawer search](images/user-guide/08-app-drawer-search.png)

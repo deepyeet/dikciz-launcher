@@ -518,6 +518,18 @@
     <string name="dikciz_drawer_chip_ungrouped">Ungrouped</string>
     <string name="dikciz_drawer_chip_scopes">Scopes</string>
     <string name="dikciz_drawer_chip_new">New</string>
+    <string name="dikciz_drawer_chip_grouped">Grouped</string>
+    <string name="dikciz_drawer_chip_grouped_description">Group apps by category</string>
+    <plurals name="dikciz_drawer_section_expanded">
+        <item quantity="one">Expanded, %1$d app</item>
+        <item quantity="other">Expanded, %1$d apps</item>
+    </plurals>
+    <plurals name="dikciz_drawer_section_collapsed">
+        <item quantity="one">Collapsed, %1$d app</item>
+        <item quantity="other">Collapsed, %1$d apps</item>
+    </plurals>
+    <string name="dikciz_drawer_section_expand">Expand</string>
+    <string name="dikciz_drawer_section_collapse">Collapse</string>
     <string name="dikciz_drawer_scope_apps">Apps</string>
     <string name="dikciz_drawer_scope_groups">Folders</string>
     <string name="dikciz_drawer_scope_settings">Settings</string>

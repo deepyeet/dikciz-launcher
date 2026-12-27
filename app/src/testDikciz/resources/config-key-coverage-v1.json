@@ -1,5 +1,7 @@
 {
   "categories.materialized": "Internal persistence marker recording whether implicit app-group categories have been materialised into the config document; updated automatically on category edits.",
+  "categoryOrganization.dismissedSuggestions": "Per-membership record of category suggestions the owner dismissed; written by the suggestion review flow, not a standalone setting.",
+  "categoryOrganization.pinnedMemberships": "Per-membership pins set by the owner's own category edits so suggestions never override them; managed from the app category menu, not a standalone setting.",
   "chrome.bridgeTogglesSeeded": "Internal one-time 0.93.0 migration marker recording whether the Shizuku and Termux shortcut toggles were seeded; never edited directly by the owner.",
   "frecency.aliases": "Per-package custom search alias map; everyday catalog aliases are toggled at settings:catalog-aliases, while custom per-package alias tables are authored via MCP/config.",
   "frecency.boosts": "Per-package numeric score multipliers; everyday pinning and demoting live in the app menu and What Frecency learned, while exact multipliers are tuned via MCP/config.",

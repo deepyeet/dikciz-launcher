@@ -43,6 +43,10 @@ internal data class HomeConfiguration(
     // default; keys serialize only when non-default (P-3).
     val drawer: org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration =
         org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration(),
+    // NS-3 category organisation (launcher.categoryOrganization):
+    // absent is the default and keeps the drawer A–Z.
+    val categoryOrganization: DikcizCategoryOrganization =
+        DikcizCategoryOrganization(),
     // P1.5 quarantine tiers (spec v2.1 Decision 1). Empty/null on a
     // clean load; the clean expanded document never contains these.
     val quarantinedPages: List<QuarantinedPage> = emptyList(),

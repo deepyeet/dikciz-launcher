@@ -416,6 +416,31 @@ internal fun DikcizHomeActivity.showDrawerLayoutPicker(
     }
 }
 
+/** NS-3 app list grouping: A–Z, or one section per category. */
+internal fun DikcizHomeActivity.showDrawerBrowseModePicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
+    showKitChoiceSheet(
+        title = getString(R.string.dikciz_settings_drawer_browse_mode),
+        options = listOf(
+            DrawerBrowseMode.Alphabetical to
+                getString(R.string.dikciz_settings_drawer_browse_mode_alphabetical),
+            DrawerBrowseMode.Grouped to
+                getString(R.string.dikciz_settings_drawer_browse_mode_grouped),
+        ),
+        current = homeConfiguration?.categoryOrganization?.effectiveDrawerBrowseMode
+            ?: DrawerBrowseMode.Alphabetical,
+        subtitleNote = getString(R.string.dikciz_settings_drawer_browse_mode_note),
+        settingsBack = settingsBack,
+    ) { mode ->
+        updateConfiguration {
+            it.copy(
+                categoryOrganization = it.categoryOrganization.copy(drawerBrowseMode = mode),
+            )
+        }
+    }
+}
+
 /**
  * PL-3.5: mixed pictures get a soft dark gradient
  * behind the lowest part and the labels; the tone

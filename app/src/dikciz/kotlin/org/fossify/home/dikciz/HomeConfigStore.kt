@@ -438,6 +438,7 @@ internal class HomeConfigStore(
             appearance = bundledConfiguration.appearance,
             appNames = bundledConfiguration.appNames,
             drawer = bundledConfiguration.drawer,
+            categoryOrganization = bundledConfiguration.categoryOrganization,
             pages = bundledConfiguration.pages,
             quarantinedPages = emptyList(),
             quarantinedNamespaces = emptyList(),
@@ -1591,6 +1592,7 @@ internal class HomeConfigStore(
                     DikcizAppearanceCodec.APPEARANCE_KEY,
                     DikcizAppNamesCodec.APP_NAMES_KEY,
                     org.fossify.home.dikciz.drawer.DikcizDrawerCodec.DRAWER_KEY,
+                    DikcizCategoryOrganizationCodec.CATEGORY_ORGANIZATION_KEY,
                 ),
                 LAUNCHER_NAMESPACE_KEY,
             ),
@@ -1611,6 +1613,9 @@ internal class HomeConfigStore(
                 launcher, LAUNCHER_NAMESPACE_KEY,
             ),
             drawer = org.fossify.home.dikciz.drawer.DikcizDrawerCodec.parseOptional(
+                launcher, LAUNCHER_NAMESPACE_KEY,
+            ),
+            categoryOrganization = DikcizCategoryOrganizationCodec.parseOptional(
                 launcher, LAUNCHER_NAMESPACE_KEY,
             ),
             launcherBackground = DikcizLauncherBackgroundCodec.parseOptional(
@@ -2386,6 +2391,11 @@ internal class HomeConfigStore(
             configuration.drawer,
             "$LAUNCHER_NAMESPACE_KEY.${org.fossify.home.dikciz.drawer.DikcizDrawerCodec.DRAWER_KEY}",
         )
+        DikcizCategoryOrganizationCodec.validate(
+            configuration.categoryOrganization,
+            "$LAUNCHER_NAMESPACE_KEY." +
+                DikcizCategoryOrganizationCodec.CATEGORY_ORGANIZATION_KEY,
+        )
         DikcizProfilesCodec.validateAgainstPages(
             configuration.profiles,
             configuration.pages.map(HomePage::id).toSet() +
@@ -2852,6 +2862,14 @@ internal class HomeConfigStore(
                             },
                         )
                     }
+                    if (!configuration.categoryOrganization.isDefault) {
+                        put(
+                            DikcizCategoryOrganizationCodec.CATEGORY_ORGANIZATION_KEY,
+                            with(DikcizCategoryOrganizationCodec) {
+                                configuration.categoryOrganization.toJson()
+                            },
+                        )
+                    }
                 },
             )
         }
@@ -2942,6 +2960,14 @@ internal class HomeConfigStore(
                             org.fossify.home.dikciz.drawer.DikcizDrawerCodec.DRAWER_KEY,
                             with(org.fossify.home.dikciz.drawer.DikcizDrawerCodec) {
                                 configuration.drawer.toJson()
+                            },
+                        )
+                    }
+                    if (!configuration.categoryOrganization.isDefault) {
+                        put(
+                            DikcizCategoryOrganizationCodec.CATEGORY_ORGANIZATION_KEY,
+                            with(DikcizCategoryOrganizationCodec) {
+                                configuration.categoryOrganization.toJson()
                             },
                         )
                     }
@@ -4340,6 +4366,25 @@ internal class HomeConfigStore(
                 )
             },
         )
+        launcherNamespace(
+            DikcizCategoryOrganizationCodec.CATEGORY_ORGANIZATION_KEY,
+            DikcizCategoryOrganization(),
+            {
+                DikcizCategoryOrganizationCodec.validate(
+                    DikcizCategoryOrganizationCodec.parseOptional(
+                        launcher,
+                        LAUNCHER_NAMESPACE_KEY,
+                    ),
+                    "$LAUNCHER_NAMESPACE_KEY." +
+                        DikcizCategoryOrganizationCodec.CATEGORY_ORGANIZATION_KEY,
+                )
+            },
+            {
+                expandedLauncher.remove(
+                    DikcizCategoryOrganizationCodec.CATEGORY_ORGANIZATION_KEY,
+                )
+            },
+        )
         if (home.has(DikcizLauncherBackgroundCodec.BACKGROUND_KEY)) {
             try {
                 DikcizLauncherBackgroundCodec.parseOptional(
@@ -4467,6 +4512,9 @@ internal class HomeConfigStore(
         NamespaceParent.LAUNCHER to
             org.fossify.home.dikciz.drawer.DikcizDrawerCodec.DRAWER_KEY ->
             configuration.drawer
+        NamespaceParent.LAUNCHER to
+            DikcizCategoryOrganizationCodec.CATEGORY_ORGANIZATION_KEY ->
+            configuration.categoryOrganization
         NamespaceParent.HOME to DikcizLauncherBackgroundCodec.BACKGROUND_KEY ->
             configuration.launcherBackground
         NamespaceParent.HOME to DikcizStyleCodec.STYLE_DEFAULTS_KEY ->

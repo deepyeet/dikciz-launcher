@@ -1252,6 +1252,14 @@ internal class FrecencySettingsHost(
                     R.string.dikciz_settings_drawer_layout_list
             },
         )
+        "settings:item:drawer-browse-mode" -> activity.getString(
+            when (configuration.categoryOrganization.effectiveDrawerBrowseMode) {
+                DrawerBrowseMode.Alphabetical ->
+                    R.string.dikciz_settings_drawer_browse_mode_alphabetical
+                DrawerBrowseMode.Grouped ->
+                    R.string.dikciz_settings_drawer_browse_mode_grouped
+            },
+        )
         else -> gestureFor(row.id)?.let { gesture ->
             gestureTargetLabel(
                 configuration.gestures.mapping(gesture).action,
@@ -1690,6 +1698,8 @@ internal class FrecencySettingsHost(
                 activity.showPageDotsPicker(back)
             "settings:item:drawer-layout" ->
                 activity.showDrawerLayoutPicker(back)
+            "settings:item:drawer-browse-mode" ->
+                activity.showDrawerBrowseModePicker(back)
             "settings:item:search-providers" ->
                 activity.showSearchProvidersSheet()
             "settings:appearance:widget" ->
@@ -2723,6 +2733,7 @@ internal class FrecencySettingsHost(
             "settings:item:lock-layout",
             "settings:home-return",
             "settings:item:drawer-layout",
+            "settings:item:drawer-browse-mode",
             "settings:item:search-providers",
             "settings:themes",
             "settings:item:appearance-mode",
