@@ -2980,6 +2980,8 @@ internal fun DikcizHomeActivity.installWidgetDragAccessibilityActions(
     view: View,
     widget: HomeWidget,
     onAppActions: (() -> Boolean)? = null,
+    onOptions: Pair<String, () -> Boolean>? = null,
+    standsFor: DikcizAccessibilityActions.StandsFor? = null,
 ) {
     val kinds = DikcizAccessibilityActions.widgetDragActionKinds(
         widget = widget,
@@ -3012,7 +3014,7 @@ internal fun DikcizHomeActivity.installWidgetDragAccessibilityActions(
                 }
         }
     }
-    DikcizAccessibilityActions.installActions(view, actions)
+    DikcizAccessibilityActions.installActions(view, listOfNotNull(onOptions) + actions, standsFor)
 }
 
 internal fun DikcizHomeActivity.showTalkBackMoveDialog(widgetID: String) {

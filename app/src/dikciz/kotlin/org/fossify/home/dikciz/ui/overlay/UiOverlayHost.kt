@@ -13,6 +13,8 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.core.view.WindowInsetsCompat
 import kotlin.math.abs
+import org.fossify.home.dikciz.DikcizAccessibilityActions
+import org.fossify.home.dikciz.ui.UiFocusReturn
 import org.fossify.home.dikciz.ui.UiMotion
 import org.fossify.home.dikciz.ui.UiProgressTransition
 import org.fossify.home.dikciz.ui.UiSize
@@ -100,6 +102,10 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
     )
 
     private val stack = mutableListOf<Entry>()
+    /** Dismissed and still fading out: their rows are no place to return to. */
+    private val closing = mutableListOf<Entry>()
+    /** Where the last closed layer came from, for a layer opened in the same turn. */
+    private var lastReturnTarget: View? = null
     private val dialogQueue = ArrayDeque<QueuedDialog>()
     private var imeBottomPx: Int = 0
     private var systemTopPx: Int = 0
@@ -107,7 +113,11 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
     private var systemLeftPx: Int = 0
     private var systemRightPx: Int = 0
     private var hostFullHeightPx: Int = 0
-    private val blockedSiblingStates = mutableMapOf<View, Int>()
+    private val blockedSiblingStates = mutableMapOf<View, Reach>()
+    /** Pages outside this host that cover a sibling, by their names. */
+    private val covers = mutableMapOf<String, View>()
+
+    private class Reach(val accessibility: Int, val focus: Int?)
 
     /** Notified after every stack change (Back registration). */
     var onStackChanged: (() -> Unit)? = null
@@ -310,6 +320,9 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
 
     fun dismiss(entry: Entry, animate: Boolean = true) {
         if (!stack.remove(entry)) return
+        closing += entry
+        lastReturnTarget = entry.previousFocus
+        post { lastReturnTarget = null }
         entry.timeout?.let { entry.card.removeCallbacks(it) }
         entry.timeout = null
         // A fading card must not take a second tap: disable
@@ -321,16 +334,17 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         requestLayout()
         val finish = {
             removeView(entry.container)
+            closing -= entry
             entry.onDismiss()
             refreshAccessibility()
-            // Return focus only when no newer modal owns it.
-            if (!hasModal) {
-                entry.previousFocus
-                    ?.takeIf {
-                        it.isAttachedToWindow && it.isShown
-                    }
-                    ?.requestFocus()
-            }
+            // Return focus only when no newer modal owns it: below
+            // the top one, or inside it (a dialog over a sheet).
+            val top = stack.lastOrNull { it.modal }
+            entry.previousFocus
+                ?.takeIf { top == null || UiFocusReturn.isInside(it, top.container) }
+                // A page opened from the layer covers the place it came from.
+                ?.takeIf { from -> covers.values.none { UiFocusReturn.isInside(from, it) } }
+                ?.let(UiFocusReturn::to)
             onStackChanged?.invoke()
             if (entry.kind == UiOverlayKind.Dialog &&
                 dialogQueue.isNotEmpty()
@@ -521,7 +535,7 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
             hasInput = hasInput,
             modal = modal,
         ).apply {
-            previousFocus = rootView?.findFocus()
+            previousFocus = returnTarget()
             this.onDismiss = onDismiss
             this.handleBack = handleBack
             this.anchor = anchor
@@ -537,6 +551,13 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         }
         stack += entry
         addView(container)
+        // PL-10.2: scrim and card take taps only to keep them from
+        // what lies below. As TalkBack stops they would swallow
+        // every text inside them.
+        if (modal) {
+            DikcizAccessibilityActions.quiet(container)
+            DikcizAccessibilityActions.quiet(card)
+        }
         // A message stays on top of whatever opens after it,
         // or its Undo would be lost under the scrim.
         stack.filter { it.kind == UiOverlayKind.Message }
@@ -561,6 +582,19 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         applyInsets()
         onStackChanged?.invoke()
         return entry
+    }
+
+    /** Where focus is now; a row of a closing layer stands for where that layer came from. */
+    internal fun returnTarget(): View? {
+        val focused = rootView?.let(UiFocusReturn::current)
+        // A layer that closed just now: the reader has not arrived back yet, and the
+        // keyboard may sit on the focusable child of the place.
+        lastReturnTarget?.let { last ->
+            if (focused == null || UiFocusReturn.isInside(focused, last)) return last
+        }
+        if (focused == null) return null
+        val gone = closing.firstOrNull { UiFocusReturn.isInside(focused, it.container) }
+        return gone?.previousFocus ?: focused
     }
 
     private fun animateIn(card: View, kind: UiOverlayKind) {
@@ -1010,6 +1044,16 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
      * any message, drawn on top) stays reachable. Sibling states
      * are saved and restored, never flattened to AUTO.
      */
+    /**
+     * A full page or the app list shown over [sibling] (PL-10.2):
+     * what it covers cannot be reached by TalkBack or a keyboard,
+     * as with a layer of this host. [covered] null lifts it.
+     */
+    fun cover(page: String, covered: View?) {
+        if (covered == null) covers.remove(page) else covers[page] = covered
+        refreshAccessibility()
+    }
+
     private fun refreshAccessibility() {
         val topModalIndex = stack.indexOfLast { it.modal }
         stack.forEachIndexed { index, entry ->
@@ -1024,20 +1068,22 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         for (index in 0 until parentGroup.childCount) {
             val sibling = parentGroup.getChildAt(index)
             if (sibling === this) continue
-            if (topModalIndex >= 0) {
+            val group = sibling as? ViewGroup
+            if (topModalIndex >= 0 || sibling in covers.values) {
                 if (sibling !in blockedSiblingStates) {
                     blockedSiblingStates[sibling] =
-                        sibling.importantForAccessibility
+                        Reach(sibling.importantForAccessibility, group?.descendantFocusability)
                 }
                 sibling.importantForAccessibility =
                     IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                group?.descendantFocusability = FOCUS_BLOCK_DESCENDANTS
             } else {
-                blockedSiblingStates.remove(sibling)?.let {
-                    sibling.importantForAccessibility = it
+                blockedSiblingStates.remove(sibling)?.let { reach ->
+                    sibling.importantForAccessibility = reach.accessibility
+                    reach.focus?.let { group?.descendantFocusability = it }
                 }
             }
         }
-        if (topModalIndex < 0) blockedSiblingStates.clear()
     }
 
     companion object {

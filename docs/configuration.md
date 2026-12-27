@@ -219,6 +219,14 @@ An `app` widget stores one flattened Android `component` and one `displayStyle`:
 
 The native drawer and the `appCatalogue` and `appAction` commands share the same installed-app catalogue and action runtime. Command calls use a flattened component. `addShortcut` needs a selected native page.
 
+## Screen readers, keyboard and mirrored layouts
+
+With TalkBack each Home item is one stop. Tapping it opens the app or folder; everything a finger does by holding or dragging is in the stop's actions menu: App actions, Move widget…, Resize widget…, Move into folder, Move onto page, Folder options, Widget options, and Home menu on the page itself. Buttons, category chips and search rows that can be held offer More options or Category options. After a menu, dialog, sheet, the app list or Settings closes, the focus is back where it was.
+
+A keyboard reaches every control on Home, in the app list and in Settings with Tab, and activates it with Enter. In app search the arrow keys move the mark, Enter opens it, and Escape clears the text and then closes the list.
+
+In a right-to-left language the app list, menus, folders, Settings and the taskbar mirror, and arrows point the other way. The Home grid keeps your saved columns.
+
 ## Native chrome: dock, page indicators and mini-shortcuts
 
 `launcher.chrome` is a convenience configuration namespace beside the strict `launcher.home` object. It is optional; absent fields take the defaults below, unknown keys and values reject the document, and builds before 0.40.0 preserve the object verbatim while rendering their fixed chrome.

@@ -44,6 +44,7 @@ import org.fossify.home.dikciz.home.showPageOverview
 import org.fossify.home.dikciz.ui.UiButton
 import org.fossify.home.dikciz.ui.UiButtonKind
 import org.fossify.home.dikciz.ui.UiField
+import org.fossify.home.dikciz.ui.UiFocusReturn
 import org.fossify.home.dikciz.ui.UiIcon
 import org.fossify.home.dikciz.ui.UiMotion
 import org.fossify.home.dikciz.ui.UiPalette
@@ -109,6 +110,9 @@ internal class FrecencySettingsHost(
     private var lastInsets: WindowInsetsCompat? = null
     private var activeHighlightView: View? = null
     private var activeHighlightClear: Runnable? = null
+    /** Focus before the page opened, and the row each page was left by. */
+    private var openedFrom: View? = null
+    private val returnRows = mutableMapOf<SettingsScreenId, String>()
 
     internal var lastHighlightedRowId: String? = null
         private set
@@ -149,6 +153,8 @@ internal class FrecencySettingsHost(
         if (activity.homeConfiguration == null) return
         ensureView()
         if (!isOpen) {
+            openedFrom = activity.overlayHostOrNull()?.returnTarget()
+                ?: UiFocusReturn.current(activity.window.decorView)
             isOpen = true
             activity.syncSystemBarAppearance()
             activity.refreshSystemBackCallback()
@@ -171,6 +177,8 @@ internal class FrecencySettingsHost(
             stack.open(screen)
         }
         render()
+        // Home lies under the page: not for TalkBack or a keyboard (PL-10.2).
+        activity.overlayHostOrNull()?.cover(COVER_NAME, activity.launcherContent)
         focusRowId?.let { focusRow(it) }
         activity.publishAutomationUIRendered()
     }
@@ -178,6 +186,10 @@ internal class FrecencySettingsHost(
     fun close() {
         if (!isOpen) return
         isOpen = false
+        activity.overlayHostOrNull()?.cover(COVER_NAME, null)
+        returnRows.clear()
+        openedFrom?.let(UiFocusReturn::to)
+        openedFrom = null
         clearActiveHighlight()
         activity.syncSystemBarAppearance()
         activity.refreshSystemBackCallback()
@@ -287,6 +299,7 @@ internal class FrecencySettingsHost(
             close()
         } else {
             render()
+            returnRows.remove(stack.current)?.let(::focusRow)
         }
         return true
     }
@@ -421,7 +434,7 @@ internal class FrecencySettingsHost(
     private fun focusRow(rowId: String) {
         val view = activity.automationViews[rowId] ?: return
         view.post {
-            view.requestFocus()
+            UiFocusReturn.to(view)
             view.requestRectangleOnScreen(
                 android.graphics.Rect(0, 0, view.width, view.height),
                 true,
@@ -460,6 +473,8 @@ internal class FrecencySettingsHost(
             visibility = View.GONE
             isClickable = true
             isFocusable = true
+            // Takes taps from Home below; its texts stay TalkBack's (PL-10.2).
+            DikcizAccessibilityActions.quiet(this)
         }
         // Constrained column up to 640dp centered on wide screens (plan 1.4).
         val maxColPx = activity.uiDp(UiSize.SETTINGS_COLUMN_MAX_WIDTH_DP)
@@ -587,6 +602,8 @@ internal class FrecencySettingsHost(
             inputType = InputType.TYPE_CLASS_TEXT or
                 InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             gravity = Gravity.CENTER_VERTICAL
+            // Beside its icon when mirrored, not at the far edge.
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             minHeight = uiDp(UiSize.TOUCH_TARGET_DP)
             setPadding(0, 0, 0, 0)
             addTextChangedListener(object : TextWatcher {
@@ -1614,6 +1631,7 @@ internal class FrecencySettingsHost(
     fun performRow(row: SettingsRow) {
         when (row.kind) {
             RowKind.OPEN_SCREEN -> row.target?.let { target ->
+                returnRows[stack.current] = row.id
                 stack.open(target)
                 render()
             }
@@ -2679,6 +2697,7 @@ internal class FrecencySettingsHost(
         private const val SETTINGS_BACK_SHRINK = 0.06f
         private const val SETTINGS_BACK_FADE = 0.2f
         private const val TAG_BACK_BUTTON = "settings_back_button"
+        private const val COVER_NAME = "settings"
 
         private val OUTSIDE_ARROW_ROW_IDS = setOf(
             "settings:item:usage-access",

@@ -95,6 +95,17 @@ internal object DikcizDots {
         show(host)
     }
 
+    /**
+     * [stop] says the dot for [inner], which TalkBack no longer stops on: [inner] keeps
+     * its drawing and "paused" but drops the dot's words, so they are said once.
+     */
+    fun speakFor(stop: View, inner: View) {
+        val apps = (inner.getTag(R.id.dikciz_dot_apps) as? List<*>)?.filterIsInstance<DikcizDotApp>() ?: return
+        inner.setTag(R.id.dikciz_dot_silent, true)
+        describe(inner)
+        bind(stop, apps)
+    }
+
     /** A Home app tile in any of its display styles. A tile without an icon gets no dot. */
     fun bindAppTile(view: View, component: String) {
         val apps = listOfNotNull(AppTargetKey.parse(component)?.dotApp)
@@ -134,7 +145,8 @@ internal object DikcizDots {
             ?.takeIf { current == host.getTag(R.id.dikciz_dot_spoken) }
             ?: current
         val base = name + pausedSuffix(host, apps.singleOrNull() as? DikcizDotApp)
-        val dotted = apps.any { it is DikcizDotApp && DikcizDotStore.has(it) }
+        val dotted = host.getTag(R.id.dikciz_dot_silent) != true &&
+            apps.any { it is DikcizDotApp && DikcizDotStore.has(it) }
         val next = if (dotted) {
             val suffix = ", " + host.context.getString(R.string.dikciz_has_notifications)
             spokenSuffix = suffix

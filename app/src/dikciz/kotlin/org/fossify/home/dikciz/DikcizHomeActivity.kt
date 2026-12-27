@@ -4003,7 +4003,7 @@ class DikcizHomeActivity : Activity() {
             }
         }.also { view ->
             registerAutomationView(widgetSemanticID(widget.id), view)
-            installWidgetDragAccessibilityActions(view, widget)
+            installWidgetTalkBack(view, widget)
         }
     }
 
@@ -5083,7 +5083,7 @@ class DikcizHomeActivity : Activity() {
      * The component a tile stands for, and whether it is only there because Android has the app turned off. A stale
      * component (an update renamed it) resolves to the app's current one; null means the app is not installed.
      */
-    private fun tileTarget(widget: AppHomeWidget): Pair<ComponentName?, Boolean> {
+    internal fun tileTarget(widget: AppHomeWidget): Pair<ComponentName?, Boolean> {
         val stored = ComponentName.unflattenFromString(widget.component) ?: return null to false
         DikcizAppCatalogue.resolveStoredComponent(this, packageName, stored)?.let { return it to false }
         val turnedOff = DikcizAppState.isTurnedOff(this, stored.packageName)
@@ -5275,7 +5275,7 @@ class DikcizHomeActivity : Activity() {
 
     internal fun createDisabledWidgetView(): TextView {
         return TextView(this).apply {
-            text = getString(R.string.dikciz_disabled_widget)
+            text = getString(R.string.dikciz_disabled_widget).also { setTag(R.id.dikciz_a11y_state, it) }
             setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
             textSize = DISABLED_WIDGET_TEXT_SIZE_SP
         }

@@ -4,6 +4,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import kotlin.math.abs
+import org.fossify.home.dikciz.describePageForTalkBack
 import org.fossify.home.dikciz.DikcizHomeActivity
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PADDING
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_TRANSLATION_X
@@ -86,6 +87,7 @@ internal class PageHost(private val activity: DikcizHomeActivity) {
                 activity.showFreeSpaceMenu(page, pageCanvas)
                 true
             }
+            describePageForTalkBack(pageCanvas, page)
         } finally {
             pageBeingBuilt = null
             activity.pageAutomationViewCapture = null
@@ -168,6 +170,7 @@ internal class PageHost(private val activity: DikcizHomeActivity) {
                         true
                     }
                 }
+                describePageForTalkBack(canvas, page)
             } finally {
                 pageBeingBuilt = null
                 activity.pageAutomationViewCapture = null

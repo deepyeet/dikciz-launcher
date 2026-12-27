@@ -190,6 +190,13 @@
     <string name="dikciz_html_widget_title">Empty HTML widget</string>
     <string name="dikciz_html_widget_description">Start with a blank document and edit its HTML, CSS and JavaScript.</string>
     <string name="dikciz_app_group_widget_title">Folder</string>
+    <string name="dikciz_a11y_widget_options">Widget options</string>
+    <string name="dikciz_a11y_folder_options">Folder options</string>
+    <string name="dikciz_a11y_category_options">Category options</string>
+    <string name="dikciz_a11y_more_options">More options</string>
+    <string name="dikciz_a11y_home_menu">Home menu</string>
+    <string name="dikciz_a11y_page">Page %1$s</string>
+    <string name="dikciz_a11y_folder_state">Folder, %1$d available apps</string>
     <string name="dikciz_app_group_content_description">%1$s folder, %2$d available apps</string>
     <string name="dikciz_html_widget_preview_title">Preview: %1$s</string>
     <string name="dikciz_html_widget_package_label">%1$s\n%2$s</string>

@@ -38,6 +38,14 @@ abstract class UiStageTest {
         ).create().get()
     }
 
+    // A window that is really shown: only an attached view can
+    // describe itself to accessibility.
+    private val shownActivity: android.app.Activity by lazy {
+        org.robolectric.Robolectric.buildActivity(
+            android.app.Activity::class.java,
+        ).setup().visible().get()
+    }
+
     protected val context: Context
         get() = activity
 
@@ -66,6 +74,26 @@ abstract class UiStageTest {
         view.layout(0, 0, widthPx, heightPx)
         Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         view.captureRoboImage(goldenFile(name))
+    }
+
+    /**
+     * Put [view] into the stage window at the given size without
+     * capturing it. A view that is not attached to a window cannot
+     * describe itself to accessibility (the framework returns an
+     * empty node), so the accessibility checks use this.
+     */
+    protected fun attach(view: View, widthDp: Int, heightDp: Int) {
+        val density = context.resources.displayMetrics.density
+        val widthPx = (widthDp * density).toInt()
+        val heightPx = (heightDp * density).toInt()
+        (view.parent as? android.view.ViewGroup)?.removeView(view)
+        shownActivity.setContentView(view)
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY),
+        )
+        view.layout(0, 0, widthPx, heightPx)
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
     }
 
     protected fun applyFontScale(fontScale: Float) {

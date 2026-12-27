@@ -274,6 +274,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     init {
         isClickable = true
         isFocusableInTouchMode = true
+        // Takes taps from Home below; its letters stay TalkBack's headings (PL-10.2).
+        DikcizAccessibilityActions.quiet(this)
         ViewCompat.setAccessibilityPaneTitle(
             this,
             context.getString(R.string.dikciz_app_drawer_title),
@@ -1371,6 +1373,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                         onCategoryHold?.invoke(chip.category, view)
                         true
                     }
+                    DikcizAccessibilityActions.installHoldAction(
+                        view,
+                        context.getString(R.string.dikciz_a11y_category_options),
+                    )
                 }
                 DrawerChip.Ungrouped -> addChip(
                     chip.key,

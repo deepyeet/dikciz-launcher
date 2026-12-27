@@ -21,6 +21,7 @@ import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.RecyclerView
 import org.fossify.home.R
+import org.fossify.home.dikciz.DikcizAccessibilityActions
 import org.fossify.home.dikciz.DikcizDots
 import org.fossify.home.dikciz.dotApp
 import org.fossify.home.dikciz.DikcizLaunchableApp
@@ -202,6 +203,8 @@ internal class DrawerAdapter(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             )
             ViewCompat.setAccessibilityHeading(this, true)
+            // A Latin letter stays at the start edge when the list is mirrored.
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         },
     ) {
         private val heading = itemView as TextView
@@ -544,6 +547,10 @@ internal class DrawerAdapter(
                 boundResult?.let { result -> callbacks.onProviderLongClick(result, root) }
                 true
             }
+            DikcizAccessibilityActions.installHoldAction(
+                root,
+                root.context.getString(R.string.dikciz_a11y_more_options),
+            )
         }
 
         fun bind(item: DrawerItem.ProviderEntry, marked: Boolean) {

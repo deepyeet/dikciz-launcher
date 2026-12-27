@@ -6,6 +6,7 @@ import android.widget.LinearLayout
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import org.fossify.home.R
+import org.fossify.home.dikciz.DikcizAccessibilityActions
 import org.fossify.home.dikciz.DikcizChromeConfiguration
 import org.fossify.home.dikciz.DikcizHomeActivity
 import org.fossify.home.dikciz.DikcizLauncherControlView
@@ -199,6 +200,7 @@ internal fun DikcizHomeActivity.showShortcutOverflowSheet(
                 longPress(row)
                 true
             }
+            DikcizAccessibilityActions.installHoldAction(row, getString(R.string.dikciz_a11y_more_options))
         }
         column.addView(
             row,

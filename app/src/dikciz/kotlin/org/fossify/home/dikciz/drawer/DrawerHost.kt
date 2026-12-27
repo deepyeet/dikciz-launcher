@@ -88,6 +88,7 @@ import org.fossify.home.dikciz.showCategoryMenu
 import org.fossify.home.dikciz.syncGraphWiring
 import org.fossify.home.dikciz.ui.UiButtonKind
 import org.fossify.home.dikciz.ui.UiField
+import org.fossify.home.dikciz.ui.UiFocusReturn
 import org.fossify.home.dikciz.ui.UiIcon
 import org.fossify.home.dikciz.ui.UiRow
 import org.fossify.home.dikciz.ui.UiRowTrailing
@@ -109,10 +110,6 @@ internal class DrawerHost(
     val view: DikcizAppDrawerView,
 ) {
     private var previousFocus: View? = null
-    private var homeAccessibilityBeforeDrawer: Int =
-        View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-    private var homeFocusBeforeDrawer: Int =
-        ViewGroup.FOCUS_BEFORE_DESCENDANTS
     private val registeredSuggestionSemanticIDs = mutableSetOf<String>()
 
     /** Incremented on graph-wiring invalidation so stale prepared priors drop. */
@@ -293,13 +290,9 @@ internal class DrawerHost(
         view.groupMembersByPackage = activity.groupMembersByPackage()
         refreshMetadata(browseApps)
 
-        previousFocus = activity.launcherContent.findFocus()
-        homeAccessibilityBeforeDrawer = activity.launcherContent.importantForAccessibility
-        homeFocusBeforeDrawer = activity.launcherContent.descendantFocusability
-        activity.launcherContent.importantForAccessibility =
-            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        activity.launcherContent.descendantFocusability =
-            ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        previousFocus = activity.overlayHostOrNull()?.returnTarget()
+            ?: UiFocusReturn.current(activity.launcherContent)
+        activity.overlayHostOrNull()?.cover(COVER_NAME, activity.launcherContent)
 
         museAvailable = resolveMuseAvailable()
         view.setChipSources(drawerCategories(), contactsAvailable())
@@ -353,14 +346,12 @@ internal class DrawerHost(
         view.close()
         activity.syncSystemBarAppearance()
         registerSuggestionAutomationViews()
-        activity.launcherContent.importantForAccessibility =
-            homeAccessibilityBeforeDrawer
-        activity.launcherContent.descendantFocusability =
-            homeFocusBeforeDrawer
-        (previousFocus
-            ?: activity.launcherControl.buttons.firstOrNull()
-            ?: activity.launcherControl)
-            .requestFocus()
+        activity.overlayHostOrNull()?.cover(COVER_NAME, null)
+        UiFocusReturn.to(
+            previousFocus?.takeIf { it.isShown }
+                ?: activity.launcherControl.buttons.firstOrNull()
+                ?: activity.launcherControl,
+        )
         previousFocus = null
         activity.refreshSystemBackCallback()
         clearAutomationViews()
@@ -1085,6 +1076,7 @@ internal class DrawerHost(
         "$SEMANTIC_DRAWER_APP_ACTIONS_PREFIX${application.component.flattenToString()}"
 
     companion object {
+        private const val COVER_NAME = "appList"
         const val NEW_BADGE_WINDOW_MS: Long = 3L * 24L * 60L * 60L * 1000L
 
         fun drawerAppSemanticID(application: DikcizLaunchableApp): String =

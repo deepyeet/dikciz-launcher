@@ -1,8 +1,12 @@
 package org.fossify.home.dikciz
 
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import org.fossify.home.R
 
 /**
  * Labeled TalkBack/Switch-Access custom actions (P2.1).
@@ -35,6 +39,23 @@ internal enum class TalkBackDragActionKind {
 }
 
 internal object DikcizAccessibilityActions {
+
+    /**
+     * Custom action IDs must be resource IDs. A generated view ID
+     * is a small number like the framework's own actions (click is
+     * 16, accessibility focus is 64), so it is not offered as a
+     * custom action and can run instead of the tap or the focus.
+     */
+    private val ACTION_IDS = intArrayOf(
+        R.id.dikciz_a11y_action_0,
+        R.id.dikciz_a11y_action_1,
+        R.id.dikciz_a11y_action_2,
+        R.id.dikciz_a11y_action_3,
+        R.id.dikciz_a11y_action_4,
+        R.id.dikciz_a11y_action_5,
+        R.id.dikciz_a11y_action_6,
+        R.id.dikciz_a11y_action_7,
+    )
 
     /** Pure action list for a top-level widget (PL-6.8, P-6). */
     fun widgetDragActionKinds(
@@ -70,21 +91,71 @@ internal object DikcizAccessibilityActions {
     fun installActions(
         view: View,
         actions: List<Pair<String, (() -> Boolean)?>>,
+        standsFor: StandsFor? = null,
     ) {
+        require(actions.size <= ACTION_IDS.size) { "too many actions: ${actions.size}" }
         val existing = view.accessibilityDelegate
         val chained = (existing as? AppActionsDelegate)?.chained
             ?: existing
         view.accessibilityDelegate = AppActionsDelegate(
             chained = chained,
-            actions = actions.map { (label, action) ->
-                Triple(View.generateViewId(), label, action)
+            actions = actions.mapIndexed { index, (label, action) ->
+                Triple(ACTION_IDS[index], label, action)
             },
+            standsFor = standsFor,
         )
     }
+
+    /** A named action for what a finger does by holding [view]. */
+    fun installHoldAction(view: View, label: CharSequence) {
+        ViewCompat.addAccessibilityAction(view, label) { host, _ -> host.performLongClick() }
+    }
+
+    /**
+     * [view] stays in the tree with its words and bounds, but
+     * TalkBack does not stop on it: a view around it speaks and
+     * acts for it. Touch and performClick are unchanged.
+     */
+    fun quiet(view: View) {
+        val existing = view.accessibilityDelegate
+        if (existing !is QuietDelegate) view.accessibilityDelegate = QuietDelegate(existing)
+    }
+
+    private class QuietDelegate(private val chained: View.AccessibilityDelegate?) : View.AccessibilityDelegate() {
+
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            if (chained != null) {
+                chained.onInitializeAccessibilityNodeInfo(host, info)
+            } else {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+            }
+            info.isClickable = false
+            info.isLongClickable = false
+            info.isFocusable = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.isScreenReaderFocusable = false
+            info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+            info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_LONG_CLICK)
+        }
+
+        override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean =
+            chained?.performAccessibilityAction(host, action, args)
+                ?: super.performAccessibilityAction(host, action, args)
+    }
+
+    /**
+     * What a focus stop says and does for the view inside it: a tap
+     * on [clickTarget] (looked up each time, as a tile is rebuilt in
+     * place) and [state], read with the name.
+     */
+    class StandsFor(
+        val clickTarget: () -> View?,
+        val state: () -> CharSequence?,
+    )
 
     private class AppActionsDelegate(
         val chained: View.AccessibilityDelegate?,
         private val actions: List<Triple<Int, String, (() -> Boolean)?>>,
+        private val standsFor: StandsFor?,
     ) : View.AccessibilityDelegate() {
 
         override fun onInitializeAccessibilityNodeInfo(
@@ -106,6 +177,13 @@ internal object DikcizAccessibilityActions {
                     )
                 }
             }
+            standsFor?.let { inner ->
+                if (inner.clickTarget()?.hasOnClickListeners() == true) {
+                    info.isClickable = true
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+                }
+                inner.state()?.let { AccessibilityNodeInfoCompat.wrap(info).stateDescription = it }
+            }
         }
 
         override fun performAccessibilityAction(
@@ -113,6 +191,9 @@ internal object DikcizAccessibilityActions {
             actionIdArg: Int,
             args: Bundle?,
         ): Boolean {
+            if (actionIdArg == AccessibilityNodeInfo.ACTION_CLICK) {
+                standsFor?.clickTarget()?.takeIf { it.isEnabled }?.let { return it.performClick() }
+            }
             for ((actionId, _, action) in actions) {
                 if (actionIdArg == actionId) {
                     return action?.invoke() ?: host.performLongClick()

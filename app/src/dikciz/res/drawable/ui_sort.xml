@@ -3,6 +3,7 @@
      See assets/licenses/material-symbols-Apache-2.0.txt.
      PL-1.4 line icon: 24dp, tinted by the kit at use. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:autoMirrored="true"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="960" android:viewportHeight="960">
     <group android:translateY="960">

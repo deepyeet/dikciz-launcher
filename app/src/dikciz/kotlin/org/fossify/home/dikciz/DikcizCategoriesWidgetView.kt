@@ -904,6 +904,16 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 }
                 true
             }
+            DikcizAccessibilityActions.installHoldAction(
+                this,
+                context.getString(
+                    if (section.categoryId != null) {
+                        R.string.dikciz_a11y_category_options
+                    } else {
+                        R.string.dikciz_a11y_widget_options
+                    },
+                ),
+            )
         }
         val previewSize = dp(BUBBLE_PREVIEW_DP)
         val preview = LinearLayout(context).apply {

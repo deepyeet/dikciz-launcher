@@ -18,6 +18,7 @@ import kotlin.math.abs
 import org.fossify.home.R
 import org.fossify.home.dikciz.AppHomeWidget
 import org.fossify.home.dikciz.BlockedState
+import org.fossify.home.dikciz.DikcizAccessibilityActions
 import org.fossify.home.dikciz.DikcizHomeActivity
 import org.fossify.home.dikciz.DikcizMessages
 import org.fossify.home.dikciz.DikcizPageGridLayout
@@ -82,6 +83,7 @@ internal object HomeStates {
             contentDescription = sentence
             isClickable = true
             setOnLongClickListener { onLongPress(this) }
+            DikcizAccessibilityActions.installHoldAction(this, context.getString(R.string.dikciz_a11y_home_menu))
             addView(
                 state,
                 LinearLayout.LayoutParams(
@@ -213,6 +215,7 @@ internal object HomeStates {
                 stroke = palette.divider,
             )
             contentDescription = "$widgetTitle. $headline. $buttonLabel"
+            setTag(R.id.dikciz_a11y_state, headline)
             addView(
                 UiIcon.Widgets.imageView(
                     context,
@@ -282,6 +285,7 @@ internal object HomeStates {
                 stroke = palette.divider,
             )
             contentDescription = "$widgetTitle. $headline"
+            setTag(R.id.dikciz_a11y_state, headline)
             addView(
                 UiIcon.Warning.imageView(
                     context,

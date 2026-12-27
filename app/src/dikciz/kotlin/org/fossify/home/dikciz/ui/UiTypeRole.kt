@@ -1,9 +1,12 @@
 package org.fossify.home.dikciz.ui
 
+import android.content.res.Configuration
 import android.graphics.Typeface
 import android.os.Build
 import android.util.TypedValue
+import android.widget.EditText
 import android.widget.TextView
+import androidx.core.view.ViewCompat
 import kotlin.math.roundToInt
 
 /**
@@ -30,6 +33,8 @@ internal enum class UiTypeRole(
 }
 
 /** Apply a type role to a text view, in the current palette. */
+private val HEADING_ROLES = setOf(UiTypeRole.Title, UiTypeRole.DialogTitle, UiTypeRole.Section)
+
 internal fun TextView.applyUiType(
     role: UiTypeRole,
     color: Int = UiTheme.current.onSurface,
@@ -49,6 +54,8 @@ internal fun TextView.applyUiType(
         setLineSpacing(0f, targetLinePx / naturalLinePx)
     }
     setTextColor(color)
+    // PL-10.2: what is written as a title is a heading TalkBack can jump between.
+    if (this !is EditText && role in HEADING_ROLES) ViewCompat.setAccessibilityHeading(this, true)
     applyUiWeight(role.weight, typeface)
     includeFontPadding = false
 }
@@ -59,6 +66,7 @@ internal data class UiTypeface(
     val fakeBold: Boolean,
 )
 
+private const val MAX_FONT_WEIGHT = 1000
 private const val WEIGHT_MEDIUM = 500
 private const val WEIGHT_SEMI_BOLD = 600
 private const val SYSTEM_MEDIUM_FAMILY = "sans-serif-medium"
@@ -144,4 +152,14 @@ internal fun android.view.View.uiApplyPaintRole(
     )
     paint.textSize = minOf(basePx, maxHeightPx).coerceAtLeast(1f)
     paint.color = color
+    paint.typeface = boldTextFace(role)
+}
+
+/** PL-10.2: Android's "bold text" reaches TextViews by itself, drawn words only if asked. */
+private fun android.view.View.boldTextFace(role: UiTypeRole): Typeface? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+    val adjustment = resources.configuration.fontWeightAdjustment
+    if (adjustment == 0 || adjustment == Configuration.FONT_WEIGHT_ADJUSTMENT_UNDEFINED) return null
+    val weight = (role.weight + adjustment).coerceIn(1, MAX_FONT_WEIGHT)
+    return Typeface.create(Typeface.DEFAULT, weight, false)
 }

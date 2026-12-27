@@ -247,6 +247,10 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
                     longPress(this)
                     true
                 }
+                DikcizAccessibilityActions.installHoldAction(
+                    this,
+                    context.getString(R.string.dikciz_a11y_more_options),
+                )
             }
         }
     }

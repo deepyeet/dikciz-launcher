@@ -24,6 +24,7 @@ import org.fossify.home.R
 import org.fossify.home.dikciz.AppGroupHomeWidget
 import org.fossify.home.dikciz.AppTargetKey
 import org.fossify.home.dikciz.BlockedState
+import org.fossify.home.dikciz.DikcizAccessibilityActions
 import org.fossify.home.dikciz.DikcizAppCategory
 import org.fossify.home.dikciz.DikcizDropPlanner
 import org.fossify.home.dikciz.DikcizEdgeHoverTracker
@@ -175,6 +176,8 @@ internal class WidgetPickerView(
         val palette = UiTheme.current
         setBackgroundColor(palette.background)
         isClickable = true
+        // Takes taps from Home below; its texts stay TalkBack's (PL-10.2).
+        DikcizAccessibilityActions.quiet(this)
         val pad = uiDp(UiSize.SCREEN_MARGIN_DP)
 
         // PL-10.5: cap column at 640dp centered on 600dp+ wide screens (plan 1.4).

@@ -16,9 +16,21 @@
     <item name="dikciz_dot_base" type="id" />
     <item name="dikciz_dot_name" type="id" />
     <item name="dikciz_dot_spoken" type="id" />
+    <item name="dikciz_dot_silent" type="id" />
     <!-- PL-9.2 Android's pin question, answered over the asking app. -->
     <item name="dikciz_pin_sheet" type="id" />
     <item name="dikciz_pin_pages" type="id" />
     <item name="dikciz_pin_add" type="id" />
     <item name="dikciz_pin_cancel" type="id" />
+    <!-- PL-10.2 TalkBack custom actions: they must be resource IDs, one per action on a view. -->
+    <item name="dikciz_a11y_action_0" type="id" />
+    <item name="dikciz_a11y_action_1" type="id" />
+    <item name="dikciz_a11y_action_2" type="id" />
+    <item name="dikciz_a11y_action_3" type="id" />
+    <item name="dikciz_a11y_action_4" type="id" />
+    <item name="dikciz_a11y_action_5" type="id" />
+    <item name="dikciz_a11y_action_6" type="id" />
+    <item name="dikciz_a11y_action_7" type="id" />
+    <!-- PL-10.2 a widget state a TalkBack user must hear from the widget's own stop. -->
+    <item name="dikciz_a11y_state" type="id" />
 </resources>

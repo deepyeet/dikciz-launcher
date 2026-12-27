@@ -60,6 +60,16 @@ nav_order: 10
 
 ### Changed
 
+- TalkBack: each Home item and taskbar app is one
+  stop, with every hold and drag as a named
+  action. Titles are headings, and focus returns
+  to where it was after a menu, dialog, sheet,
+  the app list or Settings.
+- A keyboard can no longer Tab behind an open
+  menu, sheet, dialog, app list or Settings.
+- Right-to-left layouts point arrows the right
+  way, and Android's bold text also reaches the
+  letter rail and drag captions.
 - Hold, double-tap time and double-tap distance on
   Home now follow Android's own values (the distance
   was fixed pixels, so it was short on dense

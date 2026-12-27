@@ -552,6 +552,8 @@ internal class DikcizDockView @JvmOverloads constructor(
                 contentDescription = entry.label
                 isClickable = false
                 isLongClickable = false
+                // The cell is the one TalkBack stop (PL-10.2).
+                isFocusable = false
                 entry.icon?.let { icon -> setImageDrawable(icon) }
             },
             LinearLayout.LayoutParams(iconSize, iconSize),
