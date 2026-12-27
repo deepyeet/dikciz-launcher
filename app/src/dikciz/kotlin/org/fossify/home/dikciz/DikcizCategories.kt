@@ -481,7 +481,16 @@ internal data class DikcizCategorySuggestion(
     val categoryTitle: String?,
     /** Canonical new-category title when no existing one fits. */
     val suggestedNewCategory: String?,
+    /**
+     * Ordinal encoding of [tier] only (100/80/60/40/0),
+     * kept for existing MCP consumers. Not a probability
+     * and not calibrated; gaps carry no meaning.
+     */
     val score: Int,
+    /**
+     * Ordinal strength word for [tier] only
+     * (high/medium/low/none). Not a calibrated confidence.
+     */
     val confidence: String,
     val reasons: List<String>,
     val tier: DikcizCategoryEvidenceTier =
@@ -520,16 +529,20 @@ internal object DikcizCategorySuggester {
             DikcizCategoryOrganization(),
         memberApps: (DikcizAppCategory) -> List<DikcizLaunchableApp>,
     ): List<DikcizCategorySuggestion> {
-        val profiles = categories.map { category ->
-            DikcizCategoryMemberProfile(
-                category = category,
-                memberTexts = memberApps(category).flatMap {
-                    listOf(it.label, it.packageName)
-                } + category.components.map {
-                    it.substringBefore('/')
-                },
-            )
-        }
+        // Centroid vectors/norms are precomputed once for
+        // the batch, not rebuilt per app (NS-4 review B3).
+        val profiles = DikcizCategoryClassifier.prepareProfiles(
+            categories.map { category ->
+                DikcizCategoryMemberProfile(
+                    category = category,
+                    memberTexts = memberApps(category).flatMap {
+                        listOf(it.label, it.packageName)
+                    } + category.components.map {
+                        it.substringBefore('/')
+                    },
+                )
+            },
+        )
         val covered = coveredCanonicals(categories)
         return ungrouped.map { app ->
             suggestOne(
@@ -561,7 +574,7 @@ internal object DikcizCategorySuggester {
         app: DikcizLaunchableApp,
         categories: List<DikcizAppCategory>,
         covered: Map<String, DikcizAppCategory>,
-        profiles: List<DikcizCategoryMemberProfile>,
+        profiles: List<DikcizCategoryCentroidProfile>,
         catalogHintsByPackage: Map<String, String>,
         organization: DikcizCategoryOrganization,
     ): DikcizCategorySuggestion {
@@ -578,14 +591,14 @@ internal object DikcizCategorySuggester {
                 confidence = "none",
                 reasons = reasons,
             )
-        val result = DikcizCategoryClassifier.classify(
+        val result = DikcizCategoryClassifier.classifyPrepared(
             label = app.label,
             packageName = app.packageName,
             catalogHint = catalogHintsByPackage[
                 DikcizAliasCatalog.basePackageName(app.packageName)
             ],
             androidCategory = app.androidCategory,
-            profiles = profiles,
+            centroidProfiles = profiles,
         )
         val existing = result.categoryId
             ?.let { id -> categories.firstOrNull { it.id == id } }

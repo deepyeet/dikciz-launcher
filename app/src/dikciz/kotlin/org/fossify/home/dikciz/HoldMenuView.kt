@@ -612,11 +612,17 @@ internal fun DikcizHomeActivity.showCategoryMenu(
             HoldMenuAction.MoveDown -> moveCategory(category.id, 1)
             HoldMenuAction.DeleteCategory -> {
                 val previous = categories
+                val previousOrganization =
+                    configuration.categoryOrganization
                 updateConfiguration { current ->
                     DikcizCategories.withCategories(
                         current,
                         DikcizCategories.effective(current)
                             .filter { it.id != category.id },
+                    ).copy(
+                        categoryOrganization = current
+                            .categoryOrganization
+                            .withoutCategoryPins(category.id),
                     )
                 }
                 refreshDock(userInitiated = true)
@@ -629,6 +635,9 @@ internal fun DikcizHomeActivity.showCategoryMenu(
                     updateConfiguration { current ->
                         DikcizCategories.withCategories(
                             current, previous,
+                        ).copy(
+                            categoryOrganization =
+                                previousOrganization,
                         )
                     }
                     refreshDock(userInitiated = true)

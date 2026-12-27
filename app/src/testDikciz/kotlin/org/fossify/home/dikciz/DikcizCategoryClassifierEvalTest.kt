@@ -12,18 +12,35 @@ import org.junit.Test
 /**
  * NS-4 frozen eval: stratified 70/30 split of the 468
  * hinted catalog entries (seed 20261228). Tier 1 (the
- * exact hint) is masked and used only as ground truth,
- * so the numbers below are what lexicon + member
- * centroid earn on packages they were not tuned on.
- * Android category is absent from the fixture, so
- * ANDROID_AND_LEXICON reports zero support here; it is
- * covered by synthetic cases instead. Label is absent
- * too: inputs are package tokens only, which understates
- * the on-device classifier (it also sees the label).
+ * exact hint) is masked and used only as ground truth.
  *
- * ECE: each tier's stated confidence is its empirical
- * precision on the dev split; ECE is the support-weighted
- * |confidence - held-out accuracy| per tier.
+ * What this does and does not show (NS-4 review B2):
+ * - Ground truth is the catalog hint mapped to a
+ *   canonical, not the owner's placements.
+ * - The taxonomy and lexicon were authored with the
+ *   catalog in view, so held-out rows are untouched by
+ *   the split, not by lexicon design; treat precision
+ *   as an upper-bound sanity check, not a field estimate.
+ * - Centroid profiles are built from dev rows grouped
+ *   by ground truth, not from an owner's categories.
+ * - Inputs are package tokens only: label and Android
+ *   category are absent, so EXACT_CATALOG_HINT and
+ *   ANDROID_AND_LEXICON have zero support here (covered
+ *   synthetically below) and the tier mix differs from
+ *   on-device, where both inputs exist.
+ * - Covered held-out support is small (n=41 at the
+ *   frozen split), so per-tier precision is noisy and
+ *   macro-F1 (abstain counts as a false negative, over
+ *   18 canonicals with uneven support) is a regression
+ *   guard, not a quality claim.
+ *
+ * There is no calibration metric here, deliberately:
+ * the shipped score/confidence are ordinal encodings of
+ * the evidence tier, not probabilities, so there is no
+ * stated confidence to calibrate. The gap reported
+ * below is the support-weighted |dev precision -
+ * held-out precision| per tier: a stability check on
+ * tier precision across the split, not ECE.
  */
 class DikcizCategoryClassifierEvalTest {
 
@@ -72,14 +89,14 @@ class DikcizCategoryClassifierEvalTest {
 
     private fun classify(
         row: Row,
-        profiles: List<DikcizCategoryMemberProfile>,
+        profiles: List<DikcizCategoryCentroidProfile>,
     ): Pair<String?, DikcizCategoryEvidenceTier> {
-        val result = DikcizCategoryClassifier.classify(
+        val result = DikcizCategoryClassifier.classifyPrepared(
             label = "",
             packageName = row.packageName,
             catalogHint = null,
             androidCategory = -1,
-            profiles = profiles,
+            centroidProfiles = profiles,
         )
         val predicted = result.canonical ?: result.categoryId
             ?.let { id ->
@@ -139,15 +156,19 @@ class DikcizCategoryClassifierEvalTest {
     @Test
     fun heldOutEvalReportsHonestMetrics() {
         val (dev, heldOut) = split()
-        val profiles = profiles(dev)
-        // Dev precision per tier = stated confidence.
+        // Centroid profiles precomputed once for the batch.
+        val profiles = DikcizCategoryClassifier
+            .prepareProfiles(profiles(dev))
+        // Dev precision per tier, for the stability gap.
         // Leave-one-out: a dev row must not sit in its own
-        // centroid profile when its tier confidence is set.
+        // centroid profile when its tier precision is set.
         val devByTier = dev
             .map { row ->
                 row to classify(
                     row,
-                    profiles(dev.filter { it != row }),
+                    DikcizCategoryClassifier.prepareProfiles(
+                        profiles(dev.filter { it != row }),
+                    ),
                 )
             }
             .filter { it.second.first != null }
@@ -194,7 +215,7 @@ class DikcizCategoryClassifierEvalTest {
         }
         val macroF1 = f1s.average()
         val byTier = covered.groupBy { it.second.second }
-        var ece = 0.0
+        var tierPrecisionGap = 0.0
         val tierReport = StringBuilder()
         for (tier in DikcizCategoryEvidenceTier.entries) {
             val rows = byTier[tier].orEmpty()
@@ -204,15 +225,17 @@ class DikcizCategoryClassifierEvalTest {
                 rows.count { it.second.first == it.first.truth }
                     .toDouble() / rows.size
             }
-            val confidence = devPrecision[tier] ?: devOverall
+            val devTierPrecision = devPrecision[tier] ?: devOverall
             if (rows.isNotEmpty()) {
-                ece += rows.size.toDouble() / covered.size *
-                    abs(confidence - tierPrecision)
+                tierPrecisionGap += rows.size.toDouble() /
+                    covered.size *
+                    abs(devTierPrecision - tierPrecision)
             }
             tierReport.append(
                 " $tier n=${rows.size}" +
                     " precision=${"%.3f".format(tierPrecision)}" +
-                    " devConfidence=${"%.3f".format(confidence)};",
+                    " devPrecision=" +
+                    "${"%.3f".format(devTierPrecision)};",
             )
         }
         println(
@@ -221,14 +244,19 @@ class DikcizCategoryClassifierEvalTest {
                 "coverage=${"%.3f".format(coverage)} " +
                 "precision=${"%.3f".format(precision)} " +
                 "macroF1=${"%.3f".format(macroF1)} " +
-                "ECE=${"%.3f".format(ece)} tiers:$tierReport",
+                "tierPrecisionGap=" +
+                "${"%.3f".format(tierPrecisionGap)} " +
+                "(stability, not calibration) tiers:$tierReport",
         )
         // Floors are regression guards set below the
         // measured values, not targets tuned on held-out.
         assertTrue("coverage $coverage", coverage >= 0.20)
         assertTrue("precision $precision", precision >= 0.50)
         assertTrue("macroF1 $macroF1", macroF1 >= 0.10)
-        assertTrue("ECE $ece", ece <= 0.35)
+        assertTrue(
+            "tierPrecisionGap $tierPrecisionGap",
+            tierPrecisionGap <= 0.35,
+        )
     }
 
     @Test
@@ -270,6 +298,26 @@ class DikcizCategoryClassifierEvalTest {
         )
         assertNull(none.canonical)
         assertEquals(DikcizCategoryEvidenceTier.NONE, none.tier)
+    }
+
+    @Test
+    fun scoreAndConfidenceAreOrdinalTierEncodingsOnly() {
+        // The shipped pair restates the tier: fixed per
+        // tier, ordered by evidence strength, and not a
+        // probability or calibrated confidence (B2).
+        val pairs = DikcizCategoryEvidenceTier.entries.map {
+            it.score to it.confidence
+        }
+        assertEquals(
+            listOf(
+                100 to "high",
+                80 to "high",
+                60 to "medium",
+                40 to "low",
+                0 to "none",
+            ),
+            pairs,
+        )
     }
 
     @Test

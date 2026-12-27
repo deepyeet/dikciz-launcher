@@ -11,6 +11,15 @@ import kotlin.math.sqrt
  * not a calibrated probability: how often each tier is
  * right is measured on the frozen eval split
  * (`DikcizCategoryClassifierEvalTest`), not asserted here.
+ *
+ * The `score` and `confidence` fields derived from a tier
+ * are ordinal encodings of the tier and nothing else:
+ * every suggestion in a tier carries the same pair, the
+ * gaps between scores carry no meaning (80 is not "20%
+ * less likely" than 100), and neither field is a
+ * probability or a calibrated confidence. There is no
+ * shipped numeric confidence for the eval to calibrate;
+ * the eval reports per-tier precision instead.
  */
 internal enum class DikcizCategoryEvidenceTier {
     EXACT_CATALOG_HINT,
@@ -20,7 +29,11 @@ internal enum class DikcizCategoryEvidenceTier {
     NONE,
     ;
 
-    /** Advisory strength word for existing MCP consumers. */
+    /**
+     * Ordinal strength word for existing MCP consumers:
+     * a restatement of the tier, not a calibrated
+     * confidence (see the classifier doc).
+     */
     val confidence: String
         get() = when (this) {
             EXACT_CATALOG_HINT, ANDROID_AND_LEXICON -> "high"
@@ -29,6 +42,7 @@ internal enum class DikcizCategoryEvidenceTier {
             NONE -> "none"
         }
 
+    /** Ordinal tier rank for existing MCP consumers. */
     val score: Int
         get() = when (this) {
             EXACT_CATALOG_HINT -> 100
@@ -54,6 +68,19 @@ internal data class DikcizCategoryMemberProfile(
     val memberTexts: List<String>,
 )
 
+/**
+ * A member profile with its centroid vector and norm
+ * computed once (NS-4 review B3). Classifying a batch
+ * against raw profiles re-tokenised every member text
+ * and rebuilt every vector for each app that reached the
+ * centroid tier; prepare once per batch and reuse.
+ */
+internal class DikcizCategoryCentroidProfile(
+    val category: DikcizAppCategory,
+    val vector: Map<String, Double>,
+    val norm: Double,
+)
+
 internal object DikcizCategoryClassifier {
     const val CENTROID_MINIMUM_COSINE = 0.25
     const val CENTROID_MINIMUM_MARGIN = 0.08
@@ -66,31 +93,62 @@ internal object DikcizCategoryClassifier {
         "activity", "launcher",
     )
 
+    // Compiled once: tokens() runs per app and per member
+    // text, and Regex construction is the expensive part.
+    private val DIGIT_LETTER = Regex("([0-9])([a-z])")
+    private val LETTER_DIGIT = Regex("([a-z])([0-9])")
+    private val NON_TOKEN = Regex("[^a-z0-9]+")
+    private val CAMEL_BOUNDARY = Regex("([a-z])([A-Z])")
+
     fun tokens(text: String): Set<String> =
         text.lowercase()
             // Split digit/letter boundaries too, so
             // "1password" yields "password".
-            .replace(Regex("([0-9])([a-z])"), "$1 $2")
-            .replace(Regex("([a-z])([0-9])"), "$1 $2")
-            .split(Regex("[^a-z0-9]+"))
+            .replace(DIGIT_LETTER, "$1 $2")
+            .replace(LETTER_DIGIT, "$1 $2")
+            .split(NON_TOKEN)
             .filter { it.length >= 2 && it !in STOP_TOKENS }
             .toSet()
 
     fun packageTokens(packageName: String): Set<String> =
         packageName.split('.')
             .flatMap { segment ->
-                segment.replace(Regex("([a-z])([A-Z])"), "$1 $2")
+                segment.replace(CAMEL_BOUNDARY, "$1 $2")
                     .split(' ')
             }
             .flatMap { tokens(it) }
             .toSet()
 
     /**
-     * Classify one app. [catalogHint] is the checked-in
-     * catalog's hint for the package (tier 1, masked out
-     * in the frozen eval); [androidCategory] is
-     * `ApplicationInfo.category` (-1 when undeclared);
-     * [profiles] are the owner's existing categories.
+     * Precompute each profile's centroid vector and norm
+     * once for a whole batch. Profiles with no usable
+     * member tokens are dropped: they can never win.
+     */
+    fun prepareProfiles(
+        profiles: List<DikcizCategoryMemberProfile>,
+    ): List<DikcizCategoryCentroidProfile> =
+        profiles.mapNotNull { profile ->
+            val memberTokens = profile.memberTexts
+                .flatMapTo(mutableSetOf()) { text ->
+                    tokens(text) + packageTokens(text)
+                }
+            if (memberTokens.isEmpty()) {
+                null
+            } else {
+                val vector = featureVector(memberTokens)
+                DikcizCategoryCentroidProfile(
+                    category = profile.category,
+                    vector = vector,
+                    norm = norm(vector),
+                )
+            }
+        }
+
+    /**
+     * Classify one app against raw [profiles], preparing
+     * their centroids for this one call. Batch callers
+     * prepare once with [prepareProfiles] and use
+     * [classifyPrepared].
      */
     fun classify(
         label: String,
@@ -98,6 +156,28 @@ internal object DikcizCategoryClassifier {
         catalogHint: String? = null,
         androidCategory: Int = -1,
         profiles: List<DikcizCategoryMemberProfile> = emptyList(),
+    ): DikcizCategoryClassification = classifyPrepared(
+        label = label,
+        packageName = packageName,
+        catalogHint = catalogHint,
+        androidCategory = androidCategory,
+        centroidProfiles = prepareProfiles(profiles),
+    )
+
+    /**
+     * Classify one app. [catalogHint] is the checked-in
+     * catalog's hint for the package (tier 1, masked out
+     * in the frozen eval); [androidCategory] is
+     * `ApplicationInfo.category` (-1 when undeclared);
+     * [centroidProfiles] are the owner's existing
+     * categories, precomputed by [prepareProfiles].
+     */
+    fun classifyPrepared(
+        label: String,
+        packageName: String,
+        catalogHint: String? = null,
+        androidCategory: Int = -1,
+        centroidProfiles: List<DikcizCategoryCentroidProfile>,
     ): DikcizCategoryClassification {
         val hinted = catalogHint
             ?.let { DikcizCategoryTaxonomy.ALIAS_HINT_TO_CANONICAL[it] }
@@ -146,7 +226,7 @@ internal object DikcizCategoryClassifier {
                 reasons = reasons,
             )
         }
-        centroidHit(appTokens, profiles)?.let { (profile, cosine) ->
+        centroidHit(appTokens, centroidProfiles)?.let { (profile, cosine) ->
             return DikcizCategoryClassification(
                 canonical = null,
                 categoryId = profile.category.id,
@@ -199,22 +279,15 @@ internal object DikcizCategoryClassifier {
      */
     internal fun centroidHit(
         appTokens: Set<String>,
-        profiles: List<DikcizCategoryMemberProfile>,
-    ): Pair<DikcizCategoryMemberProfile, Double>? {
+        profiles: List<DikcizCategoryCentroidProfile>,
+    ): Pair<DikcizCategoryCentroidProfile, Double>? {
         if (appTokens.isEmpty() || profiles.isEmpty()) return null
         val appVector = featureVector(appTokens)
-        val scored = profiles.mapNotNull { profile ->
-            val memberTokens = profile.memberTexts
-                .flatMapTo(mutableSetOf()) { text ->
-                    tokens(text) + packageTokens(text)
-                }
-            if (memberTokens.isEmpty()) {
-                null
-            } else {
-                profile to cosine(
-                    appVector, featureVector(memberTokens),
-                )
-            }
+        val appNorm = norm(appVector)
+        val scored = profiles.map { profile ->
+            profile to cosine(
+                appVector, appNorm, profile.vector, profile.norm,
+            )
         }.sortedByDescending { it.second }
         val best = scored.firstOrNull() ?: return null
         val runnerUp = scored.getOrNull(1)?.second ?: 0.0
@@ -243,22 +316,28 @@ internal object DikcizCategoryClassifier {
         return vector
     }
 
+    internal fun norm(vector: Map<String, Double>): Double =
+        sqrt(vector.values.sumOf { it * it })
+
     internal fun cosine(
         left: Map<String, Double>,
         right: Map<String, Double>,
+    ): Double = cosine(left, norm(left), right, norm(right))
+
+    /** Cosine with precomputed norms (the batch path). */
+    internal fun cosine(
+        left: Map<String, Double>,
+        leftNorm: Double,
+        right: Map<String, Double>,
+        rightNorm: Double,
     ): Double {
+        if (leftNorm == 0.0 || rightNorm == 0.0) return 0.0
         val (small, large) =
             if (left.size <= right.size) left to right else right to left
         var dot = 0.0
         for ((key, value) in small) {
             dot += value * (large[key] ?: 0.0)
         }
-        val leftNorm = sqrt(left.values.sumOf { it * it })
-        val rightNorm = sqrt(right.values.sumOf { it * it })
-        return if (leftNorm == 0.0 || rightNorm == 0.0) {
-            0.0
-        } else {
-            dot / (leftNorm * rightNorm)
-        }
+        return dot / (leftNorm * rightNorm)
     }
 }

@@ -4094,6 +4094,7 @@ internal fun DikcizHomeActivity.categoryManageAutomation(
     val (_, updated) = t4Mutate(
         command, "categoryManage $action",
     ) { configuration ->
+        var deletedCategoryId: String? = null
         val categories =
             DikcizCategories.effective(configuration).toMutableList()
         fun find(id: String): Int {
@@ -4220,6 +4221,7 @@ internal fun DikcizHomeActivity.categoryManageAutomation(
                     )
                 }
                 categories.removeAt(find(id))
+                deletedCategoryId = id
                 resultCategoryId = id
                 changed = true
             }
@@ -4272,7 +4274,16 @@ internal fun DikcizHomeActivity.categoryManageAutomation(
                     "assign, or unassign",
             )
         }
-        DikcizCategories.withCategories(configuration, categories)
+        val next = DikcizCategories.withCategories(
+            configuration, categories,
+        )
+        // A deleted category leaves no orphan pins behind.
+        deletedCategoryId?.let { deletedId ->
+            next.copy(
+                categoryOrganization = next.categoryOrganization
+                    .withoutCategoryPins(deletedId),
+            )
+        } ?: next
     }
     return categoriesDocument(updated, 512)
         .put(DikcizAutomationControlPlane.KEY_ACTION, action)

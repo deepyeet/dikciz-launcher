@@ -170,20 +170,40 @@ internal fun buildCategorySuggestionsDialog(
 internal fun DikcizHomeActivity.categorySuggestions():
     List<DikcizCategorySuggestion> {
     val configuration = homeConfiguration ?: return emptyList()
+    return categorySuggestions(
+        configuration = configuration,
+        apps = launchableApps(),
+        ownPackageName = packageName,
+        catalogHintsByPackage = categoryHintsByPackage(),
+    )
+}
+
+/**
+ * Suggestions from captured snapshots, so the drawer
+ * host can compute the Suggest pill off the main thread
+ * without reading live activity state (NS-4 review B3).
+ * The dialog path above captures the same snapshots on
+ * the main thread at tap time.
+ */
+internal fun categorySuggestions(
+    configuration: HomeConfiguration,
+    apps: List<DikcizLaunchableApp>,
+    ownPackageName: String,
+    catalogHintsByPackage: Map<String, String>,
+): List<DikcizCategorySuggestion> {
     val categories = DikcizCategories.effective(configuration)
     val grouped = DikcizCategories.groupedKeys(categories)
     val hidden = configuration.frecency.hiddenPackages
-    val apps = launchableApps()
     val byKey = apps.associateBy { it.serializedTargetKey }
     val ungrouped = apps.filter {
         it.serializedTargetKey !in grouped &&
-            it.packageName != packageName &&
+            it.packageName != ownPackageName &&
             it.packageName !in hidden
     }
     return DikcizCategorySuggester.suggest(
         ungrouped,
         categories,
-        catalogHintsByPackage = categoryHintsByPackage(),
+        catalogHintsByPackage = catalogHintsByPackage,
         organization = configuration.categoryOrganization,
     ) { category ->
         category.components.mapNotNull { byKey[it] }
@@ -229,16 +249,116 @@ internal fun DikcizHomeActivity.showCategorySuggestionsDialog() {
     )
 }
 
-private fun DikcizHomeActivity.dismissedPairs(
+/**
+ * The (category, copy) pairs an unchecked row dismisses.
+ * A proposed new category is keyed by the slug its
+ * creation would use against [categories] as they stand
+ * BEFORE any selected row is applied (NS-4 review B1):
+ * resolving after a selected row created that category
+ * makes [DikcizCategories.newCategoryId] skip the taken
+ * slug and key the dismissal to a suffixed id that no
+ * category ever has, so the suggestion came back. A
+ * category that already carries the proposed title (the
+ * suggestion went stale) keys to its real id instead.
+ */
+internal fun dismissedSuggestionPairs(
     suggestions: List<DikcizCategorySuggestion>,
     categories: List<DikcizAppCategory>,
 ): List<DikcizCategoryMembership> = suggestions.map { suggestion ->
     DikcizCategoryMembership(
         categoryId = suggestion.categoryId
+            ?: categories.firstOrNull {
+                it.title.equals(
+                    suggestion.suggestedNewCategory,
+                    ignoreCase = true,
+                )
+            }?.id
             ?: DikcizCategories.newCategoryId(
                 suggestion.suggestedNewCategory!!, categories,
             ),
         component = suggestion.component,
+    )
+}
+
+/** The result of applying reviewed suggestions. */
+internal data class DikcizCategorySuggestionApplyResult(
+    val categories: List<DikcizAppCategory>,
+    val organization: DikcizCategoryOrganization,
+    /** Memberships actually added (pins alone do not count). */
+    val applied: Int,
+)
+
+/**
+ * Pure apply transform: selected rows join (creating
+ * proposed categories) and are pinned; unselected rows
+ * are dismissed. Dismissed ids resolve against the
+ * pre-apply [categories] (see [dismissedSuggestionPairs]),
+ * so a mixed selected/unselected batch for one new
+ * category dismisses against the id that category is
+ * created with.
+ */
+internal fun applyCategorySuggestionsTo(
+    categories: List<DikcizAppCategory>,
+    organization: DikcizCategoryOrganization,
+    selected: List<DikcizCategorySuggestion>,
+    unselected: List<DikcizCategorySuggestion>,
+): DikcizCategorySuggestionApplyResult {
+    val dismissed = dismissedSuggestionPairs(unselected, categories)
+    var nextCategories = categories
+    var nextOrganization = organization
+    var appliedCount = 0
+    for (suggestion in selected) {
+        val title = suggestion.targetTitle ?: continue
+        var category = suggestion.categoryId
+            ?.let { id -> nextCategories.firstOrNull { it.id == id } }
+            ?: nextCategories.firstOrNull {
+                it.title.equals(title, ignoreCase = true)
+            }
+        if (category == null) {
+            if (nextCategories.size >=
+                DikcizCategoriesConfiguration.MAXIMUM_CATEGORIES
+            ) {
+                continue
+            }
+            category = DikcizAppCategory(
+                id = DikcizCategories.newCategoryId(
+                    title, nextCategories,
+                ),
+                title = title,
+            )
+            nextCategories = nextCategories + category
+        }
+        if (suggestion.component in category.components) {
+            nextOrganization = nextOrganization.withPin(
+                category.id, suggestion.component,
+            )
+            continue
+        }
+        if (category.components.size >=
+            DikcizCategoriesConfiguration.MAXIMUM_COMPONENTS
+        ) {
+            continue
+        }
+        val targetId = category.id
+        nextCategories = nextCategories.map {
+            if (it.id == targetId) {
+                it.copy(
+                    components = it.components +
+                        suggestion.component,
+                )
+            } else {
+                it
+            }
+        }
+        nextOrganization = nextOrganization.withPin(
+            targetId, suggestion.component,
+        )
+        appliedCount += 1
+    }
+    return DikcizCategorySuggestionApplyResult(
+        categories = nextCategories,
+        organization = nextOrganization.withDismissed(dismissed),
+        applied = appliedCount,
     )
 }
 
@@ -251,7 +371,7 @@ private fun DikcizHomeActivity.dismissCategorySuggestions(
         configuration.copy(
             categoryOrganization = configuration
                 .categoryOrganization.withDismissed(
-                    dismissedPairs(unselected, categories),
+                    dismissedSuggestionPairs(unselected, categories),
                 ),
         )
     }
@@ -265,61 +385,16 @@ private fun DikcizHomeActivity.applyCategorySuggestions(
     val previous = homeConfiguration ?: return
     var applied = 0
     val updated = updateConfiguration { configuration ->
-        var categories = DikcizCategories.effective(configuration)
-        var organization = configuration.categoryOrganization
-        for (suggestion in selected) {
-            val title = suggestion.targetTitle ?: continue
-            var category = suggestion.categoryId
-                ?.let { id -> categories.firstOrNull { it.id == id } }
-                ?: categories.firstOrNull {
-                    it.title.equals(title, ignoreCase = true)
-                }
-            if (category == null) {
-                if (categories.size >=
-                    DikcizCategoriesConfiguration.MAXIMUM_CATEGORIES
-                ) {
-                    continue
-                }
-                category = DikcizAppCategory(
-                    id = DikcizCategories.newCategoryId(
-                        title, categories,
-                    ),
-                    title = title,
-                )
-                categories = categories + category
-            }
-            if (suggestion.component in category.components) {
-                organization = organization.withPin(
-                    category.id, suggestion.component,
-                )
-                continue
-            }
-            if (category.components.size >=
-                DikcizCategoriesConfiguration.MAXIMUM_COMPONENTS
-            ) {
-                continue
-            }
-            val targetId = category.id
-            categories = categories.map {
-                if (it.id == targetId) {
-                    it.copy(
-                        components = it.components +
-                            suggestion.component,
-                    )
-                } else {
-                    it
-                }
-            }
-            organization = organization.withPin(
-                targetId, suggestion.component,
-            )
-            applied += 1
-        }
-        organization = organization.withDismissed(
-            dismissedPairs(unselected, categories),
+        val result = applyCategorySuggestionsTo(
+            categories = DikcizCategories.effective(configuration),
+            organization = configuration.categoryOrganization,
+            selected = selected,
+            unselected = unselected,
         )
-        DikcizCategories.withCategories(configuration, categories)
-            .copy(categoryOrganization = organization)
+        applied = result.applied
+        DikcizCategories.withCategories(
+            configuration, result.categories,
+        ).copy(categoryOrganization = result.organization)
     }
     if (!updated) return
     refreshDock(userInitiated = true)

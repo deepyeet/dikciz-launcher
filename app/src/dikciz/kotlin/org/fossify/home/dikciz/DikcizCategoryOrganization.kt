@@ -70,6 +70,23 @@ internal data class DikcizCategoryOrganization(
             DikcizCategoryMembership(categoryId, component),
     )
 
+    /**
+     * Drop pins for a deleted category: the memberships
+     * they protected no longer exist, and a category later
+     * recreated with the same id must not inherit stale
+     * suppressions (or spend the pin cap on orphans).
+     * Dismissed pairs stay: a dismissed proposed category
+     * is keyed by its prospective slug before it exists,
+     * so an absent category is not proof of staleness.
+     */
+    fun withoutCategoryPins(
+        categoryId: String,
+    ): DikcizCategoryOrganization = copy(
+        pinnedMemberships = pinnedMemberships.filterNot {
+            it.categoryId == categoryId
+        },
+    )
+
     fun withDismissed(
         pairs: List<DikcizCategoryMembership>,
     ): DikcizCategoryOrganization {

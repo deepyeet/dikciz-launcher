@@ -29,6 +29,7 @@ import org.fossify.home.dikciz.DikcizBridgeCommands
 import org.fossify.home.dikciz.DikcizBridges
 import org.fossify.home.dikciz.DikcizCategories
 import org.fossify.home.dikciz.DikcizCategoriesConfiguration
+import org.fossify.home.dikciz.DikcizCategoryOrganization
 import org.fossify.home.dikciz.DrawerBrowseMode
 import org.fossify.home.dikciz.DikcizAppActionType
 import org.fossify.home.dikciz.DikcizAppDrawerView
@@ -87,6 +88,7 @@ import org.fossify.home.dikciz.showActiveDialog
 import org.fossify.home.dikciz.showAppMenu
 import org.fossify.home.dikciz.showCategoryAddApps
 import org.fossify.home.dikciz.showCategoryMenu
+import org.fossify.home.dikciz.categoryHintsByPackage
 import org.fossify.home.dikciz.categorySuggestions
 import org.fossify.home.dikciz.showCategorySuggestionsDialog
 import org.fossify.home.dikciz.syncGraphWiring
@@ -127,6 +129,26 @@ internal class DrawerHost(
     /** Off-main precomputed drawer suggestions for jump-free display before open. */
     private var cachedDrawerSuggestions: List<org.fossify.home.dikciz.DikcizSuggestionStripView.Entry> =
         emptyList()
+
+    /**
+     * NS-4 review B3: the Ungrouped Suggest pill boolean,
+     * computed off-main from captured snapshots and cached
+     * by every input the classifier reads. The pill only
+     * exists in grouped browsing, so A-Z never computes it
+     * at all; grouped mode never classifies on the main
+     * thread just to decide whether to show the pill.
+     */
+    private data class CategoryPillKey(
+        val categories: List<DikcizAppCategory>,
+        val organization: DikcizCategoryOrganization,
+        val hiddenPackages: Set<String>,
+        val appGeneration: Int,
+        val hints: Map<String, String>,
+    )
+
+    private var cachedCategoryPill: Pair<CategoryPillKey, Boolean>? =
+        null
+    private var categoryPillInFlight: CategoryPillKey? = null
 
     val isOpen: Boolean
         get() = view.isOpen
@@ -589,10 +611,89 @@ internal class DrawerHost(
         view.newInstallDecayByPackage = newInstall
         view.providerNamesById = providerNamesById()
         activity.homeConfiguration?.drawer?.let(view::applyDrawerConfiguration)
-        view.hasCategorySuggestions =
-            runCatching { activity.categorySuggestions().isNotEmpty() }
-                .getOrDefault(false)
+        refreshCategoryPill()
         applySavedBrowseMode()
+    }
+
+    /**
+     * Set the Suggest pill from cache and, on a miss,
+     * compute it off-main. A stale cached value is never
+     * shown: on a key change the pill hides until the
+     * fresh result lands (it applies at the next plan
+     * build, like every other search input).
+     */
+    private fun refreshCategoryPill() {
+        val configuration = activity.homeConfiguration
+        val organization = configuration?.categoryOrganization
+        if (configuration == null || organization == null ||
+            organization.effectiveDrawerBrowseMode !=
+            DrawerBrowseMode.Grouped
+        ) {
+            // A-Z (or no configuration): the pill cannot
+            // show, so the classifier does not run.
+            view.hasCategorySuggestions = false
+            return
+        }
+        val categories = DikcizCategories.effective(configuration)
+        if (categories.size < DrawerBrowsePlanner.MINIMUM_CATEGORIES) {
+            // Grouping is unavailable below two categories;
+            // the list falls back to A-Z without the pill.
+            view.hasCategorySuggestions = false
+            return
+        }
+        val hints = activity.categoryHintsByPackage()
+        val key = CategoryPillKey(
+            categories = categories,
+            organization = organization,
+            hiddenPackages = configuration.frecency.hiddenPackages,
+            appGeneration = activity.appCatalogueGeneration,
+            hints = hints,
+        )
+        cachedCategoryPill?.let { (cachedKey, value) ->
+            if (cachedKey == key) {
+                view.hasCategorySuggestions = value
+                return
+            }
+        }
+        view.hasCategorySuggestions = false
+        if (categoryPillInFlight == key) return
+        categoryPillInFlight = key
+        val apps = activity.launchableApps()
+        val ownPackageName = activity.packageName
+        activity.dockExecutor.execute {
+            val value = runCatching {
+                categorySuggestions(
+                    configuration = configuration,
+                    apps = apps,
+                    ownPackageName = ownPackageName,
+                    catalogHintsByPackage = hints,
+                ).isNotEmpty()
+            }.getOrNull()
+            activity.mainHandler.post {
+                if (categoryPillInFlight == key) {
+                    categoryPillInFlight = null
+                }
+                if (value != null &&
+                    !activity.isDestroyed && !activity.isFinishing
+                ) {
+                    cachedCategoryPill = key to value
+                    // Only paint it if the inputs it was
+                    // computed from are still current; a
+                    // newer push owns the pill otherwise.
+                    val current = activity.homeConfiguration
+                    if (current != null &&
+                        DikcizCategories.effective(current) ==
+                        key.categories &&
+                        current.categoryOrganization ==
+                        key.organization &&
+                        activity.appCatalogueGeneration ==
+                        key.appGeneration
+                    ) {
+                        view.hasCategorySuggestions = value
+                    }
+                }
+            }
+        }
     }
 
     private fun applySavedBrowseMode() {
@@ -609,6 +710,10 @@ internal class DrawerHost(
                 ),
             )
         }
+        // Entering grouped mode is when the Suggest pill
+        // first needs its (off-main) value; leaving it
+        // clears the pill without classifying.
+        refreshCategoryPill()
         applySavedBrowseMode()
     }
 
