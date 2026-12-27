@@ -17,8 +17,15 @@ package org.fossify.home.dikciz
  * The live graph keeps [DikcizSemanticLinkProvider.NONE]
  * in 0.116.0; this provider is constructed only for the
  * paired shadow candidate in `frecency_frecency_explain`,
- * so no live ranking changes until paired data on real
- * owner launches justifies enabling it (0.117+ gate).
+ * so no live ranking changes. That arm is excluded from
+ * the default-flip gate (NS-5 review B2), labelled
+ * `flipGateEligible: false` in its output: the links are
+ * built from the owner's current category labels and
+ * applied retrospectively to historical trials, so label
+ * information from after a trial leaks into it. It is an
+ * exploratory upper bound, never flip evidence; enabling
+ * semantic links live needs a leak-free evaluation (for
+ * example labels frozen before the trial window).
  *
  * Keys are serialized target keys (`pkg/cls`, work copies
  * `pkg/cls#u<serial>`); matching is by package, because

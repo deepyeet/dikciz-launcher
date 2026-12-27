@@ -50,6 +50,8 @@ internal fun DikcizHomeActivity.pruneDisplayedPackage(packageName: String) {
     lastFrecencyPins = lastFrecencyPins - packageName
     lastContextByPackage =
         lastContextByPackage - packageName
+    lastCategoriesContextByPackage =
+        lastCategoriesContextByPackage - packageName
     DikcizDisplayedOrderState.publishScores(
         lastFrecencyScores, lastFrecencyPins,
     )

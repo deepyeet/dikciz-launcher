@@ -669,18 +669,31 @@ class DikcizHomeActivity : Activity() {
     internal var lastFrecencyPins: Map<String, Int> =
         DikcizDisplayedOrderState.pins
     /**
-     * Last computed search context multipliers by package.
-     * Context derives from the usage event log
-     * ([searchContextByPackage]), so it is only ever computed
-     * on the async drawer-metadata scan and cached here for
-     * the categories widget search; the main thread never
-     * reads the event log to build search inputs. Empty
-     * until the first drawer scan lands in this activity
-     * instance (context then simply contributes no bonus).
+     * Last computed drawer search context multipliers by
+     * package. Context derives from the usage event log
+     * ([searchContextsByPackage]), so it is only ever
+     * computed on the async drawer-metadata scan and
+     * cached here; the main thread never reads the event
+     * log to build search inputs. Empty until the first
+     * drawer scan lands in this activity instance
+     * (context then simply contributes no bonus).
      */
     @Volatile
     internal var lastContextByPackage: Map<String, Double> =
         emptyMap()
+    /**
+     * The categories widget's own search context (NS-5
+     * review B3). The widget search receives no graph
+     * inputs, so unlike the drawer context above it
+     * always keeps the follow lift; sharing the drawer's
+     * graph-owned context would drop the widget's
+     * transition signal when graph search is on instead
+     * of handing it to a graph bonus the widget never
+     * gets. Same scan, same cache discipline.
+     */
+    @Volatile
+    internal var lastCategoriesContextByPackage:
+        Map<String, Double> = emptyMap()
     // The control-plane start retry (flag + runnable + delay
     // policy) is runtime-owned: attached and detached bind
     // failures share it, and attach/destroy transitions cancel
@@ -6192,17 +6205,30 @@ class DikcizHomeActivity : Activity() {
     }
 
     /**
-     * Context multipliers (item 5) for drawer search: hour
-     * bucket + previous-app transitions from the event log,
-     * capped at 2x inside the ranker, exact-prefix tier above
-     * it. Only packages with evidence appear.
+     * Context multipliers (item 5) for search: hour bucket
+     * + previous-app transitions from the event log,
+     * capped at 2x inside the ranker, exact-prefix tier
+     * above it. Only packages with evidence appear.
+     * Returns the drawer context to the categories-widget
+     * context from one log scan: they differ only in the
+     * follow lift (NS-5 review B3, see
+     * [dikcizSearchUseFollow]) — the drawer receives graph
+     * affinities, so graph search owning transition
+     * affinity turns its follow lift off to avoid
+     * double-counting, while the widget receives no graph
+     * inputs and keeps follow. When the graph does not
+     * own follow both are the same map, computed once;
+     * default-off configs are byte-identical to the
+     * single-context shape.
      */
-    internal fun searchContextByPackage(): Map<String, Double> {
+    internal fun searchContextsByPackage():
+        Pair<Map<String, Double>, Map<String, Double>> {
         val frecency = homeConfiguration?.frecency
         val dontLearn = frecency?.dontLearnPackages ?: emptySet()
         val rawEvents = DikcizLaunchEventLog.read(applicationContext)
         val events = rawEvents.filter { it.packageName !in dontLearn }
-        if (events.size < 4) return emptyMap()
+        if (events.size < 4) return emptyMap<String, Double>() to
+            emptyMap()
         val calendar = java.util.Calendar.getInstance()
         val context = DikcizSearchContext(
             hourOfDay = calendar.get(java.util.Calendar.HOUR_OF_DAY),
@@ -6225,22 +6251,43 @@ class DikcizHomeActivity : Activity() {
             },
             useCharging = frecency?.chargingContext == true,
             useBluetooth = frecency?.bluetoothContext == true,
-            // NS-5: graph search owns transition affinity;
-            // context keeps hour/charging/Bluetooth only.
-            // Default-off configs are byte-identical.
-            useFollow = !(frecency?.graphSearchEnabled == true &&
-                graphWiring.hasGraphData()),
         )
         val hourOf: (Long) -> Int = { timestamp ->
             java.util.Calendar.getInstance().apply {
                 timeInMillis = timestamp
             }.get(java.util.Calendar.HOUR_OF_DAY)
         }
-        // Batch form memoises hourOf per distinct timestamp.
-        return DikcizContextBoost.multipliers(
-            events.map { it.packageName }.distinct(),
-            events, context, hourOf,
-        ).filterValues { it > 1.0 }
+        val packages = events.map { it.packageName }.distinct()
+        val graphSearchEnabled =
+            frecency?.graphSearchEnabled == true
+        val hasGraphData = graphSearchEnabled &&
+            graphWiring.hasGraphData()
+        fun multipliers(
+            surfaceHasGraphInputs: Boolean,
+        ): Map<String, Double> {
+            val useFollow = dikcizSearchUseFollow(
+                graphSearchEnabled = graphSearchEnabled,
+                hasGraphData = hasGraphData,
+                surfaceHasGraphInputs = surfaceHasGraphInputs,
+            )
+            // Batch form memoises hourOf per timestamp.
+            return DikcizContextBoost.multipliers(
+                packages, events,
+                context.copy(useFollow = useFollow), hourOf,
+            ).filterValues { it > 1.0 }
+        }
+        val drawer = multipliers(surfaceHasGraphInputs = true)
+        val graphOwnsFollow = !dikcizSearchUseFollow(
+            graphSearchEnabled = graphSearchEnabled,
+            hasGraphData = hasGraphData,
+            surfaceHasGraphInputs = true,
+        )
+        val categories = if (graphOwnsFollow) {
+            multipliers(surfaceHasGraphInputs = false)
+        } else {
+            drawer
+        }
+        return drawer to categories
     }
 
     internal fun requireHiddenAuthority(command: DikcizAutomationCommand) =
@@ -8292,12 +8339,14 @@ class DikcizHomeActivity : Activity() {
      * Search-ranking inputs for the categories widget,
      * built on the main thread strictly from in-memory
      * caches and configuration: adopted frecency
-     * scores/pins, the context multipliers cached by the
-     * async drawer-metadata scan, and owner aliases /
-     * tags / notes derived from the loaded configuration.
-     * Never reads the usage event log (context is the only
+     * scores/pins, the widget's own context multipliers
+     * cached by the async drawer-metadata scan (follow
+     * lift kept, NS-5 review B3: this surface gets no
+     * graph affinity input), and owner aliases / tags /
+     * notes derived from the loaded configuration. Never
+     * reads the usage event log (context is the only
      * event-log-derived input, and it arrives via
-     * [lastContextByPackage]).
+     * [lastCategoriesContextByPackage]).
      */
     private fun currentCategoriesSearchInputs():
         DikcizAppSearchInputs {
@@ -8305,7 +8354,7 @@ class DikcizHomeActivity : Activity() {
         return withSearchWiring(DikcizAppSearchInputs(
             scoresByPackage = lastFrecencyScores,
             pinIndexByPackage = lastFrecencyPins,
-            contextByPackage = lastContextByPackage,
+            contextByPackage = lastCategoriesContextByPackage,
             extraTextByPackage = frecency?.let { config ->
                 searchExtraTextByPackage(config)
             } ?: emptyMap(),

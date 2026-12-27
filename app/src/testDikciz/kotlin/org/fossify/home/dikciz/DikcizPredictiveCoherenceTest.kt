@@ -610,6 +610,191 @@ class DikcizPredictiveCoherenceTest {
     }
 
     @Test
+    fun searchUseFollowDependsOnSurfaceGraphInputs() {
+        // Drawer (graph inputs): graph search with data
+        // owns follow, context follow off (no double
+        // count). Categories widget (no graph inputs):
+        // follow stays on, or its transition signal would
+        // silently vanish (NS-5 review B3).
+        assertFalse(
+            dikcizSearchUseFollow(
+                graphSearchEnabled = true,
+                hasGraphData = true,
+                surfaceHasGraphInputs = true,
+            ),
+        )
+        assertTrue(
+            dikcizSearchUseFollow(
+                graphSearchEnabled = true,
+                hasGraphData = true,
+                surfaceHasGraphInputs = false,
+            ),
+        )
+        // Graph off or empty: follow on everywhere,
+        // byte-identical to the pre-NS-5 context.
+        for (surfaceHasGraphInputs in listOf(true, false)) {
+            assertTrue(
+                dikcizSearchUseFollow(
+                    graphSearchEnabled = false,
+                    hasGraphData = true,
+                    surfaceHasGraphInputs =
+                        surfaceHasGraphInputs,
+                ),
+            )
+            assertTrue(
+                dikcizSearchUseFollow(
+                    graphSearchEnabled = true,
+                    hasGraphData = false,
+                    surfaceHasGraphInputs =
+                        surfaceHasGraphInputs,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun shadowBlockedLaunchesAreTailClearMarkersOnly() {
+        val blocked = setOf("com.hidden")
+        // Trial set and counts are the filtered log's:
+        // blocked launches are never targets and never
+        // counted, but they stay in the prior the rankers
+        // see so context can clear at them (B1).
+        val learnable = (0 until 60).map { index ->
+            event(
+                "com.app${index % 6}",
+                now - (60 - index) * day,
+            )
+        }
+        val raw = learnable.flatMap { entry ->
+            listOf(
+                entry,
+                event(
+                    "com.hidden",
+                    entry.timestampMilliseconds + 60_000L,
+                ),
+            )
+        }
+        val priors = mutableListOf<List<DikcizLaunchEvent>>()
+        val recording: (List<DikcizLaunchEvent>, Long) ->
+            List<String> = { prior, at ->
+            priors += prior.toList()
+            DikcizShadowEval.defaultRank(
+                prior, at, blockedPackages = blocked,
+            )
+        }
+        val replay = DikcizShadowEval.replay(
+            raw, rankAt = recording,
+            blockedPackages = blocked,
+        )
+        val filtered = DikcizShadowEval.replay(learnable)
+        assertEquals(60, replay.events)
+        assertEquals(filtered.evaluated, replay.evaluated)
+        assertEquals(60, replay.bySource.values.sum())
+        assertTrue(priors.isNotEmpty())
+        assertTrue(
+            priors.all { prior ->
+                prior.any { it.packageName == "com.hidden" }
+            },
+        )
+        val paired = DikcizShadowEval.comparePaired(
+            events = raw,
+            baselineRankAt = recording,
+            candidateRankAt = recording,
+            blockedPackages = blocked,
+        )
+        assertEquals(filtered.evaluated, paired.evaluated)
+        assertEquals(0.0, paired.hitAt4.meanDelta, 0.0)
+    }
+
+    @Test
+    fun graphRankerDoesNotBridgeOverBlockedMarker() {
+        val blocked = setOf("com.hidden")
+        // Anchor -> target habit, then anchor again with a
+        // blocked launch after it: the marker clears the
+        // anchor, the session tail and the background, so
+        // the candidate is exactly the shipped baseline
+        // and the blocked app is never ranked.
+        val prior = graphPrior() + listOf(
+            event("com.hidden", now - 30_000L),
+        )
+        val baseline = DikcizShadowEval.defaultRank(
+            prior, now, blockedPackages = blocked,
+        )
+        val candidate = DikcizShadowEval.GraphRanker(
+            blockedPackages = blocked,
+        ).rank(prior, now)
+        assertEquals(baseline, candidate)
+        assertFalse("com.hidden" in candidate)
+        // Without the marker the same prior lifts target
+        // (graphRankerLiftsTransitionTarget), so equality
+        // here is the marker clearing, not a dead graph.
+        // Background before a marker does not bridge into
+        // co-open either: background, marker, anchor.
+        val habits = (0 until 8).flatMap { app ->
+            (0 until 20).map { index ->
+                event(
+                    "com.habit$app",
+                    now - (30 - index) * day +
+                        app * 3_600_000L,
+                )
+            }
+        }
+        val bridged = habits + listOf(
+            event("com.habit7", now - 10 * 60_000L),
+            event("com.hidden", now - 5 * 60_000L),
+            event("com.anchor", now - 60_000L),
+        )
+        assertEquals(
+            DikcizShadowEval.defaultRank(
+                bridged, now, blockedPackages = blocked,
+            ),
+            DikcizShadowEval.GraphRanker(
+                blockedPackages = blocked,
+            ).rank(bridged, now),
+        )
+    }
+
+    @Test
+    fun semanticArmIsLabelledExcludedFromFlipGate() {
+        val events = (0 until 40).map { index ->
+            event("com.win", now + index * 60_000L)
+        }
+        val paired = DikcizShadowEval.comparePaired(
+            events = events,
+            candidateRankAt = DikcizShadowEval::defaultRank,
+            minimumHistory = 0,
+        )
+        // Graph arm: gate-eligible, gate stated in output.
+        val graphJson = paired.toJson()
+        assertTrue(graphJson.getBoolean("flipGateEligible"))
+        assertFalse(graphJson.has("flipGateExclusion"))
+        assertEquals(
+            200,
+            graphJson.getJSONObject("flipGate")
+                .getInt("minimumTrials"),
+        )
+        assertEquals(
+            DikcizShadowEval.FLIP_GATE_MINIMUM_TRIALS,
+            graphJson.getJSONObject("flipGate")
+                .getInt("minimumTrials"),
+        )
+        // Semantic arm: labelled excluded in the output
+        // itself, with the label-leakage reason (B2).
+        val semanticJson = paired.toJson(
+            flipGateEligible = false,
+            flipGateExclusion =
+                DikcizShadowEval.SEMANTIC_FLIP_GATE_EXCLUSION,
+        )
+        assertFalse(
+            semanticJson.getBoolean("flipGateEligible"),
+        )
+        assertTrue(
+            semanticJson.getString("flipGateExclusion")
+                .contains("leak label information"),
+        )
+    }
+
+    @Test
     fun semanticRankerLiftsCoCategoryApp() {
         val prior = graphPrior()
         val graphOnly = DikcizShadowEval.GraphRanker()

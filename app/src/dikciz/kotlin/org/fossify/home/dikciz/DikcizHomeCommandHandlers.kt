@@ -2931,15 +2931,20 @@ internal fun DikcizHomeActivity.frecencyExplainAutomation(command: DikcizAutomat
     // plus NS-5 per-trial paired candidates (graph
     // single-transition and graph+category-semantic vs
     // shipped) on the identical trials. Aggregates only,
-    // same authority as this breakdown; hidden/dont-learn
-    // packages never enter the replay, zero new stores,
-    // and no live ranking or default changes.
+    // same authority as this breakdown, zero new stores,
+    // and no live ranking or default changes. The log is
+    // replayed raw (NS-5 review B1): hidden/dont-learn
+    // launches stay in sequence as tail-clear markers
+    // only, never ranked, counted or evaluated, so no
+    // transition bridges over them. The semantic arm is
+    // labelled flip-gate ineligible in its own output
+    // (B2): current category labels replayed over
+    // historical trials leak label information.
     val shadowBlocked = configuration.hiddenPackages +
         configuration.dontLearnPackages
     val shadowEval = runCatching {
         val shadowEvents = DikcizLaunchEventLog
             .read(applicationContext)
-            .filter { it.packageName !in shadowBlocked }
         val graphRanker = DikcizShadowEval.GraphRanker(
             blockedPackages = shadowBlocked,
         )
@@ -2955,11 +2960,15 @@ internal fun DikcizHomeActivity.frecencyExplainAutomation(command: DikcizAutomat
         )
         val baseline: (List<DikcizLaunchEvent>, Long) ->
             List<String> = { prior, now ->
-            DikcizShadowEval.defaultRank(prior, now)
+            DikcizShadowEval.defaultRank(
+                prior, now,
+                blockedPackages = shadowBlocked,
+            )
         }
         DikcizShadowEval.replay(
             shadowEvents,
             rankAt = baseline,
+            blockedPackages = shadowBlocked,
         ).toJson().put(
             "pairedCandidates",
             JSONObject()
@@ -2969,6 +2978,7 @@ internal fun DikcizHomeActivity.frecencyExplainAutomation(command: DikcizAutomat
                         events = shadowEvents,
                         baselineRankAt = baseline,
                         candidateRankAt = graphRanker::rank,
+                        blockedPackages = shadowBlocked,
                     ).toJson(),
                 )
                 .put(
@@ -2977,7 +2987,13 @@ internal fun DikcizHomeActivity.frecencyExplainAutomation(command: DikcizAutomat
                         events = shadowEvents,
                         baselineRankAt = baseline,
                         candidateRankAt = semanticRanker::rank,
-                    ).toJson(),
+                        blockedPackages = shadowBlocked,
+                    ).toJson(
+                        flipGateEligible = false,
+                        flipGateExclusion =
+                            DikcizShadowEval
+                                .SEMANTIC_FLIP_GATE_EXCLUSION,
+                    ),
                 ),
         )
     }.getOrElse { JSONObject().put("evaluated", 0) }

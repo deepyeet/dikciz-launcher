@@ -383,6 +383,24 @@ internal data class DikcizSearchContext(
 )
 
 /**
+ * Whether search context keeps its follow lift on one
+ * surface (0.116.0, NS-5 review B3). The drawer receives
+ * graph affinities, so when graph search is on and has
+ * data the graph owns transition affinity there and
+ * context follow would double-count it. The categories
+ * widget search receives no graph inputs, so it keeps a
+ * separate context with follow on; sharing the drawer's
+ * graph-owned context would silently drop the widget's
+ * transition signal instead of moving it to the graph.
+ */
+internal fun dikcizSearchUseFollow(
+    graphSearchEnabled: Boolean,
+    hasGraphData: Boolean,
+    surfaceHasGraphInputs: Boolean,
+): Boolean = !(surfaceHasGraphInputs &&
+    graphSearchEnabled && hasGraphData)
+
+/**
  * The live transition anchor (0.116.0, NS-5): the last
  * launched package, but only while it is fresh (at most
  * [DikcizGraphFollow.MAX_ANCHOR_AGE_MS] old, never from
@@ -682,8 +700,11 @@ internal object DikcizShadowEval {
      * meanDelta +/- t(0.975, n-1) * stdDev / sqrt(n).
      * [insufficientSamples] (n < 30) means the interval
      * is reported for honesty but must not gate a
-     * default flip; the 0.117 gate additionally needs
-     * n >= 200 real owner trials and ci95Low > 0.
+     * default flip; the flip gate additionally needs
+     * n >= [FLIP_GATE_MINIMUM_TRIALS] real owner trials,
+     * ci95Low > 0 and top-8 churn within budget. Only an
+     * arm labelled flip-gate eligible in the output may
+     * gate a flip (see [PairedComparison.toJson]).
      * For top-8 churn a positive delta is worse (more
      * churn), unlike the hit/MRR metrics.
      */
@@ -719,9 +740,43 @@ internal object DikcizShadowEval {
         val insufficientSamples: Boolean
             get() = evaluated < MINIMUM_PAIRED_SAMPLES
 
-        fun toJson(): JSONObject = JSONObject()
+        /**
+         * [flipGateEligible] is false for an arm whose
+         * inputs leak future information into historical
+         * trials (the category-semantic arm: today's
+         * category labels replayed over past launches).
+         * Such an arm is exploratory only and is labelled
+         * excluded from the flip gate in the output
+         * itself, not just in prose, so no consumer can
+         * gate a default flip on it by reading the
+         * numbers alone (NS-5 review B2).
+         */
+        fun toJson(
+            flipGateEligible: Boolean = true,
+            flipGateExclusion: String? = null,
+        ): JSONObject = JSONObject()
             .put("evaluated", evaluated)
             .put("insufficientSamples", insufficientSamples)
+            .put("flipGateEligible", flipGateEligible)
+            .put(
+                "flipGate",
+                JSONObject()
+                    .put(
+                        "minimumTrials",
+                        FLIP_GATE_MINIMUM_TRIALS,
+                    )
+                    .put("requiresCi95LowAboveZero", true)
+                    .put("requiresChurnWithinBudget", true),
+            )
+            .apply {
+                if (!flipGateEligible) {
+                    put(
+                        "flipGateExclusion",
+                        flipGateExclusion
+                            ?: "excluded from the flip gate",
+                    )
+                }
+            }
             .put("hitAt4", hitAt4.toJson())
             .put("hitAt8", hitAt8.toJson())
             .put("mrr", mrr.toJson())
@@ -734,6 +789,21 @@ internal object DikcizShadowEval {
     /** Below this many paired trials, no flip may gate. */
     const val MINIMUM_PAIRED_SAMPLES = 30
 
+    /** Real owner trials a flip-gate arm must reach. */
+    const val FLIP_GATE_MINIMUM_TRIALS = 200
+
+    /**
+     * Why the category-semantic arm may not gate a flip:
+     * its links come from the owner's current category
+     * labels, applied retrospectively to historical
+     * trials, so label information from after a trial
+     * leaks into that trial's ranking.
+     */
+    const val SEMANTIC_FLIP_GATE_EXCLUSION =
+        "current category labels applied to historical " +
+            "trials leak label information; exploratory " +
+            "only, excluded from the flip gate"
+
     /**
      * Exact per-trial paired replay: the same stride
      * sample and minimum history as [replay], so the
@@ -744,6 +814,18 @@ internal object DikcizShadowEval {
      * the second evaluated trial on (the first has no
      * predecessor), so its n is evaluated - 1.
      * Aggregates only; zero new stores or config keys.
+     *
+     * [events] is the raw log (NS-5 review B1): a
+     * [blockedPackages] launch stays in the sequence as
+     * a tail-clear marker only. It is never a trial
+     * target, never counts toward the stride sample or
+     * [minimumHistory], and rankers must never return
+     * it; but it remains in [prior] so the anchor, the
+     * graph session tail and the co-open background
+     * clear at it instead of bridging over a hidden or
+     * dont-learn launch to the app before it. Filtering
+     * blocked launches out before replay (the old
+     * shape) fabricated direct transitions across them.
      */
     fun comparePaired(
         events: List<DikcizLaunchEvent>,
@@ -752,9 +834,13 @@ internal object DikcizShadowEval {
         candidateRankAt: (List<DikcizLaunchEvent>, Long) ->
             List<String>,
         minimumHistory: Int = 20,
+        blockedPackages: Set<String> = emptySet(),
     ): PairedComparison {
         val sorted = events.sortedBy { it.timestampMilliseconds }
-        val stride = maxOf(1, sorted.size / 300)
+        val learnable = sorted.count {
+            it.packageName !in blockedPackages
+        }
+        val stride = maxOf(1, learnable / 300)
         val hit4 = mutableListOf<Pair<Double, Double>>()
         val hit8 = mutableListOf<Pair<Double, Double>>()
         val mrr = mutableListOf<Pair<Double, Double>>()
@@ -763,10 +849,14 @@ internal object DikcizShadowEval {
         var previousCandidateTop8: List<String>? = null
         var evaluated = 0
         val prior = mutableListOf<DikcizLaunchEvent>()
+        var priorLearnable = 0
         var index = 0
         for (event in sorted) {
-            index += 1
-            if (prior.size >= minimumHistory && index % stride == 0) {
+            val blocked = event.packageName in blockedPackages
+            if (!blocked) index += 1
+            if (!blocked && priorLearnable >= minimumHistory &&
+                index % stride == 0
+            ) {
                 val now = event.timestampMilliseconds
                 val baseline = baselineRankAt(prior, now)
                 val candidate = candidateRankAt(prior, now)
@@ -787,6 +877,7 @@ internal object DikcizShadowEval {
                 previousCandidateTop8 = candidate.take(8)
             }
             prior += event
+            if (!blocked) priorLearnable += 1
         }
         return PairedComparison(
             evaluated = evaluated,
@@ -909,8 +1000,13 @@ internal object DikcizShadowEval {
      * package-level, so nodes use a synthetic
      * `pkg/.Shadow` component key; profile copies are
      * one node, exactly as the baseline treats them.
-     * Shadow-only: constructing this never touches the
-     * live graph, its store, or any default.
+     * Blocked packages in the raw prior are tail-clear
+     * markers only (NS-5 review B1): never ranked, and
+     * recording one ends the graph session while the
+     * anchor and co-open background clear at it, exactly
+     * as the live graph treats a hidden/dont-learn
+     * launch. Shadow-only: constructing this never
+     * touches the live graph, its store, or any default.
      *
      * Incremental: [comparePaired] calls with a growing
      * prior, so only the delta is recorded per trial.
@@ -942,6 +1038,7 @@ internal object DikcizShadowEval {
             sync(prior)
             val base = defaultScores(
                 prior, nowMilliseconds, configuration,
+                blockedPackages = blockedPackages,
             )
             val anchor = dikcizFreshAnchorPackage(
                 prior, nowMilliseconds, blockedPackages,
@@ -977,7 +1074,15 @@ internal object DikcizShadowEval {
                 val weight = DikcizGraphLaunchPolicy.weight(
                     event.source, LaunchOrigin.OWNER,
                 )
-                if (weight != null) {
+                if (event.packageName in blockedPackages ||
+                    weight == null
+                ) {
+                    // Tail-clear marker: a blocked launch
+                    // (or a start the policy refuses to
+                    // learn) ends the session, so no edge
+                    // bridges over it to the next launch.
+                    engine.endSession()
+                } else {
                     engine.recordLaunch(
                         shadowKey(event.packageName),
                         event.timestampMilliseconds,
@@ -1029,9 +1134,13 @@ internal object DikcizShadowEval {
                     event.timestampMilliseconds
                 if (ageMs !in 0..SHADOW_CO_OPEN_WINDOW_MS) continue
                 val packageName = event.packageName
-                if (packageName == anchor ||
-                    packageName in blockedPackages
-                ) {
+                if (packageName in blockedPackages) {
+                    // Tail-clear marker: background launched
+                    // before a blocked app does not bridge
+                    // over it into this trial's context.
+                    break
+                }
+                if (packageName == anchor) {
                     continue
                 }
                 if (seen.add(packageName)) {
@@ -1057,15 +1166,28 @@ internal object DikcizShadowEval {
      * ranker is the shipped model over event-derived signals, so
      * the harness measures production, and a candidate model can
      * be shadow-compared by passing a different ranker.
+     *
+     * Walk-forward replay over the raw log. As in
+     * [comparePaired], [blockedPackages] launches are
+     * tail-clear markers only: kept in the prior the
+     * ranker sees so context clears at them, but never
+     * trial targets and never counted in [Metrics.events]
+     * or [Metrics.bySource], so hidden/dont-learn usage
+     * volume does not leak into the aggregates.
      */
     fun replay(
         events: List<DikcizLaunchEvent>,
         minimumHistory: Int = 20,
         rankAt: (List<DikcizLaunchEvent>, Long) -> List<String> =
             ::defaultRank,
+        blockedPackages: Set<String> = emptySet(),
     ): Metrics {
         val sorted = events.sortedBy { it.timestampMilliseconds }
-        val bySource = sorted.groupingBy { it.source.persistedValue }
+        val learnableEvents = sorted.filter {
+            it.packageName !in blockedPackages
+        }
+        val bySource = learnableEvents
+            .groupingBy { it.source.persistedValue }
             .eachCount()
         var evaluated = 0
         var hit4 = 0
@@ -1082,11 +1204,18 @@ internal object DikcizShadowEval {
         // Bound replay cost on a full 4000-event log: evaluate
         // a stride sample (metrics are rates; sampling is
         // uniform over time, prior history is never sampled).
-        val stride = maxOf(1, sorted.size / 300)
+        // The stride and history count learnable launches
+        // only, so the trial set is the one the filtered
+        // log produced; markers only clear context.
+        val stride = maxOf(1, learnableEvents.size / 300)
         var index = 0
+        var priorLearnable = 0
         for (event in sorted) {
-            index += 1
-            if (prior.size >= minimumHistory && index % stride == 0) {
+            val blocked = event.packageName in blockedPackages
+            if (!blocked) index += 1
+            if (!blocked && priorLearnable >= minimumHistory &&
+                index % stride == 0
+            ) {
                 val predicted = rankAt(prior, event.timestampMilliseconds)
                 val rank = predicted.indexOf(event.packageName)
                 evaluated += 1
@@ -1112,11 +1241,12 @@ internal object DikcizShadowEval {
                 previousTop8 = top8
             }
             prior += event
+            if (!blocked) priorLearnable += 1
         }
         fun rate(numerator: Int): Double =
             if (evaluated == 0) 0.0 else numerator.toDouble() / evaluated
         return Metrics(
-            events = sorted.size,
+            events = learnableEvents.size,
             evaluated = evaluated,
             hitAt4 = rate(hit4),
             hitAt8 = rate(hit8),
@@ -1134,14 +1264,20 @@ internal object DikcizShadowEval {
         )
     }
 
-    /** Shipped-model ranker over event-derived signals only. */
+    /**
+     * Shipped-model ranker over event-derived signals
+     * only. [blockedPackages] markers in the raw prior
+     * are never ranked.
+     */
     fun defaultRank(
         prior: List<DikcizLaunchEvent>,
         nowMilliseconds: Long,
         configuration: DikcizFrecencyConfiguration =
             DikcizFrecencyConfiguration(),
+        blockedPackages: Set<String> = emptySet(),
     ): List<String> = defaultScores(
         prior, nowMilliseconds, configuration,
+        blockedPackages = blockedPackages,
     ).entries.sortedWith(
         compareByDescending<Map.Entry<String, Double>> { it.value }
             .thenBy { it.key },
@@ -1159,8 +1295,11 @@ internal object DikcizShadowEval {
         nowMilliseconds: Long,
         configuration: DikcizFrecencyConfiguration =
             DikcizFrecencyConfiguration(),
+        blockedPackages: Set<String> = emptySet(),
     ): Map<String, Double> {
-        val byPackage = prior.groupBy { it.packageName }
+        val byPackage = prior
+            .filter { it.packageName !in blockedPackages }
+            .groupBy { it.packageName }
         return byPackage.entries.associate { (packageName, packageEvents) ->
             val effective = DikcizFrecencyMath.effectiveCountsByDay(
                 packageEvents,
