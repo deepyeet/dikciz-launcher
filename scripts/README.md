@@ -17,6 +17,7 @@ These scripts connect the Dikciz checkout to Android Lab, exercise the control p
 | `test-upstream-refresh.sh` | Exercise refresh preservation and overlay contracts against a temporary source tree. |
 | `generate-frecency-search.py` | Deterministically package Markdown sections and reviewed aliases for offline search. Make exposes generation, stale-corpus checks and generator tests. |
 | `check-search-ranking-parity.mjs` | Extract the HTML widget's JS search scorer and check it against the Kotlin parity corpus (score/tier + ranking cases); `--bench` times the 512-app pool. Run via `make dikciz-search-parity`. |
+| `speed-measure.py`, `generate-speed-fixture.py` | Measure hold, button, letter, swipe and Back latency, late frames, cold start and memory over adb, two builds side by side; build the fixture APK that gives an emulator 512 apps. |
 | `lint.sh`, `format.sh` | Check or format shell scripts and compile-check Python scripts. |
 
 ## Boundaries
