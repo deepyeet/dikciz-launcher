@@ -161,6 +161,8 @@ Newly added items return to normal interaction without an editing outline. Choos
 
 Touch a native app shortcut or folder to see it highlight. Hold still until it lifts, then drag to move it. Frecency follows Android's **Touch & hold delay**. A quick swipe keeps its normal navigation behavior. Hold and release to open edit actions. Long press a native widget, or the top move handle of an HTML widget, for **Move**, **Resize**, **Edit**, **Appearance**, **Fit content**, **Lock**, and **Delete**. The available actions depend on the item type. HTML widgets keep the top 24Dp for moving, while their content keeps normal taps and scrolling. Long press anywhere in the HTML content or background for the same whole-widget controls.
 
+On a locked page or a locked item, holding an app shortcut or folder opens the same menu, with the way to unlock a locked page; lifting your finger opens nothing. Pressing Home closes an open folder, the **Add widget** screen and the resize frame. With a hardware keyboard, Escape closes **Add widget**, clearing a typed filter first.
+
 ![Widget action sheet](images/user-guide/11-widget-actions.png)
 
 While moving, the item follows your finger continuously. Small grid dots and a landing outline show where it will settle when you release it. Placement and resizing snap to whole cells. A collision keeps the last valid placement. Page changes slide horizontally or vertically in the direction selected on the page rail.

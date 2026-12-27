@@ -143,7 +143,7 @@ internal class HoldMenuView(
     private fun rowView(row: HoldMenuRow): View {
         val view = UiRow(context).configure(
             title = label(row),
-            subtitle = row.notice?.let { noticeLabel(it) },
+            subtitle = row.notice?.takeIf { row.action != HoldMenuAction.UnlockPage }?.let { noticeLabel(it) },
             icon = icon(row.action),
             trailing = if (row.opensPage) {
                 UiRowTrailing.Arrow
@@ -364,14 +364,16 @@ internal fun DikcizHomeActivity.setHoldMenuFingerDown(down: Boolean) {
 
 /** Pinned shortcut tile menu (plan 1.8). */
 internal fun DikcizHomeActivity.showShortcutTileMenu(
-    widget: AppHomeWidget,
+    requested: AppHomeWidget,
     application: DikcizLaunchableApp,
     anchor: View,
     fingerDown: Boolean = false,
 ) {
     val page = homeConfiguration?.pages?.firstOrNull {
-        it.findWidget(widget.id) != null
+        it.findWidget(requested.id) != null
     }
+    // PL-10.7 F3: a moved tile keeps its view, so its listeners still hold the old cell.
+    val widget = page?.findWidget(requested.id) as? AppHomeWidget ?: requested
     val model = HoldMenuBuilder.build(
         kind = HoldMenuKind.ShortcutTile,
         title = widget.title,
@@ -385,20 +387,9 @@ internal fun DikcizHomeActivity.showShortcutTileMenu(
                 if (page != null &&
                     removeWidgetFromPage(page.id, widget.id)
                 ) {
-                    DikcizMessages.showUndo(
-                        this,
-                        getString(
-                            R.string.frecency_app_menu_removed,
-                            widget.title,
-                        ),
-                    ) {
-                        insertWidget(
-                            WidgetInsertionTarget(
-                                page.id, page.widgets.size,
-                            ),
-                            widget,
-                        )
-                    }
+                    offerWidgetRemovalUndo(
+                        page.id, page.widgets.indexOfFirst { it.id == widget.id }, widget,
+                    )
                 }
             }
             HoldMenuAction.EditName ->
@@ -480,13 +471,15 @@ internal fun DikcizHomeActivity.renameWidget(
 
 /** Folder (app group) menu (plan 1.8). */
 internal fun DikcizHomeActivity.showFolderMenu(
-    widget: AppGroupHomeWidget,
+    requested: AppGroupHomeWidget,
     anchor: View,
     fingerDown: Boolean = false,
 ) {
     val page = homeConfiguration?.pages?.firstOrNull {
-        it.findWidget(widget.id) != null
+        it.findWidget(requested.id) != null
     }
+    // PL-10.7 F3: as above; Undo must use the cell the folder has now.
+    val widget = page?.findWidget(requested.id) as? AppGroupHomeWidget ?: requested
     val model = HoldMenuBuilder.build(
         kind = HoldMenuKind.Folder,
         title = widget.title,
@@ -537,20 +530,9 @@ internal fun DikcizHomeActivity.showFolderMenu(
                 if (page != null &&
                     removeWidgetFromPage(page.id, widget.id)
                 ) {
-                    DikcizMessages.showUndo(
-                        this,
-                        getString(
-                            R.string.frecency_app_menu_removed,
-                            widget.title,
-                        ),
-                    ) {
-                        insertWidget(
-                            WidgetInsertionTarget(
-                                page.id, page.widgets.size,
-                            ),
-                            widget,
-                        )
-                    }
+                    offerWidgetRemovalUndo(
+                        page.id, page.widgets.indexOfFirst { it.id == widget.id }, widget,
+                    )
                 }
             }
             HoldMenuAction.UnlockPage ->
@@ -584,17 +566,13 @@ private fun DikcizHomeActivity.takeFolderAppsOut(
     }
     if (addedIds.size == members.size && members.isNotEmpty()) {
         removeWidgetFromPage(page.id, widget.id)
-        DikcizMessages.showUndo(
-            this,
-            getString(R.string.frecency_hold_take_all_out) +
-                ": " + widget.title,
-        ) {
-            addedIds.forEach { removeWidgetFromPage(page.id, it) }
-            insertWidget(
-                WidgetInsertionTarget(page.id, page.widgets.size),
-                widget,
-            )
-        }
+        offerWidgetRemovalUndo(
+            page.id,
+            page.widgets.indexOfFirst { it.id == widget.id },
+            widget,
+            message = getString(R.string.frecency_hold_take_all_out) + ": " + widget.title,
+            alsoRemove = addedIds.toSet(),
+        )
     } else {
         // Roll back partial placement: nothing changed.
         addedIds.forEach { removeWidgetFromPage(page.id, it) }

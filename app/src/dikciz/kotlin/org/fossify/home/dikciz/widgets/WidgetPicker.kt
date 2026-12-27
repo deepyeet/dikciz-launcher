@@ -7,6 +7,7 @@ import android.text.Editable
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -169,6 +170,18 @@ internal class WidgetPickerView(
         label = context.getString(R.string.dikciz_widget_picker_new_folder),
         description = context.getString(R.string.dikciz_widget_picker_new_folder_description),
     )
+
+    /**
+     * PL-10.7 F6: Escape clears the filter, then closes, as in the app list. Taken before
+     * the search field sees it: on a device the field would only give up its focus.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_ESCAPE) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            if (searchInput.text.isNullOrEmpty()) callbacks.onClose() else searchInput.text.clear()
+        }
+        return true
+    }
 
     init {
         orientation = VERTICAL
@@ -917,7 +930,7 @@ internal fun DikcizHomeActivity.showWidgetPickerHost(
         panel = pickerView,
         name = getString(R.string.dikciz_widget_picker_title),
         onDismiss = { clearPrimaryWidgetPickerAutomationViews() },
-    )
+    ).also { it.closesOnHome = true }
     dikcizLogger.info(
         DikcizHomeActivity.EVENT_WIDGET_PICKER_OPENED,
         mapOf(DikcizHomeActivity.FIELD_INSERTION_TARGET to target::class.simpleName.orEmpty()),

@@ -645,6 +645,7 @@ internal fun DikcizHomeActivity.showAppGroupContents(
             }
         },
     )
+    entry?.closesOnHome = true
     registerAutomationView(semanticID, panel)
     publishAutomationUIRendered()
 }

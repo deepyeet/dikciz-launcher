@@ -488,18 +488,9 @@ private fun DikcizHomeActivity.removeFromHome(
         return
     }
     if (removeWidgetFromPage(page.id, widget.id)) {
-        DikcizMessages.showUndo(
-            this,
-            getString(
-                R.string.frecency_app_menu_removed,
-                application.label,
-            ),
-        ) {
-            insertWidget(
-                WidgetInsertionTarget(page.id, page.widgets.size),
-                widget,
-            )
-        }
+        offerWidgetRemovalUndo(
+            page.id, page.widgets.indexOfFirst { it.id == widget.id }, widget, name = application.label,
+        )
     }
 }
 

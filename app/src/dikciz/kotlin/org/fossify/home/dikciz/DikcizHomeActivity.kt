@@ -3353,7 +3353,7 @@ class DikcizHomeActivity : Activity() {
         dismissWidgetEditActions()
         pendingHtmlContentFits.clear()
         clearWidgetResizeState()
-        dragState.activeWidgetMove?.let(::cancelWidgetMove)
+        dragState.activeWidgetMove?.let { cancelWidgetMove(it, animateReturn = false) } // PL-10.7 F1
         dragState.activeWidgetMove = null
         widgetContainer.dropPreviewCell = null
         widgetContainer.isGridGuideVisible = false
@@ -3984,11 +3984,10 @@ class DikcizHomeActivity : Activity() {
             }
             addView(content)
             if (hasMoveGestureZone) {
-                // P2.3-T3b: icon tiles keep the full-tile
-                // zone; content widgets drag from anywhere
-                // after a hold (whole-widget hold in
-                // dispatch), so the 24dp top strip is gone
-                // and their body keeps its touches.
+                // P2.3-T3b: icon tiles keep the full-tile zone;
+                // content widgets drag from anywhere after a hold
+                // (whole-widget hold in dispatch), so the 24dp top
+                // strip is gone and their body keeps its touches.
                 val iconTileTap: (() -> Unit)? = iconTileTapAction(widget, isEnabled)
                 if (iconTileTap != null) {
                     addView(
@@ -4004,6 +4003,7 @@ class DikcizHomeActivity : Activity() {
         }.also { view ->
             registerAutomationView(widgetSemanticID(widget.id), view)
             installWidgetTalkBack(view, widget)
+            if (!hasMoveGestureZone) routeHoldToWidgetMenu(view, widget)
         }
     }
 

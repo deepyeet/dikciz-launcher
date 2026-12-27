@@ -360,6 +360,7 @@ internal fun DikcizHomeActivity.resetSurfacesForHomeReturn(
     // / recents), where the dialog + host must survive so
     // the way back is not lost.
     if (closeSettingsHost) settingsHostHolder?.closeFromHome()
+    if (closeSettingsHost) closeHomeOnlySurfaces()
     if (appDrawerInitialized() && appDrawer.isOpen) {
         closeAppDrawer()
     } else if (appDrawerInitialized()) {
@@ -371,6 +372,17 @@ internal fun DikcizHomeActivity.resetSurfacesForHomeReturn(
     allHtmlWidgetViews().forEach { widgetView ->
         widgetView.notifyHomeReturn()
     }
+}
+
+/**
+ * PL-10.7 F4: a Home intent also closes the open folder, the widget picker and
+ * the resize frame (finished and saved, as Back does). Not run on
+ * onStart: coming back from another app keeps them.
+ */
+private fun DikcizHomeActivity.closeHomeOnlySurfaces() {
+    overlayHostOrNull()?.closeForHome()
+    dragState.activeWidgetResize?.let(::finishWidgetResize)
+    dismissWidgetEditActions()
 }
 
 internal fun DikcizHomeActivity.onProfilePackageEvent(

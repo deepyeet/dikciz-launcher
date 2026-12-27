@@ -253,12 +253,16 @@ internal fun DikcizHomeActivity.offerWidgetRemovalUndo(
     pageID: String,
     index: Int,
     widget: HomeWidget,
+    name: String = widget.title.ifBlank { getString(R.string.dikciz_widget_fallback_name) },
+    message: String = getString(R.string.frecency_app_menu_removed, name),
+    alsoRemove: Set<String> = emptySet(),
 ) {
-    val name = widget.title.ifBlank { getString(R.string.dikciz_widget_fallback_name) }
-    DikcizMessages.showUndo(this, getString(R.string.frecency_app_menu_removed, name)) {
+    DikcizMessages.showUndo(this, message) {
         var refusal: Int? = R.string.dikciz_widget_undo_page_gone
         val saved = updateConfiguration { current ->
-            current.replacePage(pageID) { page ->
+            current.replacePage(pageID) { fullPage ->
+                // PL-10.7 F3: widgets that took the item's place go first.
+                val page = fullPage.copy(widgets = fullPage.widgets.filterNot { it.id in alsoRemove })
                 val placement = DikcizGridLayoutEngine.place(
                     grid = current.nativeGrid,
                     occupied = page.occupiedCells(),
@@ -273,7 +277,7 @@ internal fun DikcizHomeActivity.offerWidgetRemovalUndo(
                     else -> R.string.dikciz_widget_undo_cell_taken
                 }
                 if (refusal != null || page.widgets.any { it.id == widget.id }) {
-                    page
+                    fullPage
                 } else {
                     val widgets = page.widgets.toMutableList()
                     widgets.add(index.coerceIn(0, widgets.size), widget)

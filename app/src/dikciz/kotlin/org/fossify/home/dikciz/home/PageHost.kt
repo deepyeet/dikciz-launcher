@@ -5,10 +5,9 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import kotlin.math.abs
 import org.fossify.home.dikciz.describePageForTalkBack
+import org.fossify.home.dikciz.stopMoveAnimationsAtRest
 import org.fossify.home.dikciz.DikcizHomeActivity
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PADDING
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_TRANSLATION_X
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_TRANSLATION_Y
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PAGE_CACHE_MAXIMUM_COUNT
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PAGE_CACHE_NEIGHBOR_OFFSET
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PAGE_CONTENT_EDGE_INSET_DP
@@ -147,8 +146,10 @@ internal class PageHost(private val activity: DikcizHomeActivity) {
                 if (current != null && canReuseWidgetSurface(oldWidget, current)) {
                     if (oldWidget.cell != current.cell) {
                         (frame.layoutParams as DikcizPageGridLayout.LayoutParams).cell = current.cell
-                        frame.translationX = NO_TRANSLATION_X
-                        frame.translationY = NO_TRANSLATION_Y
+                        // PL-10.7 F1: a settle/slide animator still running
+                        // would keep writing its old offset on top of the new
+                        // cell (item drawn at cell + drag delta).
+                        stopMoveAnimationsAtRest(frame)
                         frame.requestLayout()
                     }
                 } else {

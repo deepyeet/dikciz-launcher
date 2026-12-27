@@ -487,7 +487,8 @@ internal class AppHoldMenuView(
     private fun quickRow(item: AppQuickActionItem): View {
         val row = UiRow(context).configure(
             title = quickLabel(item),
-            subtitle = item.notice?.let { noticeLabel(it) },
+            // PL-10.7 F7: the Unlock row's own title already says "Page locked".
+            subtitle = item.notice?.takeIf { item.action != AppQuickAction.UNLOCK_PAGE }?.let { noticeLabel(it) },
             icon = quickIcon(item),
             trailing = if (item.action == AppQuickAction.MORE) {
                 UiRowTrailing.Arrow
@@ -708,9 +709,7 @@ internal class AppHoldMenuView(
         model.isSafeMode -> context.getString(
             R.string.frecency_app_menu_safe_mode,
         )
-        model.isPageLocked -> context.getString(
-            R.string.frecency_app_menu_page_locked,
-        )
+        // PL-10.7 F7: a locked page says so on its Unlock row, once.
         else -> null
     }
 

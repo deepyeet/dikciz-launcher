@@ -92,6 +92,9 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
 
         /** Sheet bottom padding without the system bar. */
         var basePaddingBottom: Int = 0
+
+        /** PL-10.7 F4: a Home intent closes it (folder panel, widget picker). */
+        var closesOnHome: Boolean = false
     }
 
     private class QueuedDialog(
@@ -463,6 +466,16 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
                 UiOverlayKind.Dialog -> Unit
             }
         }
+    }
+
+    /**
+     * PL-10.7 F4: a Home intent while Home is up closes the folder panel and the
+     * widget picker (entries flagged by their openers). Confirm dialogs and typed
+     * input stay as in [onHostPause]; a folder name being typed is saved by the
+     * panel's own dismiss callback, as Back does.
+     */
+    fun closeForHome() {
+        stack.toList().filter { it.closesOnHome }.forEach { dismiss(it, animate = false) }
     }
 
     // --- internals -----------------------------------------------

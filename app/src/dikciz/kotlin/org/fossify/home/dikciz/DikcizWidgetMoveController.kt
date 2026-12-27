@@ -132,6 +132,25 @@ internal fun DikcizHomeActivity.createWidgetMoveGestureZone(
     }
 }
 
+/**
+ * PL-10.7 F2: where the move zone is left out (locked page or widget, safe mode,
+ * last-good copy) an app tile or folder had only a click listener, so a hold did
+ * nothing and the lift launched or opened it. The tile's own views now answer a
+ * hold with the same menu the frame offers anywhere else, and consume the
+ * gesture so the lift does not click.
+ */
+internal fun DikcizHomeActivity.routeHoldToWidgetMenu(frame: ViewGroup, widget: HomeWidget) {
+    if (widget !is AppHomeWidget && widget !is AppGroupHomeWidget) return
+    fun route(parent: ViewGroup) {
+        for (index in 0 until parent.childCount) {
+            val child = parent.getChildAt(index)
+            if (child.isClickable) child.setOnLongClickListener { frame.performLongClick() }
+            if (child is ViewGroup) route(child)
+        }
+    }
+    route(frame)
+}
+
 internal fun DikcizHomeActivity.requiresHoldToMove(widget: HomeWidget): Boolean =
     widget is AppHomeWidget || widget is AppGroupHomeWidget
 
@@ -1015,6 +1034,9 @@ internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
                     stillGhost?.let { (it.parent as? ViewGroup)?.removeView(it) }
                     hiddenOriginal?.alpha = 1f
                     restoreDraggedViewHome(activeMove)
+                    // PL-10.7 F1: the 150 ms settle (and a swap partner's slide)
+                    // may still be running; the saved cell is the truth now.
+                    stopMoveAnimationsAtRest(settleView, activeMove.swapPartnerView)
                     if (homeConfiguration !== configuration) {
                         reloadConfiguration(false)
                         return@fold
@@ -1074,6 +1096,23 @@ internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
                 },
             )
         }
+    }
+}
+
+/**
+ * PL-10.7 F1: cancels any running settle/slide animator and zeroes the offset,
+ * so a save that returns before the animation ends cannot leave the view at
+ * its new cell plus the old drag delta. Callers lay the view out at its saved
+ * cell right after (same main-thread turn, before the next frame).
+ */
+internal fun stopMoveAnimationsAtRest(vararg views: View?) {
+    views.forEach { view ->
+        view ?: return@forEach
+        view.animate().cancel()
+        view.translationX = NO_TRANSLATION_X
+        view.translationY = NO_TRANSLATION_Y
+        view.scaleX = NO_SCALE_CHANGE
+        view.scaleY = NO_SCALE_CHANGE
     }
 }
 
