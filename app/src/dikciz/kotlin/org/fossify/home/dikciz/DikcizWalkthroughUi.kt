@@ -658,7 +658,8 @@ private fun DikcizHomeActivity.introAppRow(app: DikcizLaunchableApp): UiRow =
         title = app.label,
         iconDrawable = appIconCache.icon(app.component, uiDp(UiSize.ICON_LIST_DP)),
         iconSizeDp = UiSize.ICON_LIST_DP,
-    ).apply { isClickable = false }
+        readOnly = true,
+    )
 
 private fun DikcizHomeActivity.renderWalkthroughLook(
     replay: Boolean,

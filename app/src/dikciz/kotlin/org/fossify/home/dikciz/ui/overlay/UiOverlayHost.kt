@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz.ui.overlay
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Rect
@@ -679,6 +680,7 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         entry.anchor?.let { positionMenu(entry.card, it) }
     }
 
+    @SuppressLint("RtlHardcoded")
     private fun positionMenu(card: View, anchor: Rect) {
         val placeNow = {
             val params = card.layoutParams as LayoutParams
@@ -727,7 +729,7 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
             } else {
                 LayoutParams.WRAP_CONTENT
             }
-            params.gravity = Gravity.TOP or Gravity.START
+            params.gravity = Gravity.TOP or Gravity.LEFT
             card.layoutParams = params
             // Grow out of the anchor.
             card.pivotX = (anchor.centerX() - params.leftMargin)

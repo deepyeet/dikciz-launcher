@@ -79,9 +79,8 @@ internal class SettingsPageBody(
             trailing = if (state == null) UiRowTrailing.Nothing else UiRowTrailing.Value,
             value = state,
             opens = false,
+            readOnly = true,
         ).also { row ->
-            row.setOnClickListener(null)
-            row.isClickable = false
             view.addView(row)
         }
 
@@ -150,7 +149,13 @@ internal fun DikcizHomeActivity.styledPolicyButton(
     action: () -> Unit,
 ): Button = policyDialogButton(label.toString(), semanticID, action).also { button ->
     DikcizDialogs.markRole(button, role)
-    DikcizUiStyle.button(button, role, alignStart = false)
+    DikcizUiStyle.pageButton(button, role)
+}
+
+/** Explains a refused non-touch click on a real-touch-armed control without altering arming. */
+internal fun DikcizHomeActivity.explainRealTouchRequired(view: View) {
+    DikcizMessages.show(this, R.string.dikciz_real_touch_required, long = true)
+    view.announceForAccessibility(getString(R.string.dikciz_real_touch_required))
 }
 
 internal fun DikcizHomeActivity.settingsPage(

@@ -23,6 +23,8 @@ import org.fossify.home.dikciz.ui.UiButtonKind
 import org.fossify.home.dikciz.ui.UiPurposeCard
 import org.fossify.home.dikciz.ui.UiSize
 import org.fossify.home.dikciz.ui.UiTheme
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
 import org.fossify.home.dikciz.ui.uiDp
 import org.json.JSONObject
 
@@ -52,7 +54,7 @@ internal class DikcizDeviceAccessActivity : Activity() {
         externalRequest = savedInstanceState?.getString(STATE_EXTERNAL_REQUEST)
         paintFrame()
         findViewById<Button>(R.id.dikciz_device_access_close).apply {
-            DikcizUiStyle.button(this)
+            DikcizUiStyle.button(this, DikcizButtonRole.Neutral, alignStart = false)
             setOnClickListener { finishAndRemoveTask() }
         }
         renderAccess()
@@ -127,13 +129,19 @@ internal class DikcizDeviceAccessActivity : Activity() {
         view.requestRectangleOnScreen(Rect(0, 0, view.width, view.height), true)
     }
 
-    /** The XML frame follows the launcher's palette, not Android's night setting. */
+    /** The XML frame follows the launcher's palette and kit type roles, not Android's night setting. */
     private fun paintFrame() {
         val palette = UiTheme.current
         findViewById<View>(R.id.dikciz_device_access_root).setBackgroundColor(palette.background)
-        findViewById<TextView>(R.id.dikciz_device_access_heading).setTextColor(palette.onSurface)
-        findViewById<TextView>(R.id.dikciz_device_access_intro).setTextColor(palette.onSurfaceMuted)
-        progress.setTextColor(palette.onSurface)
+        findViewById<TextView>(R.id.dikciz_device_access_heading).applyUiType(
+            UiTypeRole.Title,
+            color = palette.onSurface,
+        )
+        findViewById<TextView>(R.id.dikciz_device_access_intro).applyUiType(
+            UiTypeRole.Body,
+            color = palette.onSurfaceMuted,
+        )
+        progress.applyUiType(UiTypeRole.Row, color = palette.onSurface)
     }
 
     /** One card per purpose. Nothing is asked for in a row: each button asks for its own right only. */

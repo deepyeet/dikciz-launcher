@@ -201,7 +201,6 @@ internal class UiState(context: Context) : LinearLayout(context) {
                 ).apply { topMargin = uiDp(UiSize.spacingDp[3]) },
             )
         }
-        contentDescription = sentence
         return this
     }
 

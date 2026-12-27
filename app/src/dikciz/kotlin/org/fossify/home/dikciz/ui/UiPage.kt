@@ -309,3 +309,23 @@ internal class UiPage(
         const val BACK_FADE = 0.2f
     }
 }
+
+/** Centered settings column capped at §1.4 640dp on wide screens (used by XML activities). */
+class UiSettingsColumnLayout @JvmOverloads constructor(
+    context: Context,
+    attrs: android.util.AttributeSet? = null,
+) : LinearLayout(context, attrs) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val maxColumn = context.uiDp(UiSize.SETTINGS_COLUMN_MAX_WIDTH_DP)
+        val available = MeasureSpec.getSize(widthMeasureSpec)
+        val constrained =
+            if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED &&
+                available > maxColumn
+            ) {
+                MeasureSpec.makeMeasureSpec(maxColumn, MeasureSpec.EXACTLY)
+            } else {
+                widthMeasureSpec
+            }
+        super.onMeasure(constrained, heightMeasureSpec)
+    }
+}

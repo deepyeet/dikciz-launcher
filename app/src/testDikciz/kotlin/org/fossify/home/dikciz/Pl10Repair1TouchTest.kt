@@ -347,6 +347,21 @@ class Pl10Repair1TouchTest {
         assertNull(overlayHostOrNull()?.topKind)
     }
 
+    /** An app update rebuilds the tile's content in place; the new views must answer a hold too. */
+    @Test
+    fun f2HoldAfterAPackageRefreshOfALockedTileStillOpensTheMenu() = atHome(locked = true) {
+        layOut()
+        val tile = widgetsNow().first { it.id == "tile0" } as AppHomeWidget
+        val before = fingerTarget("tile0")
+        refreshHomeAppTiles(checkNotNull(tile.component).substringBefore('/'))
+        layOut()
+        val after = fingerTarget("tile0")
+        assertTrue("the content was rebuilt", before !== after)
+        hold(after)
+        assertEquals(UiOverlayKind.Menu, overlayHostOrNull()?.topKind)
+        assertNull("lifting after a hold launched the app", Shadows.shadowOf(this).nextStartedActivity)
+    }
+
     @Test
     fun f2HoldOnALockedFolderOpensTheFolderMenuNotThePanel() = atHome(
         widgets = UiHomeScenes.tiles(4) + UiHomeScenes.folder(0, 1),

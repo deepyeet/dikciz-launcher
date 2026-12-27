@@ -141,6 +141,7 @@ internal fun DikcizHomeActivity.createWidgetMoveGestureZone(
  */
 internal fun DikcizHomeActivity.routeHoldToWidgetMenu(frame: ViewGroup, widget: HomeWidget) {
     if (widget !is AppHomeWidget && widget !is AppGroupHomeWidget) return
+    if (frame is DikcizWidgetFrameLayout) frame.routesHoldToWidgetMenu = true
     fun route(parent: ViewGroup) {
         for (index in 0 until parent.childCount) {
             val child = parent.getChildAt(index)

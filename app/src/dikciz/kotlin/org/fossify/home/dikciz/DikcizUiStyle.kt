@@ -113,6 +113,51 @@ internal object DikcizUiStyle {
     }
 
     /**
+     * Styles an armed page button (e.g. [policyDialogButton]) with
+     * the kit pill look matching [UiButton] and marks it so
+     * [styleTree] leaves its fill and centre alignment intact.
+     */
+    fun pageButton(view: Button, role: DikcizButtonRole) {
+        val palette = org.fossify.home.dikciz.ui.UiTheme.current
+        button(view, role, alignStart = false)
+        val density = view.resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).roundToInt()
+        val fill = when (role) {
+            DikcizButtonRole.Primary -> palette.accent
+            DikcizButtonRole.Neutral -> palette.surfaceStrong
+            DikcizButtonRole.Destructive -> Color.TRANSPARENT
+        }
+        val roundedSurface = GradientDrawable().apply {
+            cornerRadius = dp(UiSize.CORNER_DIALOG_DP).toFloat()
+            setColor(fill)
+            if (role == DikcizButtonRole.Destructive) {
+                setStroke(dp(1).coerceAtLeast(1), palette.error)
+            }
+        }
+        val rippleMask = GradientDrawable().apply {
+            cornerRadius = roundedSurface.cornerRadius
+            setColor(Color.WHITE)
+        }
+        val rippleColor = when (role) {
+            DikcizButtonRole.Primary -> PRIMARY_RIPPLE
+            DikcizButtonRole.Destructive -> DESTRUCTIVE_RIPPLE
+            DikcizButtonRole.Neutral -> RIPPLE
+        }
+        view.background = RippleDrawable(
+            ColorStateList.valueOf(rippleColor),
+            roundedSurface,
+            rippleMask,
+        )
+        view.setPadding(
+            dp(UiSize.spacingDp[4]),
+            dp(UiSize.spacingDp[2]),
+            dp(UiSize.spacingDp[4]),
+            dp(UiSize.spacingDp[2]),
+        )
+        view.setTag(org.fossify.home.R.id.dikciz_preserve_background, true)
+    }
+
+    /**
      * Styles a shown dialog. The positive slot defaults to
      * [DikcizButtonRole.Primary]; destructive confirmations pass
      * [DikcizButtonRole.Destructive] so they are never

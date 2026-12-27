@@ -55,7 +55,7 @@ the entire HTML, CSS and JavaScript document with independent saved state.
 | **Agenda** (`agenda`) | Next calendar events. Consent on the widget first. |
 | **Contacts quick** (`contacts-quick`) | Starred contact names only. Consent on the widget first. |
 | **Device status** (`device-status`) | Battery, storage and network state. Consent on the widget first. |
-| **Important notifications** (`notifications-important`) | Policy-filtered important notifications, after owner enrolment in Privileged settings. |
+| **Important notifications** (`notifications-important`) | Policy-filtered important notifications, after owner enrolment in Accessibility, notifications and Shizuku. |
 | **Weather** (`weather`) | Weather for a city you choose, from Open-Meteo; no location permission. |
 | **Muse status** (`muse-status`) | Muse bridge status, pending notifications and Frecency approvals, counts only. Consent on the widget first. |
 

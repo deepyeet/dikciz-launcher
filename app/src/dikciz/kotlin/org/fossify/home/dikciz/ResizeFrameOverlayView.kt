@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -204,6 +205,7 @@ internal class ResizeFrameOverlayView(
     }
 
     /** Moves the frame, handles, "3 × 2" badge, outside fill buttons, and action bar in lockstep. */
+    @SuppressLint("RtlHardcoded")
     fun updateLayout(
         widgetRectDp: DpRect,
         screenRectDp: DpRect,
@@ -219,7 +221,7 @@ internal class ResizeFrameOverlayView(
         val frameH = (frame.height * density).roundToInt().coerceAtLeast(1)
         val frameL = (frame.left * density).roundToInt()
         val frameT = (frame.top * density).roundToInt()
-        frameOutlineView.layoutParams = LayoutParams(frameW, frameH).apply {
+        frameOutlineView.layoutParams = LayoutParams(frameW, frameH, Gravity.TOP or Gravity.LEFT).apply {
             leftMargin = frameL
             topMargin = frameT
         }
@@ -229,7 +231,7 @@ internal class ResizeFrameOverlayView(
         for ((handle, dotView) in handleViews) {
             val target = targets[handle] ?: continue
             val targetPx = (target.width * density).roundToInt()
-            dotView.layoutParams = LayoutParams(dotPx, dotPx).apply {
+            dotView.layoutParams = LayoutParams(dotPx, dotPx, Gravity.TOP or Gravity.LEFT).apply {
                 leftMargin = ((target.left - frame.left) * density).roundToInt() +
                     (targetPx - dotPx) / 2
                 topMargin = ((target.top - frame.top) * density).roundToInt() +
@@ -285,6 +287,7 @@ internal class ResizeFrameOverlayView(
             sizeBadgeView.layoutParams = LayoutParams(
                 LayoutParams.WRAP_CONTENT,
                 LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.LEFT,
             ).apply {
                 leftMargin = badgeLeft
                 topMargin = badgeTop
@@ -294,14 +297,14 @@ internal class ResizeFrameOverlayView(
             var curX = (frameL + (frameW - rowW) / 2)
                 .coerceIn(gapPx, (screenWPx - rowW - gapPx).coerceAtLeast(gapPx))
             if (showWidth) {
-                fillWidthButton.layoutParams = LayoutParams(btnPx, btnPx).apply {
+                fillWidthButton.layoutParams = LayoutParams(btnPx, btnPx, Gravity.TOP or Gravity.LEFT).apply {
                     leftMargin = curX
                     topMargin = fillTopPx
                 }
                 curX += btnPx + gapPx
             }
             if (showHeight) {
-                fillHeightButton.layoutParams = LayoutParams(btnPx, btnPx).apply {
+                fillHeightButton.layoutParams = LayoutParams(btnPx, btnPx, Gravity.TOP or Gravity.LEFT).apply {
                     leftMargin = curX
                     topMargin = fillTopPx
                 }
@@ -319,20 +322,21 @@ internal class ResizeFrameOverlayView(
             sizeBadgeView.layoutParams = LayoutParams(
                 LayoutParams.WRAP_CONTENT,
                 LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.LEFT,
             ).apply {
                 leftMargin = curX
                 topMargin = badgeTop
             }
             curX += badgeW + gapPx
             if (showWidth) {
-                fillWidthButton.layoutParams = LayoutParams(btnPx, btnPx).apply {
+                fillWidthButton.layoutParams = LayoutParams(btnPx, btnPx, Gravity.TOP or Gravity.LEFT).apply {
                     leftMargin = curX
                     topMargin = fillTopPx
                 }
                 curX += btnPx + gapPx
             }
             if (showHeight) {
-                fillHeightButton.layoutParams = LayoutParams(btnPx, btnPx).apply {
+                fillHeightButton.layoutParams = LayoutParams(btnPx, btnPx, Gravity.TOP or Gravity.LEFT).apply {
                     leftMargin = curX
                     topMargin = fillTopPx
                 }
@@ -372,6 +376,7 @@ internal class ResizeFrameOverlayView(
         val screenHPx: Int,
     )
 
+    @SuppressLint("RtlHardcoded")
     private fun layoutActionBar(ctx: ActionBarLayoutContext) {
         val bar = actionBarView ?: return
         val maxBarW = (ctx.screenWPx - 2 * ctx.gapPx).coerceAtLeast(1)
@@ -408,7 +413,7 @@ internal class ResizeFrameOverlayView(
                 else -> ctx.gapPx
             }
         }
-        bar.layoutParams = LayoutParams(barW, LayoutParams.WRAP_CONTENT).apply {
+        bar.layoutParams = LayoutParams(barW, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.LEFT).apply {
             leftMargin = barLeft
             topMargin = barTop
         }

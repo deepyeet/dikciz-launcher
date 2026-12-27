@@ -82,12 +82,14 @@ internal class DikcizAppShortcutTileView(
         val availableWidth = if (widthMode == MeasureSpec.UNSPECIFIED) {
             UNBOUNDED
         } else {
-            MeasureSpec.getSize(widthMeasureSpec)
+            (MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight)
+                .coerceAtLeast(NO_SIZE)
         }
         val availableHeight = if (heightMode == MeasureSpec.UNSPECIFIED) {
             UNBOUNDED
         } else {
-            MeasureSpec.getSize(heightMeasureSpec)
+            (MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom)
+                .coerceAtLeast(NO_SIZE)
         }
         val label = labelView
         // Label width floor: the lattice slot an icon tile

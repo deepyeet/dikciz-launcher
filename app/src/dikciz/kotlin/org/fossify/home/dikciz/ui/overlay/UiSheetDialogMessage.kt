@@ -1,6 +1,5 @@
 package org.fossify.home.dikciz.ui.overlay
 
-import org.fossify.home.R
 import android.content.Context
 import android.view.Gravity
 import android.view.View
@@ -80,7 +79,7 @@ internal object UiSheet {
                     gravity = Gravity.CENTER_HORIZONTAL
                     bottomMargin = uiDp(UiSize.spacingDp[3])
                 }
-            contentDescription = context.getString(R.string.dikciz_kit_drag_to_close)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         })
         if (title != null) {
             card.addView(TextView(context).apply {

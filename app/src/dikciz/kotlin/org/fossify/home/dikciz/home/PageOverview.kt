@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz.home
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
@@ -786,6 +787,7 @@ internal class PageOverviewView(
         render()
     }
 
+    @SuppressLint("RtlHardcoded")
     private fun render() {
         val layout = PageOverviewModel.layout(configuration)
         if (layout.pages.none { it.id == chosenPageId }) {
@@ -856,7 +858,7 @@ internal class PageOverviewView(
                     }
                 }
             }
-            val lp = FrameLayout.LayoutParams(slotW, slotH).apply {
+            val lp = FrameLayout.LayoutParams(slotW, slotH, Gravity.TOP or Gravity.LEFT).apply {
                 leftMargin = left
                 topMargin = top
             }
@@ -868,7 +870,7 @@ internal class PageOverviewView(
             val left = colOffsets.getValue(page.position.column)
             val top = rowOffsets.getValue(page.position.row)
             val card = buildPageCell(page)
-            val lp = FrameLayout.LayoutParams(cellWidth, cellHeight).apply {
+            val lp = FrameLayout.LayoutParams(cellWidth, cellHeight, Gravity.TOP or Gravity.LEFT).apply {
                 leftMargin = left
                 topMargin = top
             }

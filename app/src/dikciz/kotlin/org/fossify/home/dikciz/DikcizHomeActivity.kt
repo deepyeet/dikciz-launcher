@@ -3568,9 +3568,8 @@ class DikcizHomeActivity : Activity() {
                     setOnClickListener {
                         val armed = armedDownTime
                         armedDownTime = -1L
-                        if (armed < 0L ||
-                            SystemClock.uptimeMillis() - armed > 10_000L
-                        ) {
+                        if (armed < 0L || SystemClock.uptimeMillis() - armed > 10_000L) {
+                            explainRealTouchRequired(this)
                             return@setOnClickListener
                         }
                         onAgentCardAction(cardId, actionId)

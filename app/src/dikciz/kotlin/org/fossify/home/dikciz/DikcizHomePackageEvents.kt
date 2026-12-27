@@ -313,7 +313,12 @@ internal fun DikcizHomeActivity.refreshHomeAppTiles(
         if (!holder.isEnabled) {
             container.addView(createDisabledWidgetView())
         }
-        (container.parent as? android.view.ViewGroup)?.let { installWidgetTalkBack(it, holder.widget) }
+        (container.parent as? android.view.ViewGroup)?.let { frame ->
+            installWidgetTalkBack(frame, holder.widget)
+            if ((frame as? DikcizWidgetFrameLayout)?.routesHoldToWidgetMenu == true) {
+                routeHoldToWidgetMenu(frame, holder.widget)
+            }
+        }
         cachedPageAutomationViews.values.forEach { views ->
             if (views.containsKey(
                     appSemanticID(holder.widget.id),

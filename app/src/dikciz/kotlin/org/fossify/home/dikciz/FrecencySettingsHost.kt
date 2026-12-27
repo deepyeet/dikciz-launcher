@@ -1115,8 +1115,8 @@ internal class FrecencySettingsHost(
             title = activity.getString(row.title),
             subtitle = subtitle,
             trailing = UiRowTrailing.Nothing,
+            readOnly = true,
         ).apply {
-            isClickable = false
             activity.registerAutomationView(row.id, this)
         }
     }

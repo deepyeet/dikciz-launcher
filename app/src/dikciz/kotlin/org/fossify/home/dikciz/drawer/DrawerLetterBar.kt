@@ -8,7 +8,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import androidx.appcompat.widget.AppCompatTextView
-import org.fossify.home.R
 import org.fossify.home.dikciz.ui.UiHaptic
 import org.fossify.home.dikciz.ui.UiHaptics
 import org.fossify.home.dikciz.ui.UiSize
@@ -35,9 +34,9 @@ internal class DrawerLetterBar(context: Context) : View(context) {
     }
 
     init {
-        isClickable = true
-        isFocusable = true
-        contentDescription = context.getString(R.string.dikciz_drawer_letter_bar)
+        isClickable = false
+        isFocusable = false
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         applyPalette()
     }
 

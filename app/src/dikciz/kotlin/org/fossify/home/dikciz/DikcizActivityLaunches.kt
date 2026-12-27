@@ -178,6 +178,10 @@ internal object DikcizActivityLaunches {
                 finish(UNVERIFIED, REASON_TARGET_UNRESOLVED)
                 return
             }
+            if (!DikcizPrivileged.gateEnabled(DikcizPrivileged.FEATURE_ACCESSIBILITY)) {
+                finish(UNVERIFIED, DikcizPrivileged.ERROR_DISABLED)
+                return
+            }
             val observed = try {
                 DikcizAccessibilityAutomation.foregroundPackage()
             } catch (exception: DikcizAccessibilityAutomationException) {

@@ -322,4 +322,52 @@ class Pl9GestureActionsTest {
         assertEquals(listOf(DikcizGesture.LongPressEmpty), fired)
         assertEquals(1, claimed)
     }
+
+    /**
+     * PL-10.7 R3 F1: with the accessibility service on and the second gate off,
+     * a tracked app launch finishes launch_unverified right away instead of
+     * waiting 5 seconds and answering launch_not_observed, and never leaks the
+     * foreground package (P-12).
+     */
+    @Test
+    fun trackedLaunchWithServiceOnAndGateOffFinishesUnverifiedAtOnce() {
+        val pkg = "example.invented.front"
+        val component = android.content.ComponentName(pkg, "$pkg.MainActivity")
+        val controller = Robolectric.buildService(DikcizAccessibilityAutomationService::class.java).create()
+        val service = controller.get()
+        val window = View(context).createAccessibilityNodeInfo().apply { packageName = pkg }
+        Shadows.shadowOf(service).setRootInActiveWindow(window)
+        DikcizAccessibilityAutomation.connect(service)
+        try {
+            DikcizPrivileged.attach(context)
+            DikcizInstallState.setPowerOn(context, true)
+            DikcizPrivileged.resetForTest(
+                DikcizPrivileged.State(accessibility = DikcizPrivileged.GateState(enabled = false, epoch = 0)),
+            )
+            val logger = DikcizLogger("test", context.cacheDir)
+            val offLaunch = DikcizActivityLaunches.start(context, DikcizActivityLaunches.appIntent(component), logger)
+            idle(100)
+            assertTrue("gate-off launch finishes immediately without 5s timeout", offLaunch.isComplete())
+            val offDoc = offLaunch.document()
+            assertEquals(DikcizActivityLaunches.UNVERIFIED, offDoc.getString("outcome"))
+            assertEquals(false, offDoc.getBoolean("verified"))
+            assertTrue("observedPackageName stays null (P-12)", offDoc.isNull("observedPackageName"))
+            assertEquals(DikcizPrivileged.ERROR_DISABLED, offDoc.getString("reason"))
+
+            DikcizPrivileged.resetForTest(
+                DikcizPrivileged.State(accessibility = DikcizPrivileged.GateState(enabled = true, epoch = 0)),
+            )
+            val onLaunch = DikcizActivityLaunches.start(context, DikcizActivityLaunches.appIntent(component), logger)
+            idle(500)
+            assertTrue("gate-on launch completes once stable", onLaunch.isComplete())
+            val onDoc = onLaunch.document()
+            assertEquals(DikcizActivityLaunches.LAUNCHED, onDoc.getString("outcome"))
+            assertEquals(true, onDoc.getBoolean("verified"))
+            assertEquals(pkg, onDoc.getString("observedPackageName"))
+        } finally {
+            DikcizInstallState.setPowerOn(context, true)
+            DikcizPrivileged.resetForTest()
+            DikcizAccessibilityAutomation.disconnect(service)
+        }
+    }
 }

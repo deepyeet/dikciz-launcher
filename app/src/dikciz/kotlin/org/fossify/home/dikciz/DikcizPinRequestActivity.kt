@@ -341,8 +341,13 @@ internal class DikcizPinRequestActivity : Activity() {
 
     private fun showQuestion(configuration: HomeConfiguration, pages: List<DikcizPinPage>) {
         val content = column()
-        val header = UiRow(this).configure(title = name(), subtitle = appName(), iconDrawable = icon(), iconSizeDp = 48)
-        header.isClickable = false
+        val header = UiRow(this).configure(
+            title = name(),
+            subtitle = appName(),
+            iconDrawable = icon(),
+            iconSizeDp = 48,
+            readOnly = true,
+        )
         content.addView(header)
         content.addView(note(getString(R.string.dikciz_pin_where)))
         val free = pages.filter { it.state == DikcizPinPageState.Free }

@@ -11,6 +11,58 @@ nav_order: 10
 
 ### Added
 
+- **Look and feel**: Light, Dark, and Follow phone
+  appearance modes, Reduce motion (fade instead of
+  moving or growing), and Haptics on/off under
+  Settings, Appearance. Configuration keys
+  `appearance.mode`, `appearance.reduceMotion` and
+  `appearance.haptics` are written only when
+  changed; older versions refuse a configuration or
+  backup that contains them.
+- **Icons and app names**: Small, standard, or
+  large icon sizes; system, circle, rounded square,
+  or square icon shapes; wallpaper-tinted icons on
+  Android 13+; and two-line app names by default
+  (with a one-line option). Configuration keys
+  `appearance.iconSize`, `appearance.iconShape`,
+  `appearance.themedIcons` and
+  `appearance.labelLines` are written only when
+  changed; older versions refuse a configuration or
+  backup that contains them.
+- **Own app names**: rename any app from its hold
+  menu (up to 40 characters). Search finds both the
+  original name and your name, and full backups keep
+  them (shared layouts leave them out).
+  Configuration key `launcher.appNames` is written
+  only when set; older versions refuse a
+  configuration or backup that contains it.
+- **Rebuilt app list and search**: opens as a
+  4-column icon grid by default (or a list), with
+  smooth finger-following open and close, an
+  alphabet rail, suggested apps at the top, category
+  and work filter chips, and optional hidden-app
+  search by full name. Configuration keys
+  `launcher.drawer.layout`,
+  `launcher.drawer.openKeyboard`,
+  `launcher.drawer.showSuggestions` and
+  `launcher.drawer.searchHidden` are written only
+  when changed; older versions refuse a
+  configuration or backup that contains them.
+- **New hold menu**: holding an app, folder,
+  category, shortcut, taskbar icon, or empty space
+  opens a compact menu right next to what you held
+  (with a second page for extra actions and
+  separate entries for personal and work copies).
+- **Page overview**: tap the page dots (or choose
+  Pages from the Home menu) to see all pages on a
+  2D map, reorder or move pages, add a page at any
+  free edge, rename, lock, set the home page, or
+  delete a page with Undo.
+- **New widget picker**: full-screen searchable
+  picker with New folder first, Android widgets
+  grouped by app (including work apps), and
+  Frecency widgets. Tap to place in the next free
+  spot, or hold and drag to place directly.
 - **Power mode**: one switch under Settings, Power
   and automation. Off means no listening ports, no
   Tailscale node, no bridges and no automation.
@@ -30,8 +82,13 @@ nav_order: 10
   Settings, Home and grid. A dot on apps that have
   a notification, spoken as "has notifications".
   Frecency keeps only which app, in memory. It
-  opens nothing for widgets or automation.
-  Configuration key `chrome.notificationDots`.
+  grants nothing to widgets or automation, and
+  Frecency's own snapshots and screenshots leave
+  the dots out (a full display screenshot still
+  shows the screen as it is). Configuration key
+  `chrome.notificationDots` is written only when
+  on; older versions refuse a configuration or
+  backup that has it.
 - **Pinning**: other apps' "Add to Home screen"
   shortcuts and widgets arrive as a sheet where you
   choose the page. Cancel leaves nothing behind, a
@@ -60,6 +117,27 @@ nav_order: 10
 
 ### Changed
 
+- **Dragging, folders, and resizing**: one drag
+  gesture across Home, folders, categories, and
+  Page overview with live landing outlines, icon
+  swaps, hold-over-icon folder creation, and
+  edge-drag page turns (including opening a new
+  page on drop). Folders open as a clean panel with
+  in-place rename and Own order / By use sorting;
+  resizing shows a live size badge, fill buttons,
+  and Undo.
+- **Rebuilt Home, taskbar, and widgets**: finger-
+  following page swipes, a clean taskbar and
+  shortcut row, rebuilt Frequent and Categories
+  widgets (fixing search/name overlap), and bundled
+  HTML widgets updated to follow Frecency's colours
+  and text size.
+- **Rebuilt Settings**: grouped screens with
+  persistent search across rows and choices, live
+  theme and style previews, plain-English policy
+  rules, red-section dangerous actions with verb
+  confirmations and Undo, and one Access list for
+  device and automation rights.
 - TalkBack: each Home item and taskbar app is one
   stop, with every hold and drag as a named
   action. Titles are headings, and focus returns
@@ -89,7 +167,11 @@ nav_order: 10
 - Automation learns which app is in front from the
   accessibility service only with the accessibility
   second gate on. Before, the service being on was
-  enough.
+  enough. With the service on and the second gate
+  off, tracked app launches now finish
+  `launch_unverified` (`privileged_gate_disabled`)
+  right away instead of waiting five seconds and
+  reporting `launch_not_observed`.
 - Notification counts for ranking are recorded
   only while notification access for automation is
   on in Frecency. Android's notification access

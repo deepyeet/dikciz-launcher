@@ -43,6 +43,7 @@ class DikcizPageScrollView @JvmOverloads constructor(
 
 class DikcizWidgetFrameLayout(context: Context) : FrameLayout(context) {
     var resizeTouchCapture: ((MotionEvent) -> Boolean)? = null
+    var routesHoldToWidgetMenu: Boolean = false
     var resizeOverlay: Drawable? = null
         set(value) {
             field = value

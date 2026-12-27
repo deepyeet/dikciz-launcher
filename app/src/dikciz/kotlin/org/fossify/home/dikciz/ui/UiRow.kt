@@ -7,8 +7,12 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.Gravity
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
+import android.widget.Switch
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import org.fossify.home.R
 
 /**
@@ -47,16 +51,46 @@ internal class UiRow(context: Context) : LinearLayout(context) {
         set(value) {
             switchView.checked = value
             if (trailing == UiRowTrailing.Switch) {
-                contentDescription = listOf(
-                    descriptionBase,
-                    spokenState(value),
-                ).filter { it.isNotEmpty() }.joinToString(", ")
+                ViewCompat.setStateDescription(this, spokenState(value))
             }
         }
 
     private fun spokenState(checked: Boolean): String = context.getString(
         if (checked) R.string.dikciz_spoken_on else R.string.dikciz_spoken_off,
     )
+
+    private fun syncReadOnlyAccessibility(readOnly: Boolean) {
+        ViewCompat.setScreenReaderFocusable(this, readOnly)
+        val childImportance = if (readOnly) {
+            IMPORTANT_FOR_ACCESSIBILITY_NO
+        } else {
+            IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        }
+        titleView.importantForAccessibility = childImportance
+        subtitleView.importantForAccessibility = childImportance
+        valueView.importantForAccessibility = childImportance
+    }
+
+    override fun setClickable(clickable: Boolean) {
+        super.setClickable(clickable)
+        if (!clickable && !isLongClickable) {
+            isFocusable = false
+            syncReadOnlyAccessibility(true)
+        } else if (clickable) {
+            syncReadOnlyAccessibility(false)
+        }
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        if (trailing == UiRowTrailing.Switch) {
+            info.className = Switch::class.java.name
+            info.isCheckable = true
+            info.isChecked = switchView.checked
+            AccessibilityNodeInfoCompat.wrap(info).stateDescription =
+                spokenState(switchView.checked)
+        }
+    }
 
     init {
         orientation = HORIZONTAL
@@ -81,6 +115,7 @@ internal class UiRow(context: Context) : LinearLayout(context) {
         onClick: (() -> Unit)? = null,
         onSwitchChanged: ((Boolean) -> Unit)? = null,
         opens: Boolean = true,
+        readOnly: Boolean = false,
     ): UiRow {
         removeAllViews()
         this.trailing = trailing
@@ -225,25 +260,32 @@ internal class UiRow(context: Context) : LinearLayout(context) {
             subtitle,
             value,
         ).joinToString(", ")
-        contentDescription = listOfNotNull(
-            descriptionBase.takeIf { it.isNotEmpty() },
-            if (trailing == UiRowTrailing.Switch) {
-                spokenState(switchChecked)
-            } else {
-                null
-            },
-        ).joinToString(", ")
-        setOnClickListener {
-            if (trailing == UiRowTrailing.Switch) {
-                val next = !switchView.checked
-                this.switchChecked = next
-                UiHaptics.perform(
-                    this,
-                    if (next) UiHaptic.SwitchOn else UiHaptic.SwitchOff,
-                )
-                onSwitchChanged?.invoke(next)
+        contentDescription = descriptionBase
+        ViewCompat.setStateDescription(
+            this,
+            if (trailing == UiRowTrailing.Switch) spokenState(switchChecked) else null,
+        )
+        if (readOnly) {
+            setOnClickListener(null)
+            isClickable = false
+            isFocusable = false
+            syncReadOnlyAccessibility(true)
+        } else {
+            isClickable = true
+            isFocusable = true
+            syncReadOnlyAccessibility(false)
+            setOnClickListener {
+                if (trailing == UiRowTrailing.Switch) {
+                    val next = !switchView.checked
+                    this.switchChecked = next
+                    UiHaptics.perform(
+                        this,
+                        if (next) UiHaptic.SwitchOn else UiHaptic.SwitchOff,
+                    )
+                    onSwitchChanged?.invoke(next)
+                }
+                onClick?.invoke()
             }
-            onClick?.invoke()
         }
         return this
     }

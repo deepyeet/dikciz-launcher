@@ -16,7 +16,7 @@
     <string name="dikciz_backup_legacy_chat">Legacy chat data in this archive will be ignored.</string>
     <string name="dikciz_backup_replaces_home">This replaces your home.</string>
     <string name="dikciz_backup_replaces_home_keeps">This replaces your home; directories outside the archive are preserved.</string>
-    <string name="dikciz_backup_stays">Authorization settings, tokens and listener addresses on this phone stay unchanged. Restored pending app timers always require review and explicit rearming.</string>
+    <string name="dikciz_backup_stays">Authorization settings, tokens and listener addresses on this phone stay unchanged.</string>
     <plurals name="dikciz_backup_reconnect">
         <item quantity="one">1 widget will ask you to connect it again.</item>
         <item quantity="other">%1$d widgets will ask you to connect them again.</item>
@@ -136,7 +136,6 @@
     <string name="dikciz_drag_cell_taken">The target cell is occupied</string>
     <string name="dikciz_spoken_on">on</string>
     <string name="dikciz_spoken_off">off</string>
-    <string name="dikciz_kit_drag_to_close">Drag down to close</string>
     <string name="dikciz_kit_more_actions">More actions</string>
     <string name="dikciz_kit_decrease">Decrease %1$s</string>
     <string name="dikciz_kit_increase">Increase %1$s</string>

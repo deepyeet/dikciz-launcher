@@ -399,7 +399,7 @@
     <string name="dikciz_control_ports_record_error">The control ports record could not be changed.</string>
     <string name="dikciz_device_access_title">Access</string>
     <string name="dikciz_device_access_message">Each right is separate. Turn on only what you use. Android asks you to confirm each one.</string>
-    <string name="dikciz_device_access_progress">%1$d of %2$d are on.</string>
+    <string name="dikciz_device_access_progress">On: %1$d of %2$d</string>
     <string name="dikciz_device_access_state_deferred">Off. Skipped or refused.</string>
     <string name="dikciz_device_access_request_unavailable">This Android control cannot be opened on this device.</string>
     <string name="dikciz_device_access_state_granted">On</string>
@@ -492,7 +492,6 @@
     <string name="dikciz_drawer_search_hint">Search apps</string>
     <string name="dikciz_drawer_suggested_heading">Suggested</string>
     <string name="dikciz_drawer_section_symbols">Numbers and symbols</string>
-    <string name="dikciz_drawer_letter_bar">Jump to letter</string>
     <string name="dikciz_drawer_badge_new">New</string>
     <string name="dikciz_drawer_label_work">Work</string>
     <string name="dikciz_drawer_label_hidden">Hidden</string>
