@@ -3,7 +3,6 @@ package org.fossify.home.dikciz
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
-import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.LauncherApps
@@ -108,8 +107,7 @@ internal class DikcizPinRequestActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQUEST_BIND || pendingWidgetID == NO_WIDGET) return
         if (resultCode != RESULT_OK) {
-            releaseWidget()
-            refuse(R.string.dikciz_pin_widget_not_allowed)
+            refuseWidget()
             return
         }
         placeWidget()
@@ -366,25 +364,29 @@ internal class DikcizPinRequestActivity : Activity() {
     }
 
     private fun addWidget(provider: AppWidgetProviderInfo) {
-        val widgets = DikcizPinRequests.widgetHost(this)
-        pendingWidgetID = widgets.allocate()
-        if (widgets.bind(pendingWidgetID, provider)) return placeWidget()
+        val widgets = fromAsking { DikcizPinRequests.widgetHost(this) }
+        pendingWidgetID = widgets?.let { fromAsking(it::allocate) } ?: NO_WIDGET
+        if (widgets == null || pendingWidgetID == NO_WIDGET) return refuseWidget()
+        when (fromAsking { widgets.bind(pendingWidgetID, provider) }) {
+            true -> placeWidget()
+            false -> askAndroidToBind(provider)
+            null -> refuseWidget()
+        }
+    }
+
+    private fun askAndroidToBind(provider: AppWidgetProviderInfo) {
         val consent = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetID)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, provider.provider)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, provider.profile)
-        try {
-            @Suppress("DEPRECATION")
-            startActivityForResult(consent, REQUEST_BIND)
-            // detekt: no way to ask means not allowed; the sheet says so.
-        } catch (ignored: ActivityNotFoundException) {
-            releaseWidget()
-            refuse(R.string.dikciz_pin_widget_not_allowed)
-            // detekt: Android refusing the question means not allowed; the sheet says so.
-        } catch (ignored: SecurityException) {
-            releaseWidget()
-            refuse(R.string.dikciz_pin_widget_not_allowed)
-        }
+        // No way to ask, or Android refusing the question, means not allowed.
+        @Suppress("DEPRECATION")
+        fromAsking { startActivityForResult(consent, REQUEST_BIND) } ?: refuseWidget()
+    }
+
+    private fun refuseWidget() {
+        releaseWidget()
+        refuse(R.string.dikciz_pin_widget_not_allowed)
     }
 
     private fun placeWidget() {
@@ -454,7 +456,7 @@ internal class DikcizPinRequestActivity : Activity() {
 
     private fun releaseWidget() {
         if (pendingWidgetID == NO_WIDGET) return
-        DikcizPinRequests.widgetHost(this).delete(pendingWidgetID)
+        fromAsking { DikcizPinRequests.widgetHost(this).delete(pendingWidgetID) }
         pendingWidgetID = NO_WIDGET
     }
 

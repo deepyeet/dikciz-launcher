@@ -72,15 +72,25 @@ class Pl9PinTest {
 
     private class FakeWidgetHost : DikcizPinWidgetHost {
         var allowed = true
+        var allocateFailure: RuntimeException? = null
+        var bindFailure: RuntimeException? = null
+        var deleteFailure: RuntimeException? = null
         val allocated = mutableListOf<Int>()
         val deleted = mutableListOf<Int>()
 
-        override fun allocate(): Int = (FIRST_WIDGET_ID + allocated.size).also { allocated += it }
+        override fun allocate(): Int {
+            allocateFailure?.let { throw it }
+            return (FIRST_WIDGET_ID + allocated.size).also { allocated += it }
+        }
 
-        override fun bind(appWidgetID: Int, provider: AppWidgetProviderInfo): Boolean = allowed
+        override fun bind(appWidgetID: Int, provider: AppWidgetProviderInfo): Boolean {
+            bindFailure?.let { throw it }
+            return allowed
+        }
 
         override fun delete(appWidgetID: Int) {
             deleted += appWidgetID
+            deleteFailure?.let { throw it }
         }
     }
 
@@ -339,6 +349,54 @@ class Pl9PinTest {
         assertEquals(1, widgetHost.allocated.size)
         assertEquals(widgetHost.allocated, widgetHost.deleted)
         assertEquals(before, files())
+    }
+
+    /** Adds a widget that Android will not take, and checks that the sheet said so and nothing is left. */
+    private fun assertWidgetRefusedAndNothingLeft(request: FakeRequest) {
+        val before = files()
+        val activity = ask(request).get()
+        activity.press(R.id.dikciz_pin_add)
+        assertTrue(activity.isFinishing)
+        assertEquals(context.getString(R.string.dikciz_pin_widget_not_allowed), ShadowToast.getTextOfLatestToast())
+        assertTrue(request.accepted.isEmpty())
+        assertEquals(widgetHost.allocated, widgetHost.deleted)
+        assertEquals(before, files())
+        assertNull(DikcizPinUndo.take())
+    }
+
+    @Test
+    fun anIdAndroidWillNotReserveAddsNothing() {
+        widgetHost.allocateFailure = IllegalStateException(PRIVATE_DETAIL)
+        assertWidgetRefusedAndNothingLeft(widgetRequest())
+        assertTrue(widgetHost.allocated.isEmpty())
+        assertLoggedByClassAlone("IllegalStateException")
+    }
+
+    @Test
+    fun aBindThatThrowsGivesTheIdBack() {
+        widgetHost.bindFailure = SecurityException(PRIVATE_DETAIL)
+        assertWidgetRefusedAndNothingLeft(widgetRequest())
+        assertEquals(1, widgetHost.deleted.size)
+        assertLoggedByClassAlone("SecurityException")
+    }
+
+    @Test
+    fun noScreenForAndroidsWidgetQuestionGivesTheIdBack() {
+        widgetHost.allowed = false
+        Shadows.shadowOf(RuntimeEnvironment.getApplication()).checkActivities(true)
+        assertWidgetRefusedAndNothingLeft(widgetRequest())
+        assertEquals(1, widgetHost.deleted.size)
+        assertLoggedByClassAlone("ActivityNotFoundException")
+    }
+
+    @Test
+    fun anIdAndroidWillNotTakeBackDoesNotCrash() {
+        widgetHost.bindFailure = SecurityException(PRIVATE_DETAIL)
+        widgetHost.deleteFailure = IllegalStateException(PRIVATE_DETAIL)
+        assertWidgetRefusedAndNothingLeft(widgetRequest())
+        // Asked once; not again when the activity goes.
+        assertEquals(1, widgetHost.deleted.size)
+        assertLoggedByClassAlone("IllegalStateException")
     }
 
     @Test
