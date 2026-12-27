@@ -289,6 +289,7 @@ internal fun suggestionCellHeightPx(
     showLabels: Boolean,
     labelLines: Int,
     showReason: Boolean,
+    verticalPadDp: Int = CELL_VERTICAL_PADDING_DP,
 ): Int {
     val metrics = context.resources.displayMetrics
     fun densityPixels(valueDP: Int): Int =
@@ -317,13 +318,14 @@ internal fun suggestionCellHeightPx(
         0
     }
     return geometry.iconPx + name + reason +
-        densityPixels(CELL_VERTICAL_PADDING_DP) * 2
+        densityPixels(verticalPadDp) * 2
 }
 
 private const val CELL_NAME_GAP_DP = 4
 private const val CELL_REASON_GAP_DP = 2
 private const val CELL_VERTICAL_PADDING_DP = 4
 private const val CELL_HORIZONTAL_PADDING_DP = 6
+private const val MINIMUM_FIT_ICON_DP = 16
 
 /**
  * Opaque suggestion semantic ID: slot index only, never the
@@ -387,6 +389,8 @@ internal class DikcizSuggestionsWidgetView(
         val showLabels: Boolean,
         val labelLines: Int,
         val showReasons: Boolean,
+        val verticalPadDp: Int = CELL_VERTICAL_PADDING_DP,
+        val iconDpOverride: Int? = null,
     )
 
     /** Unified options (0.75.0): icon size in dp, null = auto. */
@@ -460,16 +464,18 @@ internal class DikcizSuggestionsWidgetView(
 
     private fun cellHeightPx(fit: CellFit): Int = suggestionCellHeightPx(
         context,
-        iconDp = iconDp(),
+        iconDp = fit.iconDpOverride ?: iconDp(),
         showLabels = fit.showLabels,
         labelLines = fit.labelLines,
         showReason = fit.showReasons,
+        verticalPadDp = fit.verticalPadDp,
     )
 
     /**
-     * A4: a widget lower than one full cell drops the
-     * reason line first, then the second name line, then
-     * the name. A line is never cut.
+     * A4 / PL-10.5: a widget lower than one full cell drops the
+     * reason line first, then the second name line, then the name,
+     * then cell vertical padding and scales the icon to fit short
+     * landscape/split-screen cells rather than clipping behind the taskbar.
      */
     private fun cellFit(): CellFit {
         var fit = CellFit(showLabels, suggestionLabelLines(), showWhyLabels)
@@ -478,6 +484,13 @@ internal class DikcizSuggestionsWidgetView(
         if (available < cellHeightPx(fit)) fit = fit.copy(showReasons = false)
         if (available < cellHeightPx(fit)) fit = fit.copy(labelLines = 1)
         if (available < cellHeightPx(fit)) fit = fit.copy(showLabels = false)
+        if (available < cellHeightPx(fit)) fit = fit.copy(verticalPadDp = 0)
+        if (available < cellHeightPx(fit)) {
+            val density = resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
+            val baseIconDp = iconDp() ?: LauncherDesignTokens.metrics(LauncherSurface.FrequentWidget).iconDp
+            val fitIconDp = (available / density).toInt().coerceIn(MINIMUM_FIT_ICON_DP, baseIconDp)
+            fit = fit.copy(iconDpOverride = fitIconDp)
+        }
         return fit
     }
 
@@ -548,9 +561,11 @@ internal class DikcizSuggestionsWidgetView(
                 val cell = suggestionCell(
                     context, entry, fit.showReasons,
                     showLabels = fit.showLabels,
-                    iconSizeDp = iconDp(),
+                    iconSizeDp = fit.iconDpOverride ?: iconDp(),
                     whyTier = lastTier ?: WhyTier.REGULAR,
                     labelLines = fit.labelLines,
+                    verticalPadDp = fit.verticalPadDp,
+                    scaleDownIcon = fit.iconDpOverride != null,
                     ink = DikcizCellInk(textColorArgb, reasonColorArgb, onWallpaper),
                 )
                 cells += cell
@@ -593,6 +608,8 @@ internal fun suggestionCell(
     whyTier: WhyTier = WhyTier.REGULAR,
     labelLines: Int = suggestionLabelLines(),
     padHorizontalDp: Int = CELL_HORIZONTAL_PADDING_DP,
+    verticalPadDp: Int = CELL_VERTICAL_PADDING_DP,
+    scaleDownIcon: Boolean = false,
     ink: DikcizCellInk = DikcizCellInk.wallpaper(),
 ): View {
     if (entry.placeholder) {
@@ -653,9 +670,9 @@ internal fun suggestionCell(
         DikcizAccessibilityActions.installAppActionsAction(this)
         setPadding(
             densityPixels(padHorizontalDp),
-            densityPixels(CELL_VERTICAL_PADDING_DP),
+            densityPixels(verticalPadDp),
             densityPixels(padHorizontalDp),
-            densityPixels(CELL_VERTICAL_PADDING_DP),
+            densityPixels(verticalPadDp),
         )
         val reasonVisible =
             dikcizSuggestionWhyLabelVisible(showWhyLabels, whyText)
@@ -665,6 +682,7 @@ internal fun suggestionCell(
             showLabels = showLabels,
             labelLines = labelLines,
             showReason = reasonVisible,
+            verticalPadDp = verticalPadDp,
         )
         val iconSize = densityPixels(
             iconSizeDp ?: LauncherDesignTokens.metrics(
@@ -672,7 +690,11 @@ internal fun suggestionCell(
             ).iconDp,
         )
         val iconView = ImageView(context).apply {
-            scaleType = ImageView.ScaleType.CENTER
+            scaleType = if (scaleDownIcon) {
+                ImageView.ScaleType.FIT_CENTER
+            } else {
+                ImageView.ScaleType.CENTER
+            }
             contentDescription = null
             importantForAccessibility =
                 View.IMPORTANT_FOR_ACCESSIBILITY_NO

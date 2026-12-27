@@ -136,6 +136,7 @@ internal fun DikcizHomeActivity.beginWidgetResize(
         EVENT_WIDGET_RESIZE_STARTED,
         mapOf(FIELD_WIDGET_ID to widget.id),
     )
+    refreshSystemBackCallback()
     publishAutomationUIRendered()
 }
 
@@ -511,6 +512,7 @@ internal fun DikcizHomeActivity.clearWidgetResizeState() {
         (activeResize.widgetView.layoutParams as DikcizPageGridLayout.LayoutParams).cell = widget.cell
         activeResize.widgetView.requestLayout()
     }
+    refreshSystemBackCallback()
 }
 
 internal fun DikcizHomeActivity.finishWidgetResize(activeResize: ActiveWidgetResize) {

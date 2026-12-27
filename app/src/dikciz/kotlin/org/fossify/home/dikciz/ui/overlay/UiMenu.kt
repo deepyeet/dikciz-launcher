@@ -131,12 +131,14 @@ internal class UiMenu(private val context: Context) {
         }
         // At most 60% of the window height (plan 1.8); the
         // rows scroll instead of running off the screen.
-        val windowHeight = host?.height?.takeIf { it > 0 }
-            ?: context.resources.displayMetrics.heightPixels
         val scroll = CappedScrollView(
             context,
-            (windowHeight * UiSize.MENU_MAX_HEIGHT_FRACTION)
-                .toInt(),
+            maxHeightPx = 0,
+            maxHeightProvider = {
+                val windowHeight = host?.height?.takeIf { it > 0 }
+                    ?: context.resources.displayMetrics.heightPixels
+                (windowHeight * UiSize.MENU_MAX_HEIGHT_FRACTION).toInt()
+            },
         ).apply {
             isVerticalScrollBarEnabled = false
         }

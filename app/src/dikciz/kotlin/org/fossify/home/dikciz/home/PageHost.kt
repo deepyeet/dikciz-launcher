@@ -2,7 +2,6 @@ package org.fossify.home.dikciz.home
 
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import kotlin.math.abs
 import org.fossify.home.dikciz.DikcizHomeActivity
@@ -12,7 +11,6 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_TRANSLATION_Y
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PAGE_CACHE_MAXIMUM_COUNT
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PAGE_CACHE_NEIGHBOR_OFFSET
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PAGE_CONTENT_EDGE_INSET_DP
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PAGE_TRANSITION_DURATION_MILLISECONDS
 import org.fossify.home.dikciz.DikcizPageGridLayout
 import org.fossify.home.dikciz.HomeConfiguration
 import org.fossify.home.dikciz.HomePage
@@ -259,13 +257,13 @@ internal class PageHost(private val activity: DikcizHomeActivity) {
         destination.translationY = if (destinationWasVisible) destinationTranslationY else offsetY
         destination.animate()
             .translationX(0f).translationY(0f)
-            .setDuration(PAGE_TRANSITION_DURATION_MILLISECONDS)
-            .setInterpolator(DecelerateInterpolator())
+            .setDuration(UiMotion.MOVE_MS)
+            .setInterpolator(UiMotion.moveInterpolator)
             .start()
         previousCanvas.animate()
             .translationX(-offsetX).translationY(-offsetY)
-            .setDuration(PAGE_TRANSITION_DURATION_MILLISECONDS)
-            .setInterpolator(DecelerateInterpolator())
+            .setDuration(UiMotion.MOVE_MS)
+            .setInterpolator(UiMotion.moveInterpolator)
             .withEndAction {
                 if (activity.widgetContainer !== previousCanvas) {
                     previousCanvas.visibility = View.INVISIBLE
@@ -278,14 +276,21 @@ internal class PageHost(private val activity: DikcizHomeActivity) {
 
     fun fadeIn(canvas: View) {
         canvas.alpha = 0f
-        canvas.animate().alpha(1f).setDuration(UiMotion.REDUCED_FADE_MS).start()
+        canvas.animate()
+            .alpha(1f)
+            .setDuration(UiMotion.REDUCED_FADE_MS)
+            .setInterpolator(UiMotion.inInterpolator)
+            .start()
     }
 
     /** Build neighbours once the pages have arrived, never while they move. */
     fun schedulePreparation() {
         cancelPreparation()
         if (slide.active) return
-        activity.mainHandler.postDelayed(prepareRunnable, PAGE_TRANSITION_DURATION_MILLISECONDS)
+        activity.mainHandler.postDelayed(
+            prepareRunnable,
+            UiMotion.durationMs(UiMotion.MOVE_MS, UiMotion.reducedMotion(activity)),
+        )
     }
 
     fun cancelPreparation() {

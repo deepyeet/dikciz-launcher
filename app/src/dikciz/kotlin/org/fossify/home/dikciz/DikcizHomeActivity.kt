@@ -35,13 +35,11 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
-import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -1907,6 +1905,7 @@ class DikcizHomeActivity : Activity() {
             return true
         }
         if (settingsHostHolder?.back() == true) return true
+        dragState.activeWidgetResize?.let { finishWidgetResize(it); return true }
         if (appDrawer.isOpen) {
             drawerHost.handleBack()
             return true
@@ -1983,6 +1982,7 @@ class DikcizHomeActivity : Activity() {
         // behaviour untouched.
         val overlay = (::overlayHost.isInitialized && overlayHost.hasModal) ||
             settingsHostHolder?.isOpen == true || appDrawer.isOpen ||
+            dragState.activeWidgetResize != null ||
             categoriesWidgetViews.values.any {
                 it.isExpanded && it.isShown
             }
@@ -1997,21 +1997,19 @@ class DikcizHomeActivity : Activity() {
                         event: android.window.BackEvent,
                     ) = Unit
 
-                    override fun onBackProgressed(
-                        event: android.window.BackEvent,
-                    ) {
-                        if (drawerOwnsBackProgress()) {
-                            appDrawer.setBackProgress(event.progress)
-                        } else if (::overlayHost.isInitialized) {
-                            overlayHost.setBackProgress(event.progress)
+                    override fun onBackProgressed(event: android.window.BackEvent) {
+                        when {
+                            ::overlayHost.isInitialized && overlayHost.hasModal -> overlayHost.setBackProgress(event.progress)
+                            settingsHostHolder?.isOpen == true -> settingsHostHolder?.setBackProgress(event.progress)
+                            drawerOwnsBackProgress() -> appDrawer.setBackProgress(event.progress)
                         }
                     }
 
                     override fun onBackCancelled() {
-                        if (drawerOwnsBackProgress()) {
-                            appDrawer.cancelBackProgress()
-                        } else if (::overlayHost.isInitialized) {
-                            overlayHost.cancelBackProgress()
+                        when {
+                            ::overlayHost.isInitialized && overlayHost.hasModal -> overlayHost.cancelBackProgress()
+                            settingsHostHolder?.isOpen == true -> settingsHostHolder?.cancelBackProgress()
+                            drawerOwnsBackProgress() -> appDrawer.cancelBackProgress()
                         }
                     }
 
@@ -12620,8 +12618,6 @@ class DikcizHomeActivity : Activity() {
         const val SCREEN_LOCATION_X = 0
         const val SCREEN_LOCATION_Y = 1
         const val WIDGET_COMBINE_TARGET_SCALE = 1.12F
-        const val WIDGET_FEEDBACK_DURATION_MILLISECONDS = 120L
-        const val PAGE_TRANSITION_DURATION_MILLISECONDS = 220L
         const val NO_WIDGET_LOCK_CHANGES = 0
         const val HTML_WIDGET_PREVIEW_DOCUMENT = "preview.html"
         const val HTML_WIDGET_PREVIEW_MIME = "text/html"
@@ -12750,7 +12746,6 @@ class DikcizHomeActivity : Activity() {
         const val PAGE_INDICATOR_THICKNESS_DP = 48
         const val COMPACT_PAGE_INDICATOR_THICKNESS_DP = 32
         const val PAGE_INDICATOR_AUTO_HIDE_DELAY_MILLISECONDS = 1_800L
-        const val PAGE_INDICATOR_FADE_MILLISECONDS = 250L
         const val NO_WEIGHT = 0f
         const val FULL_WEIGHT = 1f
         const val NO_SIZE = 0

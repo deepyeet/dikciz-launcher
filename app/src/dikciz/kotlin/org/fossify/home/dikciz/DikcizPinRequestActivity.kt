@@ -9,6 +9,7 @@ import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.util.Log
@@ -17,7 +18,13 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.window.BackEvent
+import android.window.OnBackAnimationCallback
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.annotation.StringRes
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import org.fossify.home.R
 import org.fossify.home.dikciz.ui.UiButton
 import org.fossify.home.dikciz.ui.UiButtonKind
@@ -52,9 +59,11 @@ internal class DikcizPinRequestActivity : Activity() {
     private var pageID: String? = null
     private var pendingWidgetID = NO_WIDGET
     private var addButton: UiButton? = null
+    private var backCallback: OnBackInvokedCallback? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         store = HomeConfigStore(applicationContext)
         pageID = savedInstanceState?.getString(STATE_PAGE)
         pendingWidgetID = savedInstanceState?.getInt(STATE_WIDGET) ?: NO_WIDGET
@@ -67,7 +76,12 @@ internal class DikcizPinRequestActivity : Activity() {
                 FrameLayout.LayoutParams.MATCH_PARENT,
             ),
         )
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            host.applyWindowInsets(insets)
+            insets
+        }
         setContentView(root)
+        registerBackCallback()
         request = fromAsking { DikcizPinRequests.reader(this, intent) }
         // The sheet's height limit comes from the window's size.
         host.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
@@ -96,9 +110,53 @@ internal class DikcizPinRequestActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            backCallback?.let(onBackInvokedDispatcher::unregisterOnBackInvokedCallback)
+            backCallback = null
+        }
         // Left while Android was asking about the widget: give the ID back.
         if (isFinishing) releaseWidget()
         super.onDestroy()
+    }
+
+    @Deprecated("Android 12 and earlier still dispatch Back through this override.")
+    override fun onBackPressed() {
+        if (!handleSheetBack()) {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
+        }
+    }
+
+    private fun handleSheetBack(): Boolean {
+        if (::host.isInitialized && host.handleBack()) return true
+        finish()
+        return true
+    }
+
+    private fun registerBackCallback() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val callback: OnBackInvokedCallback =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                object : OnBackAnimationCallback {
+                    override fun onBackStarted(event: BackEvent) = Unit
+                    override fun onBackProgressed(event: BackEvent) {
+                        if (::host.isInitialized) host.setBackProgress(event.progress)
+                    }
+                    override fun onBackCancelled() {
+                        if (::host.isInitialized) host.cancelBackProgress()
+                    }
+                    override fun onBackInvoked() {
+                        handleSheetBack()
+                    }
+                }
+            } else {
+                OnBackInvokedCallback { handleSheetBack() }
+            }
+        backCallback = callback
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(
+            OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+            callback,
+        )
     }
 
     @Deprecated("The platform's result path; this activity has no AndroidX dependency.")

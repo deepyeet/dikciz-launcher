@@ -28,7 +28,6 @@ import android.text.TextWatcher
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.view.Gravity
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -222,7 +221,6 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SETTINGS_TITLE_WEIGH
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_COMBINE_TARGET_SCALE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_EDIT_CORNER_RADIUS_DP
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_EDIT_MINIMUM_WIDTH_DP
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_FEEDBACK_DURATION_MILLISECONDS
 import org.fossify.home.dikciz.DikcizHomeActivity.LaunchableAppCommand
 import org.fossify.home.dikciz.DikcizHomeActivity.ManagePageCommand
 import org.fossify.home.dikciz.DikcizHomeActivity.SelectPageCommand

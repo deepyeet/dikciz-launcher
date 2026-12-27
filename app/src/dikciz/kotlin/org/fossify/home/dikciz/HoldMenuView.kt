@@ -8,6 +8,8 @@ import org.fossify.home.R
 import org.fossify.home.dikciz.home.showPageOverview
 import org.fossify.home.dikciz.ui.UiButtonKind
 import org.fossify.home.dikciz.ui.UiField
+import org.fossify.home.dikciz.ui.UiHaptic
+import org.fossify.home.dikciz.ui.UiHaptics
 import org.fossify.home.dikciz.ui.UiIcon
 import org.fossify.home.dikciz.ui.UiRow
 import org.fossify.home.dikciz.ui.UiRowTrailing
@@ -119,10 +121,20 @@ internal class HoldMenuView(
             orientation = VERTICAL
         }
         rows.forEach { row -> column.addView(rowView(row)) }
-        val capPx = (context.resources.displayMetrics.heightPixels *
-            3 / 5)
         addView(
-            CappedScrollView(context, capPx).apply {
+            CappedScrollView(
+                context,
+                maxHeightPx = 0,
+                maxHeightProvider = {
+                    val h = (parent as? View)?.height?.takeIf { it > 0 }
+                        ?: context.resources.displayMetrics.heightPixels
+                    if (model.kind == HoldMenuKind.FreeSpace) {
+                        (h - uiDp(UiSize.spacingDp[5] * 2)).coerceAtLeast(uiDp(UiSize.TOUCH_TARGET_DP * 2))
+                    } else {
+                        (h * UiSize.MENU_MAX_HEIGHT_FRACTION).toInt()
+                    }
+                },
+            ).apply {
                 isVerticalScrollBarEnabled = false
                 addView(column)
             },
@@ -327,9 +339,7 @@ internal fun DikcizHomeActivity.showHoldMenu(
         },
         handleBack = { view.handleBack() },
     )
-    anchor.performHapticFeedback(
-        android.view.HapticFeedbackConstants.LONG_PRESS,
-    )
+    UiHaptics.perform(anchor, UiHaptic.MenuOpens)
     view.headerView.post {
         if (holdMenuView === view) {
             view.headerView.requestFocus()

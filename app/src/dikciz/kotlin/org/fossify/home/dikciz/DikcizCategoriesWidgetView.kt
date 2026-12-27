@@ -23,6 +23,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.math.abs
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.UiHaptic
+import org.fossify.home.dikciz.ui.UiHaptics
 import org.fossify.home.dikciz.ui.uiPanelBackgroundDrawable
 import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 import org.fossify.home.dikciz.ui.uiSearchFieldDrawable
@@ -1130,9 +1132,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             // below stays gated on editingEnabled.
             armed = true
             tile.alpha = 0.85f
-            tile.performHapticFeedback(
-                android.view.HapticFeedbackConstants.LONG_PRESS,
-            )
+            UiHaptics.perform(tile, UiHaptic.MenuOpens)
             // PL-2.2: menu at hold time, inert to lift.
             onTileHold(entry, tile)
             true

@@ -264,6 +264,7 @@
              owner taps Add. No new permission. -->
         <activity
             android:name=".dikciz.DikcizPinRequestActivity"
+            android:enableOnBackInvokedCallback="true"
             android:autoRemoveFromRecents="true"
             android:excludeFromRecents="true"
             android:exported="true"

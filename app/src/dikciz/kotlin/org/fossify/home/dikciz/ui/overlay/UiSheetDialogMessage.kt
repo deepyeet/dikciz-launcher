@@ -100,9 +100,15 @@ internal object UiSheet {
                 )
             })
         }
-        val maxHeight = (host.height *
-            UiSize.SHEET_MAX_HEIGHT_FRACTION).toInt()
-        val scroll = CappedScrollView(context, maxHeight)
+        val scroll = CappedScrollView(
+            context,
+            maxHeightPx = 0,
+            maxHeightProvider = {
+                val h = host.height.takeIf { it > 0 }
+                    ?: context.resources.displayMetrics.heightPixels
+                (h * UiSize.SHEET_MAX_HEIGHT_FRACTION).toInt()
+            },
+        )
         (content.parent as? android.view.ViewGroup)?.removeView(content)
         scroll.addView(content)
         card.addView(scroll)
@@ -188,12 +194,14 @@ internal object UiDialog {
                     ?.removeView(content)
                 column.addView(content)
             }
-            val windowHeight = host.height.takeIf { it > 0 }
-                ?: context.resources.displayMetrics.heightPixels
             val scroll = CappedScrollView(
                 context,
-                (windowHeight *
-                    UiSize.DIALOG_MAX_HEIGHT_FRACTION).toInt(),
+                maxHeightPx = 0,
+                maxHeightProvider = {
+                    val windowHeight = host.height.takeIf { it > 0 }
+                        ?: context.resources.displayMetrics.heightPixels
+                    (windowHeight * UiSize.DIALOG_MAX_HEIGHT_FRACTION).toInt()
+                },
             )
             scroll.addView(column)
             // Weighted: the scroll gives way, never the
@@ -382,6 +390,7 @@ internal class CappedScrollView(
     context: Context,
     private val maxHeightPx: Int,
     private val fadeColorProvider: () -> Int = { UiTheme.current.surfaceRaised },
+    private val maxHeightProvider: (() -> Int)? = null,
 ) : ScrollView(context) {
     private val fadePaint = android.graphics.Paint()
     private var lastFadeTop: Float = Float.NaN
@@ -398,12 +407,13 @@ internal class CappedScrollView(
         widthMeasureSpec: Int,
         heightMeasureSpec: Int,
     ) {
-        val capped = if (maxHeightPx > 0) {
+        val effectiveMax = maxHeightProvider?.invoke() ?: maxHeightPx
+        val capped = if (effectiveMax > 0) {
             MeasureSpec.makeMeasureSpec(
                 minOf(
                     MeasureSpec.getSize(heightMeasureSpec)
-                        .takeIf { it > 0 } ?: maxHeightPx,
-                    maxHeightPx,
+                        .takeIf { it > 0 } ?: effectiveMax,
+                    effectiveMax,
                 ),
                 MeasureSpec.AT_MOST,
             )

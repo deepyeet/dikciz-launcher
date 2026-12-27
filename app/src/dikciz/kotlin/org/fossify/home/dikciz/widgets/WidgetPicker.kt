@@ -17,6 +17,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlin.math.abs
 import org.fossify.home.R
 import org.fossify.home.dikciz.AppGroupHomeWidget
@@ -89,6 +91,7 @@ import org.fossify.home.dikciz.ui.applyUiType
 import org.fossify.home.dikciz.ui.ensureTouchTarget
 import org.fossify.home.dikciz.ui.overlay.UiOverlayHost
 import org.fossify.home.dikciz.ui.uiDp
+import org.fossify.home.dikciz.ui.uiEdgeInsets
 import org.fossify.home.dikciz.ui.uiIconButtonDrawable
 import org.fossify.home.dikciz.ui.uiRippleColor
 import org.fossify.home.dikciz.ui.uiSearchFieldDrawable
@@ -168,10 +171,26 @@ internal class WidgetPickerView(
 
     init {
         orientation = VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
         val palette = UiTheme.current
         setBackgroundColor(palette.background)
         isClickable = true
         val pad = uiDp(UiSize.SCREEN_MARGIN_DP)
+
+        // PL-10.5: cap column at 640dp centered on 600dp+ wide screens (plan 1.4).
+        val maxColumnPx = uiDp(UiSize.SETTINGS_COLUMN_MAX_WIDTH_DP)
+        val column = object : LinearLayout(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val availW = MeasureSpec.getSize(widthMeasureSpec)
+                val constrained =
+                    if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED && availW > maxColumnPx) {
+                        MeasureSpec.makeMeasureSpec(maxColumnPx, MeasureSpec.EXACTLY)
+                    } else {
+                        widthMeasureSpec
+                    }
+                super.onMeasure(constrained, heightMeasureSpec)
+            }
+        }.apply { orientation = VERTICAL }
 
         // Header bar
         val header = LinearLayout(context).apply {
@@ -208,7 +227,7 @@ internal class WidgetPickerView(
                 },
             )
         }
-        addView(header, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        column.addView(header, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         // Pill search bar (A3 shape)
         searchInput = EditText(context).apply {
@@ -246,7 +265,7 @@ internal class WidgetPickerView(
                 LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
         }
-        addView(
+        column.addView(
             searchBox,
             LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 marginStart = pad
@@ -262,7 +281,7 @@ internal class WidgetPickerView(
             setPadding(pad, uiDp(UiSize.spacingDp[2]), pad, uiDp(UiSize.spacingDp[2]))
             visibility = if (isPageFull) VISIBLE else GONE
         }
-        addView(pageFullNotice, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        column.addView(pageFullNotice, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         val scroll = ScrollView(context).apply {
             isVerticalScrollBarEnabled = true
@@ -275,7 +294,14 @@ internal class WidgetPickerView(
                 ),
             )
         }
-        addView(scroll, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        column.addView(scroll, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(column, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+            val bars = insets.uiEdgeInsets()
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            column.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            insets
+        }
 
         searchInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -1208,7 +1234,7 @@ internal fun DikcizHomeActivity.clearWidgetPickerDrag(
                 .scaleX(1f)
                 .scaleY(1f)
                 .setDuration(UiMotion.OUT_MS)
-                .setInterpolator(UiMotion.moveInterpolator)
+                .setInterpolator(UiMotion.outInterpolator)
                 .withEndAction { (preview.parent as? ViewGroup)?.removeView(preview) }
                 .start()
         } else {

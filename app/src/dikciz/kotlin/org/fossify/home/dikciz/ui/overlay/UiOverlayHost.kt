@@ -4,13 +4,17 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Rect
 import android.os.Build
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.core.view.WindowInsetsCompat
+import kotlin.math.abs
 import org.fossify.home.dikciz.ui.UiMotion
+import org.fossify.home.dikciz.ui.UiProgressTransition
 import org.fossify.home.dikciz.ui.UiSize
 import org.fossify.home.dikciz.ui.UiTheme
 import org.fossify.home.dikciz.ui.uiDp
@@ -187,17 +191,22 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         return entry
     }
 
-    private fun sheetWidth(): Int = if (width > 0) {
-        minOf(width - systemLeftPx - systemRightPx, uiDp(UiSize.SHEET_MAX_WIDTH_DP))
+    private fun sheetWidth(hostWidthPx: Int = width): Int = if (hostWidthPx > 0) {
+        minOf(
+            (hostWidthPx - systemLeftPx - systemRightPx).coerceAtLeast(0),
+            uiDp(UiSize.SHEET_MAX_WIDTH_DP),
+        )
     } else {
         LayoutParams.MATCH_PARENT
     }
 
-    /** Edges change with rotation; a sheet with a fixed width follows. A full-screen panel stays full. */
-    private fun fitSheetWidth(card: View) {
+    /** Edges change with rotation or split-screen; a sheet with a fixed width follows. A full-screen panel stays full. */
+    private fun fitSheetWidth(card: View, hostWidthPx: Int = width) {
         val params = card.layoutParams
-        val wanted = sheetWidth()
-        if (params.width > 0 && wanted > 0 && params.width != wanted) {
+        val fullScreen = params.height == LayoutParams.MATCH_PARENT
+        if (fullScreen) return
+        val wanted = sheetWidth(hostWidthPx)
+        if (wanted > 0 && params.width != wanted) {
             params.width = wanted
             card.layoutParams = params
         }
@@ -342,6 +351,7 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
                 .setDuration(
                     UiMotion.durationMs(UiMotion.OUT_MS, reduced),
                 )
+                .setInterpolator(UiMotion.outInterpolator)
                 .withEndAction(finish)
                 .start()
         } else {
@@ -396,27 +406,31 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         entry.card.alpha = 1f
     }
 
-    /** Predictive Back: shrink with the finger. */
+    private fun topCancellableModal(): Entry? =
+        stack.lastOrNull { it.modal }?.takeIf { it.cancellable }
+
+    /** Predictive Back: shrink with the finger (fade-only in reduced motion). */
     fun setBackProgress(progress: Float) {
-        val top = stack.lastOrNull {
-            it.modal && it.cancellable
-        } ?: return
-        val scale = 1f - BACK_SHRINK * progress.coerceIn(0f, 1f)
-        top.card.scaleX = scale
-        top.card.scaleY = scale
-        top.card.alpha = 1f - BACK_FADE * progress.coerceIn(0f, 1f)
+        val top = topCancellableModal() ?: return
+        val clamped = progress.coerceIn(0f, 1f)
+        if (!UiMotion.reducedMotion(context)) {
+            val scale = 1f - BACK_SHRINK * clamped
+            top.card.scaleX = scale
+            top.card.scaleY = scale
+        }
+        top.card.alpha = 1f - BACK_FADE * clamped
     }
 
     /** Let go early: the element returns. */
     fun cancelBackProgress() {
-        val top = stack.lastOrNull {
-            it.modal && it.cancellable
-        } ?: return
+        val top = topCancellableModal() ?: return
+        val reduced = UiMotion.reducedMotion(context)
         top.card.animate()
             .scaleX(1f)
             .scaleY(1f)
             .alpha(1f)
-            .setDuration(UiMotion.QUICK_MS)
+            .setDuration(UiMotion.durationMs(UiMotion.QUICK_MS, reduced))
+            .setInterpolator(UiMotion.inInterpolator)
             .start()
     }
 
@@ -571,24 +585,36 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
             .start()
     }
 
-    private fun menuLayoutParams(anchor: Rect?): LayoutParams {
-        val windowWidth = width.takeIf { it > 0 }
+    private fun menuTargetWidthPx(hostWidthPx: Int = width): Int {
+        val usableWidth = (hostWidthPx - systemLeftPx - systemRightPx).takeIf { it > 0 }
+            ?: hostWidthPx.takeIf { it > 0 }
             ?: context.resources.displayMetrics.widthPixels
         val maxWidth = minOf(
             uiDp(UiSize.MENU_MAX_WIDTH_DP),
-            (windowWidth * UiSize.MENU_MAX_WINDOW_FRACTION).toInt(),
+            (usableWidth * UiSize.MENU_MAX_WINDOW_FRACTION).toInt(),
         )
+        return maxWidth.coerceAtLeast(uiDp(UiSize.MENU_MIN_WIDTH_DP))
+    }
+
+    private fun menuLayoutParams(anchor: Rect?): LayoutParams {
         val params = LayoutParams(
             LayoutParams.WRAP_CONTENT,
             LayoutParams.WRAP_CONTENT,
         )
-        params.width = maxWidth.coerceAtLeast(
-            uiDp(UiSize.MENU_MIN_WIDTH_DP),
-        )
+        params.width = menuTargetWidthPx()
         if (anchor == null) {
             params.gravity = Gravity.CENTER
         }
         return params
+    }
+
+    private fun fitMenuWidth(card: View, hostWidthPx: Int = width) {
+        val params = card.layoutParams
+        val wanted = menuTargetWidthPx(hostWidthPx)
+        if (params.width > 0 && params.width != wanted) {
+            params.width = wanted
+            card.layoutParams = params
+        }
     }
 
     /**
@@ -602,14 +628,14 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
     }
 
     private fun positionMenu(card: View, anchor: Rect) {
-        card.post {
+        val placeNow = {
             val params = card.layoutParams as LayoutParams
             val menuWidth = card.width.takeIf { it > 0 }
                 ?: params.width
             // Measure unconstrained first: a height cap from
             // a previous placement must not shrink the menu
             // on the second page.
-            if (params.height > 0) {
+            if (params.height > 0 || card.measuredHeight == 0) {
                 params.height = LayoutParams.WRAP_CONTENT
                 card.layoutParams = params
                 card.measure(
@@ -630,19 +656,19 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
             // (PL-2 review emulator: hold menu in the
             // app list sat under the keyboard with its
             // rows unreachable).
-            val usableHeight = (height - keyboardLiftPx() -
+            val usableHeight = (height - systemTopPx - keyboardLiftPx() -
                 if (imeBottomPx > 0) 0 else systemBottomPx)
                 .coerceAtLeast(0)
-            // Placed within the side edges, then moved back into the host's own coordinates.
+            // Placed within the side and top edges, then moved back into the host's own coordinates.
             val placement = UiMenuPlacement.place(
-                hostWidth = width - systemLeftPx - systemRightPx,
+                hostWidth = (width - systemLeftPx - systemRightPx).coerceAtLeast(0),
                 hostHeight = usableHeight,
-                anchor = Rect(anchor).apply { offset(-systemLeftPx, 0) },
+                anchor = Rect(anchor).apply { offset(-systemLeftPx, -systemTopPx) },
                 menuWidth = menuWidth,
                 menuHeight = menuHeight,
                 margin = margin,
             )
-            params.topMargin = placement.top
+            params.topMargin = placement.top + systemTopPx
             params.leftMargin = placement.left + systemLeftPx
             params.height = if (placement.height < menuHeight) {
                 placement.height
@@ -660,55 +686,122 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
                 placement.height.toFloat()
             }
         }
+        if (width > 0 && height > 0) {
+            placeNow()
+        } else {
+            card.post(placeNow)
+        }
     }
 
     /**
      * Sheet follows the finger down; release past the
      * threshold (or with speed) dismisses, else it settles
-     * back. Drag starts on the card's top handle area.
+     * back with the kit follow spring ([UiProgressTransition]),
+     * taking over the finger's speed (plan 1.5).
      */
     private fun installSheetDrag(entry: Entry) {
         var downY = 0f
-        var downTime = 0L
+        var tracker: VelocityTracker? = null
+        var settleFrame: Choreographer.FrameCallback? = null
+        fun stopSettle() {
+            settleFrame?.let { Choreographer.getInstance().removeFrameCallback(it) }
+            settleFrame = null
+        }
+        entry.card.addOnAttachStateChangeListener(object : OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) {
+                stopSettle()
+                tracker?.recycle()
+                tracker = null
+            }
+        })
         entry.card.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    downY = event.rawY
-                    downTime = event.eventTime
                     // Only claim drags starting in the handle
                     // band; content keeps its own touches.
-                    event.y <= uiDp(SHEET_HANDLE_BAND_DP)
+                    if (event.y > uiDp(SHEET_HANDLE_BAND_DP)) return@setOnTouchListener false
+                    stopSettle()
+                    view.animate().cancel()
+                    downY = event.rawY - view.translationY
+                    tracker?.recycle()
+                    tracker = VelocityTracker.obtain().apply { addMovement(event) }
+                    true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val delta = (event.rawY - downY)
-                        .coerceAtLeast(0f)
+                    tracker?.addMovement(event)
+                    val delta = (event.rawY - downY).coerceAtLeast(0f)
                     view.translationY = delta
                     true
                 }
                 MotionEvent.ACTION_UP,
                 MotionEvent.ACTION_CANCEL -> {
+                    tracker?.addMovement(event)
+                    tracker?.computeCurrentVelocity(1000)
+                    val velocityPxPerSec = tracker?.yVelocity ?: 0f
+                    tracker?.recycle()
+                    tracker = null
                     val delta = view.translationY
-                    val elapsed = (event.eventTime - downTime)
-                        .coerceAtLeast(1L)
-                    val velocity = delta / elapsed
+                    val flingThresholdPxPerSec = uiDp(SHEET_FLING_DP_PER_SEC).toFloat()
                     // A cancelled gesture settles back; only a
                     // real release past the threshold dismisses.
-                    if (event.actionMasked ==
-                        MotionEvent.ACTION_UP &&
+                    if (event.actionMasked == MotionEvent.ACTION_UP &&
                         (delta > uiDp(SHEET_DISMISS_DP) ||
-                            velocity > SHEET_FLING_PX_PER_MS)
+                            velocityPxPerSec > flingThresholdPxPerSec)
                     ) {
                         dismiss(entry)
+                    } else if (UiMotion.reducedMotion(context) || delta <= 0f) {
+                        view.translationY = 0f
                     } else {
-                        view.animate()
-                            .translationY(0f)
-                            .setDuration(UiMotion.MOVE_MS)
-                            .setInterpolator(UiMotion.moveInterpolator)
-                            .start()
+                        val travel = view.height.takeIf { it > 0 }?.toFloat()
+                            ?: uiDp(SHEET_DISMISS_DP).toFloat().coerceAtLeast(1f)
+                        val spring = UiProgressTransition(bounce = false)
+                        val startProgress = (delta / travel).coerceIn(0f, 1f)
+                        val normalizedVel = velocityPxPerSec / travel
+                        spring.dragTo(startProgress, normalizedVel)
+                        spring.animateTo(0f, normalizedVel)
+                        var previous = 0L
+                        val callback = object : Choreographer.FrameCallback {
+                            override fun doFrame(frameTimeNanos: Long) {
+                                val step = if (previous == 0L) {
+                                    SHEET_FIRST_STEP_SEC
+                                } else {
+                                    (frameTimeNanos - previous) / NANOS_PER_SECOND
+                                }
+                                previous = frameTimeNanos
+                                val p = spring.step(step.coerceIn(0f, SHEET_MAX_STEP_SEC))
+                                view.translationY = (p * travel).coerceAtLeast(0f)
+                                if (spring.settled || abs(p) < SHEET_SETTLE_EPSILON) {
+                                    settleFrame = null
+                                    view.translationY = 0f
+                                } else {
+                                    Choreographer.getInstance().postFrameCallback(this)
+                                }
+                            }
+                        }
+                        settleFrame = callback
+                        Choreographer.getInstance().postFrameCallback(callback)
                     }
                     true
                 }
                 else -> false
+            }
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (imeBottomPx == 0 && h > 0) hostFullHeightPx = h
+        if (w != oldw || h != oldh) {
+            stack.forEach { entry ->
+                when (entry.kind) {
+                    UiOverlayKind.Sheet -> fitSheetWidth(entry.card)
+                    UiOverlayKind.Menu -> {
+                        fitMenuWidth(entry.card)
+                        repositionMenu(entry)
+                    }
+                    else -> Unit
+                }
             }
         }
     }
@@ -787,6 +880,18 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         widthMeasureSpec: Int,
         heightMeasureSpec: Int,
     ) {
+        // Refit open sheets and menus during measure so split-screen /
+        // rotation resize takes effect on the first frame, not one frame late.
+        val measuredWidth = MeasureSpec.getSize(widthMeasureSpec)
+        if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED && measuredWidth > 0) {
+            stack.forEach { entry ->
+                when (entry.kind) {
+                    UiOverlayKind.Sheet -> fitSheetWidth(entry.card, measuredWidth)
+                    UiOverlayKind.Menu -> fitMenuWidth(entry.card, measuredWidth)
+                    else -> Unit
+                }
+            }
+        }
         // placeMessage() sets the margin after layout; a stale
         // one must not eat into the measure of a shorter window.
         stack.lastOrNull { it.kind == UiOverlayKind.Message }
@@ -944,7 +1049,11 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         private const val BACK_FADE = 0.2f
         private const val SHEET_HANDLE_BAND_DP = 48
         private const val SHEET_DISMISS_DP = 96
-        private const val SHEET_FLING_PX_PER_MS = 0.5f
+        private const val SHEET_FLING_DP_PER_SEC = 500
+        private const val SHEET_FIRST_STEP_SEC = 1f / 60f
+        private const val SHEET_MAX_STEP_SEC = 1f / 20f
+        private const val NANOS_PER_SECOND = 1_000_000_000f
+        private const val SHEET_SETTLE_EPSILON = 0.002f
 
         /** Find the host installed in an activity root. */
         fun findIn(root: View): UiOverlayHost? {
@@ -981,14 +1090,15 @@ internal object UiMenuPlacement {
         margin: Int,
     ): Placement {
         // Free-space hold: the anchor is the whole page.
-        // Centre the menu instead of clipping it above
-        // or below a page-sized anchor.
+        // Centre the menu and let it use the available window
+        // height on short landscape screens rather than clipping
+        // a 4-row Home menu to one row.
         if (anchor.width() > hostWidth * 3 / 4 &&
             anchor.height() > hostHeight * 3 / 5
         ) {
             val height = minOf(
                 menuHeight,
-                hostHeight * 3 / 5,
+                (hostHeight - 2 * margin).coerceAtLeast(0),
             ).coerceAtLeast(0)
             return Placement(
                 ((hostWidth - menuWidth) / 2).coerceAtLeast(margin),
@@ -1016,11 +1126,14 @@ internal object UiMenuPlacement {
                 menuHeight,
             )
         }
+        val besideRight = (anchor.right + margin).coerceAtLeast(margin)
+        val besideLeftEdge = (anchor.left - margin - menuWidth)
+            .coerceAtMost(hostWidth - margin - menuWidth)
         val besideLeft = when {
-            anchor.right + margin + menuWidth <= hostWidth - margin ->
-                anchor.right + margin
-            anchor.left - margin - menuWidth >= margin ->
-                anchor.left - margin - menuWidth
+            besideRight + menuWidth <= hostWidth - margin ->
+                besideRight
+            besideLeftEdge >= margin ->
+                besideLeftEdge
             else -> null
         }
         if (besideLeft != null) {

@@ -345,7 +345,8 @@ internal class DikcizDockView @JvmOverloads constructor(
 
         val nextCellByKey = mutableMapOf<String, View>()
         val nextIdentityByKey = mutableMapOf<String, DikcizDockRenderIdentity>()
-        val animate = !UiMotion.reducedMotion(context) && entries.isNotEmpty()
+        val reduced = UiMotion.reducedMotion(context)
+        val hasPreviousEntries = entries.isNotEmpty()
 
         entries = newEntries
         renderedHeightDp = dockHeightDp
@@ -398,17 +399,25 @@ internal class DikcizDockView @JvmOverloads constructor(
             if (!entry.placeholder) {
                 nextCellByKey[entry.key] = cell
                 nextIdentityByKey[entry.key] = identity
-                if (animate) {
+                if (hasPreviousEntries) {
                     val oldLeft = previousLeftByKey[entry.key]
                     if (entry.key !in previousKeys) {
                         cell.alpha = 0f
-                        cell.animate().alpha(1f).setDuration(FADE_IN_MS).start()
-                    } else if (oldLeft != null) {
+                        cell.animate()
+                            .alpha(1f)
+                            .setDuration(UiMotion.durationMs(UiMotion.QUICK_MS, reduced))
+                            .setInterpolator(UiMotion.inInterpolator)
+                            .start()
+                    } else if (!reduced && oldLeft != null) {
                         val expectedLeft = index * cellWidthPx
                         val delta = (oldLeft - expectedLeft).toFloat()
                         if (kotlin.math.abs(delta) > 1f) {
                             cell.translationX = delta
-                            cell.animate().translationX(0f).setDuration(SLIDE_MS).start()
+                            cell.animate()
+                                .translationX(0f)
+                                .setDuration(UiMotion.MOVE_MS)
+                                .setInterpolator(UiMotion.moveInterpolator)
+                                .start()
                         }
                     }
                 }
@@ -642,8 +651,6 @@ internal class DikcizDockView @JvmOverloads constructor(
         private const val MINIMUM_BUTTON_WIDTH_DP = 52
         private const val EDGE_FADE_DP = 20
         private const val DIVIDER_INSET_DP = 16
-        private const val FADE_IN_MS = 160L
-        private const val SLIDE_MS = 180L
         private const val SCROLL_SNAP_DELAY_MS = 90L
 
         /** Frequent-apps grid icon edge; preserved for existing contract tests. */

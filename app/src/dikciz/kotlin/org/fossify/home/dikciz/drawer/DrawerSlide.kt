@@ -93,7 +93,9 @@ internal class DrawerSlide(private val view: View) {
         view.alpha = 1f
         val from = progress
         val to = if (open) 1f else 0f
-        animate(from, to, DrawerDragRules.TAP_DURATION_MS, ::place, onEnd)
+        val duration = if (open) UiMotion.IN_MS else UiMotion.OUT_MS
+        val curve = if (open) UiMotion.inInterpolator else UiMotion.outInterpolator
+        animate(from, to, duration, curve, ::place, onEnd)
     }
 
     /**
@@ -145,7 +147,8 @@ internal class DrawerSlide(private val view: View) {
             place(1f)
             view.alpha = from
         }
-        animate(from, if (open) 1f else 0f, UiMotion.REDUCED_FADE_MS, { value ->
+        val curve = if (open) UiMotion.inInterpolator else UiMotion.outInterpolator
+        animate(from, if (open) 1f else 0f, UiMotion.REDUCED_FADE_MS, curve, { value ->
             view.alpha = value
         }) {
             if (!open) progress = 0f
@@ -157,13 +160,14 @@ internal class DrawerSlide(private val view: View) {
         from: Float,
         to: Float,
         durationMs: Long,
+        curve: android.animation.TimeInterpolator,
         apply: (Float) -> Unit,
         onEnd: () -> Unit,
     ) {
         apply(from)
         animator = ValueAnimator.ofFloat(from, to).apply {
             duration = durationMs
-            interpolator = UiMotion.inInterpolator
+            interpolator = curve
             addUpdateListener { apply(it.animatedValue as Float) }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {

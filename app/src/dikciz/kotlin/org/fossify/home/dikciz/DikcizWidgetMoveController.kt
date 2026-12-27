@@ -11,12 +11,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.view.Gravity
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.appcompat.content.res.AppCompatResources
@@ -57,7 +55,6 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SCREEN_LOCATION_VALU
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SCREEN_LOCATION_X
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SCREEN_LOCATION_Y
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_COMBINE_TARGET_SCALE
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_FEEDBACK_DURATION_MILLISECONDS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_MOVE_ELEVATION_DP
 import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 
@@ -723,9 +720,17 @@ internal fun DikcizHomeActivity.clearWidgetSwapPreview(activeMove: ActiveWidgetM
     val partnerView = activeMove.swapPartnerView
         ?: automationViews[widgetSemanticID(partnerID)]
     activeMove.swapPartnerView = null
-    partnerView?.animate()
-        ?.translationX(NO_TRANSLATION_X)?.translationY(NO_TRANSLATION_Y)
-        ?.setDuration(WIDGET_FEEDBACK_DURATION_MILLISECONDS)?.start()
+    if (UiMotion.reducedMotion(this)) {
+        partnerView?.animate()?.cancel()
+        partnerView?.translationX = NO_TRANSLATION_X
+        partnerView?.translationY = NO_TRANSLATION_Y
+    } else {
+        partnerView?.animate()
+            ?.translationX(NO_TRANSLATION_X)?.translationY(NO_TRANSLATION_Y)
+            ?.setDuration(UiMotion.MOVE_MS)
+            ?.setInterpolator(UiMotion.moveInterpolator)
+            ?.start()
+    }
 }
 
 internal fun DikcizHomeActivity.translateWidgetToCell(
@@ -736,12 +741,20 @@ internal fun DikcizHomeActivity.translateWidgetToCell(
     val view = automationViews[widgetSemanticID(widgetID)] ?: return
     val from = widgetContainer.cellBounds(fromCell)
     val to = widgetContainer.cellBounds(toCell)
-    view.animate()
-        .translationX((to.left - from.left).toFloat())
-        .translationY((to.top - from.top).toFloat())
-        .setDuration(WIDGET_FEEDBACK_DURATION_MILLISECONDS)
-        .setInterpolator(DecelerateInterpolator())
-        .start()
+    val dx = (to.left - from.left).toFloat()
+    val dy = (to.top - from.top).toFloat()
+    if (UiMotion.reducedMotion(this)) {
+        view.animate().cancel()
+        view.translationX = dx
+        view.translationY = dy
+    } else {
+        view.animate()
+            .translationX(dx)
+            .translationY(dy)
+            .setDuration(UiMotion.MOVE_MS)
+            .setInterpolator(UiMotion.moveInterpolator)
+            .start()
+    }
 }
 
 /** The grid cell the dragging finger is currently over. */
@@ -1068,14 +1081,15 @@ internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
 
 internal fun DikcizHomeActivity.settleDroppedWidget(widgetID: String, releaseX: Float, releaseY: Float) {
     val view = automationViews[widgetSemanticID(widgetID)] ?: return
+    if (UiMotion.reducedMotion(this)) return
     view.doOnLayout {
         if (!view.isAttachedToWindow || dragState.activeWidgetMove?.widgetView === view) return@doOnLayout
         view.translationX = releaseX - view.left
         view.translationY = releaseY - view.top
         view.animate()
             .translationX(0f).translationY(0f)
-            .setDuration(WIDGET_FEEDBACK_DURATION_MILLISECONDS)
-            .setInterpolator(DecelerateInterpolator())
+            .setDuration(UiMotion.MOVE_MS)
+            .setInterpolator(UiMotion.moveInterpolator)
             .start()
     }
 }
@@ -1494,9 +1508,13 @@ internal fun DikcizHomeActivity.showWidgetCombinePreview(
                     armed = true,
                     label = combineRingLabelFor(target),
                 )
-                activeMove.combineTargetView?.animate()
-                    ?.scaleX(WIDGET_COMBINE_TARGET_SCALE)?.scaleY(WIDGET_COMBINE_TARGET_SCALE)
-                    ?.setDuration(UiMotion.QUICK_MS)?.start()
+                if (!UiMotion.reducedMotion(this)) {
+                    activeMove.combineTargetView?.animate()
+                        ?.scaleX(WIDGET_COMBINE_TARGET_SCALE)?.scaleY(WIDGET_COMBINE_TARGET_SCALE)
+                        ?.setDuration(UiMotion.QUICK_MS)
+                        ?.setInterpolator(UiMotion.inInterpolator)
+                        ?.start()
+                }
             }
         }
         activeMove.combineHoverRunnable = armMerge

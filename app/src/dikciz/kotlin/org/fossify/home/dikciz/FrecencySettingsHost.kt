@@ -225,6 +225,40 @@ internal class FrecencySettingsHost(
         close()
     }
 
+    /** Predictive Back: shrink/fade the settings column with the finger. */
+    fun setBackProgress(progress: Float) {
+        if (!isOpen) return
+        val target = shellColumn ?: return
+        val clamped = progress.coerceIn(0f, 1f)
+        if (!UiMotion.reducedMotion(activity)) {
+            val scale = 1f - SETTINGS_BACK_SHRINK * clamped
+            target.scaleX = scale
+            target.scaleY = scale
+        }
+        target.alpha = 1f - SETTINGS_BACK_FADE * clamped
+    }
+
+    /** Predictive Back cancelled: restore the settings column cleanly. */
+    fun cancelBackProgress() {
+        val target = shellColumn ?: return
+        val reduced = UiMotion.reducedMotion(activity)
+        target.animate()
+            .scaleX(1f)
+            .scaleY(1f)
+            .alpha(1f)
+            .setDuration(UiMotion.durationMs(UiMotion.QUICK_MS, reduced))
+            .setInterpolator(UiMotion.inInterpolator)
+            .start()
+    }
+
+    private fun resetBackProgress() {
+        val target = shellColumn ?: return
+        target.animate().cancel()
+        target.scaleX = 1f
+        target.scaleY = 1f
+        target.alpha = 1f
+    }
+
     /**
      * Back, in order: open dialog (handled by the dialog's own
      * cancel path before this is reached), active search query,
@@ -232,6 +266,7 @@ internal class FrecencySettingsHost(
      */
     fun back(): Boolean {
         if (!isOpen) return false
+        resetBackProgress()
         if (activity.activeDialog?.isShowing == true) {
             activity.activeDialog?.cancel()
             return true
@@ -2641,6 +2676,8 @@ internal class FrecencySettingsHost(
         private const val SEARCH_START_PADDING_DP = 14
         private const val SEARCH_PAGE_LIMIT = 20
         internal const val HIGHLIGHT_DURATION_MS = 1_000L
+        private const val SETTINGS_BACK_SHRINK = 0.06f
+        private const val SETTINGS_BACK_FADE = 0.2f
         private const val TAG_BACK_BUTTON = "settings_back_button"
 
         private val OUTSIDE_ARROW_ROW_IDS = setOf(

@@ -6,12 +6,13 @@ import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.provider.Settings
-import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.LinearLayout
 import org.fossify.home.R
 import org.fossify.home.dikciz.ui.UiButtonKind
 import org.fossify.home.dikciz.ui.UiField
+import org.fossify.home.dikciz.ui.UiHaptic
+import org.fossify.home.dikciz.ui.UiHaptics
 import org.fossify.home.dikciz.ui.UiIcon
 import org.fossify.home.dikciz.ui.UiRow
 import org.fossify.home.dikciz.ui.UiRowTrailing
@@ -227,9 +228,7 @@ internal fun DikcizHomeActivity.showAppMenu(
     // widget-editing lock gates only Edit/chips. Never OR them.
     val targetPageLocked = isTargetPageLocked(pageId)
     if (targetPageLocked || isWidgetLocked || isSafeMode) {
-        anchorView?.performHapticFeedback(
-            HapticFeedbackConstants.LONG_PRESS,
-        )
+        anchorView?.let { UiHaptics.perform(it, UiHaptic.Refused) }
     }
     appMenuContext = AppMenuHost(
         application, onEdit, onRemove, onCategoryMove, onMoveToPage,
@@ -1483,9 +1482,7 @@ internal fun DikcizHomeActivity.layoutMutationBlocked(
     pageID: String?,
 ): Boolean {
     if (!isSafeMode && !isTargetPageLocked(pageID)) return false
-    window.decorView.performHapticFeedback(
-        HapticFeedbackConstants.LONG_PRESS,
-    )
+    UiHaptics.perform(window.decorView, UiHaptic.Refused)
     DikcizMessages.show(
         this,
         if (isSafeMode) {

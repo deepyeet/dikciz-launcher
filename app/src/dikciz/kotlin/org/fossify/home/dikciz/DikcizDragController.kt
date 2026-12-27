@@ -6,7 +6,6 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.view.Gravity
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -141,11 +140,7 @@ internal fun DikcizHomeActivity.showDragBlockedNotice(
     pageID: String? = null,
 ) {
     if (blocked == BlockedState.DropSaving) return
-    val decor = window.decorView
-    decor.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-    decor.postDelayed({
-        decor.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-    }, BLOCKED_NOTICE_SECOND_PULSE_MS)
+    UiHaptics.perform(window.decorView, UiHaptic.Refused)
     val message = when (blocked) {
         BlockedState.LastGoodCopy -> R.string.dikciz_drag_blocked_last_good
         BlockedState.SafeMode -> R.string.dikciz_drag_blocked_safe_mode
@@ -184,8 +179,6 @@ internal fun DikcizHomeActivity.showDragBlockedNotice(
         .setNegativeButton(android.R.string.cancel, null)
         .show()
 }
-
-private const val BLOCKED_NOTICE_SECOND_PULSE_MS = 120L
 
 
 /**
@@ -294,7 +287,7 @@ internal fun DikcizHomeActivity.updateDragTopTarget(
     if (hit != dragState.dragTopTarget) {
         dragState.dragTopTarget = hit
         if (hit != null) {
-            bar.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            UiHaptics.perform(bar, UiHaptic.Step)
         }
     }
     return hit
@@ -1179,7 +1172,7 @@ internal fun DikcizHomeActivity.clearExternalDrag(
                 .scaleY(1f)
                 .alpha(0f)
                 .setDuration(UiMotion.OUT_MS)
-                .setInterpolator(UiMotion.moveInterpolator)
+                .setInterpolator(UiMotion.outInterpolator)
                 .withEndAction {
                     (preview.parent as? ViewGroup)?.removeView(preview)
                 }
@@ -1677,9 +1670,7 @@ internal fun DikcizHomeActivity.installExternalDragSource(
                     // still belongs to scroll/paging.
                     view.parent
                         ?.requestDisallowInterceptTouchEvent(true)
-                    view.performHapticFeedback(
-                        HapticFeedbackConstants.LONG_PRESS,
-                    )
+                    UiHaptics.perform(view, UiHaptic.MenuOpens)
                     val lift = dragLiftScale()
                     view.scaleX = lift
                     view.scaleY = lift
@@ -2067,7 +2058,7 @@ internal fun DikcizHomeActivity.installDynamicExternalDragSource(
                     val current = appProvider() ?: return@Runnable
                     held = true
                     view.parent?.requestDisallowInterceptTouchEvent(true)
-                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    UiHaptics.perform(view, UiHaptic.MenuOpens)
                     val lift = dragLiftScale()
                     view.scaleX = lift
                     view.scaleY = lift
@@ -2474,9 +2465,7 @@ internal fun DikcizHomeActivity.beginWholeWidgetHoldCandidate(
             val lift = dragLiftScale()
             view.scaleX = lift
             view.scaleY = lift
-            view.performHapticFeedback(
-                HapticFeedbackConstants.LONG_PRESS,
-            )
+            UiHaptics.perform(view, UiHaptic.MenuOpens)
             // Content gets a cancel at hold time so a
             // long-press inside the widget does not also
             // fire; declared gesture zones never got here.

@@ -13,6 +13,7 @@ import android.widget.Button
 import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.TextView
+import org.fossify.home.dikciz.ui.UiSize
 import org.fossify.home.dikciz.ui.UiTypeRole
 import org.fossify.home.dikciz.ui.applyUiType
 
@@ -124,11 +125,18 @@ internal object DikcizUiStyle {
         neutralRole: DikcizButtonRole = DikcizButtonRole.Neutral,
     ) {
         val root = dialog.window?.decorView ?: return
-        val density = root.resources.displayMetrics.density
+        val metrics = root.resources.displayMetrics
+        val density = metrics.density
         dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
             cornerRadius = 28 * density
             setColor(BACKGROUND)
         })
+        // PL-10.5: honor §1.4 560dp dialog width cap on 600dp+ windows.
+        val maxDialogWidth = UiSize.dp(UiSize.DIALOG_MAX_WIDTH_DP, density)
+        val availableWidth = metrics.widthPixels - 2 * UiSize.dp(UiSize.SCREEN_MARGIN_DP, density)
+        if (availableWidth > maxDialogWidth) {
+            dialog.window?.setLayout(maxDialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
         styleTree(root)
         dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let { positive ->
             button(

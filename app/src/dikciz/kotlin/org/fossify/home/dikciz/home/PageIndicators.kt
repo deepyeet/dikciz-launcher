@@ -18,7 +18,6 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FULL_WEIGHT
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_SIZE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_WEIGHT
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PAGE_INDICATOR_AUTO_HIDE_DELAY_MILLISECONDS
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PAGE_INDICATOR_FADE_MILLISECONDS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PAGE_INDICATOR_THICKNESS_DP
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_ID_HORIZONTAL_PAGE_INDICATOR
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_ID_VERTICAL_PAGE_INDICATOR
@@ -35,6 +34,7 @@ import org.fossify.home.dikciz.pagesByColumn
 import org.fossify.home.dikciz.pagesInColumn
 import org.fossify.home.dikciz.registerAutomationView
 import org.fossify.home.dikciz.rowIndex
+import org.fossify.home.dikciz.ui.UiMotion
 
 /** PL-5.1: the page dot rails: what they show, where, and when. */
 internal class PageIndicators(private val activity: DikcizHomeActivity) {
@@ -315,9 +315,11 @@ internal class PageIndicators(private val activity: DikcizHomeActivity) {
                     return@forEach
                 }
                 indicator.isAutoHidden = true
+                val reduced = UiMotion.reducedMotion(activity)
                 indicator.animate()
                     .alpha(TRANSPARENT_OPACITY)
-                    .setDuration(PAGE_INDICATOR_FADE_MILLISECONDS)
+                    .setDuration(UiMotion.durationMs(UiMotion.OUT_MS, reduced))
+                    .setInterpolator(UiMotion.outInterpolator)
                     .start()
             }
         }

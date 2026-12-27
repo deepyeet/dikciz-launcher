@@ -4,6 +4,7 @@ import android.app.Dialog
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -14,6 +15,10 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.window.BackEvent
+import android.window.OnBackAnimationCallback
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -60,15 +65,75 @@ internal class UiPage(
     /** When set, Back (arrow and system) calls this and the page stays until the caller replaces it. */
     var onBack: (() -> Unit)? = null
 
-    @Deprecated("Android calls this for system Back on every version")
-    override fun onBackPressed() {
+    private var backCallback: OnBackInvokedCallback? = null
+
+    internal fun setBackProgress(progress: Float) {
+        val clamped = progress.coerceIn(0f, 1f)
+        if (!UiMotion.reducedMotion(context)) {
+            val scale = 1f - BACK_SHRINK * clamped
+            column.scaleX = scale
+            column.scaleY = scale
+        }
+        column.alpha = 1f - BACK_FADE * clamped
+    }
+
+    internal fun cancelBackProgress() {
+        val reduced = UiMotion.reducedMotion(context)
+        column.animate()
+            .scaleX(1f)
+            .scaleY(1f)
+            .alpha(1f)
+            .setDuration(UiMotion.durationMs(UiMotion.QUICK_MS, reduced))
+            .setInterpolator(UiMotion.inInterpolator)
+            .start()
+    }
+
+    private fun invokeBack() {
+        column.animate().cancel()
+        column.scaleX = 1f
+        column.scaleY = 1f
+        column.alpha = 1f
         val handler = onBack
         if (handler != null) {
             handler()
         } else {
-            @Suppress("DEPRECATION")
-            super.onBackPressed()
+            cancel()
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val callback: OnBackInvokedCallback =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    object : OnBackAnimationCallback {
+                        override fun onBackStarted(event: BackEvent) = Unit
+                        override fun onBackProgressed(event: BackEvent) = setBackProgress(event.progress)
+                        override fun onBackCancelled() = cancelBackProgress()
+                        override fun onBackInvoked() = invokeBack()
+                    }
+                } else {
+                    OnBackInvokedCallback { invokeBack() }
+                }
+            backCallback = callback
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                callback,
+            )
+        }
+    }
+
+    override fun onStop() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            backCallback?.let(onBackInvokedDispatcher::unregisterOnBackInvokedCallback)
+            backCallback = null
+        }
+        super.onStop()
+    }
+
+    @Deprecated("Android calls this for system Back on every version")
+    override fun onBackPressed() {
+        invokeBack()
     }
 
     init {
@@ -237,5 +302,10 @@ internal class UiPage(
             current = current.baseContext
         }
         return null
+    }
+
+    private companion object {
+        const val BACK_SHRINK = 0.06f
+        const val BACK_FADE = 0.2f
     }
 }

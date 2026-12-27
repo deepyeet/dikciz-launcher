@@ -417,10 +417,22 @@ internal class FolderPanelView(
             },
         )
 
-        val maxGridHeight = (context.resources.displayMetrics.heightPixels *
-            UiSize.SHEET_MAX_HEIGHT_FRACTION * 0.68f).toInt()
-            .coerceAtLeast(uiDp(MIN_SCROLL_HEIGHT_DP))
-        scrollView = CappedScrollView(context, maxGridHeight).apply {
+        scrollView = CappedScrollView(
+            context,
+            maxHeightPx = 0,
+            maxHeightProvider = {
+                val hostHeight = (parent as? View)?.let { p ->
+                    val available = p.height - p.paddingTop - p.paddingBottom
+                    if (available > 0) available else null
+                } ?: context.resources.displayMetrics.heightPixels
+                val proportional = (hostHeight * UiSize.SHEET_MAX_HEIGHT_FRACTION * 0.68f).toInt()
+                val headerReserve = uiDp(FOLDER_HEADER_CHROME_DP)
+                minOf(
+                    proportional.coerceAtLeast(uiDp(UiSize.TOUCH_TARGET_DP * 2)),
+                    (hostHeight - headerReserve).coerceAtLeast(uiDp(UiSize.TOUCH_TARGET_DP * 2)),
+                )
+            },
+        ).apply {
             isVerticalScrollBarEnabled = false
             addView(
                 gridContainer,
@@ -432,7 +444,7 @@ internal class FolderPanelView(
         }
         addView(
             scrollView,
-            LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+            LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
     }
 
@@ -543,6 +555,6 @@ internal class FolderPanelView(
     companion object {
         const val DEFAULT_COLUMNS = 4
         const val MAX_COLUMNS = 5
-        private const val MIN_SCROLL_HEIGHT_DP = 240
+        private const val FOLDER_HEADER_CHROME_DP = 120
     }
 }

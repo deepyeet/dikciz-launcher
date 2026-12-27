@@ -188,10 +188,16 @@ internal class AppHoldMenuView(
                 column.addView(moreRow(item))
             }
         }
-        val capPx = (windowHeightDp * 3 / 5) *
-            resources.displayMetrics.density
         addView(
-            CappedScrollView(context, capPx.toInt()).apply {
+            CappedScrollView(
+                context,
+                maxHeightPx = 0,
+                maxHeightProvider = {
+                    val h = (parent as? View)?.height?.takeIf { it > 0 }
+                        ?: (windowHeightDp * resources.displayMetrics.density).toInt()
+                    (h * UiSize.MENU_MAX_HEIGHT_FRACTION).toInt()
+                },
+            ).apply {
                 isVerticalScrollBarEnabled = false
                 addView(column)
             },

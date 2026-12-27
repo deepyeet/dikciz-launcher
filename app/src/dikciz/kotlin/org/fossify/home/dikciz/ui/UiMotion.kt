@@ -41,7 +41,7 @@ internal object UiMotion {
             Settings.Global.ANIMATOR_DURATION_SCALE,
             1f,
         )
-        return scale == 0f
+        return scale <= 0f
     }
 
     /** Duration for a token under the current motion setting. */
