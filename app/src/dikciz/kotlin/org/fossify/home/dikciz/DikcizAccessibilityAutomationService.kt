@@ -727,7 +727,11 @@ internal object DikcizAccessibilityAutomation {
      * answers only behind the second gate.
      */
     fun foregroundPackage(): String? =
-        if (DikcizPrivileged.state().accessibility.enabled) protectedForegroundPackage() else null
+        if (DikcizPrivileged.gateEnabled(DikcizPrivileged.FEATURE_ACCESSIBILITY)) {
+            protectedForegroundPackage()
+        } else {
+            null
+        }
 
     /**
      * The app in front, for refusals that protect the owner (policy
@@ -2261,7 +2265,12 @@ internal object DikcizAccessibilityAutomation {
             .put(KEY_CLICKABLE, isClickable)
             .put(
                 KEY_CONTENT_DESCRIPTION,
-                if (dockRedacted) JSONObject.NULL else boundedText(contentDescription),
+                // P-12: the dot's words are for TalkBack, not automation.
+                if (dockRedacted) {
+                    JSONObject.NULL
+                } else {
+                    boundedText(DikcizDots.withoutSpokenDot(contentDescription))
+                },
             )
             .put(KEY_EDITABLE, isEditable)
             .put(KEY_ENABLED, isEnabled)

@@ -69,7 +69,7 @@ internal class DikcizPinRequestActivity : Activity() {
             ),
         )
         setContentView(root)
-        request = DikcizPinRequests.reader(this, intent)
+        request = fromAsking { DikcizPinRequests.reader(this, intent) }
         // The sheet's height limit comes from the window's size.
         host.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
             override fun onLayoutChange(
@@ -119,7 +119,7 @@ internal class DikcizPinRequestActivity : Activity() {
         if (isFinishing) return
         val pinned = request
         val refusal = when {
-            pinned == null || !pinned.isValid() -> R.string.dikciz_pin_expired
+            pinned == null || !stillValid(pinned) -> R.string.dikciz_pin_expired
             !store.hasSharedStorageAccess() || !store.configurationFile.isFile -> R.string.dikciz_pin_set_up_first
             DikcizControlPlaneRuntime.publishedSafeMode == true -> R.string.dikciz_pin_safe_mode
             DikcizLastGoodGuard.isActive -> R.string.dikciz_last_good_read_only
@@ -152,9 +152,21 @@ internal class DikcizPinRequestActivity : Activity() {
         showQuestion(configuration, pages)
     }
 
-    private fun warn(exception: Exception) {
-        Log.w(TAG, "pin failed: ${exception.javaClass.simpleName}")
+    /** The class alone: the message can quote what the asking app put in the request. */
+    private fun warn(failure: Throwable) {
+        Log.w(TAG, "pin failed: ${failure.javaClass.simpleName}")
     }
+
+    /**
+     * This activity is exported and everything behind a request is IPC: a crafted parcel, or Android taking the
+     * request back by throwing, is a no and not a crash.
+     */
+    private fun <T> fromAsking(call: () -> T): T? = runCatching(call).onFailure(::warn).getOrNull()
+
+    private fun stillValid(pinned: DikcizPinRequest): Boolean = fromAsking { pinned.isValid() } == true
+
+    private fun accepted(pinned: DikcizPinRequest, options: Bundle?): Boolean =
+        fromAsking { pinned.accept(options) } == true
 
     private fun loadConfiguration(): HomeConfiguration? = try {
         store.loadOrCreate()
@@ -327,14 +339,14 @@ internal class DikcizPinRequestActivity : Activity() {
         ) {
             return refuse(R.string.dikciz_pin_page_changed)
         }
-        if (!pinned.isValid()) return refuse(R.string.dikciz_pin_expired)
+        if (!stillValid(pinned)) return refuse(R.string.dikciz_pin_expired)
         val widget = pinned.widget
         if (widget != null) addWidget(widget) else pinned.shortcut?.let { addShortcut(pinned, it) }
     }
 
     private fun addShortcut(pinned: DikcizPinRequest, shortcut: ShortcutInfo) {
         val component = component(shortcut) ?: return refuse(R.string.dikciz_pin_no_app)
-        if (!pinned.accept(null)) return refuse(R.string.dikciz_pin_expired)
+        if (!accepted(pinned, null)) return refuse(R.string.dikciz_pin_expired)
         val added = write(isIconTile = true) { id, title, cell ->
             AppHomeWidget(
                 id = id,
@@ -378,28 +390,30 @@ internal class DikcizPinRequestActivity : Activity() {
     private fun placeWidget() {
         val pinned = request
         val provider = pinned?.widget
-        val options = Bundle().apply { putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetID) }
-        if (provider == null || !pinned.isValid() || !pinned.accept(options)) {
-            releaseWidget()
-            return refuse(R.string.dikciz_pin_expired)
+        var added: HomeWidget? = null
+        try {
+            val options = Bundle().apply { putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetID) }
+            if (provider == null || !stillValid(pinned) || !accepted(pinned, options)) {
+                return refuse(R.string.dikciz_pin_expired)
+            }
+            added = write(isIconTile = false) { id, title, cell ->
+                ProviderHomeWidget(
+                    id = id,
+                    title = title,
+                    provider = provider.provider.flattenToString(),
+                    appWidgetID = pendingWidgetID,
+                    enabled = true,
+                    cell = cell,
+                )
+            }
+        } finally {
+            // Given back unless the configuration took it, however this ended.
+            if (added == null) releaseWidget()
         }
-        val added = write(isIconTile = false) { id, title, cell ->
-            ProviderHomeWidget(
-                id = id,
-                title = title,
-                provider = provider.provider.flattenToString(),
-                appWidgetID = pendingWidgetID,
-                enabled = true,
-                cell = cell,
-            )
-        }
-        if (added == null) {
-            releaseWidget()
-            return refuse(R.string.dikciz_pin_failed)
-        }
+        val placed = added ?: return refuse(R.string.dikciz_pin_failed)
         // The configuration holds the ID now.
         pendingWidgetID = NO_WIDGET
-        finishAdded(added, null)
+        finishAdded(placed, null)
     }
 
     private fun write(

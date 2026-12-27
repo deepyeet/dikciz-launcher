@@ -14,6 +14,7 @@
     <!-- PL-9.1 notification dots: the apps a view stands for, and its description with and without the dot. -->
     <item name="dikciz_dot_apps" type="id" />
     <item name="dikciz_dot_base" type="id" />
+    <item name="dikciz_dot_name" type="id" />
     <item name="dikciz_dot_spoken" type="id" />
     <!-- PL-9.2 Android's pin question, answered over the asking app. -->
     <item name="dikciz_pin_sheet" type="id" />

@@ -3,6 +3,8 @@ package org.fossify.home.dikciz
 import android.app.AlertDialog
 import android.app.Notification
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherApps
 import android.os.Looper
 import android.os.Process
 import android.os.UserManager
@@ -154,6 +156,59 @@ class Pl9NotificationDotsTest {
         DikcizDots.changed()
         idle()
         assertEquals("Bistro Map, has notifications", tile.contentDescription.toString())
+    }
+
+    private fun setSuspended(packageName: String, suspended: Boolean) {
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+        Shadows.shadowOf(launcherApps).addApplicationInfo(
+            Process.myUserHandle(),
+            packageName,
+            ApplicationInfo().apply {
+                this.packageName = packageName
+                flags = if (suspended) ApplicationInfo.FLAG_SUSPENDED else 0
+            },
+        )
+        DikcizAppState.forget(packageName)
+    }
+
+    /** A view that is already dotted can be paused and resumed under it, without being built again. */
+    @Test
+    fun aDottedViewThatIsPausedKeepsTheDotWordsLastAndAutomationWithoutThem() {
+        val tile = TextView(context).apply { contentDescription = "Aurora Notes" }
+        var dotted = setOf(personal)
+        DikcizDots.connect { dotted }
+        DikcizDots.setEnabled(true)
+        DikcizDots.bind(tile, listOf(personal))
+
+        fun refresh(next: Set<DikcizDotApp>) {
+            dotted = next
+            DikcizDots.changed()
+            idle()
+        }
+        fun assertWords(heard: String, automation: String) {
+            assertEquals(heard, tile.contentDescription.toString())
+            assertEquals(automation, DikcizDots.automationDescription(tile))
+            assertEquals(automation, DikcizDots.withoutSpokenDot(tile.contentDescription))
+        }
+        try {
+            setSuspended(personal.packageName, true)
+            // Any change to the set redraws every host, this one included.
+            refresh(setOf(personal, work))
+            assertWords("Aurora Notes, paused, has notifications", "Aurora Notes, paused")
+            refresh(setOf(personal))
+            assertWords("Aurora Notes, paused, has notifications", "Aurora Notes, paused")
+            refresh(emptySet())
+            assertWords("Aurora Notes, paused", "Aurora Notes, paused")
+            refresh(setOf(personal))
+            assertWords("Aurora Notes, paused, has notifications", "Aurora Notes, paused")
+            setSuspended(personal.packageName, false)
+            refresh(setOf(personal, work))
+            assertWords("Aurora Notes, has notifications", "Aurora Notes")
+            refresh(emptySet())
+            assertWords("Aurora Notes", "Aurora Notes")
+        } finally {
+            setSuspended(personal.packageName, false)
+        }
     }
 
     @Test

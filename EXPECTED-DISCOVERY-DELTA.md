@@ -103,7 +103,7 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_sequence result lastActionVerified` | PA5 |
 | `settings:screen: IDs` | P3a |
 | `settings:item: IDs` | P3a/F2 |
-| `settings:gesture-action:<kind>` IDs | PL-9.3 |
+| `settings:gesture-action:<kind> IDs` | PL-9.3 |
 | `settings:background-fit:<value> IDs` | PL-9.4 |
 | `settings:background-dim:<percent> IDs` | PL-9.4 |
 | `drag:target:remove` | P2.3 |

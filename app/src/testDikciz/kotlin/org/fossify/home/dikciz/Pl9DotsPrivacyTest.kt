@@ -10,6 +10,7 @@ import android.os.Process
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
 import java.io.File
 import java.time.Duration
@@ -316,6 +317,46 @@ class Pl9DotsPrivacyTest {
         assertEquals("Aurora Notes", DikcizDots.automationDescription(tile))
         assertEquals("Aurora Notes", DikcizDots.withoutSpokenDot(tile.contentDescription))
         assertNull(DikcizDots.withoutSpokenDot(null))
+    }
+
+    /**
+     * The accessibility tree carries what TalkBack hears. Every way automation reads that tree, run against a
+     * dotted tile's own node, is told the name alone.
+     */
+    @Test
+    fun theAccessibilitySnapshotsReadNoDot() {
+        val tile = TextView(context).apply { contentDescription = "Aurora Notes" }
+        post()
+        DikcizDots.bind(tile, listOf(DikcizDotApp(PHONE_APP, 0)))
+        // The node Android builds for that view. Robolectric fills none in by itself.
+        val node = AccessibilityNodeInfo(tile).apply {
+            contentDescription = tile.contentDescription
+            // The compact view keeps only what can be seen and pressed.
+            isVisibleToUser = true
+            isClickable = true
+        }
+        // What TalkBack is told: without this the assertions below would prove nothing.
+        assertEquals("Aurora Notes, has notifications", node.contentDescription.toString())
+        DikcizPrivileged.resetForTest(
+            DikcizPrivileged.State(accessibility = DikcizPrivileged.GateState(enabled = true, epoch = 0)),
+        )
+        val reader = Robolectric.buildService(DikcizAccessibilityAutomationService::class.java).create()
+        Shadows.shadowOf(reader.get()).setRootInActiveWindow(node)
+        DikcizAccessibilityAutomation.connect(reader.get())
+        try {
+            val full = DikcizAccessibilityAutomation.snapshot(actor = owner)
+            val nodes = full.getJSONArray("nodes")
+            assertEquals(
+                listOf("Aurora Notes"),
+                (0 until nodes.length()).map { nodes.getJSONObject(it).getString("contentDescription") },
+            )
+            assertFalse(full.toString(), "has notifications" in full.toString())
+            val compact = DikcizAccessibilityAutomation.compactSnapshot(actor = owner).toString()
+            assertTrue(compact, "Aurora Notes" in compact)
+            assertFalse(compact, "has notifications" in compact)
+        } finally {
+            DikcizAccessibilityAutomation.disconnect(reader.get())
+        }
     }
 
     private fun sources(): List<File> = File("src/dikciz/kotlin/org/fossify/home/dikciz")

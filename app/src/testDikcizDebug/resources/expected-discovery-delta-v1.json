@@ -64,6 +64,7 @@
     "frecency_tasker_run",
     "frecency_tasker_list",
     "frecency_gestures_get",
+    "frecency_gestures_update",
     "frecency_appearance_set"
   ],
   "answerOnly": [
@@ -92,6 +93,7 @@
     "frecency_sequence result lastActionVerified",
     "settings:screen: IDs",
     "settings:item: IDs",
+    "settings:gesture-action:<kind> IDs",
     "drag:target:remove",
     "drag:target:uninstall",
     "drag:target:app-info",
@@ -111,6 +113,14 @@
     "description:frecency_appearance_set": {
       "unit": "PL-9.4",
       "discoveryChange": "discovery change: description of frecency_appearance_set names background fit and dim"
+    },
+    "settings:gesture-action:<kind> IDs": {
+      "unit": "PL-9.3",
+      "discoveryChange": "choices of the gesture action sheet"
+    },
+    "description:frecency_gestures_update": {
+      "unit": "PL-9.3",
+      "discoveryChange": "discovery change: description of frecency_gestures_update names the five new action kinds"
     },
     "settings:background-fit:<value> IDs": {
       "unit": "PL-9.4",

@@ -32,6 +32,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowEnvironment
+import org.robolectric.util.ReflectionHelpers
 
 /**
  * PL-9.3 Android's screens as Home gestures: unassigned until the owner chooses, honest without the accessibility
@@ -166,6 +167,36 @@ class Pl9GestureActionsTest {
             assertNull("automation learns no foreground app", DikcizAccessibilityAutomation.foregroundPackage())
             assertEquals(2, Shadows.shadowOf(service).globalActionsPerformed.size)
         } finally {
+            DikcizAccessibilityAutomation.disconnect(service)
+        }
+    }
+
+    /** The second gate being on is not enough: Power mode off or an unreadable store closes it too. */
+    @Test
+    fun theForegroundAppFailsClosedWithPowerOffOrACorruptStore() {
+        val controller = Robolectric.buildService(DikcizAccessibilityAutomationService::class.java).create()
+        val service = controller.get()
+        val window = View(context).createAccessibilityNodeInfo().apply { packageName = "example.invented.front" }
+        Shadows.shadowOf(service).setRootInActiveWindow(window)
+        DikcizAccessibilityAutomation.connect(service)
+        try {
+            DikcizPrivileged.attach(context)
+            DikcizPrivileged.resetForTest(
+                DikcizPrivileged.State(accessibility = DikcizPrivileged.GateState(enabled = true, epoch = 0)),
+            )
+            DikcizInstallState.setPowerOn(context, true)
+            // Without this the two refusals below would prove nothing.
+            assertEquals("example.invented.front", DikcizAccessibilityAutomation.foregroundPackage())
+
+            DikcizInstallState.setPowerOn(context, false)
+            assertNull("Power off", DikcizAccessibilityAutomation.foregroundPackage())
+
+            DikcizInstallState.setPowerOn(context, true)
+            ReflectionHelpers.setField(DikcizPrivileged, "corruptReason", "invented")
+            assertNull("corrupt store", DikcizAccessibilityAutomation.foregroundPackage())
+        } finally {
+            DikcizInstallState.setPowerOn(context, true)
+            DikcizPrivileged.resetForTest()
             DikcizAccessibilityAutomation.disconnect(service)
         }
     }

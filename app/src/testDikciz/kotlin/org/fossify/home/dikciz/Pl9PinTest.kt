@@ -10,6 +10,7 @@ import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
+import android.os.BadParcelableException
 import android.os.Bundle
 import android.os.Looper
 import android.view.View
@@ -33,6 +34,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.shadows.ShadowEnvironment
+import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 
@@ -52,12 +54,18 @@ class Pl9PinTest {
     ) : DikcizPinRequest {
         var valid = true
         var answer = true
+        var validFailure: RuntimeException? = null
+        var acceptFailure: RuntimeException? = null
         val accepted = mutableListOf<Bundle?>()
 
-        override fun isValid(): Boolean = valid
+        override fun isValid(): Boolean {
+            validFailure?.let { throw it }
+            return valid
+        }
 
         override fun accept(options: Bundle?): Boolean {
             accepted += options
+            acceptFailure?.let { throw it }
             return answer
         }
     }
@@ -254,6 +262,85 @@ class Pl9PinTest {
         assertNull(DikcizPinUndo.take())
     }
 
+    private fun assertLoggedByClassAlone(name: String) {
+        val lines = ShadowLog.getLogs().filter { it.tag == "FrecencyPin" }
+        assertTrue(lines.toString(), lines.any { name in it.msg })
+        assertTrue(lines.toString(), lines.none { PRIVATE_DETAIL in it.msg || it.throwable != null })
+    }
+
+    /** The activity is exported: a parcel Android cannot read must not take the launcher down. */
+    @Test
+    fun aRequestThatCannotBeReadSaysSo() {
+        val before = files()
+        DikcizPinRequests.reader = { _, _ -> throw BadParcelableException(PRIVATE_DETAIL) }
+        val activity = Robolectric.buildActivity(
+            DikcizPinRequestActivity::class.java,
+            Intent(LauncherApps.ACTION_CONFIRM_PIN_SHORTCUT),
+        ).create().start().resume().visible().get()
+        idle()
+        assertTrue(activity.shows(context.getString(R.string.dikciz_pin_expired)))
+        assertNull(activity.findViewById<View>(R.id.dikciz_pin_add))
+        assertEquals(before, files())
+        assertLoggedByClassAlone("BadParcelableException")
+    }
+
+    @Test
+    fun aRequestThatCannotSayItIsValidAddsNothing() {
+        val before = files()
+        val atOpen = shortcutRequest().apply { validFailure = IllegalStateException(PRIVATE_DETAIL) }
+        val closed = ask(atOpen).get()
+        assertTrue(closed.shows(context.getString(R.string.dikciz_pin_expired)))
+        assertNull(closed.findViewById<View>(R.id.dikciz_pin_add))
+
+        val atAdd = widgetRequest()
+        val activity = ask(atAdd).get()
+        atAdd.validFailure = SecurityException(PRIVATE_DETAIL)
+        activity.press(R.id.dikciz_pin_add)
+        assertTrue(activity.isFinishing)
+        assertTrue(atAdd.accepted.isEmpty())
+        assertEquals(widgetHost.allocated, widgetHost.deleted)
+        assertEquals(before, files())
+        assertLoggedByClassAlone("SecurityException")
+    }
+
+    @Test
+    fun anAcceptAndroidRefusesByThrowingAddsNothingAndGivesTheIdBack() {
+        val before = files()
+        val shortcut = shortcutRequest().apply { acceptFailure = IllegalStateException(PRIVATE_DETAIL) }
+        val first = ask(shortcut).get()
+        first.press(R.id.dikciz_pin_add)
+        assertTrue(first.isFinishing)
+        assertEquals(context.getString(R.string.dikciz_pin_expired), ShadowToast.getTextOfLatestToast())
+
+        val widget = widgetRequest().apply { acceptFailure = SecurityException(PRIVATE_DETAIL) }
+        val second = ask(widget).get()
+        second.press(R.id.dikciz_pin_add)
+        assertTrue(second.isFinishing)
+        assertEquals(1, widget.accepted.size)
+        assertEquals(1, widgetHost.allocated.size)
+        assertEquals(widgetHost.allocated, widgetHost.deleted)
+        assertEquals(before, files())
+        assertNull(DikcizPinUndo.take())
+        assertLoggedByClassAlone("SecurityException")
+    }
+
+    /** The same after Android's own widget question, on the result path. */
+    @Test
+    fun anAcceptThatThrowsAfterAndroidsWidgetQuestionGivesTheIdBack() {
+        val before = files()
+        widgetHost.allowed = false
+        val request = widgetRequest().apply { acceptFailure = IllegalStateException(PRIVATE_DETAIL) }
+        val activity = ask(request).get()
+        activity.press(R.id.dikciz_pin_add)
+        val asked = checkNotNull(Shadows.shadowOf(activity).nextStartedActivityForResult)
+        Shadows.shadowOf(activity).receiveResult(asked.intent, Activity.RESULT_OK, null)
+        idle()
+        assertTrue(activity.isFinishing)
+        assertEquals(1, widgetHost.allocated.size)
+        assertEquals(widgetHost.allocated, widgetHost.deleted)
+        assertEquals(before, files())
+    }
+
     @Test
     fun aLockedLayoutSaysSoAndOffersNoAdd() {
         val configuration = store.loadOrCreate()
@@ -362,5 +449,6 @@ class Pl9PinTest {
 
     private companion object {
         const val FIRST_WIDGET_ID = 901
+        const val PRIVATE_DETAIL = "invented-intent-detail"
     }
 }

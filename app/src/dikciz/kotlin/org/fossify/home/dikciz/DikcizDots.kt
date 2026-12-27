@@ -122,13 +122,18 @@ internal object DikcizDots {
         invalidateTree(host)
     }
 
+    /**
+     * The words are rebuilt from the plain name every time, so that the dot's words are always last: they are cut
+     * off the end of what automation reads, and an app can be paused or resumed under a view that already has them.
+     */
     private fun describe(host: View) {
         val apps = host.getTag(R.id.dikciz_dot_apps) as? List<*> ?: return
-        describePaused(host, apps.singleOrNull() as? DikcizDotApp)
         val current = host.contentDescription?.toString() ?: return
-        val base = (host.getTag(R.id.dikciz_dot_base) as? String)
+        // Anything other than what was left here last time is a fresh name, as a reused view gets.
+        val name = (host.getTag(R.id.dikciz_dot_name) as? String)
             ?.takeIf { current == host.getTag(R.id.dikciz_dot_spoken) }
             ?: current
+        val base = name + pausedSuffix(host, apps.singleOrNull() as? DikcizDotApp)
         val dotted = apps.any { it is DikcizDotApp && DikcizDotStore.has(it) }
         val next = if (dotted) {
             val suffix = ", " + host.context.getString(R.string.dikciz_has_notifications)
@@ -137,18 +142,17 @@ internal object DikcizDots {
         } else {
             base
         }
+        host.setTag(R.id.dikciz_dot_name, name)
         host.setTag(R.id.dikciz_dot_base, base)
-        host.setTag(R.id.dikciz_dot_spoken, next.takeIf { dotted })
+        host.setTag(R.id.dikciz_dot_spoken, next)
         if (next != current) host.contentDescription = next
     }
 
-    /** PL-9.5: a grey icon says nothing to TalkBack, so the view holding it does. Redraws start from fresh words. */
-    private fun describePaused(host: View, app: DikcizDotApp?) {
-        app ?: return
-        if (!DikcizAppState.isPaused(host.context, app.packageName, app.userSerialNumber)) return
-        val current = host.contentDescription?.toString() ?: return
-        val suffix = ", " + host.context.getString(R.string.dikciz_app_state_paused)
-        if (suffix !in current) host.contentDescription = current + suffix
+    /** PL-9.5: a grey icon says nothing to TalkBack, so the view holding it does. */
+    private fun pausedSuffix(host: View, app: DikcizDotApp?): String {
+        app ?: return ""
+        if (!DikcizAppState.isPaused(host.context, app.packageName, app.userSerialNumber)) return ""
+        return ", " + host.context.getString(R.string.dikciz_app_state_paused)
     }
 
     private fun invalidateTree(view: View) {
