@@ -8,7 +8,7 @@
   },
   "expected": {
     "tools": 196,
-    "registryCells": 351
+    "registryCells": 355
   },
   "tools": [
     "frecency_find_act"
@@ -65,7 +65,10 @@
     "frecency_tasker_list",
     "frecency_gestures_get",
     "frecency_gestures_update",
-    "frecency_appearance_set"
+    "frecency_appearance_set",
+    "frecency_appearance_get",
+    "frecency_config_get",
+    "frecency_config_replace"
   ],
   "answerOnly": [
     "compact answer compact",
@@ -465,6 +468,18 @@
     "frecency_tasker_list result globalsDetail": {
       "unit": "Tasker-fix",
       "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "description:frecency_appearance_get": {
+      "unit": "PL-1.9/PL-4.2",
+      "discoveryChange": "discovery change: appearance scope=mode and scope=drawer cells (registry 351 to 355) and description"
+    },
+    "description:frecency_config_get": {
+      "unit": "PL-2.5/PL-4.2",
+      "discoveryChange": "discovery change: description of frecency_config_get (launcher.appNames, launcher.drawer schema)"
+    },
+    "description:frecency_config_replace": {
+      "unit": "PL-2.5/PL-4.2",
+      "discoveryChange": "discovery change: description of frecency_config_replace (launcher.appNames, launcher.drawer schema)"
     }
   }
 }

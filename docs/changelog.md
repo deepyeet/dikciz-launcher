@@ -209,12 +209,47 @@ nav_order: 10
   the walk from one right to the next are gone from
   the screen. Automation can still use
   `settings:device-access:next` and `:skip`.
+- Hide, Archive, Show less often, Don't learn and
+  Always show now apply to one copy of an app,
+  personal or work. After you use Hide or Archive
+  once, an older version refuses that configuration
+  or a backup of it. After Show less often or Don't
+  learn, or Always show for a work app, it opens but
+  sets your pins, boosts and similar choices aside.
+  To be able to go back, make a backup with your
+  present version before you install this one.
 
 ### Fixed
 
 - Home no longer closes itself a moment after
   Android recreates its screen (a theme, wallpaper
   colour or display cut-out change, for example).
+
+### Known limits
+
+- The remote access switch and other security
+  buttons need a finger on the screen. TalkBack, a
+  keyboard and automation are refused with a
+  message, and nothing changes.
+- The app is about 1 MB larger than 0.114.0.
+- On an emulator, a cold start took 15 ms longer
+  than with 0.114.0 (391 against 376 ms). The first
+  movement of a page or the app list, opening the
+  list and dragging missed their frame goals there.
+  Not yet measured on a phone.
+- There is no picker for your own Home picture yet,
+  and its position cannot be set.
+- Notification dots do not appear in HTML widgets,
+  app pickers, the hold menu or on an icon while you
+  drag it.
+- In right-to-left languages the Home grid keeps its
+  left-to-right order.
+- While dragging, the landing outline can sit up to
+  about one cell away from the icon. The item lands
+  where the outline is.
+- Very large text can break a long app name inside a
+  word or shorten it.
+- Some automation pages still use technical words.
 
 ## [0.114.0] - 2026-12-24
 

@@ -515,12 +515,19 @@ internal fun DikcizHomeActivity.showRemoteAccessAuthSettings(settingsBack: Setti
     val passwordType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
     val passwordInput = body.field(getString(R.string.dikciz_remote_auth_password), inputType = passwordType)
     val confirmationInput = body.field(getString(R.string.dikciz_remote_auth_password_confirmation), inputType = passwordType)
+    // True only while the switch is set from the saved record.
+    var refreshing = false
     fun refreshStatus() {
         val updatedStatus = remoteAccessAuth.status()
         summary.text = remoteAccessAuthSummary(updatedStatus)
         summary.contentDescription = summary.text
         authEnabled.isEnabled = updatedStatus.configured && updatedStatus.valid
-        authEnabled.isChecked = updatedStatus.enabled
+        refreshing = true
+        try {
+            authEnabled.isChecked = updatedStatus.enabled
+        } finally {
+            refreshing = false
+        }
     }
     val saveButton = body.button(
         getString(R.string.dikciz_remote_auth_set_password),
@@ -603,7 +610,11 @@ internal fun DikcizHomeActivity.showRemoteAccessAuthSettings(settingsBack: Setti
     clearButton.isEnabled = initialStatus.configured
     saveButton.contentDescription = saveButton.text
     authEnabled.setOnCheckedChangeListener { _, enabled ->
+        if (refreshing) return@setOnCheckedChangeListener
         if (!authEnabled.isPressed) {
+            // Refused: nothing is saved, so show what is saved.
+            refreshStatus()
+            explainRealTouchRequired(authEnabled)
             return@setOnCheckedChangeListener
         }
         try {

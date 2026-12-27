@@ -174,7 +174,7 @@ internal fun buildThemeSheetContent(
         actions.addView(
             UiButton.create(
                 context,
-                context.getString(R.string.dikciz_dialog_close),
+                context.getString(R.string.dikciz_dialog_cancel),
                 UiButtonKind.Text,
             ) { onCancel() },
         )

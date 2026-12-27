@@ -110,7 +110,7 @@ Calls that change something may be refused until it is repaired.</string>
     <string name="dikciz_tokens_manage_subtitle">Named tokens and what each may do</string>
     <string name="dikciz_remove_heading">Remove or reset</string>
     <string name="dikciz_remote_auth_clear_title">Clear the remote password?</string>
-    <string name="dikciz_remote_auth_clear_message">Gone: the remote password. Forwarded local connections will then be open without a password.
+    <string name="dikciz_remote_auth_clear_message">Gone: the remote password. Every remote connection is refused until you set a new one.
 
 Stays: your home, settings, policy and bridges. Access tokens must be revoked first.</string>
     <string name="dikciz_widget_manager_row">%1$s [%2$s]</string>
