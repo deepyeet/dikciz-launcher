@@ -118,7 +118,7 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
     // Scrim behind the dot strip: dots float over arbitrary
     // wallpaper, so contrast cannot rely on the wallpaper.
     private val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = SCRIM_COLOR
+        color = org.fossify.home.dikciz.ui.UI_SCRIM_LIGHT_COLOR
     }
     private val homePath = Path()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -664,7 +664,6 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
         const val PAGE_SWITCH_THRESHOLD_DP = 24
         const val PREVIOUS_PAGE_OFFSET = -1
         const val TOUCH_SLOP_MULTIPLIER = 2
-        const val SCRIM_COLOR = 0x66000000
         const val SCRIM_RADIUS_DP = 12F
         const val SCRIM_PADDING_DP = 10F
         const val SCRIM_CROSS_PADDING_DP = 5F

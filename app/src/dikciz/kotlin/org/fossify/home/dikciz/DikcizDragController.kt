@@ -215,8 +215,7 @@ internal fun DikcizHomeActivity.showDragTopTargets(
         val chip = TextView(this).apply {
             text = getString(label)
             contentDescription = text
-            setTextColor(DikcizUiStyle.FOREGROUND)
-            textSize = 15f
+            applyUiType(UiTypeRole.Row, color = DikcizUiStyle.FOREGROUND)
             gravity = Gravity.CENTER
             minHeight = densityPixels(48)
             setPadding(
@@ -628,40 +627,6 @@ internal fun DikcizHomeActivity.discardPendingEmptyPage(
 }
 
 /**
- * Legacy 1D helper retained for compatibility; delegates to [updateDragEdgeHover].
- */
-internal fun DikcizHomeActivity.dragEdgePageTurn(
-    tracker: DikcizEdgeHoverTracker,
-    rawX: Float,
-    atMs: Long,
-): Boolean {
-    val configuration = homeConfiguration ?: return false
-    val selected = configuration.selectedPage() ?: return false
-    val index = configuration.pages.indexOf(selected)
-    val density = resources.displayMetrics.density
-    val turn = tracker.update(
-        xDp = rawX / density,
-        screenWidthDp = resources.displayMetrics.widthPixels / density,
-        atMs = atMs,
-        canTurnPrevious = index > 0,
-        canTurnNext = index < configuration.pages.lastIndex,
-    ) ?: return false
-    val destination = configuration.pages[
-        if (turn == EdgePageTurn.Next) index + 1 else index - 1
-    ]
-    dragState.dragPageTurnInProgress = true
-    val turned = try {
-        selectPage(destination.id)
-    } finally {
-        dragState.dragPageTurnInProgress = false
-    }
-    if (turned) {
-        UiHaptics.perform(window.decorView, UiHaptic.Step)
-    }
-    return turned
-}
-
-/**
  * Begins dragging an app/shortcut in from another surface
  * (T4). The session ticket is the gate (DR-3); blocked
  * states notice and refuse (T5). The preview icon lives
@@ -953,12 +918,6 @@ private fun DikcizHomeActivity.applyExternalDropPreview(
         }
     }
 }
-
-/** Planner decision for the external drag right now. */
-internal fun DikcizHomeActivity.externalDropPlan(
-    drag: ExternalDrag,
-    committing: Boolean,
-): DropPlan = externalDropPlanDetailed(drag, committing).plan
 
 internal fun DikcizHomeActivity.externalDropPlanDetailed(
     drag: ExternalDrag,

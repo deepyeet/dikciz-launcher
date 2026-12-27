@@ -277,6 +277,7 @@ internal class DikcizAppActionRunner(
                         packageName, NO_PACKAGE_FLAGS,
                     )
                     true
+                    // detekt: NameNotFoundException is the normal signal that uninstall completed.
                 } catch (_: PackageManager.NameNotFoundException) {
                     false
                 }

@@ -5623,17 +5623,6 @@ internal fun DikcizHomeActivity.registerCategoryAutomationViews() {
  * the fresh score order in, through hysteresis.
  */
 
-internal fun DikcizHomeActivity.registerDrawerSuggestionAutomationViews() {
-    if (appDrawerInitialized()) drawerHost.registerSuggestionAutomationViews()
-}
-
-/**
- * Build suggestion strip entries from frecency scores.
- * Blocked (hidden/excluded/dont-learn/self) never appears;
- * exploration candidates are low-but-nonzero scores, never
- * pinned. Runs on the dock executor (event-log read).
- */
-
 internal fun DikcizHomeActivity.clearPageSearchAutomationViews() {
     automationViews.keys.removeAll { key -> key.startsWith(SEMANTIC_PAGE_SEARCH_PREFIX) }
 }
@@ -5644,14 +5633,6 @@ internal fun DikcizHomeActivity.clearLauncherControlAutomationViews() {
 
 internal fun DikcizHomeActivity.clearAppActionAutomationViews() {
     automationViews.keys.removeAll { key -> key.startsWith(SEMANTIC_APP_ACTION_PREFIX) }
-}
-
-internal fun DikcizHomeActivity.clearAppDrawerAutomationViews() {
-    if (appDrawerInitialized()) drawerHost.clearAutomationViews()
-}
-
-internal fun DikcizHomeActivity.clearAppDrawerRowAutomationViews() {
-    if (appDrawerInitialized()) drawerHost.clearRowAutomationViews()
 }
 
 internal fun DikcizHomeActivity.clearControlPortsAutomationViews() {

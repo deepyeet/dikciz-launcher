@@ -140,6 +140,45 @@ class UiAuditTest : UiStageTest() {
     }
 
     @Test
+    fun rule7AllowsScrolledItemsInsideVerticalRecyclerView() {
+        val root = stage(DikcizDialogPalette.BACKGROUND)
+        val list = androidx.recyclerview.widget.RecyclerView(context).apply {
+            layoutManager = androidx.recyclerview.widget.LinearLayoutManager(context)
+            adapter = object : androidx.recyclerview.widget.RecyclerView.Adapter<
+                androidx.recyclerview.widget.RecyclerView.ViewHolder,
+            >() {
+                override fun onCreateViewHolder(
+                    parent: android.view.ViewGroup,
+                    viewType: Int,
+                ): androidx.recyclerview.widget.RecyclerView.ViewHolder {
+                    val item = text("Row").apply {
+                        layoutParams = android.view.ViewGroup.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            400,
+                        )
+                    }
+                    return object : androidx.recyclerview.widget.RecyclerView.ViewHolder(item) {}
+                }
+
+                override fun onBindViewHolder(
+                    holder: androidx.recyclerview.widget.RecyclerView.ViewHolder,
+                    position: Int,
+                ) = Unit
+
+                override fun getItemCount(): Int = 10
+            }
+        }
+        root.addView(
+            list,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        assertTrue(7 !in rules(root))
+    }
+
+    @Test
     fun rule8DuplicateNeighbourDescriptions() {
         val root = stage(DikcizDialogPalette.BACKGROUND)
         repeat(2) { index ->

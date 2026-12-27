@@ -93,9 +93,6 @@ internal class AppHoldMenuView(
         val vertical = uiDp(UiSize.spacingDp[1])
         setPadding(0, vertical, 0, vertical)
         isClickable = true
-        contentDescription = context.getString(
-            R.string.frecency_app_menu_title, model.label,
-        )
         renderPage()
         registerId(AppMenuSemanticIds.POPUP, this)
     }

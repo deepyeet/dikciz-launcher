@@ -41,7 +41,6 @@
     <string name="dikciz_settings_drawer_search_hidden">Find hidden apps by full name</string>
     <string name="dikciz_settings_drawer_search_hidden_subtitle">Hidden apps stay out of browse and appear only when you type their full name</string>
     <string name="dikciz_settings_section_ranking">Ranking</string>
-    <string name="dikciz_settings_section_appearance">Appearance</string>
     <string name="dikciz_settings_appearance_mode">Light or dark</string>
     <string name="dikciz_settings_appearance_mode_subtitle">Follow the phone, or stay light or dark</string>
     <string name="dikciz_settings_appearance_mode_light">Light</string>
@@ -67,14 +66,10 @@
     <string name="dikciz_settings_haptics_subtitle">Small vibrations for menus, drags and switches</string>
     <string name="dikciz_settings_section_gestures">Gestures</string>
     <string name="dikciz_settings_section_dock">Taskbar</string>
-    <string name="dikciz_settings_section_apps">Apps</string>
-    <string name="dikciz_settings_section_backup">Backup</string>
     <string name="dikciz_settings_section_automation">Automation</string>
     <string name="dikciz_settings_section_access">Access</string>
     <string name="dikciz_settings_section_diagnostics">Diagnostics</string>
     <string name="dikciz_settings_section_reset">Reset and Safe Mode</string>
-    <string name="dikciz_settings_section_about">About</string>
-    <string name="dikciz_settings_section_learned">Learned</string>
 
     <string name="dikciz_settings_row_pages">Pages</string>
     <string name="dikciz_settings_row_pages_subtitle">Arrange, rename and lock pages</string>
@@ -110,7 +105,6 @@
     <string name="dikciz_settings_hidden_apps_subtitle">Apps hidden from the app list</string>
     <string name="dikciz_settings_archived_apps_subtitle">Apps archived and hidden until restored</string>
     <string name="dikciz_settings_row_automation_access">Automation access</string>
-    <string name="dikciz_settings_row_automation_access_subtitle">Grants and system access for automation</string>
     <string name="dikciz_settings_full_access_subtitle">Includes finding and tapping things in other apps.</string>
     <string name="dikciz_settings_row_remote_auth">Remote access</string>
     <string name="dikciz_settings_row_remote_auth_subtitle">Allow remote clients with a bearer token</string>
@@ -173,11 +167,10 @@
     <string name="dikciz_settings_usage_access_granted">Usage access is on</string>
     <string name="dikciz_settings_usage_access_off">Usage access is off. Tap to open Android settings.</string>
     <string name="dikciz_settings_dynamic_frequent">Dynamic Frequent widget</string>
-    <string name="dikciz_settings_dynamic_frequent_subtitle">Long-press the Frequent widget and choose Edit</string>
+    <string name="dikciz_settings_dynamic_frequent_subtitle">Touch and hold the Frequent widget, then choose Set up</string>
     <string name="dikciz_settings_learned_pinned">Pinned apps</string>
     <string name="dikciz_settings_learned_demoted">Demoted apps</string>
     <string name="dikciz_settings_learned_not_learned">Not learned from</string>
-    <string name="dikciz_settings_learned_empty">Nothing here</string>
     <string name="dikciz_settings_learned_remove">Remove</string>
     <string name="dikciz_settings_reset_learned">Reset learned history</string>
     <string name="dikciz_settings_reset_learned_subtitle">Clear usage history, app order, which apps follow each other, and your remembered search picks</string>
@@ -196,7 +189,6 @@
     <string name="dikciz_settings_gesture_none">Nothing</string>
     <string name="dikciz_settings_gesture_open_drawer">Open app list</string>
     <string name="dikciz_settings_gesture_open_search">Open search</string>
-    <string name="dikciz_settings_gesture_needs_setup">%1$s — set up in automation</string>
     <string name="dikciz_settings_gesture_action_page">Go to a page</string>
     <string name="dikciz_settings_gesture_action_profile">Switch profile</string>
     <string name="dikciz_settings_gesture_action_app">Launch an app</string>
@@ -226,7 +218,6 @@
 
     <!-- PL-7 Commit B: choice sheets, missing options, dockCount note, chrome sheet -->
     <string name="dikciz_settings_theme_use">Use</string>
-    <string name="dikciz_settings_theme_current_badge">Current</string>
     <string name="dikciz_settings_theme_unreadable_heading">Unreadable theme files</string>
     <string name="dikciz_settings_theme_unreadable_item">%1$s — %2$s</string>
     <string name="dikciz_settings_dock_count_fit_note">%1$d fit on this screen</string>
@@ -253,9 +244,6 @@
     <string name="dikciz_settings_gesture_pick_page">Choose a page</string>
     <string name="dikciz_settings_gesture_pick_app">Choose an app</string>
     <string name="dikciz_settings_gesture_pick_profile">Choose a profile</string>
-    <string name="dikciz_settings_gesture_pick_mode">Enter mode name</string>
-    <string name="dikciz_settings_gesture_mode_label">Mode ID</string>
-    <string name="dikciz_settings_gesture_mode_invalid">Use letters, digits, dots, dashes or underscores</string>
     <string name="dikciz_settings_gesture_edge_only">Only when page cannot scroll further</string>
     <string name="dikciz_settings_gesture_edge_only_subtitle">Keep page swiping working first</string>
     <string name="dikciz_settings_gesture_no_profiles">No profiles yet. Create one in Power and automation › Profiles.</string>
@@ -299,7 +287,6 @@
     <string name="dikciz_settings_unit_kb">KB</string>
     <string name="dikciz_settings_unit_chars">chars</string>
     <string name="dikciz_settings_save">Save</string>
-    <string name="dikciz_settings_sample_preview">Preview</string>
     <string name="dikciz_settings_access_title">Access</string>
     <string name="dikciz_settings_access_subtitle">Device permissions, grants and automation access</string>
     <!-- PL-9.1 notification dots. -->

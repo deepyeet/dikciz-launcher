@@ -6,7 +6,6 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Rect
 import java.lang.ref.WeakReference
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
@@ -22,6 +21,10 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import org.fossify.home.dikciz.ui.UiButton
+import org.fossify.home.dikciz.ui.UiTheme
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
 import org.fossify.home.dikciz.ui.uiEdgeInsets
 import java.util.concurrent.Executors
 import org.json.JSONObject
@@ -68,9 +71,9 @@ internal class DikcizOperationsActivity : Activity() {
         failuresOnly = savedInstanceState?.getBoolean("failures") ?: false
         filterMode = savedInstanceState?.getInt("filter") ?: 0
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val root = column().apply { setPadding(dp(20), dp(12), dp(20), 0); setBackgroundColor(BACKGROUND) }
+        val root = column().apply { setPadding(dp(20), dp(12), dp(20), 0); setBackgroundColor(UiTheme.current.surfaceRaised) }
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        header.addView(label(getString(R.string.dikciz_ops_title), 24, TEXT, true), LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(label(getString(R.string.dikciz_ops_title), UiTypeRole.Title, UiTheme.current.onSurface), LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(button(getString(R.string.dikciz_dialog_close)) { finish() }.also { views["operations:close"] = it })
         root.addView(header)
         sectionButton = button(getString(R.string.dikciz_ops_choose_section)) {
@@ -126,7 +129,7 @@ internal class DikcizOperationsActivity : Activity() {
         views["operations:filter"] = filterButton
         root.addView(filterButton)
         updateTabs()
-        status = label(getString(R.string.dikciz_ops_loading), 13, MUTED)
+        status = label(getString(R.string.dikciz_ops_loading), UiTypeRole.Body, UiTheme.current.onSurfaceMuted)
         status.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         root.addView(status)
         content = column()
@@ -224,8 +227,8 @@ internal class DikcizOperationsActivity : Activity() {
             val box = card(command, friendlyActor(caller) + " · " +
                 DateUtils.getRelativeTimeSpanString(row.getLong("startedAt"), System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS))
             box.addView(label(outcome.replaceFirstChar(Char::uppercase) + " · " + row.getLong("durationMilliseconds") + " ms",
-                14, if (outcome in setOf("failed", "rejected", "interrupted")) ERROR else ACCENT))
-            if (!row.isNull("code")) box.addView(label(row.getString("code"), 13, MUTED))
+                UiTypeRole.Body, if (outcome in setOf("failed", "rejected", "interrupted")) UiTheme.current.error else UiTheme.current.accent))
+            if (!row.isNull("code")) box.addView(label(row.getString("code"), UiTypeRole.Label, UiTheme.current.onSurfaceMuted))
             if (outcome == "running") box.addView(button(getString(R.string.dikciz_ops_stop)) {
                 DikcizDialogs.builder(this).setTitle(R.string.dikciz_ops_stop_title)
                     .setMessage(R.string.dikciz_ops_stop_message)
@@ -243,7 +246,7 @@ internal class DikcizOperationsActivity : Activity() {
                         .also { showModal(it, DikcizButtonRole.Destructive) }
             }.also { views["operations:row:" + row.getString("id") + ":stop"] = it })
         }
-        if (result.optBoolean("hasMore")) content.addView(label(getString(R.string.dikciz_ops_latest_only, PAGE_SIZE), 13, MUTED))
+        if (result.optBoolean("hasMore")) content.addView(label(getString(R.string.dikciz_ops_latest_only, PAGE_SIZE), UiTypeRole.Label, UiTheme.current.onSurfaceMuted))
     }
 
     // detekt: UI boundary - activation command failure surfaces as status text with refresh-and-retry
@@ -375,22 +378,21 @@ internal class DikcizOperationsActivity : Activity() {
 
     private fun card(title: String, detail: CharSequence): LinearLayout {
         val box = column().apply {
-            background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(SURFACE) }
+            background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(UiTheme.current.surface) }
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
-        box.addView(label(title, 17, TEXT, true))
-        box.addView(label(detail, 14, MUTED))
+        box.addView(label(title, UiTypeRole.Section, UiTheme.current.onSurface))
+        box.addView(label(detail, UiTypeRole.Body, UiTheme.current.onSurfaceMuted))
         content.addView(box, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         return box
     }
 
-    private fun label(value: CharSequence, size: Int, color: Int, bold: Boolean = false) = TextView(this).apply {
-        text = value; textSize = size.toFloat(); setTextColor(color); setPadding(0, dp(4), 0, dp(4))
-        if (bold) typeface = Typeface.DEFAULT_BOLD
+    private fun label(value: CharSequence, role: UiTypeRole, color: Int) = TextView(this).apply {
+        text = value; applyUiType(role, color = color); setPadding(0, dp(4), 0, dp(4))
         views[(if (::content.isInitialized) "operations:label:" else "operations:header:") + labelSequence++] = this
     }
     private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    private fun button(value: String, action: () -> Unit) = Button(this).apply {
+    private fun button(value: String, action: () -> Unit) = UiButton(this).apply {
         text = value; contentDescription = value; isAllCaps = false; minHeight = dp(48)
         DikcizUiStyle.button(this)
         setOnClickListener { action() }
@@ -505,11 +507,5 @@ internal class DikcizOperationsActivity : Activity() {
         private const val HISTORY_PAGE_SIZE = 30
         const val MEBIBYTE = 1048576L
         const val KIBIBYTE = 1024L
-        const val BACKGROUND = 0xFF111310.toInt()
-        const val SURFACE = 0xFF20241E.toInt()
-        const val TEXT = 0xFFF1F3EB.toInt()
-        const val MUTED = 0xFFB3BBAA.toInt()
-        const val ACCENT = 0xFFF6C85F.toInt()
-        const val ERROR = 0xFFFFA6A0.toInt()
     }
 }

@@ -8,13 +8,15 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Parcelable
 import android.view.Gravity
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import java.util.concurrent.atomic.AtomicLong
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.UiButton
+import org.fossify.home.dikciz.ui.UiButtonKind
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
 
 /**
  * T6 exported/non-exported bridge components (design §7).
@@ -277,7 +279,7 @@ internal class DikcizShareActivity : Activity() {
         }
         layout.addView(TextView(this).apply {
             text = getString(R.string.dikciz_share_shared)
-            textSize = 20f
+            applyUiType(UiTypeRole.DialogTitle)
         })
         layout.addView(TextView(this).apply {
             text = buildString {
@@ -314,9 +316,12 @@ internal class DikcizShareActivity : Activity() {
                 this, item, eligibleDestinations,
             )
         for ((destination, ranking) in rankedDestinations) {
-            layout.addView(Button(this).apply {
-                text = getString(R.string.dikciz_share_send_to, destination.label) +
-                    (ranking.why?.let { " — $it" } ?: "")
+            layout.addView(UiButton.create(
+                this,
+                getString(R.string.dikciz_share_send_to, destination.label) +
+                    (ranking.why?.let { " — $it" } ?: ""),
+                UiButtonKind.Quiet,
+            ).apply {
                 setOnClickListener {
                     // Forwarding copies streams to the retained
                     // outbox (B4); keep that copy off the main
@@ -365,16 +370,12 @@ internal class DikcizShareActivity : Activity() {
                 }
             })
         }
-        layout.addView(Button(this).apply {
-            text = getString(R.string.dikciz_share_keep)
-            setOnClickListener { finish() }
+        layout.addView(UiButton.create(this, getString(R.string.dikciz_share_keep), UiButtonKind.Quiet) {
+            finish()
         })
-        layout.addView(Button(this).apply {
-            text = getString(R.string.dikciz_share_discard)
-            setOnClickListener {
-                DikcizShareInbox.remove(this@DikcizShareActivity, item.id)
-                finish()
-            }
+        layout.addView(UiButton.create(this, getString(R.string.dikciz_share_discard), UiButtonKind.Delete) {
+            DikcizShareInbox.remove(this@DikcizShareActivity, item.id)
+            finish()
         })
         setContentView(ScrollView(this).apply { addView(layout) })
     }

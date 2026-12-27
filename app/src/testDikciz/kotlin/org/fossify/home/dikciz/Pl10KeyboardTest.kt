@@ -166,6 +166,61 @@ class Pl10KeyboardTest : UiStageTest() {
         }
     }
 
+    @Test
+    fun escapeClosesMenuDialogAndSettings() {
+        onHome {
+            // Open app menu -> Escape closes it.
+            val tile = A11yRoute.stops(root()).first { "App actions" in it.actions }.view
+            val node = android.view.accessibility.AccessibilityNodeInfo.obtain()
+            tile.onInitializeAccessibilityNodeInfo(node)
+            tile.performAccessibilityAction(node.actionList.first { it.label == "App actions" }.id, null)
+            idle()
+            assertTrue("menu should be open", overlayHostOrNull()?.hasModal == true)
+            key(this, KeyEvent.KEYCODE_ESCAPE)
+            assertTrue("Escape should close menu", overlayHostOrNull()?.hasModal != true)
+
+            // Open Settings -> subpage -> Escape pops subpage, then closes Settings.
+            openSettingsHost(SettingsScreenId.HOME_GRID)
+            idle()
+            assertTrue("settings should be open", settingsHostHolder?.isOpen == true)
+            key(this, KeyEvent.KEYCODE_ESCAPE)
+            assertEquals(SettingsScreenId.ROOT, settingsHost().currentScreen)
+            key(this, KeyEvent.KEYCODE_ESCAPE)
+            assertTrue("second Escape should close settings", settingsHostHolder?.isOpen != true)
+        }
+    }
+
+    @Test
+    fun holdingEnterOnHomeTileOpensHoldMenu() {
+        onHome {
+            window.decorView.findFocus()?.clearFocus()
+            val tile = tabRound().first { it is DikcizAppShortcutTileView }
+            assertTrue(tile.requestFocus())
+            val now = SystemClock.uptimeMillis()
+            dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, 0))
+            dispatchKeyEvent(
+                KeyEvent(
+                    now,
+                    now + 500L,
+                    KeyEvent.ACTION_DOWN,
+                    KeyEvent.KEYCODE_ENTER,
+                    1,
+                    0,
+                    -1,
+                    0,
+                    KeyEvent.FLAG_LONG_PRESS,
+                ),
+            )
+            dispatchKeyEvent(KeyEvent(now, now + 600L, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0))
+            idle()
+            assertTrue("holding Enter should open app hold menu", overlayHostOrNull()?.hasModal == true)
+            assertTrue(
+                "hold menu should show actions",
+                A11yRoute.stops(root()).any { it.name == "Remove from Home" },
+            )
+        }
+    }
+
     private companion object {
         const val MAX_STOPS = 200
     }

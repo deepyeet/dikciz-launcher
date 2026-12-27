@@ -181,8 +181,8 @@ class SettingsSearchTest {
         val dynamic = SettingsRegistry
             .byId("settings:item:dynamic-frequent")
         assertEquals(
-            "Long-press the Frequent widget and " +
-                "choose Edit",
+            "Touch and hold the Frequent widget, " +
+                "then choose Set up",
             texts[dynamic?.summary],
         )
     }

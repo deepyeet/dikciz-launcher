@@ -84,12 +84,6 @@ internal object DikcizDialogPalette {
             ACCENT,
             RESOURCE_ACCENT,
             RESOURCE_FOREGROUND,
-            // Pre-PL-1 palette spellings still in callers.
-            0xFFB3BBAA.toInt(),
-            0xFFFF8A80.toInt(),
-            0xFFFFA6A0.toInt(),
-            0xFFF6C85F.toInt(),
-            0xFFF1F3EB.toInt(),
         )
 }
 
@@ -170,16 +164,6 @@ internal object DikcizDialogs {
             dialog.show()
             return dialog
         }
-    }
-
-    /** Show a dialog with kit styling, returning it. */
-    fun showStyled(
-        dialog: AlertDialog,
-        positiveRole: DikcizButtonRole? = null,
-    ): AlertDialog {
-        dialog.show()
-        style(dialog, positiveRole)
-        return dialog
     }
 
     /**

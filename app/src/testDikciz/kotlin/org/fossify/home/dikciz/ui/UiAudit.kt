@@ -108,6 +108,11 @@ object UiAudit {
         var parent = view.parent as? View
         while (parent != null && parent !== root) {
             if (parent is android.widget.HorizontalScrollView) return true
+            if (parent is androidx.recyclerview.widget.RecyclerView &&
+                parent.layoutManager?.canScrollHorizontally() == true
+            ) {
+                return true
+            }
             parent = parent.parent as? View
         }
         return false
@@ -117,6 +122,11 @@ object UiAudit {
         var parent = view.parent as? View
         while (parent != null && parent !== root) {
             if (parent is android.widget.ScrollView) return true
+            if (parent is androidx.recyclerview.widget.RecyclerView &&
+                parent.layoutManager?.canScrollVertically() != false
+            ) {
+                return true
+            }
             parent = parent.parent as? View
         }
         return false

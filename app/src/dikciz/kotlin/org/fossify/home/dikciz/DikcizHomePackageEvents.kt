@@ -276,24 +276,6 @@ internal fun DikcizHomeActivity.prewarmCatalogue(
     }
 }
 
-/**
- * Drawer metadata scan (scores/pins/context/suggestions)
- * off the open path; until it lands, search ranks by
- * label. The dock executor is the usage-scan lane.
- * Generation-guarded landing: a package event during the
- * scan pruned displayed state synchronously, so the
- * stale result (which still contains the removed
- * package) is dropped and the scan reruns against the
- * post-prune rows instead of resurrecting it.
- */
-internal fun DikcizHomeActivity.refreshDrawerMetadata(
-    applications: List<DikcizLaunchableApp>,
-) {
-    if (appDrawerInitialized()) {
-        drawerHost.refreshMetadata(applications)
-    }
-}
-
 /** Build inputs retained on a home app tile's container. */
 internal data class DikcizAppTileHolder(
     val widget: AppHomeWidget,

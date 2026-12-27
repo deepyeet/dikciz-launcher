@@ -99,6 +99,9 @@ internal fun View.uiSearchFieldDrawable(
     fill: Int = UiTheme.current.surface,
 ): Drawable = roleShape(fill, UiSize.CORNER_FULL_DP, UiTheme.current.outline)
 
+/** Kit 40% scrim over wallpaper for floating indicator strips (plan §1.2). */
+internal const val UI_SCRIM_LIGHT_COLOR: Int = 0x66000000
+
 internal fun View.uiEmptyStateDrawable(): Drawable {
     val palette = UiTheme.current
     return roleShape(

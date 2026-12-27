@@ -10,6 +10,9 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.util.concurrent.ExecutorService
+import org.fossify.home.dikciz.ui.UiButton
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -93,9 +96,9 @@ internal class DikcizOperationsTools(
     private companion object { const val TRACE_PAGE_SIZE = 50 }
 
     private fun label(text: String) = TextView(activity).apply {
-        this.text = text; textSize = 14f; setTextColor(DikcizUiStyle.MUTED); setPadding(dp(12), dp(8), dp(12), dp(8))
+        this.text = text; applyUiType(UiTypeRole.Body, color = DikcizUiStyle.MUTED); setPadding(dp(12), dp(8), dp(12), dp(8))
     }
-    private fun button(text: String, id: String, action: () -> Unit) = Button(activity).apply {
+    private fun button(text: String, id: String, action: () -> Unit) = UiButton(activity).apply {
         this.text = android.text.SpannableString(text).apply {
             val end = text.indexOf('\n').takeIf { it >= 0 } ?: text.length
             setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)

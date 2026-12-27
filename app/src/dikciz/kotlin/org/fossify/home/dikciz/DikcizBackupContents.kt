@@ -143,7 +143,7 @@ internal object DikcizBackupContents {
             lines += absent.joinToString("\n") { "• $it" }
         }
         preview.optInt("reconnectWidgets").takeIf { it > 0 }?.let {
-            lines += context.getString(R.string.dikciz_backup_reconnect, it)
+            lines += context.resources.getQuantityString(R.plurals.dikciz_backup_reconnect, it, it)
         }
         val checklist = preview.optJSONArray("checklist")
         if (checklist != null && checklist.length() > 0) {
@@ -164,7 +164,10 @@ internal object DikcizBackupContents {
             tasks += BackupTask(id, entry.getString("label"), screen, row)
         }
         result.optInt("reconnectWidgets").takeIf { it > 0 }?.let {
-            tasks += BackupTask(TASK_RECONNECT, context.getString(R.string.dikciz_backup_reconnect, it))
+            tasks += BackupTask(
+                TASK_RECONNECT,
+                context.resources.getQuantityString(R.plurals.dikciz_backup_reconnect, it, it),
+            )
         }
         tasks += BackupTask(TASK_ACCESS, context.getString(R.string.dikciz_backups_task_access))
         if (!homeAppHeld) {

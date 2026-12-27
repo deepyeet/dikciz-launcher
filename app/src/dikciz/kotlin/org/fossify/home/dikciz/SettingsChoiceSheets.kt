@@ -904,52 +904,10 @@ internal fun DikcizHomeActivity.showGestureChoiceSheet(
         }
     }
 
-    fun renderModePicker() {
-        container.removeAllViews()
-        showSubHeader(getString(R.string.dikciz_settings_gesture_pick_mode))
-        val hPad = uiDp(UiSize.SCREEN_MARGIN_DP)
-        val wrap = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(hPad, uiDp(UiSize.spacingDp[1]), hPad, uiDp(UiSize.spacingDp[2]))
-        }
-        val field = UiField(this).configure(
-            label = getString(R.string.dikciz_settings_gesture_mode_label),
-            value = currentMapping.action.modeId.orEmpty(),
-        )
-        wrap.addView(field)
-        val saveBtn = UiButton.create(
-            this,
-            getString(R.string.dikciz_settings_save),
-            UiButtonKind.Filled,
-        ) {
-            val modeId = field.input.text.toString().trim()
-            if (!DikcizStrictJson.ID_PATTERN.matches(modeId)) {
-                field.setError(getString(R.string.dikciz_settings_gesture_mode_invalid))
-                return@create
-            }
-            persistMapping(
-                DikcizGestureAction(
-                    kind = DikcizGestureActionKind.ActivateContextMode,
-                    modeId = modeId,
-                ),
-            )
-        }
-        wrap.addView(
-            saveBtn,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                gravity = Gravity.END
-                topMargin = uiDp(UiSize.spacingDp[2])
-            },
-        )
-        container.addView(wrap)
-    }
-
     renderMain = {
         container.removeAllViews()
         val kinds = DikcizGestureActionKind.entries
+            .filterNot { it == DikcizGestureActionKind.ActivateContextMode }
         val currentIdx = kinds.indexOf(currentMapping.action.kind)
         val choice = UiChoice(this).configure(
             options = kinds.map(labelForKind),
@@ -982,7 +940,7 @@ internal fun DikcizHomeActivity.showGestureChoiceSheet(
                     DikcizGestureActionKind.SelectPage -> renderPagePicker()
                     DikcizGestureActionKind.LaunchApp -> renderAppPicker()
                     DikcizGestureActionKind.SwitchProfile -> renderProfilePicker()
-                    DikcizGestureActionKind.ActivateContextMode -> renderModePicker()
+                    DikcizGestureActionKind.ActivateContextMode -> Unit
                 }
             },
         )

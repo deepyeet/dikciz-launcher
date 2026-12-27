@@ -58,7 +58,6 @@ internal class HoldMenuView(
         val vertical = uiDp(UiSize.spacingDp[1])
         setPadding(0, vertical, 0, vertical)
         isClickable = true
-        contentDescription = model.title
         renderPage()
     }
 

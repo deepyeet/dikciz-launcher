@@ -119,8 +119,10 @@ private fun DikcizHomeActivity.openDotAccess() {
             startActivity(settings)
             return
         }
+        // detekt: device without notification-listener settings screen falls through to honest message below.
     } catch (ignored: ActivityNotFoundException) {
         // Said below, like a phone that has no such screen.
+        // detekt: OEM security restriction on settings activity falls through to honest message below.
     } catch (ignored: SecurityException) {
         // Said below.
     }

@@ -48,9 +48,10 @@ class AppSurfacePopupWiringTest {
     fun retiredDialogsStayRetired() {
         val dialogs = source("DikcizSettingsDialogs.kt")
         assertFalse(dialogs.contains("showLaunchableAppActions"))
-        // Delegator only: no 13-row action list construction.
+        assertFalse(dialogs.contains("showAppDrawerActions"))
+        assertFalse(dialogs.contains("showShortcutTilePicker"))
+        // No 13-row action list construction.
         assertFalse(dialogs.contains("DikcizAppActionType.entries.forEach"))
-        assertTrue(dialogs.contains("Retired 13-row dialog"))
     }
 
     @Test
@@ -167,9 +168,9 @@ class AppSurfacePopupWiringTest {
             ),
         )
         assertTrue(host.contains("isWidgetLocked = widget.locked"))
-        assertTrue(
+        assertFalse(
             source("DikcizSettingsDialogs.kt")
-                .contains("isWidgetLocked = widget.locked"),
+                .contains("fun DikcizHomeActivity.showAppGroupMemberMenu"),
         )
         val activity = source("DikcizHomeActivity.kt")
         assertTrue(host.contains("fun DikcizHomeActivity.layoutMutationBlocked"))

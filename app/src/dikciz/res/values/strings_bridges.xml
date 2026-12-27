@@ -221,7 +221,6 @@
     <string name="dikciz_gate_test_passed">Check passed: Android access is granted and the gate is on.</string>
     <string name="dikciz_gate_test_android_missing">Not ready: Android access is not granted yet.</string>
     <string name="dikciz_gate_test_off">Not ready: the gate is off.</string>
-    <string name="dikciz_gate_test_detail">Not ready: %1$s</string>
     <string name="dikciz_gate_suspended">Suspended %1$s holders: %2$s</string>
     <string name="dikciz_gate_reaffirm_all">Reaffirm all %1$s holders</string>
     <string name="dikciz_open_accessibility_settings">Open Android Accessibility settings</string>
@@ -419,7 +418,6 @@
     <string name="dikciz_listeners_degraded">Frecency listeners keep failing and are degraded. Open Lifecycle settings to heal.</string>
     <string name="dikciz_config_update_failed">Configuration update failed</string>
     <string name="dikciz_keep_version_failed">Could not keep the working version</string>
-    <string name="dikciz_widget_unavailable">Unavailable widget</string>
     <string name="dikciz_connectivity_busy">Connectivity flip already in progress</string>
     <string name="dikciz_connectivity_failed_start">Connectivity flip could not start</string>
     <string name="dikciz_edit_shortcut_row">Edit shortcut row</string>
@@ -439,7 +437,7 @@
     <string name="dikciz_dnd_unavailable">Do Not Disturb unavailable</string>
     <string name="dikciz_page_not_found">Page not found: %1$s</string>
     <string name="dikciz_profile_unavailable">Profile unavailable</string>
-    <string name="dikciz_context_modes_removed">Context modes were removed</string>
+    <string name="dikciz_context_modes_removed">This action no longer exists. Choose another in Settings › Gestures and taskbar.</string>
     <string name="dikciz_move_widget_failed">Moving the widget failed</string>
     <string name="dikciz_blocked_by_policy">Blocked by policy</string>
     <string name="dikciz_undo_failed">Undo failed</string>
@@ -447,7 +445,6 @@
     <string name="dikciz_remove_failed">Remove failed</string>
     <string name="dikciz_open_settings_failed">Opening settings failed</string>
     <string name="dikciz_save_page_failed">Saving the selected page failed</string>
-    <string name="dikciz_restore_preview_failed">Restore preview failed</string>
     <string name="dikciz_request_failed">Request failed</string>
     <string name="dikciz_open_system_settings_failed">Opening system settings failed</string>
     <string name="dikciz_open_storage_settings_failed">Opening storage settings failed</string>

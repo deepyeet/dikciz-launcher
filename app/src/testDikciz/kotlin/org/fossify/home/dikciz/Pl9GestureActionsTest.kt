@@ -223,9 +223,15 @@ class Pl9GestureActionsTest {
         checkNotNull(automationViews["settings:item:gesture-double-tap"]) { automationViews.keys.toString() }
             .performClick()
         idle()
-        DikcizGestureActionKind.entries.forEach {
-            assertTrue(it.name, gestureChoiceID(it) in automationViews)
-        }
+        DikcizGestureActionKind.entries
+            .filterNot { it == DikcizGestureActionKind.ActivateContextMode }
+            .forEach {
+                assertTrue(it.name, gestureChoiceID(it) in automationViews)
+            }
+        assertFalse(
+            "removed ActivateContextMode must not be offered (PL-10 W1)",
+            gestureChoiceID(DikcizGestureActionKind.ActivateContextMode) in automationViews,
+        )
         val lock = getString(
             R.string.dikciz_settings_gesture_needs_accessibility,
             getString(R.string.dikciz_settings_gesture_action_lock),

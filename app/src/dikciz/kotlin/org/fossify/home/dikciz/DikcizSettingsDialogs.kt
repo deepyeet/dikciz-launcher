@@ -130,7 +130,8 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_REJECTED_THEMES
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PANEL_ROUTE_HEIGHT_DP
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PANEL_ROUTE_HORIZONTAL_PADDING_DP
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PANEL_ROUTE_ICON_GAP_DP
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PANEL_ROUTE_TEXT_SIZE_SP
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.POPUP_PLACEMENT_ABOVE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.POPUP_PLACEMENT_BELOW
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.REASON_GRID_VALUE_OUT_OF_RANGE
@@ -648,32 +649,6 @@ internal fun DikcizHomeActivity.showAppGroupContents(
     publishAutomationUIRendered()
 }
 
-internal fun DikcizHomeActivity.showAppGroupMemberMenu(
-    pageID: String,
-    widget: AppGroupHomeWidget,
-    application: DikcizLaunchableApp,
-) {
-    // P2.2: unified popup (Move to page chip + Remove toggle).
-    showAppMenu(
-        application,
-        AppSurface.GROUP_MEMBER,
-        pageId = pageID,
-        widgetId = widget.id,
-        isWidgetLocked = widget.locked,
-        onRemove = {
-            val storedComponent = widget.components.firstOrNull {
-                ComponentName.unflattenFromString(it) == application.component
-            }
-            storedComponent?.let {
-                confirmAppGroupMemberRemoval(widget, application.label, it)
-            }
-        },
-        onMoveToPage = {
-            moveAppGroupMemberToPage(pageID, widget.id, application, cell = null)
-        },
-    )
-}
-
 internal fun DikcizHomeActivity.computeActiveDialogReferencesHidden(): Boolean {
     val dialog = activeDialog?.takeIf { it.isShowing } ?: return false
     val hidden = hiddenPackages()
@@ -787,7 +762,7 @@ internal fun DikcizHomeActivity.showPageMenu(page: HomePage) {
             addView(createSettingsSectionHeading(getString(section.labelResourceID)))
             var moveRow: LinearLayout? = null
             sectionActions.forEachIndexed { index, action ->
-                val button = Button(this@showPageMenu).apply {
+                val button = UiButton(this@showPageMenu).apply {
                     text = getString(action.labelResourceID)
                     contentDescription = text
                     isAllCaps = false
@@ -1041,7 +1016,7 @@ internal fun DikcizHomeActivity.showCommandSheet(page: HomePage) {
         } else {
             matchingEntries.forEach { entry ->
                 val label = entry.label(this@showCommandSheet)
-                entryContainer.addView(Button(this).apply {
+                entryContainer.addView(UiButton(this).apply {
                     text = label
                     contentDescription = label
                     gravity = Gravity.START or Gravity.CENTER_VERTICAL
@@ -1184,9 +1159,7 @@ internal fun DikcizHomeActivity.createSettingsSectionHeading(title: String): Tex
     return TextView(this).apply {
         text = title
         contentDescription = title
-        setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
-        setTypeface(typeface, android.graphics.Typeface.BOLD)
-        textSize = PANEL_ROUTE_TEXT_SIZE_SP
+        applyUiType(UiTypeRole.Section, color = org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
         setPadding(
             NO_PADDING,
             densityPixels(SETTINGS_HEADING_TOP_PADDING_DP),
@@ -1384,104 +1357,6 @@ internal fun DikcizHomeActivity.showPageSearchSheet() {
         },
     )
 }
-
-/**
- * Retired 13-row dialog (P2.2): delegator kept so MCP command
- * handlers and existing callers route through the unified
- * anchored popup with zero command breakage.
- */
-internal fun DikcizHomeActivity.showAppDrawerActions(
-    application: DikcizLaunchableApp,
-    onEditWidget: (() -> Unit)? = null,
-) {
-    showAppMenu(
-        application,
-        if (onEditWidget != null) {
-            AppSurface.SUGGESTIONS_OR_FREQUENT
-        } else {
-            AppSurface.DRAWER_ROW
-        },
-        onEdit = onEditWidget,
-    )
-}
-
-internal fun DikcizHomeActivity.showShortcutTilePicker(
-    application: DikcizLaunchableApp,
-) {
-    val packageName = application.component.packageName
-    val launcherApps = getSystemService(
-        android.content.pm.LauncherApps::class.java,
-    )
-    val shortcuts = if (launcherApps == null ||
-        !launcherApps.hasShortcutHostPermission()
-    ) {
-        emptyList()
-    } else {
-        val query = android.content.pm.LauncherApps
-            .ShortcutQuery()
-            .setPackage(packageName)
-            .setQueryFlags(
-                android.content.pm.LauncherApps.ShortcutQuery
-                    .FLAG_MATCH_DYNAMIC or
-                    android.content.pm.LauncherApps
-                        .ShortcutQuery.FLAG_MATCH_MANIFEST or
-                    android.content.pm.LauncherApps
-                        .ShortcutQuery.FLAG_MATCH_PINNED,
-            )
-        val handle = AppShortcutFetcher.userHandleFor(
-            this, application.targetKey(),
-        )
-        if (handle == null) {
-            emptyList()
-        } else {
-            runCatching {
-                launcherApps.getShortcuts(query, handle).orEmpty()
-            }.getOrDefault(emptyList())
-        }
-            .filter { it.isEnabled }
-            .sortedBy { it.rank }
-    }
-    val column = createPanelColumn().apply {
-        if (shortcuts.isEmpty()) {
-            addView(
-                createPanelSubtitle(
-                    getString(R.string.dikciz_no_app_shortcuts),
-                ),
-            )
-        }
-        shortcuts.forEach { shortcut ->
-            val label = shortcut.shortLabel?.toString()
-                ?.take(80)?.ifBlank { null }
-                ?: shortcut.longLabel?.toString()?.take(80)
-                ?: shortcut.id
-            addView(
-                createPanelRouteButton(
-                    label = label,
-                    iconResourceID = NO_DRAWABLE,
-                    isDestructive = false,
-                ) {
-                    addShortcutTile(application, shortcut.id, label)
-                },
-                panelRouteLayoutParameters(),
-            )
-        }
-    }
-    val dialog = panelDialogBuilder()
-        .setTitle(
-            getString(
-                R.string.dikciz_shortcut_tile_title,
-                application.label,
-            ),
-        )
-        .setView(ScrollView(this).apply { addView(column) })
-        .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-        .create()
-    showActiveDialog(
-        dialog,
-        hiddenPackage = packageName,
-    ) { publishAutomationUIRendered() }
-}
-
 
 internal fun DikcizHomeActivity.showForceStopRootRequirement(application: DikcizLaunchableApp) {
     dikcizLogger.warn(
@@ -2708,7 +2583,7 @@ internal fun DikcizHomeActivity.showEditHtmlWidgetDialog(pageID: String, widget:
         setSelectAllOnFocus(true)
         styleHtmlWidgetEditorInput(this, isSourceCode = false)
     }
-    val saveToLibraryButton = Button(this).apply {
+    val saveToLibraryButton = UiButton(this).apply {
         text = getString(R.string.dikciz_html_widget_save_to_library)
         contentDescription = text
         isAllCaps = false
@@ -2856,7 +2731,7 @@ internal fun DikcizHomeActivity.showStorageAccessRequirement() {
             setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             dikcizStyleRenderer.applyTextStyle(this, messageStyle)
         })
-        val grantButton = Button(this@showStorageAccessRequirement).apply {
+        val grantButton = UiButton(this@showStorageAccessRequirement).apply {
             text = getString(R.string.dikciz_storage_access_grant)
             dikcizStyleRenderer.applyTextStyle(this, messageStyle)
             setOnClickListener { openStorageAccessSettings() }
@@ -2902,7 +2777,7 @@ internal fun DikcizHomeActivity.showConfigurationError(exception: HomeConfigExce
             labelRes: Int,
             semanticID: String,
             action: () -> Unit,
-        ): Button = Button(this@showConfigurationError).apply {
+        ): Button = UiButton(this@showConfigurationError).apply {
             text = getString(labelRes)
             isAllCaps = false
             setOnClickListener { action() }

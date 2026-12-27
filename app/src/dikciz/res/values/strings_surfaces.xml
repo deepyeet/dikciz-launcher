@@ -154,7 +154,7 @@
     <string name="dikciz_pin_no_space">No page has room for this. Nothing was added. Make room, then ask the app again.</string>
     <string name="dikciz_pin_safe_mode">Safe Mode is on, so nothing can be added.</string>
     <string name="dikciz_pin_set_up_first">Open Frecency and finish setting it up first. Nothing was added.</string>
-    <string name="dikciz_pin_work_shortcut">Frecency cannot put shortcuts of work apps on Home yet. Nothing was added.</string>
+    <string name="dikciz_pin_work_shortcut">Shortcuts from work apps cannot be added to Home yet. Nothing was added.</string>
     <string name="dikciz_pin_no_app">The app for this shortcut cannot be opened. Nothing was added.</string>
     <string name="dikciz_pin_expired">The app withdrew this request. Nothing was added.</string>
     <string name="dikciz_pin_page_changed">That page was just locked or filled. Nothing was added.</string>

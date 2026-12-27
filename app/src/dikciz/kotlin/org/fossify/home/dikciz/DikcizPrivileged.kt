@@ -394,7 +394,7 @@ internal object DikcizPrivileged {
             throw DikcizAutomationRequestException(
                 ERROR_CORRUPT,
                 "Privileged state is corrupt and fails closed; " +
-                    "reset it from the phone Privileged settings",
+                    "reset it from Accessibility, notifications and Shizuku",
             )
         }
     }
@@ -418,7 +418,7 @@ internal object DikcizPrivileged {
                 ERROR_DISABLED,
                 "Remote accessibility actions are disabled; the " +
                     "owner enables the second gate on the phone in " +
-                    "Privileged settings (Android accessibility " +
+                    "Accessibility, notifications and Shizuku (Android accessibility " +
                     "enable alone is not sufficient)",
             )
         }
@@ -438,7 +438,7 @@ internal object DikcizPrivileged {
                 ERROR_DISABLED,
                 "Remote notification access is disabled; the owner " +
                     "enables the second gate on the phone in " +
-                    "Privileged settings (Android listener access " +
+                    "Accessibility, notifications and Shizuku (Android listener access " +
                     "alone is not sufficient)",
             )
         }
@@ -465,7 +465,7 @@ internal object DikcizPrivileged {
                 ERROR_DISABLED,
                 "The Shizuku shell bridge is disabled; the owner " +
                     "enables it on the phone (dock Shizuku tile or " +
-                    "Privileged settings). Shizuku's own grant " +
+                    "Accessibility, notifications and Shizuku). Shizuku's own grant " +
                     "alone is not sufficient",
             )
         }

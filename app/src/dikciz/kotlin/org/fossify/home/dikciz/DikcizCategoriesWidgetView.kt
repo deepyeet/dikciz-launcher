@@ -25,6 +25,8 @@ import kotlin.math.abs
 import org.fossify.home.R
 import org.fossify.home.dikciz.ui.UiHaptic
 import org.fossify.home.dikciz.ui.UiHaptics
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
 import org.fossify.home.dikciz.ui.uiPanelBackgroundDrawable
 import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 import org.fossify.home.dikciz.ui.uiSearchFieldDrawable
@@ -321,11 +323,10 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 context.getString(R.string.dikciz_categories_search_hint)
             setSingleLine(true)
             background = uiSearchFieldDrawable()
-            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
+            applyUiType(UiTypeRole.Row)
             setHintTextColor(
                 org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
             )
-            textSize = 15f
             minHeight = dp(48)
             setPadding(dp(14), dp(8), dp(14), dp(8))
             // Never autofocus: an EditText is the first
@@ -799,10 +800,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             }
             val chip = TextView(context).apply {
                 text = section.title
-                textSize = 13f
-                setTextColor(
-                    org.fossify.home.dikciz.ui.UiTheme.current.onSurface,
-                )
+                applyUiType(UiTypeRole.Body)
                 background = uiSearchFieldDrawable()
                 setPadding(dp(10), dp(5), dp(10), dp(5))
                 contentDescription = context.getString(
@@ -976,10 +974,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         bubble.addView(TextView(context).apply {
             gravity = Gravity.CENTER_HORIZONTAL
             text = section.entries.size.toString()
-            textSize = 11f
-            setTextColor(
-                org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
-            )
+            applyUiType(UiTypeRole.Label, color = org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
         })
         bubbleViews += section.key to bubble
         return bubble
@@ -987,9 +982,8 @@ internal class DikcizCategoriesWidgetView(context: Context) :
 
     private fun mutedText(value: String): TextView = TextView(context).apply {
         text = value
-        textSize = 13f
+        applyUiType(UiTypeRole.Body, color = org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
         gravity = Gravity.CENTER
-        setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
         setPadding(dp(6), dp(10), dp(6), dp(10))
     }
 

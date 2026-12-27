@@ -1,13 +1,1 @@
-[
-  "17-drawer-grid|r7|DikcizAppDrawerView\/LinearLayout[0]\/FrameLayout[5]\/RecyclerView[0]\/LinearLayout[17]\/ImageView[0]|outside window or under system bar",
-  "17-drawer-grid|r7|DikcizAppDrawerView\/LinearLayout[0]\/FrameLayout[5]\/RecyclerView[0]\/LinearLayout[17]\/UiLabel[1]|outside window or under system bar",
-  "17-drawer-grid|r7|DikcizAppDrawerView\/LinearLayout[0]\/FrameLayout[5]\/RecyclerView[0]\/LinearLayout[17]|outside window or under system bar",
-  "17-drawer-grid|r7|DikcizAppDrawerView\/LinearLayout[0]\/FrameLayout[5]\/RecyclerView[0]\/LinearLayout[18]\/ImageView[0]|outside window or under system bar",
-  "17-drawer-grid|r7|DikcizAppDrawerView\/LinearLayout[0]\/FrameLayout[5]\/RecyclerView[0]\/LinearLayout[18]\/UiLabel[1]|outside window or under system bar",
-  "17-drawer-grid|r7|DikcizAppDrawerView\/LinearLayout[0]\/FrameLayout[5]\/RecyclerView[0]\/LinearLayout[18]|outside window or under system bar",
-  "17-drawer-grid|r7|DikcizAppDrawerView\/LinearLayout[0]\/FrameLayout[5]\/RecyclerView[0]\/LinearLayout[19]\/ImageView[0]|outside window or under system bar",
-  "17-drawer-grid|r7|DikcizAppDrawerView\/LinearLayout[0]\/FrameLayout[5]\/RecyclerView[0]\/LinearLayout[19]\/UiLabel[1]|outside window or under system bar",
-  "17-drawer-grid|r7|DikcizAppDrawerView\/LinearLayout[0]\/FrameLayout[5]\/RecyclerView[0]\/LinearLayout[19]|outside window or under system bar",
-  "18-drawer-list|r7|DikcizAppDrawerView\/LinearLayout[0]\/FrameLayout[5]\/RecyclerView[0]\/TextView[10]|outside window or under system bar",
-  "23-drawer-half-open|r7|FrameLayout\/DikcizAppDrawerView[2]\/LinearLayout[0]\/FrameLayout[5]\/RecyclerView[0]\/LinearLayout[3]|outside window or under system bar"
-]
+[]

@@ -693,7 +693,7 @@ internal class DikcizDockToggleController private constructor(
         DikcizPrivileged.attach(appContext)
         if (DikcizPrivileged.isCorrupt()) {
             return "Gate state is corrupt and fails closed; " +
-                "reset it in Privileged settings"
+                "reset it in Frecency settings › Accessibility, notifications and Shizuku"
         }
         val enabled = DikcizPrivileged.state().shizuku.enabled
         val result = runCatching {

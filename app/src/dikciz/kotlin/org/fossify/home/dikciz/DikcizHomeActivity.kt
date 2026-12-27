@@ -28,6 +28,10 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import org.fossify.home.dikciz.ui.UiButton
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
+import org.fossify.home.dikciz.ui.colorValue
 import android.os.FileObserver
 import android.os.Handler
 import android.os.Looper
@@ -3487,23 +3491,20 @@ class DikcizHomeActivity : Activity() {
                 card.optString("actor")
             container.addView(TextView(this).apply {
                 text = card.optString("title")
-                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-                textSize = 16f
+                applyUiType(UiTypeRole.Row)
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
             })
             val body = card.optString("body")
             if (body.isNotEmpty()) {
                 container.addView(TextView(this).apply {
                     text = body
-                    setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-                    textSize = 14f
+                    applyUiType(UiTypeRole.Body)
                 })
             }
             container.addView(TextView(this).apply {
                 text = "${card.optString("kind")} · ${card.optString("priority")} · " +
                     card.optString("actor")
-                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-                textSize = 12f
+                applyUiType(UiTypeRole.Label)
             })
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -3589,8 +3590,7 @@ class DikcizHomeActivity : Activity() {
         if (hidden > 0) {
             agentCardsContainer.addView(TextView(this).apply {
                 text = "+$hidden more agent cards"
-                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-                textSize = 12f
+                applyUiType(UiTypeRole.Label)
             })
         }
         // Bounds publish from the container's layout-change
@@ -3733,7 +3733,7 @@ class DikcizHomeActivity : Activity() {
             launcherWallpaper.visibility = View.GONE
             wallpaperTone = if (explicit) {
                 org.fossify.home.dikciz.ui.WallpaperToneJudge
-                    .toneForColor(Color.parseColor(background.color))
+                    .toneForColor(background.colorValue)
             } else {
                 // System wallpaper: follow Android's
                 // judgement, refreshed on every apply
@@ -3744,7 +3744,7 @@ class DikcizHomeActivity : Activity() {
             }
             applyWallpaperTone()
             if (explicit) {
-                val color = Color.parseColor(background.color)
+                val color = background.colorValue
                 window.setBackgroundDrawable(ColorDrawable(color))
                 launcherContent.setBackgroundColor(color)
             }
@@ -4194,8 +4194,7 @@ class DikcizHomeActivity : Activity() {
             container.addView(
                 android.widget.TextView(this).apply {
                     text = widget.title
-                    textSize = 12F
-                    setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
+                    applyUiType(UiTypeRole.Label, color = org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
                     setPadding(
                         densityPixels(4), 0, densityPixels(4),
                         densityPixels(4),
@@ -4959,7 +4958,7 @@ class DikcizHomeActivity : Activity() {
         style: DikcizStyle,
         isLaunchEnabled: Boolean,
     ): Button {
-        return Button(this).apply {
+        return UiButton(this).apply {
             // showLabels=false hides the button text when an
             // icon carries the tile; a text-only button keeps
             // its label (an empty button names nothing).
@@ -5001,6 +5000,7 @@ class DikcizHomeActivity : Activity() {
             view.foreground = view.uiRowFeedbackDrawable()
         }
         view.setOnClickListener { DikcizOpeningOrigin.from(view) { launchAppTile(widget, component) } }
+        installTileMenuKeyListener(view) { showHomeTileAppMenu(widget, view) }
         // TalkBack parity with touch long-press on the tile
         // frame (P2.2 unified popup; widget edit is its
         // More > Edit tile row). The host resolves the
@@ -5263,8 +5263,7 @@ class DikcizHomeActivity : Activity() {
     ): TextView {
         return TextView(this).apply {
             text = title
-            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-            textSize = WIDGET_TITLE_TEXT_SIZE_SP
+            applyUiType(UiTypeRole.DialogTitle)
             dikcizStyleRenderer.applyTextStyle(this, style)
             if (onClick != null) {
                 isClickable = true
@@ -5276,8 +5275,7 @@ class DikcizHomeActivity : Activity() {
     internal fun createDisabledWidgetView(): TextView {
         return TextView(this).apply {
             text = getString(R.string.dikciz_disabled_widget).also { setTag(R.id.dikciz_a11y_state, it) }
-            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
-            textSize = DISABLED_WIDGET_TEXT_SIZE_SP
+            applyUiType(UiTypeRole.Label, color = org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
         }
     }
 
@@ -7083,12 +7081,6 @@ class DikcizHomeActivity : Activity() {
         return "$SEMANTIC_WIDGET_LOCKS_PREFIX$pageID$SEMANTIC_WIDGET_ACTION_SEPARATOR$SEMANTIC_WIDGET_LOCKS_SAVE"
     }
 
-    internal fun commandAppLaunchSemanticID(application: DikcizLaunchableApp): String =
-        "$SEMANTIC_COMMAND_ENTRY_PREFIX$SEMANTIC_COMMAND_APP:${application.component.flattenToString()}:$SEMANTIC_COMMAND_LAUNCH"
-
-    internal fun commandAppAddShortcutSemanticID(application: DikcizLaunchableApp): String =
-        "$SEMANTIC_COMMAND_ENTRY_PREFIX$SEMANTIC_COMMAND_APP:${application.component.flattenToString()}:$SEMANTIC_COMMAND_ADD_SHORTCUT"
-
     /**
      * Publishes hidden-app labels/packages and the screen bounds of
      * registered views naming them, for accessibility-snapshot
@@ -7266,9 +7258,6 @@ class DikcizHomeActivity : Activity() {
 
     internal fun settingsPageTitleSemanticID(pageID: String): String =
         "$SEMANTIC_SETTINGS_PAGE_PREFIX$pageID$SEMANTIC_WIDGET_ACTION_SEPARATOR$SEMANTIC_SETTINGS_PAGE_TITLE"
-
-    internal fun settingsAppearanceSemanticID(scope: AppearanceDefaultScope): String =
-        "$SEMANTIC_SETTINGS_APPEARANCE_PREFIX${scope.semanticID}"
 
     internal fun themeSemanticID(themeID: String): String = "$SEMANTIC_THEME_PREFIX$themeID"
 
@@ -10020,7 +10009,7 @@ class DikcizHomeActivity : Activity() {
         } else {
             palette.onSurface
         }
-        return Button(this).apply {
+        return UiButton(this).apply {
             background = uiPanelRouteDrawable()
             setTag(R.id.dikciz_preserve_background, true)
             compoundDrawablePadding = densityPixels(PANEL_ROUTE_ICON_GAP_DP)
@@ -10041,13 +10030,12 @@ class DikcizHomeActivity : Activity() {
                 densityPixels(PANEL_ROUTE_HORIZONTAL_PADDING_DP),
                 NO_PADDING,
             )
-            setTextColor(textColor)
+            applyUiType(UiTypeRole.Row, color = textColor)
             compoundDrawableTintList =
                 android.content.res.ColorStateList.valueOf(
                     textColor,
                 )
             text = label
-            textSize = PANEL_ROUTE_TEXT_SIZE_SP
             setOnClickListener { onSelected() }
         }
     }
@@ -11022,7 +11010,7 @@ class DikcizHomeActivity : Activity() {
                     densityPixels(WIDGET_PICKER_ICON_SIZE_DP),
                 )
             })
-            val categoryButton = Button(this@DikcizHomeActivity).apply {
+            val categoryButton = UiButton(this@DikcizHomeActivity).apply {
                 DikcizUiStyle.button(this)
                 text = category.label
                 isAllCaps = false
@@ -11050,7 +11038,7 @@ class DikcizHomeActivity : Activity() {
         onEntrySelected: (WidgetPickerEntry) -> Unit,
         entryDescriptionResource: Int = R.string.dikciz_widget_picker_entry_description,
     ): Button {
-        return Button(this).apply {
+        return UiButton(this).apply {
             DikcizUiStyle.button(this)
             text = if (entry.description.isBlank()) {
                 entry.label
@@ -12294,7 +12282,6 @@ class DikcizHomeActivity : Activity() {
         const val AUTOMATION_PHONE_STATE_PERMISSION_REQUEST_CODE = 10
         const val AUTOMATION_SMS_PERMISSION_REQUEST_CODE = 11
         const val AUTOMATION_HEALTH_CONNECT_PERMISSION_REQUEST_CODE = 12
-        const val AUTOMATION_DEVICE_ADMINISTRATION_REQUEST_CODE = 13
         const val FULL_DEVICE_ACCESS_PERMISSION_REQUEST_CODE = 15
         const val BRIDGE_TERMUX_PERMISSION_REQUEST_CODE = 16
         const val BRIDGE_TASKER_PERMISSION_REQUEST_CODE = 17
@@ -12339,7 +12326,6 @@ class DikcizHomeActivity : Activity() {
         const val EVENT_TRIM_MEMORY = "trim_memory"
         const val EVENT_DEVICE_ACCESS_REQUEST_STARTED = "device_access_request_started"
         const val EVENT_DEVICE_ACCESS_REQUEST_UNAVAILABLE = "device_access_request_unavailable"
-        const val EVENT_DEVICE_ACCESS_SETUP_OPENED = "device_access_setup_opened"
         const val EVENT_AUTOMATION_APP_LAUNCHED = "automation_app_launch_requested"
         const val EVENT_ACCESSIBILITY_ACTION_COMPLETED = "accessibility_action_completed"
         const val EVENT_ACCESSIBILITY_ACTION_REJECTED = "accessibility_action_rejected"
@@ -12349,10 +12335,6 @@ class DikcizHomeActivity : Activity() {
         const val EVENT_AUTOMATION_CONFIGURATION_REPLACE_REJECTED = "automation_configuration_replace_rejected"
         const val EVENT_AUTOMATION_INTENT_DISPATCHED = "automation_intent_dispatched"
         const val EVENT_AUTOMATION_INTENT_REJECTED = "automation_intent_rejected"
-        const val EVENT_AUTOMATION_HEALTH_CONNECT_PERMISSION_REJECTED =
-            "automation_health_connect_permission_rejected"
-        const val EVENT_AUTOMATION_DEVICE_ADMINISTRATION_REQUEST_REJECTED =
-            "automation_device_administration_request_rejected"
         const val EVENT_AUTOMATION_LONG_PRESSED = "automation_long_pressed"
         const val EVENT_AUTOMATION_SERVICE_START_REJECTED = "automation_service_start_rejected"
         const val EVENT_AUTOMATION_SERVICE_STOP_FALLBACK = "automation_service_stop_fallback"
@@ -12371,7 +12353,6 @@ class DikcizHomeActivity : Activity() {
         const val EVENT_APP_GROUP_CREATED = "app_group_created"
         const val EVENT_APP_GROUP_EDITED = "app_group_edited"
         const val EVENT_APP_SHORTCUT_CREATED = "app_shortcut_created"
-        const val EVENT_APP_SHORTCUT_ICON_UNAVAILABLE = "app_shortcut_icon_unavailable"
         const val EVENT_APP_SHORTCUT_REJECTED = "app_shortcut_rejected"
         const val EVENT_APP_SHORTCUT_RETARGETED = "app_shortcut_retargeted"
         const val EVENT_APP_WIDGET_EDITED = "app_widget_edited"
@@ -12419,8 +12400,6 @@ class DikcizHomeActivity : Activity() {
         const val EVENT_PAGE_INDICATOR_INTERACTION = "page_indicator_interaction"
         const val EVENT_PAGE_CREATED = "page_created"
         const val EVENT_PAGE_CREATION_REJECTED = "page_creation_rejected"
-        const val EVENT_PAGE_DELETED = "page_deleted"
-        const val EVENT_PAGE_DELETION_REJECTED = "page_deletion_rejected"
         const val EVENT_PAGE_LOCK_CHANGED = "page_lock_changed"
         const val EVENT_PAGE_MENU_OPENED = "page_menu_opened"
         const val EVENT_PAGE_MOVED = "page_moved"
@@ -12461,7 +12440,6 @@ class DikcizHomeActivity : Activity() {
         const val EVENT_WIDGET_CONFIGURATION_REJECTED = "widget_configuration_rejected"
         const val EVENT_WIDGET_CONFIGURATION_REQUESTED = "widget_configuration_requested"
         const val EVENT_WIDGET_DELETED = "widget_deleted"
-        const val LOCAL_HTML_COMMAND_OWNER_PREFIX = "htmlWidget:"
         const val EVENT_WIDGET_DELETION_REJECTED = "widget_deletion_rejected"
         const val EVENT_WIDGET_ID_GENERATION_REJECTED = "widget_id_generation_rejected"
         const val EVENT_PAGE_GRID_REJECTED = "page_grid_rejected"
@@ -12470,7 +12448,6 @@ class DikcizHomeActivity : Activity() {
         const val EVENT_WIDGET_INSERTION_REJECTED = "widget_insertion_rejected"
         const val EVENT_WIDGET_MOVE_REJECTED = "widget_move_rejected"
         const val EVENT_WIDGET_MOVE_CANCELLED = "widget_move_cancelled"
-        const val EVENT_WIDGET_MOVE_POINTER_UPDATED = "widget_move_pointer_updated"
         const val EVENT_WIDGET_MOVE_STARTED = "widget_move_started"
         const val EVENT_WIDGET_MOVED = "widget_moved"
         const val EVENT_WIDGET_CELLS_SWAPPED = "widget_cells_swapped"
@@ -12493,8 +12470,6 @@ class DikcizHomeActivity : Activity() {
         const val EVENT_WIDGET_RESIZED = "widget_resized"
         const val FIELD_ACTION = "action"
         const val FIELD_APPEARANCE_SCOPE = "appearance_scope"
-        const val FIELD_ARCHIVE_NAME = "archive_name"
-        const val FIELD_CHECKED = "checked"
         const val FIELD_CHANGED_WIDGET_COUNT = "changed_widget_count"
         const val FIELD_COMMAND_TYPE = "command_type"
         const val FIELD_OUTCOME = "outcome"
@@ -12504,9 +12479,7 @@ class DikcizHomeActivity : Activity() {
         const val FIELD_COLUMN_SPAN = "column_span"
         const val FIELD_COMPONENT_PACKAGE = "component_package"
         const val FIELD_DURATION_MILLISECONDS = "duration_milliseconds"
-        const val FIELD_DEVICE_ACCESS_GRANTED_COUNT = "device_access_granted_count"
         const val FIELD_DEVICE_ACCESS_REQUIREMENT = "device_access_requirement"
-        const val FIELD_DEVICE_ACCESS_REQUIREMENT_COUNT = "device_access_requirement_count"
         const val FIELD_DISPLAY_STYLE = "display_style"
         const val FIELD_ENTRY_COUNT = "entry_count"
         const val FIELD_USAGE_AVAILABLE = "usage_available"
@@ -12517,12 +12490,10 @@ class DikcizHomeActivity : Activity() {
         const val FIELD_FONT_ID = "font_id"
         const val FIELD_FONT_SOURCE = "font_source"
         const val FIELD_FROM_PAGE_INDEX = "from_page_index"
-        const val FIELD_FROM_WIDGET_INDEX = "from_widget_index"
         const val FIELD_HEIGHT_DP = "height_dp"
         const val FIELD_HOME_PAGE_ID = "home_page_id"
         const val FIELD_EXIT_CODE = "exit_code"
         const val FIELD_INTENT_TYPE = "intent_type"
-        const val FIELD_INSERTION_INDEX = "insertion_index"
         const val FIELD_INSERTION_TARGET = "insertion_target"
         const val FIELD_IS_LOCKED = "is_locked"
         const val FIELD_OUTPUT_TRUNCATED = "output_truncated"
@@ -12538,17 +12509,13 @@ class DikcizHomeActivity : Activity() {
         const val FIELD_POPUP_PLACEMENT = "popup_placement"
         const val FIELD_SETTING = "setting"
         const val FIELD_REASON = "reason"
-        const val FIELD_REPLACED = "replaced"
         const val FIELD_RESULT_COUNT = "result_count"
-        const val FIELD_RAW_X = "raw_x"
         const val FIELD_ROOT_REQUESTED = "root_requested"
         const val FIELD_ROW = "row"
         const val FIELD_ROW_SPAN = "row_span"
-        const val FIELD_RAW_Y = "raw_y"
         const val FIELD_REMOVED_WIDGET_COUNT = "removed_widget_count"
         const val FIELD_RESIZE_HANDLE = "resize_handle"
         const val FIELD_RESIZE_FILL_AXIS = "resize_fill_axis"
-        const val FIELD_SCROLL_X = "scroll_x"
         const val FIELD_TEXT = "text"
         const val FIELD_SAFE_MODE = "safe_mode"
         const val FIELD_STOPPED_MILLISECONDS = "stopped_ms"
@@ -12573,27 +12540,18 @@ class DikcizHomeActivity : Activity() {
         const val FIELD_THEME_COUNT = "theme_count"
         const val FIELD_THEME_ID = "theme_id"
         const val FIELD_THEME_STATE = "theme_state"
-        const val FIELD_TASK_COUNT = "task_count"
         const val FIELD_TO_PAGE_INDEX = "to_page_index"
-        const val FIELD_TO_WIDGET_INDEX = "to_widget_index"
         const val FIELD_WIDGET_COUNT = "widget_count"
         const val FIELD_EVICTED_COUNT = "evicted_count"
         const val FIELD_WIDGET_ID = "widget_id"
         const val FIELD_WIDGET_PACKAGE_ID = "widget_package_id"
         const val FIELD_WIDTH_DP = "width_dp"
-        const val FIELD_X_DP = "x_dp"
-        const val FIELD_Y_DP = "y_dp"
         const val DISABLED_WIDGET_ALPHA = 0.55F
-        const val DISABLED_WIDGET_TEXT_SIZE_SP = 12F
         const val EMPTY_HTML_WIDGET_RESOURCE_VALUE = 0
         const val ENABLED_WIDGET_ALPHA = 1F
         const val FULL_LAYOUT_WEIGHT = 1F
         const val EXTRA_SAFE_MODE = "org.fossify.home.dikciz.extra.SAFE_MODE"
         const val FIRST_WIDGET_INDEX = 0
-        const val DIMENSION_DIVISOR = 2
-        const val LOCATION_COMPONENT_COUNT = 2
-        const val LOCATION_X = 0
-        const val LOCATION_Y = 1
         const val MINIMUM_PAGE_COUNT = 1
         const val INITIAL_WALLPAPER_SAMPLE_SIZE = 1
         const val MAXIMUM_WALLPAPER_DECODE_DIMENSION_PIXELS = 2_048
@@ -12626,15 +12584,11 @@ class DikcizHomeActivity : Activity() {
         const val NO_TRANSLATION_X = 0F
         const val NO_TRANSLATION_Y = 0F
         const val EMPTY_PAGE_INSERTION_INDEX = 0
-        const val FIRST_CELL_ADDRESS = 1
         const val HTML_WIDGET_EDITOR_BORDER_WIDTH_DP = 1
         const val HTML_WIDGET_EDITOR_CORNER_RADIUS_DP = 8
         const val HTML_WIDGET_EDITOR_HORIZONTAL_PADDING_DP = 12
         const val HTML_WIDGET_EDITOR_VERTICAL_PADDING_DP = 8
         const val FIRST_CELL_INDEX = 0
-        const val NEXT_CELL_EDGE = 1
-        const val EMPTY_PAGE_VIEWPORT_SIZE = 0
-        const val EMPTY_PAGE_MINIMUM_HEIGHT_DP = 240
         // Above the lifted drag preview (16dp). The host has no
         // background, so it casts no shadow.
         const val OVERLAY_HOST_Z_DP = 24
@@ -12694,9 +12648,7 @@ class DikcizHomeActivity : Activity() {
         const val FIELD_DOCK_MODE = "dock_mode"
         const val FIELD_PAGE_INDICATOR_MODE = "page_indicator_mode"
         const val KEY_DOWNGRADE_WARNING = "downgradeWarning"
-        const val EVENT_WIDGET_MOVE_ARMED = "widget_move_armed"
         const val MESSAGE_UNSUPPORTED_APP_ACTION = "app action is unsupported"
-        const val SEMANTIC_ACTION_MOVE = "move"
         const val SEMANTIC_APP_ACTION_PREFIX = "app-action:"
         const val SEMANTIC_APP_ACTION_CONFIRM = "app-action:confirm"
         const val SEMANTIC_APP_ACTION_ROOT_APP_INFO = "app-action:root-app-info"
@@ -12754,13 +12706,9 @@ class DikcizHomeActivity : Activity() {
                 LauncherSurface.GroupMini,
             ).iconDp
         const val APP_GROUP_PREVIEW_SIZE_DP = 50
-        const val APP_GROUP_MEMBER_SIZE_DP = 76
         const val APP_GROUP_MEMBER_GAP_DP = 4
-        const val APP_GROUP_MEMBER_LABEL_LINES = 2
         const val APP_GROUP_PANEL_MARGIN_DP = 8
         const val APP_GROUP_PANEL_MINIMUM_WIDTH_DP = 216
-        const val APP_GROUP_PANEL_OPEN_SCALE = 0.82f
-        const val APP_GROUP_PANEL_ANIMATION_MS = 200L
         const val SINGLE_APP_GROUP_MEMBER = 1
         const val APP_GROUP_PREVIEW_COLUMNS = 2
         const val COMMAND_SHEET_APP_ICON_GAP_DP = 8
@@ -12770,13 +12718,10 @@ class DikcizHomeActivity : Activity() {
         const val REASON_ACTIVITY_UNAVAILABLE = "activity_unavailable"
         const val REASON_COMPONENT_TOO_LONG = "component_too_long"
         const val REASON_EMPTY_APP_LABEL = "empty_app_label"
-        const val REASON_LAST_PAGE = "last_page"
         const val REASON_MAXIMUM_PAGE_COUNT = "maximum_page_count"
         const val REASON_PAGE_LOCKED = "page_locked"
-        const val REASON_PAGE_NOT_EMPTY = "page_not_empty"
         const val REASON_GRID_VALUE_OUT_OF_RANGE = "grid_value_out_of_range"
         const val REASON_PAGE_NOT_FOUND = "page_not_found"
-        const val REASON_DRAG_START_FAILED = "drag_start_failed"
         const val REASON_PROVIDER_CONFIGURATION_UNAVAILABLE = "provider_configuration_unavailable"
         const val REASON_MOVE_TARGET_UNAVAILABLE = "move_target_unavailable"
         const val REASON_WIDGET_NOT_TOP_LEVEL = "widget_not_top_level"
@@ -12786,7 +12731,6 @@ class DikcizHomeActivity : Activity() {
         const val SCROLL_X_ORIGIN = 0
         const val SCROLL_Y_ORIGIN = 0
         const val SETTINGS_TITLE_WEIGHT = 1F
-        const val WIDGET_EDIT_ACTION_WEIGHT = 1F
         const val WIDGET_EDIT_MINIMUM_WIDTH_DP = 240
         const val WIDGET_EDIT_CORNER_RADIUS_DP = 16
         const val SCALE_SCREENSHOT_FILTER = true
@@ -12797,7 +12741,6 @@ class DikcizHomeActivity : Activity() {
         const val SETTINGS_HEADING_BOTTOM_PADDING_DP = 6
         const val PANEL_ROUTE_HORIZONTAL_PADDING_DP = 16
         const val PANEL_ROUTE_ICON_GAP_DP = 16
-        const val PANEL_ROUTE_TEXT_SIZE_SP = 16F
         const val PANEL_SUBTITLE_GAP_DP = 12
         const val PAGE_CACHE_MAXIMUM_COUNT = 5
         const val PAGE_CACHE_NEIGHBOR_OFFSET = 1
@@ -12807,7 +12750,6 @@ class DikcizHomeActivity : Activity() {
         const val HTML_WIDGET_STATE_MINIMUM_LINES = 3
         const val WIDGET_CORNER_RADIUS_DP = 12
         const val WIDGET_EDGE_STRIP_DP = 20
-        const val WIDGET_BORDER_WIDTH_DP = 1
         const val WIDGET_MOVE_ELEVATION_DP = 12
         const val APP_OP_MANAGE_EXTERNAL_STORAGE = "android:manage_external_storage"
         const val MINIMUM_LAUNCHER_HANDOFF_VERSION_CODE = 1503
@@ -12817,18 +12759,11 @@ class DikcizHomeActivity : Activity() {
         const val CONTROL_PLANE_START_ATTEMPTS = 3
         const val WIDGET_PICKER_CHILD_INDENT_DP = 12
         const val WIDGET_PICKER_ICON_SIZE_DP = 40
-        const val WIDGET_PICKER_PREVIEW_HEIGHT_DP = 72
-        const val WIDGET_PICKER_PREVIEW_WIDTH_DP = 112
-        const val WIDGET_RESIZE_OUTLINE_WIDTH_DP = 2
         const val WIDGET_RESIZE_ELEVATION_DP = 12
         const val WIDGET_RESIZE_FILL_CONTROL_MARGIN_DP = 8
-        const val WIDGET_RESIZE_FILL_CONTROL_SIZE_DP = 48
         const val WIDGET_RESIZE_HEIGHT_FILL_TAG = "frecency_resize_height_fill"
         const val WIDGET_RESIZE_POINT_RADIUS_DP = 6
-        const val WIDGET_RESIZE_HEIGHT_FILL_CONTROL_MARGIN_DP =
-            WIDGET_RESIZE_FILL_CONTROL_MARGIN_DP + WIDGET_RESIZE_TOUCH_RADIUS_DP
         const val WIDGET_RESIZE_WIDTH_FILL_TAG = "frecency_resize_width_fill"
-        const val WIDGET_TITLE_TEXT_SIZE_SP = 20F
         const val WALLPAPER_SAMPLE_SIZE_MULTIPLIER = 2
         const val COMMAND_MANAGE_PAGE_KEYWORD = "manage"
         const val COMMAND_SELECT_PAGE_KEYWORD = "page"
@@ -12970,7 +12905,6 @@ class DikcizHomeActivity : Activity() {
         const val SEMANTIC_COMMAND_SELECT_PAGE = "select-page"
         const val SEMANTIC_COMMAND_SETTINGS = "settings"
         const val SEMANTIC_ACTION_EDITOR = "editor"
-        const val SEMANTIC_PICKER_PREFIX = "picker:"
         const val SEMANTIC_PICKER_WIDGET_PREFIX = "picker:widget:"
         const val SEMANTIC_PICKER_RETARGET_PREFIX = "picker:retarget:"
         const val SEMANTIC_PICKER_PAGE_FULL = "page-full"

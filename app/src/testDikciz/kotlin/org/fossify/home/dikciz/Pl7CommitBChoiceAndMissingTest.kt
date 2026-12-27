@@ -277,7 +277,7 @@ class Pl7CommitBChoiceAndMissingTest {
             "Dead 'set up in automation' text must be gone: $sheetText",
             sheetText.contains("set up in automation", ignoreCase = true),
         )
-        // Verify all 8 target kinds appear as selectable choices.
+        // Verify selectable target kinds appear (removed context modes is excluded, PL-10 W1).
         listOf(
             R.string.dikciz_settings_gesture_none,
             R.string.dikciz_settings_gesture_open_drawer,
@@ -286,11 +286,14 @@ class Pl7CommitBChoiceAndMissingTest {
             R.string.dikciz_settings_gesture_action_profile,
             R.string.dikciz_settings_gesture_action_app,
             R.string.dikciz_settings_gesture_action_dnd,
-            R.string.dikciz_settings_gesture_action_mode,
         ).forEach { labelRes ->
             val label = activity.getString(labelRes)
             assertTrue("Missing gesture action '$label' in sheet", sheetText.contains(label))
         }
+        assertFalse(
+            "Removed Activate a mode must not appear in gesture picker (W1)",
+            sheetText.contains(activity.getString(R.string.dikciz_settings_gesture_action_mode)),
+        )
 
         // Tap Toggle Do Not Disturb and verify persisted.
         val dndLabel = activity.getString(R.string.dikciz_settings_gesture_action_dnd)

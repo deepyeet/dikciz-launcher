@@ -41,7 +41,7 @@ internal class DikcizNotificationControl(private val context: Context) {
                 DikcizPrivileged.ERROR_NOT_ENROLLED,
                 target.packageName + " is not action-allowed in " +
                     "the notification policy; the owner allows apps " +
-                    "on the phone in Privileged settings",
+                    "on the phone in Accessibility, notifications and Shizuku",
             )
         }
         return DikcizNotificationListenerService.control(

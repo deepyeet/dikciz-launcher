@@ -110,6 +110,8 @@ internal object DikcizActivationPins {
             "e86e89d2dccde84339e0dab47c2b1da92dc38cbd4393066c7e235ee3ec1503bd",
         ),
         "notifications-important" to setOf(
+            // PL-10 W5: rename "Privileged settings" hint to real screen name.
+            "1d5f9ac3e638da6c64cfc0b5b14e44f7a04a714a54d1bf06721707ea65fb96de",
             "755c72b12e7d9b0d19d8aab346d56f59c9880121dd60590f6285a0d03901ca49",
             "3dba479f46cc0ef53b982d8925f83fb2268e519e14f64c73f7dd6dd50ada18cd",
             "958eab89b09048828e01c6ce755b907ce8bd1239d8fb1fde7cee0773195d9543",

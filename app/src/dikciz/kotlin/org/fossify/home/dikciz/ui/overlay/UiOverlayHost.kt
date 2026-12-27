@@ -566,7 +566,12 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             card.accessibilityPaneTitle = name
         }
-        card.contentDescription = card.contentDescription ?: name
+        // Modals announce once via accessibilityPaneTitle and carry a visible
+        // heading inside; setting card.contentDescription too causes TalkBack
+        // to stop on the card and announce the title twice (PL-10.6).
+        if (!modal) {
+            card.contentDescription = card.contentDescription ?: name
+        }
         // Focus goes in for modal elements and returns on
         // dismiss. A message never steals focus (typing in
         // the drawer search must survive a message).

@@ -870,6 +870,7 @@ internal fun DikcizHomeActivity.overlayHostOrNull():
     org.fossify.home.dikciz.ui.overlay.UiOverlayHost? =
     try {
         overlayHost
+        // detekt: overlayHost is lateinit and absent before onCreate finishes or in bare test hosts.
     } catch (_: UninitializedPropertyAccessException) {
         null
     }

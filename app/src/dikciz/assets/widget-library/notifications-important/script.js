@@ -62,13 +62,13 @@
             if (result.state === "unavailable") {
                 if (result.reason === "notification_gate_disabled") {
                     showEmpty("Important notifications are turned off",
-                        "Turn them on in Privileged settings.");
+                        "Turn this on in Frecency settings › Accessibility, notifications and Shizuku.");
                 } else if (result.reason === "grant_suspended") {
                     showEmpty("Waiting for your OK…",
-                        "Reaffirm this widget in Privileged settings.");
+                        "Reaffirm this widget in Frecency settings › Accessibility, notifications and Shizuku.");
                 } else {
                     showEmpty("Frecency can't see notifications yet",
-                        "Allow notification access in Privileged settings.");
+                        "Allow notification access in Frecency settings › Accessibility, notifications and Shizuku.");
                 }
                 return;
             }

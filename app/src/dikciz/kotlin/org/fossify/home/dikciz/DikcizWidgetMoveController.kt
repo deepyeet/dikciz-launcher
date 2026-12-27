@@ -799,8 +799,6 @@ internal fun DikcizHomeActivity.applyWidgetMovePreview(activeMove: ActiveWidgetM
 
 internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
     if (dragState.activeWidgetMove !== activeMove) return
-    val releaseX = activeMove.widgetView.left + activeMove.widgetView.translationX
-    val releaseY = activeMove.widgetView.top + activeMove.widgetView.translationY
     val configuration = homeConfiguration
     val page = configuration?.selectedPage()
     val sourcePage = configuration?.pages?.firstOrNull {
@@ -1076,21 +1074,6 @@ internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
                 },
             )
         }
-    }
-}
-
-internal fun DikcizHomeActivity.settleDroppedWidget(widgetID: String, releaseX: Float, releaseY: Float) {
-    val view = automationViews[widgetSemanticID(widgetID)] ?: return
-    if (UiMotion.reducedMotion(this)) return
-    view.doOnLayout {
-        if (!view.isAttachedToWindow || dragState.activeWidgetMove?.widgetView === view) return@doOnLayout
-        view.translationX = releaseX - view.left
-        view.translationY = releaseY - view.top
-        view.animate()
-            .translationX(0f).translationY(0f)
-            .setDuration(UiMotion.MOVE_MS)
-            .setInterpolator(UiMotion.moveInterpolator)
-            .start()
     }
 }
 

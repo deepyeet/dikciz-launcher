@@ -13,7 +13,6 @@ import org.fossify.home.dikciz.ui.UiProgressTransition
 internal object DrawerDragRules {
     const val COMMIT_FRACTION = 0.30f
     const val COMMIT_VELOCITY_DP = 800f
-    const val TAP_DURATION_MS = 250L
 
     /**
      * Whether letting go completes the movement. [fraction] and

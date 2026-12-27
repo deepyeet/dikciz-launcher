@@ -8,6 +8,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.UiButton
+import org.fossify.home.dikciz.ui.UiButtonKind
 
 /**
  * P1.5 quarantine phone UI: placeholder card content, dismissible
@@ -69,27 +71,22 @@ internal fun DikcizHomeActivity.addQuarantinedWidgetContent(
     val actions = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
     }
-    val details = Button(this).apply {
-        isAllCaps = false
-        text = getString(R.string.frecency_quarantine_widget_details)
-        contentDescription = text
-        minHeight = densityPixels(48)
-        setOnClickListener { showQuarantineItemDetails(widget) }
-    }
+    val details = UiButton.create(
+        this,
+        getString(R.string.frecency_quarantine_widget_details),
+        UiButtonKind.Quiet,
+    ) { showQuarantineItemDetails(widget) }
     registerAutomationView(
         QuarantineSemanticIds.widgetDetails(widget.id),
         details,
     )
-    val remove = Button(this).apply {
-        isAllCaps = false
-        text = getString(R.string.frecency_quarantine_remove)
-        contentDescription = text
-        minHeight = densityPixels(48)
-        isEnabled = !isPageLocked && !isSafeMode &&
-            !lastGoodFallbackActive
-        setOnClickListener {
-            confirmRemoveQuarantinedWidget(widget)
-        }
+    val remove = UiButton.create(
+        this,
+        getString(R.string.frecency_quarantine_remove),
+        UiButtonKind.Delete,
+        enabled = !isPageLocked && !isSafeMode && !lastGoodFallbackActive,
+    ) {
+        confirmRemoveQuarantinedWidget(widget)
     }
     registerAutomationView(
         QuarantineSemanticIds.widgetRemove(widget.id),
@@ -215,22 +212,18 @@ internal fun DikcizHomeActivity.renderQuarantineBanner(
             1f,
         )
     })
-    val details = Button(this).apply {
-        isAllCaps = false
-        text = getString(R.string.frecency_quarantine_banner_details)
-        contentDescription = text
-        minHeight = densityPixels(48)
-        setOnClickListener { showQuarantineDetails() }
-    }
-    val dismiss = Button(this).apply {
-        isAllCaps = false
-        text = getString(R.string.frecency_quarantine_banner_dismiss)
-        contentDescription = text
-        minHeight = densityPixels(48)
-        setOnClickListener {
-            dismissedQuarantineDigest = digest
-            banner.visibility = View.GONE
-        }
+    val details = UiButton.create(
+        this,
+        getString(R.string.frecency_quarantine_banner_details),
+        UiButtonKind.Quiet,
+    ) { showQuarantineDetails() }
+    val dismiss = UiButton.create(
+        this,
+        getString(R.string.frecency_quarantine_banner_dismiss),
+        UiButtonKind.Text,
+    ) {
+        dismissedQuarantineDigest = digest
+        banner.visibility = View.GONE
     }
     banner.addView(details)
     banner.addView(dismiss)
@@ -271,33 +264,33 @@ internal fun DikcizHomeActivity.showQuarantineDetails() {
             text = "$label\n$headline"
             setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
         })
-        val button = Button(this).apply {
-            isAllCaps = false
-            text = getString(actionLabel)
+        val button = UiButton.create(
+            this,
+            getString(actionLabel),
+            UiButtonKind.Delete,
+            enabled = enabled,
+        ) {
+            val dialog = DikcizDialogs.builder(
+                activity,
+            )
+                .setTitle(
+                    R.string.frecency_quarantine_details_title,
+                )
+                .setMessage(confirmMessage)
+                .setNegativeButton(
+                    R.string.dikciz_dialog_cancel,
+                    null,
+                )
+                .setPositiveButton(actionLabel) { _, _ ->
+                    action()
+                }
+                .create()
+            showActiveDialog(
+                dialog,
+                positiveRole = DikcizButtonRole.Destructive,
+            )
+        }.apply {
             contentDescription = "$text: $label"
-            minHeight = densityPixels(48)
-            isEnabled = enabled
-            setOnClickListener {
-                val dialog = DikcizDialogs.builder(
-                    activity,
-                )
-                    .setTitle(
-                        R.string.frecency_quarantine_details_title,
-                    )
-                    .setMessage(confirmMessage)
-                    .setNegativeButton(
-                        R.string.dikciz_dialog_cancel,
-                        null,
-                    )
-                    .setPositiveButton(actionLabel) { _, _ ->
-                        action()
-                    }
-                    .create()
-                showActiveDialog(
-                    dialog,
-                    positiveRole = DikcizButtonRole.Destructive,
-                )
-            }
         }
         if (registerSemantic) {
             registerAutomationView(semanticId, button)
