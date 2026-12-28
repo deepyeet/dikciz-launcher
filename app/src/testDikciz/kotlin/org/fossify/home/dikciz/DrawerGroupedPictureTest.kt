@@ -378,6 +378,26 @@ class DrawerGroupedPictureTest : UiStageTest() {
     // ---- pictures --------------------------------------------------
 
     @Test
+    fun defaultOffHasNoSuggestedRow() {
+        // DW-3 explicit default-OFF golden: entries exist, config OFF.
+        val view = drawer(suggestions = false)
+        assertTrue(
+            items(view).none { it is DrawerItem.SuggestionsStripRow },
+        )
+        assertFalse(view.suggestionsVisible)
+        picture("226-drawer-default-off-light", view)
+    }
+
+    @Test
+    fun optedInSuggestedIsTheScrollableFirstRow() {
+        val view = drawer()
+        assertTrue(items(view).first() is DrawerItem.SuggestionsStripRow)
+        assertTrue(view.suggestionsVisible)
+        // Grouped headers shift by the one row, never collide with it.
+        assertEquals(1, view.groupedSectionPositions.values.min())
+    }
+
+    @Test
     fun light() = picture("212-drawer-grouped-light", drawer())
 
     @Test

@@ -65,7 +65,6 @@ import org.fossify.home.dikciz.ui.applyUiType
 import org.fossify.home.dikciz.ui.uiDp
 import org.fossify.home.dikciz.ui.uiIconButtonDrawable
 import org.fossify.home.dikciz.ui.uiSearchFieldDrawable
-import org.fossify.home.dikciz.ui.uiSectionHeading
 import org.fossify.home.dikciz.ui.uiTypeReservePx
 
 /** How the list arrives: at once, by the tap movement, or under a finger. */
@@ -105,6 +104,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     /** The owner tapped the Grouped chip; the host saves the choice. */
     var onBrowseModeRequested: ((DrawerBrowseMode) -> Unit)? = null
     var onCollapsedSectionsChanged: ((Set<String>) -> Unit)? = null
+
+    /** DW-3: the scrollable Suggested row bound or recycled. */
+    var onSuggestionsRowChanged: (() -> Unit)? = null
     var onSectionBound: ((String, View) -> Unit)? = null
 
     /** NS-4: Ungrouped Suggest pill tapped. */
@@ -176,8 +178,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private val letterBubble: DrawerLetterBubble
     private val clearSearchButton: ImageButton
     private val countView: TextView
-    private val suggestedContainer: LinearLayout
-    private val suggestedHeading: TextView
     private val primaryChipsRow: LinearLayout
     private val primaryChipsScroll: HorizontalScrollView
     private val scopesChipsScroll: HorizontalScrollView
@@ -245,10 +245,12 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private var appliedPalette: UiPalette = UiTheme.current
 
     /**
-     * Zero-query predictive row: reserved height above browse content so
-     * nothing jumps when suggestions land, and frozen once populated until the
-     * next opening (4.2). Keeps view ID [R.id.dikciz_drawer_suggestions] for
-     * redaction and automation bounds.
+     * Zero-query predictive row (DW-3): when opted in it is the
+     * scrollable first browse row, never pinned above the list;
+     * reserved height so nothing jumps when suggestions land, and
+     * frozen once populated until the next opening (4.2). Keeps
+     * view ID [R.id.dikciz_drawer_suggestions] for redaction and
+     * automation bounds.
      */
     val suggestionStrip = DikcizSuggestionStripView(context).apply {
         id = R.id.dikciz_drawer_suggestions
@@ -258,12 +260,21 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private var pendingSuggestionEntries: List<DikcizSuggestionStripView.Entry>? = null
     var reserveSuggestionsHeight: Boolean = false
 
+    private var suppressSuggestionRender: Boolean = false
+
     var suggestionEntries: List<DikcizSuggestionStripView.Entry> = emptyList()
         set(value) {
+            val changed = field != value
             field = value
             suggestionStrip.setEntries(value)
-            updateSuggestedVisibility()
+            if (changed && isOpen && !suppressSuggestionRender) {
+                renderCurrentState(scrollToTop = false)
+            }
         }
+
+    /** Opted-in Suggested entries are on the browse list right now. */
+    val suggestionsVisible: Boolean
+        get() = suggestionsRowItem() != null && suggestionEntries.isNotEmpty()
 
     /** Pre-populate suggestions before the drawer becomes visible (no jump). */
     fun primeSuggestionsBeforeOpen(entries: List<DikcizSuggestionStripView.Entry>) {
@@ -291,7 +302,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         val changed = drawerConfig != config
         drawerConfig = config
         if (changed && isOpen) {
-            updateSuggestedVisibility()
             renderCurrentState(scrollToTop = false)
         }
     }
@@ -460,27 +470,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         rebuildChips()
         paletteStyles.add { rebuildChips() }
 
-        // A6: the same heading as the letters below.
-        suggestedHeading = uiSectionHeading(
-            context,
-            context.getString(R.string.dikciz_drawer_suggested_heading),
-        ).apply {
-            setPadding(0, 0, 0, 0)
-        }.styled { applyUiType(UiTypeRole.Section, color = it.accent) }
-
-        suggestedContainer = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            addView(suggestedHeading)
-            addView(
-                suggestionStrip,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = uiDp(SUGGESTED_STRIP_TOP_MARGIN_DP) },
-            )
-        }
-
         // Hidden semantic anchor keeping SEMANTIC_DRAWER_EMPTY & UiTintTest intact.
         emptyStateView = TextView(context).apply {
             text = context.getString(R.string.dikciz_app_drawer_empty)
@@ -508,6 +497,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 onSectionBound = { key, header -> onSectionBound?.invoke(key, header) },
                 onSuggestCategoriesClick = {
                     onSuggestCategoriesRequested?.invoke()
+                },
+                suggestionsStripProvider = { suggestionStrip },
+                onSuggestionsRowChanged = {
+                    onSuggestionsRowChanged?.invoke()
                 },
             ),
         )
@@ -628,13 +621,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 },
             )
             addView(
-                suggestedContainer,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = uiDp(LIST_TOP_MARGIN_DP) },
-            )
-            addView(
                 listArea,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -665,11 +651,16 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         }
     }
 
+    /** DW-3: explicit search (top bar / openSearch) for this opening. */
+    private var focusSearchOnOpen: Boolean = false
+
     fun open(
         loadedApplications: List<DikcizLaunchableApp>,
         initialQuery: String? = null,
         entrance: DrawerEntrance = DrawerEntrance.Instant,
+        focusSearch: Boolean = false,
     ) {
+        focusSearchOnOpen = focusSearch
         applications = loadedApplications
         querySession.reset()
         providerQuery = null
@@ -715,7 +706,15 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     }
 
     private fun wantsKeyboard(): Boolean =
-        drawerConfig.openKeyboard || currentQuery.isNotEmpty()
+        focusSearchOnOpen || drawerConfig.openKeyboard ||
+            currentQuery.isNotEmpty()
+
+    /** Explicit search asked again while already open. */
+    fun focusSearchField() {
+        if (!isOpen || isClosing) return
+        focusSearchOnOpen = true
+        showKeyboard()
+    }
 
     private fun arrived() {
         if (!wantsKeyboard()) return
@@ -926,7 +925,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     fun selectChip(chip: DrawerChip) {
         selectedChip = chip
         updateChipSelection()
-        updateSuggestedVisibility()
         restartQuery()
     }
 
@@ -959,8 +957,13 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         querySession.removePackage(packageName, userSerialNumber)
         if (isOpen) rebuildChips()
         if (userSerialNumber == AppTargetKey.PERSONAL_USER_SERIAL) {
-            suggestionEntries = suggestionEntries.withoutPackage(packageName) {
-                dikcizComponentKeyPackage(it.key)
+            suppressSuggestionRender = true
+            try {
+                suggestionEntries = suggestionEntries.withoutPackage(packageName) {
+                    dikcizComponentKeyPackage(it.key)
+                }
+            } finally {
+                suppressSuggestionRender = false
             }
             catalogAliasesByPackage = catalogAliasesByPackage - packageName
             newInstallDecayByPackage = newInstallDecayByPackage - packageName
@@ -1003,7 +1006,13 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         newInstallDecayByPackage = emptyMap()
         suggestionsLockedForOpen = false
         pendingSuggestionEntries = null
-        suggestionEntries = emptyList()
+        suppressSuggestionRender = true
+        try {
+            suggestionEntries = emptyList()
+        } finally {
+            suppressSuggestionRender = false
+        }
+        focusSearchOnOpen = false
         letterBubble.hideBubble()
         adapter.submitItems(emptyList())
     }
@@ -1237,7 +1246,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     )
 
     private fun applyQuery(typed: String) {
-        updateSuggestedVisibility()
         updateChipSelection()
         val query = DrawerChips.effectiveQuery(typed, selectedChip)
         val syncProviders = if (query.isBlank()) {
@@ -1345,7 +1353,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         }
         val inputs = currentInputs()
         val copy = drawerCopy()
-        val items: List<DrawerItem>
+        var items: List<DrawerItem>
         var sectionPositions: Map<String, Int> = emptyMap()
         if (isSearching) {
             browseSectionPositions = emptyMap()
@@ -1388,7 +1396,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             letterBar.setLetters(emptyList())
             letterBubble.hideBubble()
             recyclerView.setPaddingRelative(0, 0, uiDp(CONTENT_PADDING_DP), 0)
-            alignSuggestions(0)
+            alignSuggestions()
             sectionPositions = plan.sectionPositions
             items = plan.items
         } else {
@@ -1415,8 +1423,17 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             letterBar.setLetters(letters)
             val lane = if (letters.size >= 2) LETTER_BAR_LANE_DP else 0
             recyclerView.setPaddingRelative(0, 0, uiDp(CONTENT_PADDING_DP + lane), 0)
-            alignSuggestions(lane)
+            alignSuggestions()
             items = browseItems
+        }
+
+        // DW-3: opted-in Suggested scrolls as the first browse row;
+        // section/letter positions shift by that one row.
+        suggestionsRowItem()?.let { row ->
+            items = listOf(row) + items
+            sectionPositions = sectionPositions.mapValues { it.value + 1 }
+            browseSectionPositions =
+                browseSectionPositions.mapValues { it.value + 1 }
         }
 
         val firstActionable = if (isSearching) {
@@ -1467,17 +1484,12 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         onResultsRendered?.invoke(resultCount)
     }
 
-    /** A6: Suggested sits on the grid's columns and end lane. */
-    private fun alignSuggestions(laneDp: Int) {
+    /** A6: Suggested cells sit on the grid's columns. */
+    private fun alignSuggestions() {
         suggestionStrip.columns = DrawerLayoutSpec.gridColumns(
             usableGridWidthDp(),
             resources.configuration.fontScale,
         )
-        val params = suggestionStrip.layoutParams as LinearLayout.LayoutParams
-        if (params.marginEnd != uiDp(laneDp)) {
-            params.marginEnd = uiDp(laneDp)
-            suggestionStrip.layoutParams = params
-        }
     }
 
     private fun usableGridWidthDp(): Int {
@@ -1487,17 +1499,17 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             .coerceAtLeast(DrawerLayoutSpec.MIN_GRID_CELL_DP * DrawerLayoutSpec.MIN_GRID_COLUMNS)
     }
 
-    private fun updateSuggestedVisibility() {
+    private fun suggestionsRowItem(): DrawerItem.SuggestionsStripRow? {
         val showBand = isOpen &&
             drawerConfig.showSuggestions &&
             currentQuery.isBlank() &&
             selectedChip == DrawerChip.All &&
             (suggestionEntries.isNotEmpty() || reserveSuggestionsHeight)
-        val hasEntries = showBand && suggestionEntries.isNotEmpty()
-        suggestedContainer.minimumHeight = if (showBand) reservedSuggestedHeightPx() else 0
-        suggestedContainer.visibility = if (showBand) View.VISIBLE else View.GONE
-        suggestedHeading.visibility = if (hasEntries) View.VISIBLE else View.INVISIBLE
-        suggestionStrip.visibility = if (hasEntries) View.VISIBLE else View.INVISIBLE
+        if (!showBand) return null
+        return DrawerItem.SuggestionsStripRow(
+            hasEntries = suggestionEntries.isNotEmpty(),
+            reservedHeightPx = reservedSuggestedHeightPx(),
+        )
     }
 
     private fun reservedSuggestedHeightPx(): Int {

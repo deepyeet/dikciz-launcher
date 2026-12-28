@@ -407,6 +407,10 @@ class Pl4DrawerCommit2Test {
     @Test
     fun keyboardArrivesAfterTheListAndFirstBackOnlyHidesIt() {
         val view = laidOut(DikcizAppDrawerView(context))
+        // DW-3: opt-in; the default opening raises no keyboard.
+        view.applyDrawerConfiguration(
+            DikcizDrawerConfiguration(openKeyboard = true),
+        )
         val keyboard = shadowOf(
             context.getSystemService(InputMethodManager::class.java),
         )
@@ -424,13 +428,88 @@ class Pl4DrawerCommit2Test {
     }
 
     @Test
+    fun defaultOpeningRaisesNoKeyboardButExplicitSearchDoes() {
+        val keyboard = shadowOf(
+            context.getSystemService(InputMethodManager::class.java),
+        )
+        val view = laidOut(DikcizAppDrawerView(context))
+        view.open(many(12), entrance = DrawerEntrance.Tap)
+        idle()
+        assertFalse("DW-3 default OFF", keyboard.isSoftInputVisible)
+        assertFalse(view.searchInput.isFocused)
+        view.close()
+
+        view.open(
+            many(12),
+            entrance = DrawerEntrance.Tap,
+            focusSearch = true,
+        )
+        idle()
+        assertTrue("explicit search focuses", keyboard.isSoftInputVisible)
+        assertTrue(view.searchInput.isFocused)
+    }
+
+    @Test
+    fun suggestionsAreAbsentByDefaultAndScrollableFirstRowWhenOptedIn() {
+        val entry = DikcizSuggestionStripView.Entry(
+            key = "example.invented.app0/.Main",
+            label = "Aurora Notes",
+            why = "Often",
+            icon = null,
+            semanticID = "launcher:drawerSuggestion:0",
+            onSelected = {},
+            onLongPressed = {},
+        )
+        val view = laidOut(DikcizAppDrawerView(context))
+        view.primeSuggestionsBeforeOpen(listOf(entry))
+        view.open(many(12))
+        idle()
+        var items = (view.recyclerView.adapter as
+            org.fossify.home.dikciz.drawer.DrawerAdapter).items
+        assertTrue(
+            "DW-3 default OFF: no Suggested row",
+            items.none { it is DrawerItem.SuggestionsStripRow },
+        )
+        assertFalse(view.suggestionsVisible)
+        view.close()
+
+        view.applyDrawerConfiguration(
+            DikcizDrawerConfiguration(showSuggestions = true),
+        )
+        view.primeSuggestionsBeforeOpen(listOf(entry))
+        view.open(many(12))
+        idle()
+        items = (view.recyclerView.adapter as
+            org.fossify.home.dikciz.drawer.DrawerAdapter).items
+        assertTrue(
+            "opted-in Suggested is the first, scrollable row",
+            items.first() is DrawerItem.SuggestionsStripRow,
+        )
+        assertTrue(view.suggestionsVisible)
+        assertEquals(
+            org.fossify.home.R.id.dikciz_drawer_suggestions,
+            view.suggestionStrip.id,
+        )
+        // Typing removes the row; clearing restores it.
+        view.searchInput.setText("app")
+        idle()
+        items = (view.recyclerView.adapter as
+            org.fossify.home.dikciz.drawer.DrawerAdapter).items
+        assertTrue(items.none { it is DrawerItem.SuggestionsStripRow })
+        assertFalse(view.suggestionsVisible)
+    }
+
+    @Test
     fun keyboardHidesWhenTheListIsScrolled() {
         val view = laidOut(DikcizAppDrawerView(context))
         val keyboard = shadowOf(
             context.getSystemService(InputMethodManager::class.java),
         )
         view.applyDrawerConfiguration(
-            DikcizDrawerConfiguration(layout = DrawerLayoutMode.List),
+            DikcizDrawerConfiguration(
+                layout = DrawerLayoutMode.List,
+                openKeyboard = true,
+            ),
         )
         view.open(many(60))
         idle()

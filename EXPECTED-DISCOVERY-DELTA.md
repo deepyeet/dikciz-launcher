@@ -85,6 +85,7 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_config_seed` | DW-1 | discovery change: description of frecency_config_seed migrates a legacy categories widget and reports migratedCategoriesWidgets |
 | `frecency_category_suggest` | NS-4 | discovery change: description of frecency_category_suggest (evidenceTier, ordinal score/confidence, suggest-only, pinned/dismissed suppression) |
 | `frecency_frecency_explain` | NS-5 | discovery change: description of frecency_frecency_explain (shadowEval pairedCandidates, flip-gate labelling) |
+| `frecency_config_replace` | DW-3 | discovery change: description of frecency_config_replace launcher.drawer openKeyboard/showSuggestions defaults true to false |
 
 ## List B — answer-only (not a capture deviation)
 

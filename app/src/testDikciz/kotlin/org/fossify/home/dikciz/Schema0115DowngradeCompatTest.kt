@@ -61,8 +61,9 @@ class Schema0115DowngradeCompatTest {
                 categoryOrganization = organization,
                 drawer = DikcizDrawerConfiguration(
                     layout = DrawerLayoutMode.List,
-                    openKeyboard = false,
-                    showSuggestions = false,
+                    // DW-3 defaults are OFF; true is the written opt-in.
+                    openKeyboard = true,
+                    showSuggestions = true,
                     searchHidden = true,
                 ),
             ),

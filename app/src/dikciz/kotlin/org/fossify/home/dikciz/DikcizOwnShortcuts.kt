@@ -20,7 +20,6 @@ internal object DikcizOwnShortcuts {
 
 /** The gesture and the app shortcut open the same search: the app list with the field focused. */
 internal fun DikcizHomeActivity.openSearch(source: String) {
-    openAppDrawer(source)
-    appDrawer.searchInput.requestFocus()
+    openAppDrawer(source, focusSearch = true)
     DikcizOwnShortcuts.used(this, DikcizOwnShortcuts.SEARCH)
 }

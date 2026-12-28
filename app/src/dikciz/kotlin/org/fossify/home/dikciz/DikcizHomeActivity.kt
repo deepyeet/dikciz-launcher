@@ -8026,6 +8026,7 @@ class DikcizHomeActivity : Activity() {
         fun collect(strip: DikcizSuggestionStripView) {
             if (strip.entries.isEmpty() ||
                 strip.visibility != View.VISIBLE ||
+                !strip.isShown ||
                 strip.width <= 0 || strip.height <= 0
             ) {
                 return
@@ -8051,7 +8052,7 @@ class DikcizHomeActivity : Activity() {
                 )
             }
         }
-        if (::drawerHost.isInitialized) {
+        if (::drawerHost.isInitialized && appDrawer.suggestionsVisible) {
             collect(appDrawer.suggestionStrip)
         }
         DikcizAccessibilityAutomation.publishSuggestionBounds(bounds)
@@ -9459,9 +9460,18 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
-    internal fun openAppDrawer(source: String, initialQuery: String? = null) {
+    internal fun openAppDrawer(
+        source: String,
+        initialQuery: String? = null,
+        focusSearch: Boolean = false,
+    ) {
         if (::drawerHost.isInitialized) {
-            drawerHost.open(source, initialQuery, DrawerEntrance.Tap)
+            drawerHost.open(
+                source,
+                initialQuery,
+                DrawerEntrance.Tap,
+                focusSearch = focusSearch,
+            )
         }
     }
 

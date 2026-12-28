@@ -388,7 +388,10 @@ class UiTintTest : UiStageTest() {
     private fun openDrawer(apps: Int = 3): DikcizAppDrawerView {
         val drawer = DikcizAppDrawerView(context)
         drawer.applyDrawerConfiguration(
-            DikcizDrawerConfiguration(layout = DrawerLayoutMode.List),
+            DikcizDrawerConfiguration(
+                layout = DrawerLayoutMode.List,
+                showSuggestions = true,
+            ),
         )
         drawer.iconProvider = { _, _ -> UiFixtures.icon(0) }
         host(drawer)

@@ -446,7 +446,11 @@ internal object UiScenes {
             )
         }
         drawer.applyDrawerConfiguration(
-            org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration(layout = layout),
+            org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration(
+                layout = layout,
+                // DW-3: Suggested defaults OFF; these scenes opt in.
+                showSuggestions = withSuggestions,
+            ),
         )
         val apps = when {
             work -> UiFixtures.apps(8) + (0 until 4).map { UiFixtures.app(it, work = true) }

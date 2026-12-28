@@ -27,8 +27,9 @@ internal enum class DrawerLayoutMode(val persistedValue: String) {
  */
 internal data class DikcizDrawerConfiguration(
     val layout: DrawerLayoutMode = DrawerLayoutMode.Grid,
-    val openKeyboard: Boolean = true,
-    val showSuggestions: Boolean = true,
+    // DW-3: both default OFF; explicit search still focuses (focusSearch).
+    val openKeyboard: Boolean = false,
+    val showSuggestions: Boolean = false,
     val searchHidden: Boolean = false,
 ) {
     val isDefault: Boolean
@@ -89,8 +90,8 @@ internal object DikcizDrawerCodec {
         }
         return DikcizDrawerConfiguration(
             layout = layout,
-            openKeyboard = boolean(OPEN_KEYBOARD_KEY, true),
-            showSuggestions = boolean(SHOW_SUGGESTIONS_KEY, true),
+            openKeyboard = boolean(OPEN_KEYBOARD_KEY, false),
+            showSuggestions = boolean(SHOW_SUGGESTIONS_KEY, false),
             searchHidden = boolean(SEARCH_HIDDEN_KEY, false),
         )
     }
@@ -109,8 +110,8 @@ internal object DikcizDrawerCodec {
         if (layout != DrawerLayoutMode.Grid) {
             document.put(LAYOUT_KEY, layout.persistedValue)
         }
-        if (!openKeyboard) document.put(OPEN_KEYBOARD_KEY, false)
-        if (!showSuggestions) document.put(SHOW_SUGGESTIONS_KEY, false)
+        if (openKeyboard) document.put(OPEN_KEYBOARD_KEY, true)
+        if (showSuggestions) document.put(SHOW_SUGGESTIONS_KEY, true)
         if (searchHidden) document.put(SEARCH_HIDDEN_KEY, true)
         return document
     }

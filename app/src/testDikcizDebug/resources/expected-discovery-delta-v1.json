@@ -494,8 +494,8 @@
       "discoveryChange": "discovery change: description of frecency_config_get (launcher.appNames, launcher.drawer schema)"
     },
     "description:frecency_config_replace": {
-      "unit": "DW-1",
-      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace, frecency_config_seed name the migration; frecency_launcher_catalogue widgetTypes drops categories)"
+      "unit": "DW-1/DW-3",
+      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace, frecency_config_seed name the migration; frecency_launcher_catalogue widgetTypes drops categories); DW-3 launcher.drawer openKeyboard/showSuggestions defaults true to false"
     },
     "description:frecency_add_widget": {
       "unit": "DW-1",

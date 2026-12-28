@@ -96,6 +96,20 @@ internal sealed interface DrawerItem {
         override val actionable: Boolean = false
     }
 
+    /**
+     * DW-3: the opt-in Suggested strip as the scrollable first
+     * browse row (never pinned above the list). [hasEntries]
+     * false is the reserved-height slot async suggestions fill
+     * without shifting the rows below.
+     */
+    data class SuggestionsStripRow(
+        val hasEntries: Boolean,
+        val reservedHeightPx: Int,
+        override val stableId: Long = stableHash("suggestions_strip"),
+    ) : DrawerItem {
+        override val actionable: Boolean = false
+    }
+
     data class WorkPauseRow(
         val paused: Boolean,
         val hasHomeRole: Boolean,

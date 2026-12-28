@@ -29,6 +29,7 @@ import org.fossify.home.dikciz.dotApp
 import org.fossify.home.dikciz.DikcizLaunchableApp
 import org.fossify.home.dikciz.DikcizOpeningOrigin
 import org.fossify.home.dikciz.DikcizSearchResult
+import org.fossify.home.dikciz.DikcizSuggestionStripView
 import org.fossify.home.dikciz.LauncherDesignTokens
 import org.fossify.home.dikciz.LauncherSurface
 import org.fossify.home.dikciz.ui.UiIcon
@@ -60,6 +61,10 @@ internal data class DrawerAdapterCallbacks(
     val onSectionLongClick: (String, View) -> Unit = { _, _ -> },
     val onSectionBound: (String, View) -> Unit = { _, _ -> },
     val onSuggestCategoriesClick: () -> Unit = {},
+    /** DW-3: the one suggestion strip, hosted by the first browse row. */
+    val suggestionsStripProvider: () -> DikcizSuggestionStripView,
+    /** The strip row bound or recycled: automation bounds follow it. */
+    val onSuggestionsRowChanged: () -> Unit = {},
 )
 
 /**
@@ -114,6 +119,7 @@ internal class DrawerAdapter(
         is DrawerItem.EmptyStateRow -> TYPE_EMPTY
         is DrawerItem.SearchingRow -> TYPE_SEARCHING
         is DrawerItem.WorkPauseRow -> TYPE_WORK_PAUSE
+        is DrawerItem.SuggestionsStripRow -> TYPE_SUGGESTIONS_STRIP
     }
 
     fun spanSize(position: Int, spanCount: Int): Int {
@@ -136,6 +142,7 @@ internal class DrawerAdapter(
             TYPE_EMPTY -> EmptyHolder(context)
             TYPE_SEARCHING -> SearchingHolder(context)
             TYPE_WORK_PAUSE -> WorkPauseHolder(context)
+            TYPE_SUGGESTIONS_STRIP -> SuggestionsStripHolder(context)
             else -> error("Unknown drawer viewType $viewType")
         }
     }
@@ -154,7 +161,14 @@ internal class DrawerAdapter(
             is EmptyHolder -> holder.bind(item as DrawerItem.EmptyStateRow)
             is SearchingHolder -> holder.bind()
             is WorkPauseHolder -> holder.bind(item as DrawerItem.WorkPauseRow)
+            is SuggestionsStripHolder ->
+                holder.bind(item as DrawerItem.SuggestionsStripRow)
         }
+    }
+
+    override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
+        if (holder is SuggestionsStripHolder) holder.detachStrip()
+        super.onViewRecycled(holder)
     }
 
     private fun applyMarkedBackground(view: View, marked: Boolean) {
@@ -843,6 +857,75 @@ internal class DrawerAdapter(
         }
     }
 
+    /**
+     * DW-3: Suggested heading + the view-owned strip as one
+     * full-span scrollable row. The strip is a single instance
+     * (its ID, semantic IDs and drag wiring stay put); binding
+     * adopts it, recycling detaches it so a scrolled-away or
+     * removed row never leaves it shown or bound for automation.
+     */
+    private inner class SuggestionsStripHolder(context: Context) :
+        RecyclerView.ViewHolder(
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+            },
+        ) {
+        private val root = itemView as LinearLayout
+        private val heading = uiSectionHeading(
+            context,
+            context.getString(R.string.dikciz_drawer_suggested_heading),
+        ).apply { setPadding(0, 0, 0, 0) }
+        private val stripSlot = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        init {
+            root.addView(heading)
+            root.addView(
+                stripSlot,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = root.uiDp(SUGGESTED_STRIP_TOP_MARGIN_DP) },
+            )
+        }
+
+        fun bind(item: DrawerItem.SuggestionsStripRow) {
+            // Palette can change while the holder is pooled.
+            heading.applyUiType(
+                UiTypeRole.Section,
+                color = UiTheme.current.accent,
+            )
+            heading.visibility =
+                if (item.hasEntries) View.VISIBLE else View.INVISIBLE
+            root.minimumHeight = item.reservedHeightPx
+            val strip = callbacks.suggestionsStripProvider()
+            if (strip.parent !== stripSlot) {
+                (strip.parent as? ViewGroup)?.removeView(strip)
+                stripSlot.addView(
+                    strip,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ),
+                )
+            }
+            strip.visibility =
+                if (item.hasEntries) View.VISIBLE else View.INVISIBLE
+            callbacks.onSuggestionsRowChanged()
+        }
+
+        fun detachStrip() {
+            val strip = callbacks.suggestionsStripProvider()
+            if (strip.parent === stripSlot) stripSlot.removeView(strip)
+            callbacks.onSuggestionsRowChanged()
+        }
+    }
+
     companion object {
         const val TYPE_SECTION = 0
         const val TYPE_GRID_APP = 1
@@ -853,6 +936,8 @@ internal class DrawerAdapter(
         const val TYPE_SEARCHING = 6
         const val TYPE_WORK_PAUSE = 7
         const val TYPE_CATEGORY_HEADER = 8
+        const val TYPE_SUGGESTIONS_STRIP = 9
+        private const val SUGGESTED_STRIP_TOP_MARGIN_DP = 4
 
         private const val SECTION_COUNT_GAP_DP = 8
 

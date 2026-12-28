@@ -358,6 +358,9 @@ class Pl4DrawerCommit1Test {
     @Test
     fun drawerConfigByteIdenticalAndRejectsBadValues() {
         val defaults = DikcizDrawerConfiguration()
+        // DW-3: keyboard and Suggested strip default OFF.
+        assertFalse(defaults.openKeyboard)
+        assertFalse(defaults.showSuggestions)
         assertTrue(defaults.isDefault)
         val defaultJson = with(DikcizDrawerCodec) { defaults.toJson() }
         assertEquals(0, defaultJson.length())
@@ -365,19 +368,32 @@ class Pl4DrawerCommit1Test {
 
         val custom = DikcizDrawerConfiguration(
             layout = DrawerLayoutMode.List,
-            openKeyboard = false,
-            showSuggestions = false,
+            openKeyboard = true,
+            showSuggestions = true,
             searchHidden = true,
         )
         val customJson = with(DikcizDrawerCodec) { custom.toJson() }
         assertEquals("list", customJson.getString("layout"))
-        assertEquals(false, customJson.getBoolean("openKeyboard"))
-        assertEquals(false, customJson.getBoolean("showSuggestions"))
+        assertEquals(true, customJson.getBoolean("openKeyboard"))
+        assertEquals(true, customJson.getBoolean("showSuggestions"))
         assertEquals(true, customJson.getBoolean("searchHidden"))
         assertEquals(
             custom,
             DikcizDrawerCodec.parseOptional(JSONObject().put("drawer", customJson), "launcher"),
         )
+
+        // An explicitly saved false (the old opt-out) parses OFF and
+        // is the default now, so it serializes away.
+        val explicitOff = DikcizDrawerCodec.parseOptional(
+            JSONObject().put(
+                "drawer",
+                JSONObject().put("openKeyboard", false)
+                    .put("showSuggestions", false),
+            ),
+            "launcher",
+        )
+        assertEquals(defaults, explicitOff)
+        assertEquals(0, with(DikcizDrawerCodec) { explicitOff.toJson() }.length())
 
         // Only changed keys serialize.
         val listOnly = DikcizDrawerConfiguration(layout = DrawerLayoutMode.List)

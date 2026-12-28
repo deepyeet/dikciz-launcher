@@ -170,6 +170,7 @@ internal class DrawerHost(
         view.suggestionStrip.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             activity.publishSuggestionBounds()
         }
+        view.onSuggestionsRowChanged = { registerSuggestionAutomationViews() }
         view.onCloseRequested = ::closeAnimated
         view.onDismissedByGesture = ::close
         view.onCategoryHold = ::showCategoryHoldMenu
@@ -255,11 +256,16 @@ internal class DrawerHost(
         source: String,
         initialQuery: String? = null,
         entrance: DrawerEntrance = DrawerEntrance.Instant,
+        focusSearch: Boolean = false,
     ) {
         if (activity.isSafeMode) return
         // Asked for again while leaving: finish leaving first.
         if (view.isOpen && view.isClosing) close()
-        if (view.isOpen) return
+        if (view.isOpen) {
+            // Explicit search re-asked over the open list still focuses.
+            if (focusSearch) view.focusSearchField()
+            return
+        }
         val configuration = activity.homeConfiguration
         val frecency = configuration?.frecency
         val drawerConfig = configuration?.drawer ?: DikcizDrawerConfiguration()
@@ -336,7 +342,12 @@ internal class DrawerHost(
         view.setChipSources(drawerCategories(), contactsAvailable())
         view.workState = workState()
         watchProfiles()
-        view.open(browseApps, initialQuery = initialQuery, entrance = entrance)
+        view.open(
+            browseApps,
+            initialQuery = initialQuery,
+            entrance = entrance,
+            focusSearch = focusSearch,
+        )
         activity.syncSystemBarAppearance()
         activity.refreshSystemBackCallback()
         registerAutomationViews()
@@ -788,7 +799,7 @@ internal class DrawerHost(
         if (!view.isOpen ||
             view.currentQuery.isNotBlank() ||
             view.suggestionStrip.entries.isEmpty() ||
-            view.suggestionStrip.visibility != View.VISIBLE
+            !view.suggestionsVisible
         ) {
             return
         }
