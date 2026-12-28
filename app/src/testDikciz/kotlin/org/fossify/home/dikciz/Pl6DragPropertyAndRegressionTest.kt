@@ -1,15 +1,11 @@
 package org.fossify.home.dikciz
 
 import android.content.Context
-import android.os.SystemClock
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import kotlin.random.Random
 import org.fossify.home.dikciz.home.PageOverviewCallbacks
 import org.fossify.home.dikciz.home.PageOverviewView
-import org.fossify.home.dikciz.ui.UiFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -28,8 +24,6 @@ import org.robolectric.annotation.Config
  * - 2,000 random sequences property test (combine + 4-dir edge + virtual empty page
  *   + resize + cancel): never >1 open drag, cancel leaves layout byte-identical (DR-1),
  *   one drop = at most one save (DR-2), always terminates with zero open drag.
- * - Category-drag cancel regression test on real DikcizCategoriesWidgetView
- *   (ACTION_CANCEL, second finger, AND external session.cancelAll followed by ACTION_UP).
  * - PageOverview list drag single-owner + cancel-saves-nothing test.
  * - HTML still-picture bitmap capture + unified GridDropPreview draw smoke.
  */
@@ -348,167 +342,6 @@ class Pl6DragPropertyAndRegressionTest {
             assertEquals("seed $seed: machine IDLE at end", GestureState.IDLE, machine.state)
             assertNull("seed $seed: no active edge glow at end", edgeTracker.activeEdge)
         }
-    }
-
-    @Test
-    fun categoryDragCancelNeverSavesOnSystemCancelSecondFingerOrExternalSessionCancel() {
-        val activity = Robolectric.buildActivity(android.app.Activity::class.java).create().start().resume().get()
-        val context: Context = activity
-        val session = DikcizDragSession()
-        var currentTicket: DikcizDragSession.Ticket? = null
-        val moves = mutableListOf<Pair<String, String?>>()
-
-        val widget = DikcizCategoriesWidgetView(context).apply {
-            editingEnabled = true
-            onMove = { entry, toCategory -> moves += entry.component to toCategory }
-            onDragSessionBegin = { onCancel ->
-                val ticket = session.tryBegin(DragOwner.CATEGORY_TILE, "cat-widget", onCancel)
-                if (ticket != null) {
-                    currentTicket = ticket
-                    true
-                } else {
-                    false
-                }
-            }
-            onDragSessionEnd = {
-                currentTicket?.let(session::end)
-                currentTicket = null
-            }
-        }
-        widget.setSections(
-            sections = listOf(
-                DikcizCategorySection(
-                    categoryId = "travel",
-                    title = "Travel",
-                    entries = listOf(
-                        DikcizCategoryTileEntry(
-                            label = UiFixtures.labels[0],
-                            component = "example.invented.app0/.Main",
-                            packageName = "example.invented.app0",
-                            icon = UiFixtures.icon(0),
-                            sourceCategoryId = "travel",
-                        ),
-                    ),
-                ),
-                DikcizCategorySection(
-                    categoryId = "media",
-                    title = "Media",
-                    entries = listOf(
-                        DikcizCategoryTileEntry(
-                            label = UiFixtures.labels[1],
-                            component = "example.invented.app1/.Main",
-                            packageName = "example.invented.app1",
-                            icon = UiFixtures.icon(1),
-                            sourceCategoryId = "media",
-                        ),
-                    ),
-                ),
-            ),
-            columns = 4,
-            iconSizeDp = 48,
-            showLabels = true,
-            showSearch = false,
-        )
-        val density = context.resources.displayMetrics.density
-        val widthPx = (380 * density).toInt()
-        val heightPx = (600 * density).toInt()
-        activity.setContentView(widget)
-        fun layoutWidget() {
-            widget.measure(
-                View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY),
-            )
-            widget.layout(0, 0, widthPx, heightPx)
-            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-        }
-        layoutWidget()
-        // Expand "Travel" so its tile and the category drop-target chips are mounted.
-        widget.bubbleViews.first { it.first == "travel" }.second.performClick()
-        layoutWidget()
-
-        val sourceTile = widget.tileViews.first().second
-        fun findTextView(root: View, text: String): View? {
-            if (root is android.widget.TextView && root.text?.toString() == text) return root
-            if (root is android.view.ViewGroup) {
-                for (i in 0 until root.childCount) {
-                    findTextView(root.getChildAt(i), text)?.let { return it }
-                }
-            }
-            return null
-        }
-        val mediaChip = checkNotNull(findTextView(widget, "Media"))
-        val sourceLoc = IntArray(2).also(sourceTile::getLocationOnScreen)
-        val targetLoc = IntArray(2).also(mediaChip::getLocationOnScreen)
-        val startX = sourceLoc[0] + sourceTile.width / 2f
-        val startY = sourceLoc[1] + sourceTile.height / 2f
-        val overTargetX = targetLoc[0] + mediaChip.width / 2f
-        val overTargetY = targetLoc[1] + mediaChip.height / 2f
-        val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
-
-        fun startCategoryDrag(): Long {
-            val downTime = SystemClock.uptimeMillis()
-            val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, startX, startY, 0)
-            sourceTile.dispatchTouchEvent(down)
-            down.recycle()
-            sourceTile.performLongClick()
-            val move1 = MotionEvent.obtain(
-                downTime, downTime + 500, MotionEvent.ACTION_MOVE,
-                startX + slop + 20f, startY, 0,
-            )
-            sourceTile.dispatchTouchEvent(move1)
-            move1.recycle()
-            val move2 = MotionEvent.obtain(
-                downTime, downTime + 550, MotionEvent.ACTION_MOVE,
-                overTargetX, overTargetY, 0,
-            )
-            sourceTile.dispatchTouchEvent(move2)
-            move2.recycle()
-            assertEquals(DragOwner.CATEGORY_TILE, session.active)
-            return downTime
-        }
-
-        // Case 1: External session.cancelAll (e.g. HomePressed / ScreenOff / PageChanged)
-        // followed by finger lifting over the target category MUST NOT SAVE!
-        val t1 = startCategoryDrag()
-        session.cancelAll(DragCancelReason.HomePressed)
-        assertNull("session empty after cancelAll", session.active)
-        val lateUp = MotionEvent.obtain(t1, t1 + 650, MotionEvent.ACTION_UP, overTargetX, overTargetY, 0)
-        sourceTile.dispatchTouchEvent(lateUp)
-        lateUp.recycle()
-        assertEquals("external cancelAll followed by UP must save nothing", 0, moves.size)
-        assertEquals(0f, sourceTile.translationX, 0.01f)
-        assertEquals(0f, sourceTile.translationY, 0.01f)
-
-        // Case 2: System ACTION_CANCEL over target category saves nothing.
-        val t2 = startCategoryDrag()
-        val cancel = MotionEvent.obtain(t2, t2 + 600, MotionEvent.ACTION_CANCEL, overTargetX, overTargetY, 0)
-        sourceTile.dispatchTouchEvent(cancel)
-        cancel.recycle()
-        assertNull(session.active)
-        assertEquals("ACTION_CANCEL must save nothing", 0, moves.size)
-
-        // Case 3: Second finger (ACTION_POINTER_DOWN) over target category followed by UP saves nothing.
-        val t3 = startCategoryDrag()
-        val ptrDown = MotionEvent.obtain(
-            t3, t3 + 600, MotionEvent.ACTION_POINTER_DOWN, overTargetX, overTargetY, 0,
-        )
-        sourceTile.dispatchTouchEvent(ptrDown)
-        ptrDown.recycle()
-        val upAfterPtr = MotionEvent.obtain(
-            t3, t3 + 650, MotionEvent.ACTION_UP, overTargetX, overTargetY, 0,
-        )
-        sourceTile.dispatchTouchEvent(upAfterPtr)
-        upAfterPtr.recycle()
-        assertNull(session.active)
-        assertEquals("second finger cancel must save nothing", 0, moves.size)
-
-        // Positive control: normal uncancelled drag + UP over target bubble DOES commit.
-        val t4 = startCategoryDrag()
-        val normalUp = MotionEvent.obtain(t4, t4 + 650, MotionEvent.ACTION_UP, overTargetX, overTargetY, 0)
-        sourceTile.dispatchTouchEvent(normalUp)
-        normalUp.recycle()
-        assertNull(session.active)
-        assertEquals(listOf("example.invented.app0/.Main" to "media"), moves)
     }
 
     @Test

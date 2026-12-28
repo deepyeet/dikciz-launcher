@@ -61,13 +61,13 @@ class Pl5TaskbarChromeWidgetsPictureTest : UiStageTest() {
     }
 
     @Test
-    fun frequentAndCategoriesScene108Picture() =
-        frequentAndCategories("67-frequent-categories-108")
+    fun frequentScene108Picture() =
+        frequent("67-frequent-108")
 
     @Test
-    fun frequentAndCategoriesLightPicture() {
+    fun frequentLightPicture() {
         UiKitScenes.installPalette(dark = false)
-        frequentAndCategories("67-frequent-categories-108-light")
+        frequent("67-frequent-108-light")
     }
 
     private fun taskbarAndShortcutRow(golden: String) {
@@ -174,7 +174,7 @@ class Pl5TaskbarChromeWidgetsPictureTest : UiStageTest() {
         capture(golden, root, widthDp = 412, heightDp = 420)
     }
 
-    private fun frequentAndCategories(golden: String) {
+    private fun frequent(golden: String) {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(UiTheme.current.background)
@@ -208,50 +208,6 @@ class Pl5TaskbarChromeWidgetsPictureTest : UiStageTest() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ),
         )
-        val categories = DikcizCategoriesWidgetView(context).apply {
-            setSections(
-                sections = listOf(
-                    DikcizCategorySection(
-                        categoryId = null,
-                        title = "Top",
-                        isTopRow = true,
-                        entries = (0 until 4).map { i ->
-                            DikcizCategoryTileEntry(
-                                label = UiFixtures.labels[i],
-                                component = "example.invalid/.A$i",
-                                packageName = "example.invalid.a$i",
-                                icon = UiFixtures.icon(i),
-                                sourceCategoryId = null,
-                            )
-                        },
-                    ),
-                    DikcizCategorySection(
-                        categoryId = "work",
-                        title = "Desk tools",
-                        entries = (4 until 8).map { i ->
-                            DikcizCategoryTileEntry(
-                                label = UiFixtures.labels[i % UiFixtures.labels.size],
-                                component = "example.invalid/.B$i",
-                                packageName = "example.invalid.b$i",
-                                icon = UiFixtures.icon(i),
-                                sourceCategoryId = "work",
-                            )
-                        },
-                    ),
-                ),
-                columns = 4,
-                iconSizeDp = 44,
-                showLabels = true,
-                showSearch = true,
-            )
-        }
-        root.addView(
-            categories,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                context.uiDp(280),
-            ).apply { topMargin = context.uiDp(12) },
-        )
-        capture(golden, root, widthDp = 412, heightDp = 620)
+        capture(golden, root, widthDp = 412, heightDp = 270)
     }
 }

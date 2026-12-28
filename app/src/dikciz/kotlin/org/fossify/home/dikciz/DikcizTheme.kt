@@ -302,7 +302,6 @@ private fun HomeWidget.withoutStyleOverride(): HomeWidget {
         is AppGroupHomeWidget -> copy(style = null)
         is ProviderHomeWidget -> copy(style = null)
         is SuggestionsHomeWidget -> copy(style = null)
-        is CategoriesHomeWidget -> copy(style = null)
         is QuarantinedHomeWidget -> this
     }
 }

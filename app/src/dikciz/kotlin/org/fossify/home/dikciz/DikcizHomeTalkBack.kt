@@ -119,7 +119,7 @@ private fun stateWords(view: View): CharSequence? =
 
 /** A widget's own hold surface does what the frame's "Widget options" does. */
 private fun quietSurfaces(view: View) {
-    if (view is DikcizSuggestionsWidgetView || view is DikcizCategoriesWidgetView) {
+    if (view is DikcizSuggestionsWidgetView) {
         DikcizAccessibilityActions.quiet(view)
         return
     }

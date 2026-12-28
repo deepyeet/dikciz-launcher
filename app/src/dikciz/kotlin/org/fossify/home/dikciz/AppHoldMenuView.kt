@@ -573,8 +573,6 @@ internal class AppHoldMenuView(
                     R.string.frecency_app_menu_settings
                 AppQuickAction.UNLOCK_PAGE ->
                     R.string.frecency_app_menu_unlock_page
-                AppQuickAction.CATEGORY_MOVE ->
-                    R.string.frecency_app_menu_move_category
                 AppQuickAction.MOVE_TO_PAGE ->
                     R.string.frecency_app_menu_move_to_page
                 AppQuickAction.MORE ->
@@ -593,7 +591,6 @@ internal class AppHoldMenuView(
             AppQuickAction.DISABLE -> UiIcon.Block
             AppQuickAction.SETTINGS -> UiIcon.Settings
             AppQuickAction.UNLOCK_PAGE -> UiIcon.LockOpen
-            AppQuickAction.CATEGORY_MOVE -> UiIcon.Category
             AppQuickAction.MOVE_TO_PAGE -> UiIcon.Home
             AppQuickAction.MORE -> UiIcon.MoreHoriz
         }
@@ -631,8 +628,6 @@ internal class AppHoldMenuView(
                     R.string.frecency_app_menu_project_tray
                 AppMoreAction.EDIT ->
                     R.string.frecency_app_menu_edit_tile
-                AppMoreAction.CATEGORY_MOVE ->
-                    R.string.frecency_app_menu_move_category
                 AppMoreAction.MOVE_TO_PAGE ->
                     R.string.frecency_app_menu_move_to_page
                 AppMoreAction.FORCE_STOP ->
@@ -659,7 +654,6 @@ internal class AppHoldMenuView(
             AppMoreAction.STORE -> UiIcon.OpenInNew
             AppMoreAction.PROJECT_TRAY -> UiIcon.Favorite
             AppMoreAction.EDIT -> UiIcon.Edit
-            AppMoreAction.CATEGORY_MOVE -> UiIcon.Category
             AppMoreAction.MOVE_TO_PAGE -> UiIcon.Home
             AppMoreAction.FORCE_STOP -> UiIcon.Close
         }

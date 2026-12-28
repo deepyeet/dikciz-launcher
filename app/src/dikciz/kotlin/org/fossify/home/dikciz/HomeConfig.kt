@@ -196,8 +196,6 @@ internal object DikcizWidgetSpans {
     val PROVIDER = DikcizGridSpan(columnSpan = 2, rowSpan = 2)
     val SUGGESTIONS = DikcizGridSpan(columnSpan = 8, rowSpan = 1)
 
-    /** Full-page by default on the bundled 8x6 grid. */
-    val CATEGORIES = DikcizGridSpan(columnSpan = 8, rowSpan = 6)
 }
 
 internal data class HtmlHomeWidget(
@@ -401,34 +399,6 @@ internal data class SuggestionsHomeWidget(
      */
     val layoutMode: DikcizSuggestionsLayoutMode? = null,
 ) : HomeWidget
-
-/**
- * Every app category on one surface (0.78.0): a top-frecency
- * row, then each category from the category configuration
- * with members in frecency order, then Ungrouped. Renders
- * from configuration only — no manual tiles — and dragging a
- * tile between sections edits category membership. Span-aware
- * like suggestions: place it full-page on its own page.
- */
-internal data class CategoriesHomeWidget(
-    override val id: String,
-    override val title: String,
-    override val enabled: Boolean,
-    override val cell: DikcizGridRectangle,
-    override val style: DikcizStyle? = null,
-    override val locked: Boolean = false,
-    /** Top-row size; null = one row of the column count, 0 hides it. */
-    val topCount: Int? = null,
-    /** Search/filter field above the sections (default on). */
-    val showSearch: Boolean = true,
-    /** Unified options (0.75.0): grid columns, null = four across. */
-    val columns: Int? = null,
-    /** Unified options (0.75.0): tile icon size in dp, null = auto. */
-    val iconSizeDp: Int? = null,
-    /** Unified options (0.75.0): tile labels. */
-    val showLabels: Boolean = true,
-) : HomeWidget
-
 
 internal data class DikcizStyleDefaults(
     val widget: DikcizStyle = DikcizStyle(),

@@ -1612,12 +1612,10 @@ internal class FrecencySettingsHost(
                 -> activity.refreshDock(userInitiated = true)
                 "frecency.newInstallBoostEnabled" -> {
                     activity.pushDrawerSearchInputs()
-                    activity.pushCategoriesSearchInputs()
                     activity.refreshDock(userInitiated = true)
                 }
                 "frecency.catalogAliasesEnabled" -> {
                     activity.pushDrawerSearchInputs()
-                    activity.pushCategoriesSearchInputs()
                 }
                 // AG-W: same apply path as MCP/undo —
                 // syncGraphWiring reconciles files/RAM

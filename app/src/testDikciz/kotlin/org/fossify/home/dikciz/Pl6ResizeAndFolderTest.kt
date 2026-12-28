@@ -2,13 +2,10 @@ package org.fossify.home.dikciz
 
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
-import android.graphics.drawable.ColorDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.TextView
 import org.fossify.home.dikciz.folders.FolderNaming
-import org.fossify.home.dikciz.folders.FolderPanelHeaderView
 import org.fossify.home.dikciz.folders.FolderPanelView
 import org.fossify.home.dikciz.home.PageOverviewCallbacks
 import org.fossify.home.dikciz.home.PageOverviewView
@@ -34,7 +31,6 @@ import org.robolectric.RobolectricTestRunner
  * - 6.5a: FolderNaming (common category else "Folder"), duplicate/32-cap/shortcut refusals,
  *         dissolve on 2->1 and 1->0, Own-order reorder, FolderPanelView (48dp icons, two-line UiLabel,
  *         inline rename with selectAll(), Own order / By use toggle)
- * - E6 check-2 P3: DikcizCategoriesWidgetView expanded overlay uses FolderPanelHeaderView
  * - 6.5b: folder drag planner DR-1/DR-2 semantics
  */
 @RunWith(RobolectricTestRunner::class)
@@ -345,56 +341,6 @@ class Pl6ResizeAndFolderTest : UiStageTest() {
         val firstCell = panel.memberViews.first().second as ViewGroup
         assertEquals(context.uiDp(UiSize.ICON_STANDARD_DP), firstCell.getChildAt(0).layoutParams.width)
         assertTrue(firstCell.getChildAt(1) is UiLabel)
-    }
-
-    @Test
-    fun categoryExpandedPanelUsesSharedKitFolderHeader() {
-        val categories = DikcizCategoriesWidgetView(context)
-        val entry = DikcizCategoryTileEntry(
-            label = UiFixtures.labels[0],
-            component = "example.invented.app0/.Main",
-            packageName = "example.invented.app0",
-            icon = ColorDrawable(0xFF4488CC.toInt()),
-            sourceCategoryId = "travel",
-        )
-        categories.setSections(
-            sections = listOf(
-                DikcizCategorySection(
-                    categoryId = "travel",
-                    title = "Travel",
-                    entries = listOf(entry),
-                ),
-            ),
-            columns = 4,
-            iconSizeDp = 48,
-            showLabels = true,
-            showSearch = false,
-        )
-        categories.bubbleViews.first { it.first == "travel" }.second.performClick()
-        assertTrue(categories.isExpanded)
-
-        fun findHeader(view: View): FolderPanelHeaderView? {
-            if (view is FolderPanelHeaderView) return view
-            if (view is ViewGroup) {
-                for (i in 0 until view.childCount) {
-                    findHeader(view.getChildAt(i))?.let { return it }
-                }
-            }
-            return null
-        }
-        fun containsRawChevron(view: View): Boolean {
-            if (view is TextView && view.text?.toString() == "‹") return true
-            if (view is ViewGroup) {
-                for (i in 0 until view.childCount) {
-                    if (containsRawChevron(view.getChildAt(i))) return true
-                }
-            }
-            return false
-        }
-
-        val header = findHeader(categories)
-        assertNotNull("Expanded category should use shared FolderPanelHeaderView (P3)", header)
-        assertFalse("Old raw ‹ chevron must be gone (P3)", containsRawChevron(categories))
     }
 
     // --- E6 check-2 P1: locked-overview drag refuses non-silently ---

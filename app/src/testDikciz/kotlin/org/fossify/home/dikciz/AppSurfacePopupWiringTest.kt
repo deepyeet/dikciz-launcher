@@ -32,7 +32,6 @@ class AppSurfacePopupWiringTest {
         for (surface in listOf(
             "AppSurface.FRECENT_DOCK",
             "AppSurface.SUGGESTIONS_OR_FREQUENT",
-            "AppSurface.CATEGORIES_TILE",
         )) {
             assertTrue(surface, activity.contains(surface))
         }
@@ -72,9 +71,6 @@ class AppSurfacePopupWiringTest {
         // P2.1 a11y actions composed with P2.2 popup: every
         // surface's App actions opens the same popup touch
         // long-press opens, locked/safe included (A-14).
-        val categories = source("DikcizCategoriesWidgetView.kt")
-        assertTrue(categories.contains("onTileMenu(entry, tile)"))
-        assertFalse(categories.contains("onTileMenu(entry)"))
         val activity = source("DikcizHomeActivity.kt")
         val dialogs = source("DikcizSettingsDialogs.kt")
         // PL-6.1 extracted createAppGroupMember to DikcizSettingsDialogs.
@@ -96,12 +92,14 @@ class AppSurfacePopupWiringTest {
     }
 
     @Test
-    fun categoriesWorkTileLaunchesWorkCopy() {
-        val activity = source("DikcizHomeActivity.kt")
-        val launch = activity.substringAfter("onLaunch = { entry ->")
-            .substringBefore("onTileMenu = { entry, tile ->")
-        assertTrue(launch.contains("entry.userSerialNumber"))
-        assertTrue(launch.contains("launchWorkAppFromUI"))
+    fun drawerWorkTileLaunchesWorkCopy() {
+        val drawerHost = source("drawer/DrawerHost.kt")
+        assertTrue(
+            drawerHost.contains(
+                "application.userSerialNumber !=",
+            ),
+        )
+        assertTrue(drawerHost.contains("launchWorkAppFromUI"))
     }
 
     @Test
@@ -141,7 +139,6 @@ class AppSurfacePopupWiringTest {
         assertTrue(host.contains("isPageLocked = targetPageLocked"))
         assertTrue(host.contains("isWidgetLocked = isWidgetLocked"))
         assertFalse(host.contains("effectiveIsPageLocked"))
-        val activityForLocks = source("DikcizHomeActivity.kt")
         // SURF-F extracted the suggestions bind (and its
         // widget-lock wiring) to the surface coordinator
         // for the activity line ceiling; same assertion,
@@ -149,11 +146,6 @@ class AppSurfacePopupWiringTest {
         assertTrue(
             source("DikcizSurfaceCoordinator.kt").contains(
                 "isWidgetLocked = selectedPageOrWidgetIsLocked(widget.id)",
-            ),
-        )
-        assertTrue(
-            activityForLocks.contains(
-                "isWidgetLocked = isEditingLocked",
             ),
         )
         // PL-6.5a hosts folder members in FolderPanelView inside UiOverlayHost
@@ -197,11 +189,10 @@ class AppSurfacePopupWiringTest {
 
     @Test
     fun workLaunchLearningAndFailClosedSerialWiring() {
-        // P2.2-F2 (N4/N6/N7): Drawer, Command Sheet and
-        // Categories all route work launches through the shared
+        // P2.2-F2 (N4/N6/N7): Drawer and Command Sheet
+        // route work launches through the shared
         // result-checked helper; the helper records frecency
         // only on success and toasts on failure.
-        val activity = source("DikcizHomeActivity.kt")
         val helper = source("AppMenuHost.kt").substringAfter(
             "internal fun DikcizHomeActivity.launchWorkAppFromUI(",
         )
@@ -216,14 +207,11 @@ class AppSurfacePopupWiringTest {
             ),
         )
         // PL-4.1 moved Drawer launch wiring to DrawerHost;
-        // Categories remains in activity, Command Sheet in dialogs;
-        // no direct launchApp bypass remains.
+        // Command Sheet stays in dialogs; no direct
+        // launchApp bypass remains.
         val drawerHost = source("drawer/DrawerHost.kt")
         assertTrue(drawerHost.contains("launchWorkAppFromUI("))
         assertFalse(drawerHost.contains("AppShortcutFetcher.launchApp"))
-        assertTrue(
-            activity.split("launchWorkAppFromUI(").size >= 2,
-        )
         val dialogs = source("DikcizSettingsDialogs.kt")
         assertTrue(dialogs.contains("launchWorkAppFromUI("))
         assertFalse(dialogs.contains("AppShortcutFetcher.launchApp"))

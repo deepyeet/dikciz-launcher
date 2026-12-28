@@ -488,66 +488,6 @@ internal object DikcizCategoriesCodec {
     }
 }
 
-/**
- * Persisted fields of the native `categories` widget beyond
- * the unified options: `topCount` (top-frecency row size,
- * null = one row of the effective column count, 0 hides the
- * row) and `showSearch` (default true). Both omitted at
- * their defaults, like the suggestions widget fields.
- */
-internal object DikcizCategoriesWidgetCodec {
-    const val TOP_COUNT_KEY = "topCount"
-    const val SHOW_SEARCH_KEY = "showSearch"
-    const val MINIMUM_TOP_COUNT = 0
-    const val MAXIMUM_TOP_COUNT = 16
-
-    fun parseTopCount(json: JSONObject, context: String): Int? {
-        if (!json.has(TOP_COUNT_KEY) || json.isNull(TOP_COUNT_KEY)) {
-            return null
-        }
-        val value = json.opt(TOP_COUNT_KEY)
-        if (value !is Number ||
-            value.toLong().toDouble() != value.toDouble() ||
-            value.toLong() !in
-            MINIMUM_TOP_COUNT.toLong()..MAXIMUM_TOP_COUNT.toLong()
-        ) {
-            throw HomeConfigException(
-                "$context.$TOP_COUNT_KEY must be " +
-                    "$MINIMUM_TOP_COUNT through $MAXIMUM_TOP_COUNT, " +
-                    "or null",
-            )
-        }
-        return value.toInt()
-    }
-
-    fun parseShowSearch(json: JSONObject, context: String): Boolean {
-        if (!json.has(SHOW_SEARCH_KEY)) return true
-        val value = json.opt(SHOW_SEARCH_KEY)
-        if (value !is Boolean) {
-            throw HomeConfigException(
-                "$context.$SHOW_SEARCH_KEY must be a boolean",
-            )
-        }
-        return value
-    }
-
-    fun validate(widget: CategoriesHomeWidget, context: String) {
-        if (widget.topCount != null &&
-            widget.topCount !in MINIMUM_TOP_COUNT..MAXIMUM_TOP_COUNT
-        ) {
-            throw HomeConfigException(
-                "$context.$TOP_COUNT_KEY must be " +
-                    "$MINIMUM_TOP_COUNT through $MAXIMUM_TOP_COUNT",
-            )
-        }
-    }
-
-    fun write(json: JSONObject, widget: CategoriesHomeWidget) {
-        widget.topCount?.let { json.put(TOP_COUNT_KEY, it) }
-        if (!widget.showSearch) json.put(SHOW_SEARCH_KEY, false)
-    }
-}
-
 /** One ungrouped app with its suggested category, if any. */
 internal data class DikcizCategorySuggestion(
     val label: String,

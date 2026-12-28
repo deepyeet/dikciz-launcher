@@ -440,7 +440,7 @@ class HomeInteractionControllerTest {
  * Independent-review regressions (2026-12-22) for the
  * Android-view guards that pure JVM tests cannot reach
  * (no Robolectric in this suite; source pins follow the
- * DikcizCategoriesWidgetLayoutTest precedent).
+ * source-pin precedent in this suite).
  */
 class P21AccessibilityReviewTest {
 
@@ -453,16 +453,6 @@ class P21AccessibilityReviewTest {
         val file = candidates.firstOrNull { it.isFile }
             ?: error("source not found: $name")
         return file.readText()
-    }
-
-    @Test
-    fun categoriesAppActionsRespectEditingEnabled() {
-        // P2.2: touch release-still opens the unified popup
-        // editing-disabled when locked/safe (A-14); TalkBack
-        // App actions routes to the same popup, anchored.
-        val view = source("DikcizCategoriesWidgetView.kt")
-        assertTrue(view.contains("onTileMenu(entry, tile)"))
-        assertFalse(view.contains("onTileMenu(entry)"))
     }
 
     @Test

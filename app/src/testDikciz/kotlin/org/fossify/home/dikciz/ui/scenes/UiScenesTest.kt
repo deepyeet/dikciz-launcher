@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 
 /**
- * PL-0.3: 41 catalogue scenes (plan section 5.1). Every scene is
+ * PL-0.3: 40 catalogue scenes (plan section 5.1). Every scene is
  * captured as a golden and audited; findings must be a subset
  * of the shrink-only baseline. Record mode
  * (-Pdikciz.ui.record=true) re-records goldens and baseline.
@@ -23,9 +23,9 @@ import org.robolectric.Shadows
 class UiScenesTest : UiStageTest() {
 
     @Test
-    fun fortyOneScenesExist() {
-        assertEquals(41, UiScenes.names.size)
-        assertEquals(41, UiScenes.names.distinct().size)
+    fun fortyScenesExist() {
+        assertEquals(40, UiScenes.names.size)
+        assertEquals(40, UiScenes.names.distinct().size)
     }
 
     @Test

@@ -19,7 +19,6 @@ import java.io.File
 import org.fossify.home.R
 import org.fossify.home.dikciz.DikcizAppDrawerView
 import org.fossify.home.dikciz.DikcizAppearanceConfiguration
-import org.fossify.home.dikciz.DikcizCategoriesWidgetView
 import org.fossify.home.dikciz.DikcizChromeAction
 import org.fossify.home.dikciz.DikcizChromeConfiguration
 import org.fossify.home.dikciz.DikcizChromeShortcut
@@ -292,20 +291,6 @@ class UiTintTest : UiStageTest() {
     }
 
     // --- other callers ---------------------------------------------
-
-    @Test
-    fun categoryClearIsOnSurface() {
-        listOf(light, dark).forEach { palette ->
-            mismatched(palette) {
-                val widget = DikcizCategoriesWidgetView(context)
-                val label = context.getString(R.string.dikciz_app_drawer_search_clear)
-                val clear = descendants(widget)
-                    .first { view -> view.contentDescription == label }
-
-                assertEquals(it.onSurface, tint(clear as ImageView))
-            }
-        }
-    }
 
     @Test
     fun settingsChevronIsMuted() {

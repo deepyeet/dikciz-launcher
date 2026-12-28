@@ -77,7 +77,7 @@ class DikcizDragSessionTest {
         var categoryCancels = 0
         var externalCancels = 0
         val category = session.tryBegin(
-            DragOwner.CATEGORY_TILE, "widget",
+            DragOwner.GROUP_MEMBER, "widget",
         ) { categoryCancels++ }!!
         val external = session.transfer(
             category, DragOwner.EXTERNAL_APP, "app",
@@ -103,7 +103,7 @@ class DikcizDragSessionTest {
         val session = DikcizDragSession()
         var cancels = 0
         val ticket = session.tryBegin(
-            DragOwner.CATEGORY_TILE, "widget",
+            DragOwner.GROUP_MEMBER, "widget",
         ) { cancels++ }!!
         // Wrong ticket: refused, owner unchanged.
         val other = DikcizDragSession()
@@ -111,13 +111,13 @@ class DikcizDragSessionTest {
         assertNull(
             session.transfer(foreign, DragOwner.EXTERNAL_APP, "app") {},
         )
-        assertEquals(DragOwner.CATEGORY_TILE, session.active)
+        assertEquals(DragOwner.GROUP_MEMBER, session.active)
         // Committing: refused, owner unchanged.
         session.commitStarted(ticket)
         assertNull(
             session.transfer(ticket, DragOwner.EXTERNAL_APP, "app") {},
         )
-        assertEquals(DragOwner.CATEGORY_TILE, session.active)
+        assertEquals(DragOwner.GROUP_MEMBER, session.active)
         session.end(ticket)
         assertEquals(0, cancels)
         assertNull(session.active)
@@ -128,10 +128,10 @@ class DikcizDragSessionTest {
         val session = DikcizDragSession()
         val first = session.tryBegin(DragOwner.HOME_ITEM, "a") {}!!
         session.end(first)
-        val second = session.tryBegin(DragOwner.CATEGORY_TILE, "b") {}!!
+        val second = session.tryBegin(DragOwner.GROUP_MEMBER, "b") {}!!
         session.end(first)
         session.commitStarted(first)
-        assertEquals(DragOwner.CATEGORY_TILE, session.active)
+        assertEquals(DragOwner.GROUP_MEMBER, session.active)
         assertTrue(!session.isCommitting)
         session.end(second)
         assertNull(session.active)

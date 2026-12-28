@@ -288,11 +288,6 @@ class AppActionMenuBuilderTest {
     fun contextualRowsMoveToSecondPage() {
         assertTrue(
             AppActionMenuBuilder.buildMore(
-                request(AppSurface.CATEGORIES_TILE),
-            ).actions.any { it.action == AppMoreAction.CATEGORY_MOVE },
-        )
-        assertTrue(
-            AppActionMenuBuilder.buildMore(
                 request(AppSurface.GROUP_MEMBER),
             ).actions.any { it.action == AppMoreAction.MOVE_TO_PAGE },
         )
@@ -353,7 +348,6 @@ class AppActionMenuBuilderTest {
                 .filter {
                     it.action in listOf(
                         AppMoreAction.EDIT,
-                        AppMoreAction.CATEGORY_MOVE,
                         AppMoreAction.MOVE_TO_PAGE,
                     )
                 }
@@ -373,8 +367,8 @@ class AppActionMenuBuilderTest {
             AppMenuSemanticIds.more(AppMoreAction.FORCE_STOP),
         )
         assertEquals(
-            "app_menu:action:category_move",
-            AppMenuSemanticIds.more(AppMoreAction.CATEGORY_MOVE),
+            "app_menu:action:move_to_page",
+            AppMenuSemanticIds.more(AppMoreAction.MOVE_TO_PAGE),
         )
         assertEquals(
             AppMenuSemanticIds.ALL.size,

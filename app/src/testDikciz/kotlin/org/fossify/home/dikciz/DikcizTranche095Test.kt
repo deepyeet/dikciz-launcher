@@ -144,13 +144,6 @@ class DikcizTranche095Test {
         )
         assertTrue(frequent.contains("clear-search"))
         assertTrue(frequent.contains("event.key === \"Enter\""))
-        val categories = source(
-            "kotlin/org/fossify/home/dikciz/" +
-                "DikcizCategoriesWidgetView.kt",
-        )
-        assertTrue(categories.contains("clearSearchButton"))
-        assertTrue(categories.contains("clearSearchText()"))
-        assertTrue(categories.contains("IME_ACTION_SEARCH"))
         // Drawer keeps Enter-launches-first and its own ×.
         val drawer = source(
             "kotlin/org/fossify/home/dikciz/DikcizAppDrawerView.kt",

@@ -827,7 +827,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         searchInput.setSelection(searchInput.text.length)
     }
 
-    /** Categories are the categories widget's set (4.5). */
+    /** Category chip sources for the drawer (4.5). */
     fun setChipSources(
         newCategories: List<DrawerCategory>,
         hasContacts: Boolean,

@@ -170,7 +170,6 @@ internal object DikcizWebWidgetContext {
                     is AppHomeWidget,
                     is ProviderHomeWidget,
                     is SuggestionsHomeWidget,
-                    is CategoriesHomeWidget,
                     -> Unit
                     // Unreachable: quarantined returns above (B10).
                     is QuarantinedHomeWidget -> Unit

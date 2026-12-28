@@ -565,7 +565,6 @@ internal class DikcizAutomationRuntime(
             is AppGroupHomeWidget,
             is ProviderHomeWidget,
             is SuggestionsHomeWidget,
-            is CategoriesHomeWidget,
             is QuarantinedHomeWidget,
             -> null
         }

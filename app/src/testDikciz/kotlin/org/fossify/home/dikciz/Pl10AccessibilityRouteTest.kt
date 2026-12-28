@@ -183,17 +183,9 @@ class Pl10AccessibilityRouteTest : UiStageTest() {
         home("widget-picker-open", folderScene) {
             showWidgetPicker(checkNotNull(homeConfiguration?.selectedPage()), 0)
         }
-        home("home-categories", UiHomeScene(widgets = listOf(categories())))
         home("home-html", UiHomeScene(widgets = listOf(html()) + UiHomeScenes.tiles(ROW, firstRow = 4)))
         assertNoGaps()
     }
-
-    private fun categories() = CategoriesHomeWidget(
-        id = "kinds",
-        title = "Categories",
-        enabled = true,
-        cell = DikcizGridRectangle(0, 0, 8, 4),
-    )
 
     private fun html() = HtmlHomeWidget(
         id = "board",

@@ -22,7 +22,6 @@ import kotlin.math.abs
 import org.fossify.home.R
 import org.fossify.home.dikciz.AppGroupHomeWidget
 import org.fossify.home.dikciz.AppHomeWidget
-import org.fossify.home.dikciz.CategoriesHomeWidget
 import org.fossify.home.dikciz.DikcizHomeActivity
 import org.fossify.home.dikciz.DragCancelReason
 import org.fossify.home.dikciz.DragEdgeDirection
@@ -493,7 +492,7 @@ internal class PageMiniPreviewView(
                 cellPaint.color = palette.onSurfaceMuted
                 canvas.drawCircle(cx, cy, r, cellPaint)
             }
-            is SuggestionsHomeWidget, is CategoriesHomeWidget -> {
+            is SuggestionsHomeWidget -> {
                 cellPaint.color = palette.surfaceRaised
                 canvas.drawRoundRect(rect, radius, radius, cellPaint)
                 detailPaint.color = palette.onSurfaceMuted

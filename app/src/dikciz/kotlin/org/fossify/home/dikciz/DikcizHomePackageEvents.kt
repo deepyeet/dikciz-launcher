@@ -32,8 +32,8 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.REASON_ACTIVITY_UNAV
 /**
  * Synchronously drop [packageName] from every displayed
  * surface and ranking cache, before the async dock scan
- * refills the row. Drawer query, categories query and
- * page selection are untouched: this is invalidation,
+ * refills the row. Drawer query and page selection are
+ * untouched: this is invalidation,
  * not a home return.
  */
 internal fun DikcizHomeActivity.pruneDisplayedPackage(packageName: String) {
@@ -50,8 +50,6 @@ internal fun DikcizHomeActivity.pruneDisplayedPackage(packageName: String) {
     lastFrecencyPins = lastFrecencyPins - packageName
     lastContextByPackage =
         lastContextByPackage - packageName
-    lastCategoriesContextByPackage =
-        lastCategoriesContextByPackage - packageName
     DikcizDisplayedOrderState.publishScores(
         lastFrecencyScores, lastFrecencyPins,
     )
@@ -69,11 +67,6 @@ internal fun DikcizHomeActivity.pruneDisplayedPackage(packageName: String) {
                 applicationContext, prunedEpoch,
             )
         }
-    }
-    displayedCategoryOrder.keys.toList().forEach { key ->
-        displayedCategoryOrder[key] =
-            displayedCategoryOrder[key].orEmpty()
-                .withoutPackage(packageName) { it }
     }
     // Includes the pending surface state/fresh commit, so
     // a later pending apply cannot resurrect the package.
@@ -100,10 +93,9 @@ internal fun DikcizHomeActivity.pruneDisplayedPackage(packageName: String) {
             dikcizComponentKeyPackage(it.key)
         }
     // Prune the displayed snapshot serial-scoped (the
-    // work copy survives a personal uninstall), then
-    // bind categories from it: no synchronous catalogue
-    // reload on the broadcast main thread. Prewarm
-    // refills off-main and rebinds fresh.
+    // work copy survives a personal uninstall): no
+    // synchronous catalogue reload on the broadcast main
+    // thread. Prewarm refills off-main.
     lastCatalogueSnapshot = lastCatalogueSnapshot
         ?.withoutPackageCopy(
             packageName,
@@ -112,7 +104,6 @@ internal fun DikcizHomeActivity.pruneDisplayedPackage(packageName: String) {
             serialOf = { it.userSerialNumber },
         )
     bindSuggestionsWidgets()
-    bindCategoriesWidgets(adoptNewOrder = true)
     if (appDrawerInitialized()) {
         drawerHost.onPackageRemoved(
             packageName,
@@ -373,9 +364,6 @@ internal fun DikcizHomeActivity.resetSurfacesForHomeReturn(
     } else if (appDrawerInitialized()) {
         appDrawer.clearSearch()
     }
-    categoriesWidgetViews.values.forEach { view ->
-        view.resetSearchAndCollapse()
-    }
     allHtmlWidgetViews().forEach { widgetView ->
         widgetView.notifyHomeReturn()
     }
@@ -422,13 +410,7 @@ internal fun DikcizHomeActivity.onProfilePackageEvent(
             drawerHost.onPackageRemoved(packageName, serial)
         }
     }
-    // Bind the displayed snapshot now (no synchronous
-    // catalogue reload on the main looper). The bind
-    // self-prewarms when the cache is cold and rebinds
-    // once on landing; an explicit second prewarm here
-    // bound twice per package event (AN-W1a).
     if (removed) searchWiring.prunePackage(packageName)
-    bindCategoriesWidgets(adoptNewOrder = true)
     refreshDock(userInitiated = true)
     notifyHtmlWidgetsPackageChange()
 }
@@ -867,7 +849,6 @@ internal fun DikcizHomeActivity.createSearchWiring():
         onSnapshotChanged = {
             mainHandler.post {
                 if (!isDestroyed && !isFinishing) {
-                    pushCategoriesSearchInputs()
                     pushDrawerSearchInputs()
                 }
             }
@@ -892,24 +873,6 @@ internal fun DikcizHomeActivity.refreshSearchWiring(
     runCatching { searchWiring.refresh(generation, catalogue) }
 }
 
-/** Merge the wiring fragment into categories inputs. */
-internal fun DikcizHomeActivity.withSearchWiring(
-    inputs: DikcizAppSearchInputs,
-): DikcizAppSearchInputs {
-    val (catalog, newInstall) = searchWiring.inputs(
-        catalogAliasesEnabled = homeConfiguration
-            ?.frecency?.catalogAliasesEnabled ?: true,
-        newInstallBoostEnabled = homeConfiguration
-            ?.frecency?.newInstallBoostEnabled ?: true,
-        nowMs = System.currentTimeMillis(),
-    )
-    return inputs.copy(
-        catalogAliasesByPackage = catalog,
-        newInstallDecayByPackage = newInstall,
-    )
-}
-
-/** Push the wiring fragment to the drawer, if built. */
 internal fun DikcizHomeActivity.pushDrawerSearchInputs() {
     if (appDrawerInitialized()) {
         drawerHost.pushSearchInputs()

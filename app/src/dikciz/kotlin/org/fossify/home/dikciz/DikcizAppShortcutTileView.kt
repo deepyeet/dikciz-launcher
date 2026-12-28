@@ -72,7 +72,7 @@ internal class DikcizAppShortcutTileView(
         // UNSPECIFIED carries no bound (size is meaningless);
         // AT_MOST is a cap, not a target. Claiming the full
         // available height under AT_MOST made every row of
-        // the categories widget's ScrollView balloon to the
+        // a scrolling parent balloon to the
         // remaining viewport height (0.84.0): search at the
         // top, top row mid-screen, next section header at
         // the bottom. Grid cells measure EXACTLY and are

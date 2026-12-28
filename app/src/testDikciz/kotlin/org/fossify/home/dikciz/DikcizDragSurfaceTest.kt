@@ -44,7 +44,6 @@ class DikcizDragSurfaceTest {
             InteractionSurface.DrawerCell,
             InteractionSurface.DockCell,
             InteractionSurface.FrequentCell,
-            InteractionSurface.CategoryTile,
             InteractionSurface.PopupShortcut,
             InteractionSurface.ResizableWidget,
             InteractionSurface.HtmlAppCell,
@@ -76,7 +75,6 @@ class DikcizDragSurfaceTest {
             InteractionSurface.DrawerCell,
             InteractionSurface.DockCell,
             InteractionSurface.FrequentCell,
-            InteractionSurface.CategoryTile,
             InteractionSurface.HtmlAppCell,
         )
         for (surface in popup) {

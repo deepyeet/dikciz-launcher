@@ -185,7 +185,6 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.MESSAGE_APP_UNAVAILA
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.MESSAGE_APP_WIDGET_REQUIRED
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.AUTOMATION_WIDGET_TYPE_HTML
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.AUTOMATION_WIDGET_TYPE_SUGGESTIONS
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.AUTOMATION_WIDGET_TYPE_CATEGORIES
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_WIDGET_TYPE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.MESSAGE_CONFIGURATION_SAVE_FAILED
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.MESSAGE_GRID_CELL_REQUIRED
@@ -240,7 +239,6 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SAFE_MODE_READ_ONLY_
 import android.app.Activity
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_CHROME_APP_PREFIX
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_SUGGESTIONS
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_CATEGORIES
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_PROVIDER_PATH_SEPARATOR
 import android.graphics.Color
 import java.io.File
@@ -1240,7 +1238,6 @@ internal fun DikcizHomeActivity.applyLayoutOperation(
                     is AppGroupHomeWidget -> built.copy(id = uniqueId)
                     is ProviderHomeWidget -> built.copy(id = uniqueId)
                     is SuggestionsHomeWidget -> built.copy(id = uniqueId)
-                    is CategoriesHomeWidget -> built.copy(id = uniqueId)
                     is QuarantinedHomeWidget -> throw launcherFailure(
                         "item_quarantined",
                         "Quarantined widget cannot be added",
@@ -2052,23 +2049,6 @@ internal fun DikcizHomeActivity.patchWidgetFields(
             "item_quarantined",
             "Quarantined widget cannot be patched",
         )
-        is CategoriesHomeWidget -> {
-            if (request.has(DikcizAutomationControlPlane.KEY_SHOW_TITLE)) rejectField("showTitle", "categories")
-            rejectSuggestionsFields("categories")
-            if (request.has(DikcizAutomationControlPlane.KEY_COMPONENT)) rejectField("component", "categories")
-            if (request.has(DikcizAutomationControlPlane.KEY_DISPLAY_STYLE)) rejectField("displayStyle", "categories")
-            if (request.has(DikcizAutomationControlPlane.KEY_COMPONENTS)) rejectField("components", "categories")
-            // Placed legacy copies keep their saved values
-            // until load migration drops them (DW-2 deletes
-            // the model); topCount/showSearch patches are
-            // refused above.
-            widget.copy(
-                title = title,
-                enabled = enabled,
-                locked = locked,
-                style = style,
-            )
-        }
     }
     // Unified options (0.75.0) apply on top of the
     // type-specific fields; provider widgets and
@@ -4623,10 +4603,11 @@ internal fun DikcizHomeActivity.buildAutomationWidget(
             cell = cell,
         )
 
-        AUTOMATION_WIDGET_TYPE_CATEGORIES -> throw launcherFailure(
-            "validation_failed",
-            DikcizCategoriesWidgetMigration.REMOVED_MESSAGE,
-        )
+        DikcizCategoriesWidgetMigration.CATEGORIES_WIDGET_TYPE ->
+            throw launcherFailure(
+                "validation_failed",
+                DikcizCategoriesWidgetMigration.REMOVED_MESSAGE,
+            )
 
         else -> throw automationFailure(MESSAGE_UNSUPPORTED_WIDGET_TYPE)
     }
@@ -4826,7 +4807,6 @@ internal fun DikcizHomeActivity.tapAutomationWidget(semanticID: String): Boolean
 
         is ProviderHomeWidget,
         is SuggestionsHomeWidget,
-        is CategoriesHomeWidget,
         is QuarantinedHomeWidget,
         -> false
     }
@@ -5729,36 +5709,6 @@ internal fun DikcizHomeActivity.registerSuggestionAutomationViews() {
  * no longer under [pageCanvasHost] (canvas cleared, trimmed,
  * reconciled away, widget deleted) or whose widget id left
  * the configuration. Cached neighbor canvases keep theirs.
- */
-
-internal fun DikcizHomeActivity.registerCategoryAutomationViews() {
-    registeredCategorySemanticIDs.forEach(automationViews::remove)
-    registeredCategorySemanticIDs.clear()
-    categoriesWidgetViews.forEach { (widgetID, view) ->
-        if (!view.isShown) return@forEach
-        val containerID = "$SEMANTIC_CATEGORIES:$widgetID"
-        registerAutomationView(containerID, view)
-        registeredCategorySemanticIDs += containerID
-        view.tileViews.forEach { (entry, tile) ->
-            val tileID = "$containerID:${entry.component}"
-            registerAutomationView(tileID, tile)
-            registeredCategorySemanticIDs += tileID
-        }
-        view.bubbleViews.forEach { (key, bubble) ->
-            val bubbleID = "$containerID:category:$key"
-            registerAutomationView(bubbleID, bubble)
-            registeredCategorySemanticIDs += bubbleID
-        }
-    }
-}
-
-/**
- * Bind category sections into every live categories widget.
- * Order stability (0.87.0): a rebind while Home is visible
- * (page switch, reconcile) freezes each section's
- * displayed order; only an adoption boundary
- * ([adoptNewOrder], from an adopted dock refresh) merges
- * the fresh score order in, through hysteresis.
  */
 
 internal fun DikcizHomeActivity.clearPageSearchAutomationViews() {

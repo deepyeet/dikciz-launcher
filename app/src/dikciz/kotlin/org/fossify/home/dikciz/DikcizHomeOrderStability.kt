@@ -7,7 +7,7 @@ package org.fossify.home.dikciz
  * instantly, then the asynchronous frecency refresh (usage-event
  * scan on the dock executor, roughly a second) landed and
  * rebound the predictive dock, the Frequent/suggestions widget,
- * the categories widget and group previews in place. Icons
+ * and group previews in place. Icons
  * jumped to new positions while the owner was already aiming
  * at the old ones, causing wrong taps. The Frequent HTML
  * widget had the same shape through the data projection: every
@@ -194,10 +194,9 @@ internal object DikcizHomeOrderStability {
  * Process-scope displayed-order state (0.87.0). Returning
  * Home can recreate the activity in the same process; the
  * new instance seeds and renders synchronously, and without
- * the adopted scores/category order it would bind categories
- * in label order, then jump when the first scan adopted.
- * Holding the last adopted scores, pins and per-section
- * displayed order here lets the recreated surface render
+ * the adopted scores it would bind in label order, then
+ * jump when the first scan adopted. Holding the last
+ * adopted scores and pins here lets the recreated surface render
  * the same order the owner last saw. Dock/suggestion entry
  * objects hold view callbacks and stay instance-scoped:
  * their views start empty on recreate, so first fill
@@ -211,9 +210,6 @@ internal object DikcizDisplayedOrderState {
     @Volatile
     var pins: Map<String, Int> = emptyMap()
         private set
-
-    /** Displayed category-section order by widget:section. */
-    val categoryOrder = mutableMapOf<String, List<String>>()
 
     fun publishScores(
         scores: Map<String, Double>,

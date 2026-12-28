@@ -2932,13 +2932,6 @@ internal class HomeConfigStore(
                     widget.columns, widget.iconSizeDp, "widget ${widget.id}",
                 )
             }
-            is CategoriesHomeWidget -> {
-                DikcizCategoriesWidgetCodec
-                    .validate(widget, "widget ${widget.id}")
-                DikcizWidgetOptionsCodec.validatePersisted(
-                    widget.columns, widget.iconSizeDp, "widget ${widget.id}",
-                )
-            }
             is QuarantinedHomeWidget -> Unit
         }
     }
@@ -3442,13 +3435,6 @@ internal class HomeConfigStore(
             is SuggestionsHomeWidget -> {
                 json.put(TYPE_KEY, SUGGESTIONS_WIDGET_TYPE)
                 DikcizSuggestionsWidgetCodec.write(json, this)
-                DikcizWidgetOptionsCodec.writePersisted(
-                    json, columns, iconSizeDp, showLabels,
-                )
-            }
-            is CategoriesHomeWidget -> {
-                json.put(TYPE_KEY, CATEGORIES_WIDGET_TYPE)
-                DikcizCategoriesWidgetCodec.write(json, this)
                 DikcizWidgetOptionsCodec.writePersisted(
                     json, columns, iconSizeDp, showLabels,
                 )

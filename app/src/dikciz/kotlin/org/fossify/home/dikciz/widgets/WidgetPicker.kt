@@ -948,7 +948,6 @@ internal fun DikcizHomeActivity.placeWidgetPickerEntry(
         is NativeWidgetPickerEntry -> when (entry.type) {
             NativeWidgetType.Html -> addEmptyHtmlWidget(target)
             NativeWidgetType.Suggestions -> addSuggestionsWidget(target)
-            NativeWidgetType.Categories -> addCategoriesWidget(target)
         }
         is HtmlWidgetPickerEntry -> {
             if (target.exactCell != null) {
@@ -1045,7 +1044,6 @@ internal fun DikcizHomeActivity.beginWidgetPickerDrag(
         is NativeWidgetPickerEntry -> when (entry.type) {
             NativeWidgetType.Html -> DikcizWidgetSpans.HTML.boundedBy(grid)
             NativeWidgetType.Suggestions -> DikcizWidgetSpans.SUGGESTIONS.boundedBy(grid)
-            NativeWidgetType.Categories -> DikcizGridSpan(grid.columns, grid.rows)
         }
         is org.fossify.home.dikciz.AppWidgetPickerEntry -> DikcizWidgetSpans.app(grid)
     }).boundedBy(grid)

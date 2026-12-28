@@ -500,10 +500,6 @@ internal object DikcizActivationPins {
             widgetKey(widget.id),
             linkedMapOf("suggestions" to widget.id, "enabled" to widget.enabled),
         )
-        is CategoriesHomeWidget -> unit(
-            widgetKey(widget.id),
-            linkedMapOf("categories" to widget.id, "enabled" to widget.enabled),
-        )
         else -> null
     }
 
@@ -621,8 +617,7 @@ internal object DikcizActivationPins {
 
 
     fun isWidgetActive(context: Context, widget: HomeWidget): Boolean {
-        if (widget is SuggestionsHomeWidget ||
-            widget is CategoriesHomeWidget) return true
+        if (widget is SuggestionsHomeWidget) return true
         val unit = widgetUnit(widget) ?: return true
         if (pins(context)[unit.key]?.hash == unit.hash) return true
         return widget is HtmlHomeWidget && isBundledWidget(context, widget)
@@ -689,7 +684,6 @@ internal object DikcizActivationPins {
                 val widget = configuration.pages.flatMap { it.widgets }
                     .firstOrNull { widgetKey(it.id) == unit.key }
                 if (widget is SuggestionsHomeWidget ||
-                    widget is CategoriesHomeWidget ||
                     (widget is HtmlHomeWidget && isBundledWidget(context, widget))
                 ) {
                     return@mapNotNull null

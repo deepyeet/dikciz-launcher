@@ -184,7 +184,6 @@ internal class PageHost(private val activity: DikcizHomeActivity) {
         // prune dead views and rebind at current capacity now,
         // not on the next async dock refresh.
         activity.bindSuggestionsWidgets()
-        activity.bindCategoriesWidgets()
     }
 
     private fun canReuseWidgetSurface(previous: HomeWidget, current: HomeWidget): Boolean {

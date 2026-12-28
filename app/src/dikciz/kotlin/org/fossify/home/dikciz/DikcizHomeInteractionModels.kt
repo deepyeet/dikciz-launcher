@@ -555,7 +555,6 @@ internal data class HtmlWidgetPickerEntry(
 internal enum class NativeWidgetType(val automationID: String) {
     Html("html"),
     Suggestions("suggestions"),
-    Categories("categories"),
 }
 
 internal data class ProviderWidgetPickerEntry(

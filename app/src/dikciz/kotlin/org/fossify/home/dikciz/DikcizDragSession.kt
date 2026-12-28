@@ -17,7 +17,6 @@ package org.fossify.home.dikciz
 internal enum class DragOwner {
     HOME_ITEM,
     WIDGET_RESIZE,
-    CATEGORY_TILE,
     GROUP_MEMBER,
     EXTERNAL_APP,
     LIST_ITEM,
@@ -82,7 +81,7 @@ internal class DikcizDragSession {
     /**
      * Hands the drag from [ticket]'s owner to a new owner
      * without ever freeing the session (P2.3 review B2:
-     * category tile lift to Home). The old ticket goes
+     * lift to Home). The old ticket goes
      * stale, the old cancel callback is discarded without
      * running, and exactly one drag exists throughout.
      * Returns the new ticket, or null — changing nothing —

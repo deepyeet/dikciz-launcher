@@ -13,7 +13,10 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /**
- * DW-1 (drawer overhaul): pure categories-widget migration.
+ * DW-1/DW-2 (drawer overhaul): pure categories-widget
+ * migration, and (DW-2) source excision of the widget.
+ * The placed legacy widget is seeded as raw JSON only: the
+ * model class no longer exists to construct.
  *
  * A placed legacy `"type": "categories"` widget drops on every
  * surface (expanded document, directory tree STRICT and
@@ -36,7 +39,7 @@ class CategoriesWidgetRemovalMigrationTest {
         val environment = environment()
         val store = HomeConfigStore(environment)
         val placed = placedConfiguration(store, DrawerBrowseMode.Alphabetical)
-        val document = store.configurationDocument(placed)
+        val document = legacyDocument(store, placed)
         val categoriesBefore = categoriesSubtree(document)
 
         val parsed = store.validateConfigurationDocumentWithMigration(document)
@@ -50,7 +53,7 @@ class CategoriesWidgetRemovalMigrationTest {
         assertTrue(dropped.rawJson.contains("\"topCount\":3"))
         assertTrue(
             parsed.configuration.pages.flatMap { it.widgets }
-                .none { it is CategoriesHomeWidget },
+                .none { it.id == "categories" },
         )
         // Host page kept, categories verbatim, chosen mode kept.
         assertTrue(
@@ -95,7 +98,7 @@ class CategoriesWidgetRemovalMigrationTest {
         assertEquals(1, loaded.migration.migratedCategoriesWidgets)
         assertTrue(
             loaded.configuration.pages.flatMap { it.widgets }
-                .none { it is CategoriesHomeWidget },
+                .none { it.id == "categories" },
         )
         assertTrue(
             loaded.configuration.pages.any { it.id == "categories-page" },
@@ -184,7 +187,7 @@ class CategoriesWidgetRemovalMigrationTest {
         assertEquals(1, loaded.migration.migratedCategoriesWidgets)
         assertTrue(
             loaded.configuration.pages.flatMap { it.widgets }
-                .none { it is CategoriesHomeWidget },
+                .none { it.id == "categories" },
         )
         assertEquals(
             DrawerBrowseMode.Grouped,
@@ -296,6 +299,10 @@ class CategoriesWidgetRemovalMigrationTest {
         )
         assertTrue(File(stateDirectory, "state.json").delete())
         assertTrue(File(stateDirectory, ".dikciz-widget").delete())
+        // The save above pruned (and archived, in the source
+        // environment) the raw legacy widget; put it back so
+        // the backup tree carries it into the staged root.
+        writeLegacyWidgetFile(sourceStore, placed, enabled = true)
         val archiveBytes = legacyBackup(3, sourceStore, placed)
 
         val targetEnv = environment()
@@ -338,7 +345,7 @@ class CategoriesWidgetRemovalMigrationTest {
             .loadOrCreate(ConfigParseMode.STRICT)
         assertTrue(
             loaded.pages.flatMap { it.widgets }
-                .none { it is CategoriesHomeWidget },
+                .none { it.id == "categories" },
         )
         assertEquals(1, archiveFiles(targetEnv).size)
     }
@@ -407,7 +414,7 @@ class CategoriesWidgetRemovalMigrationTest {
                 .loadOrCreate(ConfigParseMode.STRICT)
             assertTrue(
                 loaded.pages.flatMap { it.widgets }
-                    .none { it is CategoriesHomeWidget },
+                    .none { it.id == "categories" },
             )
             assertTrue(loaded.pages.any { it.id == "categories-page" })
             assertEquals(categories(), loaded.categories)
@@ -430,7 +437,7 @@ class CategoriesWidgetRemovalMigrationTest {
         val store = HomeConfigStore(environment)
         store.loadOrCreate()
         val placed = placedConfiguration(store, mode = null)
-        val document = store.configurationDocument(placed)
+        val document = legacyDocument(store, placed)
 
         val result = store.replaceConfigurationDocumentWithMigration(
             document,
@@ -443,7 +450,7 @@ class CategoriesWidgetRemovalMigrationTest {
         assertEquals(1, result.migration.migratedCategoriesWidgets)
         assertTrue(
             result.configuration.pages.flatMap { it.widgets }
-                .none { it is CategoriesHomeWidget },
+                .none { it.id == "categories" },
         )
         assertEquals(categories(), result.configuration.categories)
         assertEquals(
@@ -506,6 +513,32 @@ class CategoriesWidgetRemovalMigrationTest {
         assertFalse(manageProperties.has("showSearch"))
     }
 
+    @Test
+    fun categoriesWidgetSourceIsExcised() {
+        val sourceRoot = listOf(
+            File("src/dikciz"),
+            File("app/src/dikciz"),
+        ).first { it.isDirectory }
+        assertFalse(
+            File(
+                sourceRoot,
+                "kotlin/org/fossify/home/dikciz/" +
+                    "DikcizCategoriesWidgetView.kt",
+            ).exists(),
+        )
+        val offenders = sourceRoot.walkTopDown()
+            .filter { it.isFile }
+            .filter { file ->
+                val text = runCatching { file.readText() }
+                    .getOrDefault("")
+                "CategoriesHomeWidget" in text ||
+                    "DikcizCategoriesWidgetView" in text
+            }
+            .map { it.path }
+            .toList()
+        assertEquals(emptyList<String>(), offenders)
+    }
+
     // ---- fixtures -------------------------------------------------
 
     private fun environment(): HomeStorageEnvironment {
@@ -538,28 +571,14 @@ class CategoriesWidgetRemovalMigrationTest {
     private fun placedConfiguration(
         store: HomeConfigStore,
         mode: DrawerBrowseMode?,
-        enabled: Boolean = true,
     ): HomeConfiguration {
         val starter = store.loadOrCreate()
-        val widget = CategoriesHomeWidget(
-            id = "categories",
-            title = "Categories",
-            enabled = enabled,
-            cell = DikcizGridRectangle(
-                column = 0,
-                row = 0,
-                columnSpan = starter.nativeGrid.columns,
-                rowSpan = starter.nativeGrid.rows,
-            ),
-            topCount = 3,
-            showSearch = false,
-        )
         return starter.copy(
             pages = starter.pages + HomePage(
                 id = "categories-page",
                 title = "Categories",
                 position = PagePosition(column = 5, row = 0),
-                widgets = listOf(widget),
+                widgets = emptyList(),
             ),
             categories = categories(),
             categoryOrganization = DikcizCategoryOrganization(
@@ -574,7 +593,7 @@ class CategoriesWidgetRemovalMigrationTest {
         enabled: Boolean = true,
     ): Pair<HomeConfigStore, HomeConfiguration> {
         val store = HomeConfigStore(environment)
-        val placed = placedConfiguration(store, mode, enabled)
+        val placed = placedConfiguration(store, mode)
         store.save(
             placed,
             DikcizUndoContext.system(
@@ -582,7 +601,77 @@ class CategoriesWidgetRemovalMigrationTest {
                 skipJournalReason = "test",
             ),
         )
+        writeLegacyWidgetFile(store, placed, enabled)
         return store to placed
+    }
+
+    /** The legacy widget exactly as a pre-removal build wrote it. */
+    private fun legacyWidgetJson(
+        placed: HomeConfiguration,
+        enabled: Boolean,
+    ): JSONObject = JSONObject()
+        .put("id", "categories")
+        .put("title", "Categories")
+        .put("enabled", enabled)
+        .put("locked", false)
+        .put(
+            "cell",
+            JSONObject()
+                .put("column", 0)
+                .put("row", 0)
+                .put("columnSpan", placed.nativeGrid.columns)
+                .put("rowSpan", placed.nativeGrid.rows),
+        )
+        .put("type", "categories")
+        .put("topCount", 3)
+        .put("showSearch", false)
+
+    private fun writeLegacyWidgetFile(
+        store: HomeConfigStore,
+        placed: HomeConfiguration,
+        enabled: Boolean,
+    ) {
+        val file = File(
+            store.configurationDirectory,
+            "pages/categories-page/widgets/categories.json",
+        )
+        file.parentFile?.mkdirs()
+        file.writeText(
+            legacyWidgetJson(placed, enabled).toString(2),
+        )
+        // The page manifest names the widget, exactly as a
+        // pre-removal save left it; without the entry the
+        // loader never opens the raw file.
+        val pageFile = File(
+            store.configurationDirectory,
+            "pages/categories-page/page.json",
+        )
+        val page = JSONObject(pageFile.readText())
+        val widgetIds = page.getJSONArray("widgets")
+        if ((0 until widgetIds.length())
+                .none { widgetIds.getString(it) == "categories" }
+        ) {
+            widgetIds.put("categories")
+            pageFile.writeText(page.toString(2))
+        }
+    }
+
+    /** Expanded document carrying the legacy widget on its page. */
+    private fun legacyDocument(
+        store: HomeConfigStore,
+        placed: HomeConfiguration,
+        enabled: Boolean = true,
+    ): JSONObject {
+        val document = store.configurationDocument(placed)
+        val pages = document.getJSONObject("launcher")
+            .getJSONObject("home")
+            .getJSONArray("pages")
+        val page = (0 until pages.length())
+            .map(pages::getJSONObject)
+            .single { it.getString("id") == "categories-page" }
+        page.getJSONArray("widgets")
+            .put(legacyWidgetJson(placed, enabled))
+        return document
     }
 
     private fun legacyBackup(
@@ -603,7 +692,7 @@ class CategoriesWidgetRemovalMigrationTest {
             .forEach { (path, file) ->
                 files.put(DikcizBackupV3.fileRow(path, file.readBytes()))
             }
-        val configuration = sourceStore.configurationDocument(placed)
+        val configuration = legacyDocument(sourceStore, placed)
         val payload = if (version == 3) {
             DikcizBackupV3.buildPayload(
                 DikcizBackupV3.PayloadInput(

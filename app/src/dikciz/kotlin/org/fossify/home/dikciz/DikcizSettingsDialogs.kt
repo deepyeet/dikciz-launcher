@@ -164,11 +164,9 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_RECO
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_RETARGET
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_SAVE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_SAVE_TO_LIBRARY
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_SHOW_SEARCH
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_SHOW_WHY_LABELS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_STATE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_TITLE
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_TOP_COUNT
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_HIDDEN_APP_UNHIDE_PREFIX
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_ID_PAGE_CANVAS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_LOGGING_CANCEL
@@ -374,7 +372,6 @@ internal fun DikcizHomeActivity.showCachedPage(
     // masking bounds for the destination page only; the
     // previous page's nodes must not stay tappable.
     bindSuggestionsWidgets()
-    bindCategoriesWidgets()
     pageHost.indicators.configure(configuration, selectedPage)
     registerAutomationView(SEMANTIC_ID_PAGE_CANVAS, widgetContainer)
     setEditingControlsEnabled(!isSafeMode && !lastGoodFallbackActive)
@@ -1096,62 +1093,6 @@ internal fun DikcizHomeActivity.showDockEditSheet(index: Int) {
     showShortcutRowKitSheet(focusedIndex = index)
 }
 
-/** Long-press menu: accessible alternative to dragging. */
-internal fun DikcizHomeActivity.showCategoryEntryMenu(entry: DikcizCategoryTileEntry) {
-    val configuration = homeConfiguration ?: return
-    val categories = DikcizCategories.effective(configuration)
-    val labels = mutableListOf<String>()
-    val actions = mutableListOf<() -> Unit>()
-    for (category in categories) {
-        if (category.id == entry.sourceCategoryId) continue
-        val alreadyMember =
-            entry.packageName in category.packages
-        if (alreadyMember && entry.sourceCategoryId == null) {
-            continue
-        }
-        labels += getString(
-            if (entry.sourceCategoryId != null) {
-                R.string.dikciz_categories_move_to
-            } else {
-                R.string.dikciz_categories_add_to
-            },
-            category.title,
-        )
-        actions += { moveCategoryEntry(entry, category.id) }
-    }
-    if (entry.sourceCategoryId != null) {
-        val source = categories.firstOrNull {
-            it.id == entry.sourceCategoryId
-        }
-        labels += getString(
-            R.string.dikciz_categories_remove_from,
-            source?.title ?: entry.sourceCategoryId,
-        )
-        actions += { moveCategoryEntry(entry, null) }
-    }
-    if (!entry.ungrouped &&
-        categories.any { entry.packageName in it.packages }
-    ) {
-        labels += getString(R.string.dikciz_categories_ungroup)
-        actions += {
-            moveCategoryEntry(
-                entry.copy(sourceCategoryId = null),
-                null,
-            )
-        }
-    }
-    if (labels.isEmpty()) return
-    showActiveDialog(
-        panelDialogBuilder()
-            .setTitle(entry.label)
-            .setItems(labels.toTypedArray()) { _, which ->
-                actions[which]()
-            }
-            .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-            .create(),
-    )
-}
-
 internal fun DikcizHomeActivity.panelDialogBuilder(): AlertDialog.Builder {
     return DikcizDialogs.builder(this)
 }
@@ -1756,165 +1697,6 @@ internal fun DikcizHomeActivity.showEditSuggestionsWidgetDialog(
             )
         },
         onDismiss = this@showEditSuggestionsWidgetDialog::clearWidgetEditorAutomationViews,
-    )
-}
-
-internal fun DikcizHomeActivity.showEditCategoriesWidgetDialog(
-    widget: CategoriesHomeWidget,
-) {
-    val titleInput = EditText(this).apply {
-        hint = getString(R.string.dikciz_dialog_title_hint)
-        contentDescription = getString(
-            R.string.dikciz_dialog_categories_title_input,
-        )
-        setText(widget.title)
-        setSelectAllOnFocus(true)
-    }
-    val showSearchInput = SwitchCompat(this).apply {
-        text = getString(
-            R.string.dikciz_dialog_categories_show_search,
-        )
-        contentDescription = text
-        isChecked = widget.showSearch
-    }
-    // Auto (null) = one row of the effective column count.
-    val countOptions: List<Int?> = listOf(null, 0, 4, 8, 12, 16)
-    val countButtons = countOptions.associateWith { count ->
-        RadioButton(this).apply {
-            id = View.generateViewId()
-            text = if (count == null) {
-                getString(
-                    R.string.dikciz_dialog_categories_top_auto,
-                )
-            } else {
-                count.toString()
-            }
-            contentDescription = getString(
-                R.string.dikciz_dialog_categories_top_option,
-                text,
-            )
-            isChecked = widget.topCount == count
-        }
-    }
-    val optionsControls = createWidgetOptionsControls(
-        DikcizWidgetOptionsCodec.optionsOf(widget),
-        includeColumns = true,
-    )
-    val form = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(
-            standardPadding(), NO_PADDING,
-            standardPadding(), NO_PADDING,
-        )
-        // NS-2 slim grandfather: placed Categories widgets
-        // keep working; say where categories live now and
-        // that removing the widget keeps the data.
-        addView(
-            TextView(this@showEditCategoriesWidgetDialog).apply {
-                text = getString(
-                    R.string.dikciz_categories_widget_grandfathered_notice,
-                )
-                contentDescription = text
-                applyUiType(
-                    UiTypeRole.Body,
-                    color = org.fossify.home.dikciz.ui.UiTheme
-                        .current.onSurfaceMuted,
-                )
-                setPadding(
-                    NO_PADDING,
-                    densityPixels(SETTINGS_HEADING_TOP_PADDING_DP),
-                    NO_PADDING,
-                    densityPixels(SETTINGS_HEADING_BOTTOM_PADDING_DP),
-                )
-            },
-        )
-        addView(titleInput)
-        addView(showSearchInput)
-        addView(optionsControls.view)
-        addView(
-            createSettingsSectionHeading(
-                getString(
-                    R.string.dikciz_dialog_categories_top_count,
-                ),
-            ),
-        )
-        addView(RadioGroup(this@showEditCategoriesWidgetDialog).apply {
-            orientation = RadioGroup.VERTICAL
-            contentDescription = getString(
-                R.string.dikciz_dialog_categories_top_count,
-            )
-            countButtons.values.forEach(::addView)
-        })
-    }
-    val dialog = DikcizDialogs.builder(this)
-        .setTitle(R.string.dikciz_dialog_edit_categories)
-        .setView(ScrollView(this).apply { addView(form) })
-        .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-        .setPositiveButton(R.string.dikciz_dialog_save, null)
-        .create()
-    dialog.setOnShowListener {
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-            .setOnClickListener {
-                val topCount = countButtons.entries
-                    .firstOrNull { (_, button) -> button.isChecked }
-                    ?.key
-                if (!updateSelectedPage { page ->
-                        page.replaceWidget(widget.id) { current ->
-                            (current as CategoriesHomeWidget).copy(
-                                title = titleInput.text.toString(),
-                                showSearch =
-                                    showSearchInput.isChecked,
-                                topCount = topCount,
-                                columns = optionsControls.columns(),
-                                iconSizeDp =
-                                    optionsControls.iconSizeDp(),
-                                showLabels =
-                                    optionsControls.showLabels(),
-                            )
-                        }
-                    }
-                ) {
-                    return@setOnClickListener
-                }
-                dialog.dismiss()
-            }
-    }
-    showActiveDialog(
-        dialog,
-        onShown = {
-            clearWidgetEditorAutomationViews()
-            registerWidgetEditorAutomationView(
-                widgetEditorSemanticID(
-                    widget.id, SEMANTIC_EDITOR_TITLE,
-                ),
-                titleInput,
-            )
-            registerWidgetEditorAutomationView(
-                widgetEditorSemanticID(
-                    widget.id, SEMANTIC_EDITOR_SHOW_SEARCH,
-                ),
-                showSearchInput,
-            )
-            registerWidgetOptionsControls(widget.id, optionsControls)
-            countButtons.forEach { (count, button) ->
-                registerWidgetEditorAutomationView(
-                    widgetEditorSemanticID(
-                        widget.id,
-                        "$SEMANTIC_EDITOR_TOP_COUNT" +
-                            "$SEMANTIC_WIDGET_ACTION_SEPARATOR" +
-                            (count?.toString() ?: "auto"),
-                    ),
-                    button,
-                )
-            }
-            registerWidgetEditorAutomationView(
-                widgetEditorSemanticID(
-                    widget.id, SEMANTIC_EDITOR_SAVE,
-                ),
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE),
-            )
-        },
-        onDismiss = this@showEditCategoriesWidgetDialog::clearWidgetEditorAutomationViews,
     )
 }
 

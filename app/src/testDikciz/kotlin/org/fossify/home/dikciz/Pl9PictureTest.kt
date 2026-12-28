@@ -40,7 +40,7 @@ import org.robolectric.shadows.ShadowEnvironment
 private const val SUFFIX = ", has notifications"
 
 /**
- * PL-9.1 pictures: the dot on Home, taskbar, Frequent, the app list, folders and categories, the question asked
+ * PL-9.1 pictures: the dot on Home, taskbar, Frequent, the app list, folders, the question asked
  * before dots turn on, and the settings row at large type. Invented apps only (P-11).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -168,10 +168,10 @@ class Pl9PictureTest : UiStageTest() {
         assertEquals("$spoken", 2, spoken.size)
     }
 
-    // --- folder panel and category bubble -----------------------------
+    // --- folder panel -------------------------------------------------
 
     @Test
-    fun folderAndCategoryDotsDark() {
+    fun folderDotsDark() {
         UiKitScenes.installPalette(dark = true)
         notified(app(1), app(5))
         DikcizDots.setEnabled(true)
@@ -207,38 +207,12 @@ class Pl9PictureTest : UiStageTest() {
             panel,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
         )
-        val categories = DikcizCategoriesWidgetView(context)
-        categories.setSections(
-            sections = listOf("reading" to 4, "music" to 8).map { (id, first) ->
-                DikcizCategorySection(
-                    categoryId = id,
-                    title = id.replaceFirstChar(Char::uppercaseChar),
-                    entries = (first until first + 4).map { index ->
-                        DikcizCategoryTileEntry(
-                            label = UiFixtures.labels[index],
-                            component = "example.invented.app$index/.Main",
-                            packageName = "example.invented.app$index",
-                            icon = UiFixtures.icon(index),
-                            sourceCategoryId = id,
-                        )
-                    },
-                )
-            },
-            columns = 2,
-            iconSizeDp = 48,
-            showLabels = true,
-            showSearch = false,
-        )
-        root.addView(
-            categories,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, context.uiDp(308)),
-        )
         idle()
-        capture("150-dots-folder-and-category-dark", root)
+        capture("150-dots-folder-dark", root, heightDp = 270)
         val spoken = descriptions(root).filter { it.endsWith(SUFFIX) }
-        // Member app 1 in the folder, and the Reading category holding app 5.
-        assertEquals("$spoken", 2, spoken.size)
-        assertFalse("$spoken", spoken.any { it.startsWith("Music") })
+        // Member app 1 in the folder; notified app 5 is not
+        // a member, so no other surface speaks a dot.
+        assertEquals(spoken.toString(), 1, spoken.size)
     }
 
     // --- the dot is not in automation's picture -----------------------

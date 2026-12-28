@@ -236,8 +236,8 @@ internal fun DikcizHomeActivity.endDragSession() {
 }
 
 /**
- * Transfers the session held in the external slot (e.g. a
- * category tile drag) to a new owner in the same slot
+ * Transfers the session held in the external slot to a
+ * new owner in the same slot
  * (P2.3 review B2). False changes nothing: the current
  * owner keeps dragging.
  */

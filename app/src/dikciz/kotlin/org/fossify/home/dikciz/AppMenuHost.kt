@@ -24,7 +24,7 @@ import org.fossify.home.dikciz.ui.overlay.UiSheet
  * PL-2 host wiring: builds [AppActionRequest]s from live
  * config and implements [AppActionCallbacks] against
  * existing activity operations. Every surface (drawer,
- * dock, suggestions/frequent, categories, home tile,
+ * dock, suggestions/frequent, home tile,
  * group member, command sheet, HTML cell) funnels
  * through [showAppMenu]. Undoable actions offer Undo
  * (P-8); uninstall asks only Android's own question.
@@ -33,7 +33,6 @@ internal class AppMenuHost(
     val application: DikcizLaunchableApp,
     val onEdit: (() -> Unit)? = null,
     val onRemove: (() -> Unit)? = null,
-    val onCategoryMove: (() -> Unit)? = null,
     val onMoveToPage: (() -> Unit)? = null,
 )
 
@@ -214,12 +213,10 @@ internal fun DikcizHomeActivity.showAppMenu(
     tileId: String? = null,
     pageId: String? = null,
     widgetId: String? = null,
-    categoryId: String? = null,
     isWidgetLocked: Boolean = false,
     fingerDown: Boolean = false,
     onEdit: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
-    onCategoryMove: (() -> Unit)? = null,
     onMoveToPage: (() -> Unit)? = null,
 ) {
     // P2.2-F1/DR-1: two lock axes. The target page (explicit
@@ -231,7 +228,7 @@ internal fun DikcizHomeActivity.showAppMenu(
         anchorView?.let { UiHaptics.perform(it, UiHaptic.Refused) }
     }
     appMenuContext = AppMenuHost(
-        application, onEdit, onRemove, onCategoryMove, onMoveToPage,
+        application, onEdit, onRemove, onMoveToPage,
     )
     val target = application.targetKey()
     val frecency = homeConfiguration?.frecency
@@ -251,7 +248,6 @@ internal fun DikcizHomeActivity.showAppMenu(
         tileId = tileId,
         pageId = pageId,
         widgetId = widgetId,
-        categoryId = categoryId,
         isPageLocked = targetPageLocked,
         isWidgetLocked = isWidgetLocked,
         isSafeMode = isSafeMode,
@@ -349,8 +345,6 @@ private fun DikcizHomeActivity.handleAppMenuQuickAction(
                 )
             }
         }
-        AppQuickAction.CATEGORY_MOVE ->
-            appMenuContext?.onCategoryMove?.invoke()
         AppQuickAction.MOVE_TO_PAGE ->
             appMenuContext?.onMoveToPage?.invoke()
         AppQuickAction.MORE -> Unit
@@ -581,8 +575,6 @@ private fun DikcizHomeActivity.handleAppMenuMoreAction(
         AppMoreAction.PROJECT_TRAY ->
             toggleProjectTray(request, application, flags)
         AppMoreAction.EDIT -> appMenuContext?.onEdit?.invoke()
-        AppMoreAction.CATEGORY_MOVE ->
-            appMenuContext?.onCategoryMove?.invoke()
         AppMoreAction.MOVE_TO_PAGE ->
             appMenuContext?.onMoveToPage?.invoke()
         AppMoreAction.FORCE_STOP -> {

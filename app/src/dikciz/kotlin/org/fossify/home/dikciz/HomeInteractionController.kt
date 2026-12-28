@@ -19,7 +19,6 @@ internal enum class InteractionSurface {
     DrawerCell,
     DockCell,
     FrequentCell,
-    CategoryTile,
     PopupShortcut,
     ResizableWidget,
     HtmlAppCell,

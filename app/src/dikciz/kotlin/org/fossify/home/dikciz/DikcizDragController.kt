@@ -2319,8 +2319,8 @@ internal fun rawPointInsideView(
 /**
  * True when something else owns the hold at this point
  * (P2.3 review B4): the open drawer, the dock, a
- * registered drag source (Frequent/dock/drawer cells), a
- * category tile, or an expanded category surface. The
+ * registered drag source (Frequent/dock/drawer cells).
+ * The
  * candidate hit-tests content widget bounds only, so
  * without this it hijacked hold+release on every cell
  * sitting over a content widget.
@@ -2346,15 +2346,7 @@ internal fun DikcizHomeActivity.wholeWidgetHoldSuppressed(
     ) {
         return true
     }
-    return categoriesWidgetViews.values.any { categories ->
-        categories.isShown && (
-            (categories.isExpanded &&
-                rawPointInsideView(categories, rawX, rawY)) ||
-                categories.tileViews.any { (_, tile) ->
-                    rawPointInsideView(tile, rawX, rawY)
-                }
-            )
-    }
+    return false
 }
 
 internal fun DikcizHomeActivity.beginWholeWidgetHoldCandidate(

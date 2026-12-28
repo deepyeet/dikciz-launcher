@@ -105,33 +105,6 @@ class DikcizDragWiringTest {
     }
 
     @Test
-    fun categoryLiftTransfersSessionAndDoesNotEndIt() {
-        // B2: the lift transfers the tile's session ticket
-        // to the external drag; the tile view must not end
-        // the session after a successful lift, and a
-        // refused lift latches instead of spamming notices.
-        val activity = source("DikcizHomeActivity.kt")
-        assertTrue(activity.contains("transferSession = true"))
-        val categories = source("DikcizCategoriesWidgetView.kt")
-        val lift = categories.substring(
-            categories.indexOf("inLiftZone"),
-        )
-        val liftBlock = lift.substring(
-            0, lift.indexOf("if (dragging) {"),
-        )
-        assertTrue(liftBlock.contains("sessionHeld = false"))
-        assertTrue(
-            "lift must not end the transferred session",
-            !liftBlock.contains("onDragSessionEnd"),
-        )
-        assertTrue(categories.contains("liftRefused"))
-        val begin = functionBody(
-            "DikcizDragController.kt", "beginExternalDrag",
-        )
-        assertTrue(begin.contains("transferDragSession"))
-    }
-
-    @Test
     fun popupShortcutDragKeepsWindowAndOwnsStream() {
         // B3: drag start hides the popup, never dismisses
         // it; dismissal happens after the drop, restore
@@ -266,8 +239,8 @@ class DikcizDragWiringTest {
     @Test
     fun wholeWidgetHoldNeverHijacksCellsOverWidgets() {
         // B4: candidate creation is suppressed over the
-        // drawer, dock, registered drag sources and
-        // category tiles; beginning an external drag
+        // drawer, dock and registered drag sources;
+        // beginning an external drag
         // clears any candidate; the hold-time cancel uses
         // view-local coordinates.
         val suppressed = functionBody(
@@ -276,7 +249,6 @@ class DikcizDragWiringTest {
         assertTrue(suppressed.contains("appDrawer.isOpen"))
         assertTrue(suppressed.contains("dockView"))
         assertTrue(suppressed.contains("externalDragSourceViews"))
-        assertTrue(suppressed.contains("tileViews"))
         val candidate = functionBody(
             "DikcizDragController.kt",
             "beginWholeWidgetHoldCandidate",
@@ -348,11 +320,5 @@ class DikcizDragWiringTest {
             "DikcizDragController.kt", "hideResizeFrameOverlay",
         )
         assertTrue(hide.contains("resizeFrameWidgetID"))
-        // Category tiles carry TalkBack Add to Home.
-        val categories = source("DikcizCategoriesWidgetView.kt")
-        assertTrue(categories.contains("onAddToHome"))
-        assertTrue(
-            categories.contains("R.string.dikciz_drag_add_to_home"),
-        )
     }
 }

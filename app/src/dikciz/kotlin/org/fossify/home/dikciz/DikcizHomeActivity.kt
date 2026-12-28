@@ -137,12 +137,8 @@ class DikcizHomeActivity : Activity() {
                 }
                 pruneDisplayedPackage(packageName)
             }
-            // Bind once per event (AN-W1a): prune binds
-            // self-prewarm; added/changed bind on landing.
             if (!plan.pruneDisplayedPackage) {
-                prewarmCatalogue { fresh ->
-                    bindCategoriesWidgets(true, fresh)
-                }
+                prewarmCatalogue()
             }
             refreshHomeAppTiles(packageName)
             configureLauncherControl()
@@ -183,7 +179,6 @@ class DikcizHomeActivity : Activity() {
         renderedChromeShowLabels = null
         configureLauncherControl()
         refreshDock(userInitiated = false)
-        bindCategoriesWidgets(adoptNewOrder = false)
         if (appDrawerInitialized()) drawerHost.redrawIcons()
     }
 
@@ -240,10 +235,6 @@ class DikcizHomeActivity : Activity() {
     internal var lastFrequentEntries:
         Map<String, List<DikcizSuggestionStripView.Entry>> =
         emptyMap()
-    /** Live placed categories widgets by widget id (0.78.0). */
-    internal val categoriesWidgetViews =
-        mutableMapOf<String, DikcizCategoriesWidgetView>()
-    internal val registeredCategorySemanticIDs = mutableSetOf<String>()
     internal lateinit var horizontalPageIndicator: DikcizPageIndicatorView
     internal lateinit var launcherContent: LinearLayout
     // PL-1.6: the one floating layer inside the Home window.
@@ -590,7 +581,7 @@ class DikcizHomeActivity : Activity() {
     private var dockRefreshPending = false
     private var dockRefreshPendingUserInitiated = false
     // Home-return order stability (0.87.0): the displayed
-    // dock/Frequent/categories order freezes while Home is
+    // dock/Frequent order freezes while Home is
     // visible. An async refresh landing mid-aim is held in
     // pendingDockRefresh and applied at the next return
     // (synchronously, before the first frame), off-screen
@@ -602,11 +593,6 @@ class DikcizHomeActivity : Activity() {
     private val pendingOrderIdleRunnable = Runnable {
         applyPendingDockRefreshIfIdle()
     }
-    /** Displayed category-section order by widget:section. */
-    // Process-scope: a recreated activity must render the
-    // order the owner last saw, not label order (0.87.0).
-    internal val displayedCategoryOrder =
-        DikcizDisplayedOrderState.categoryOrder
     // Bumped on every package change; catalogue/group loads that started
     // before the change must not store their stale result afterwards.
     // Volatile: async scans capture it and check at landing.
@@ -681,19 +667,6 @@ class DikcizHomeActivity : Activity() {
     @Volatile
     internal var lastContextByPackage: Map<String, Double> =
         emptyMap()
-    /**
-     * The categories widget's own search context (NS-5
-     * review B3). The widget search receives no graph
-     * inputs, so unlike the drawer context above it
-     * always keeps the follow lift; sharing the drawer's
-     * graph-owned context would drop the widget's
-     * transition signal when graph search is on instead
-     * of handing it to a graph bonus the widget never
-     * gets. Same scan, same cache discipline.
-     */
-    @Volatile
-    internal var lastCategoriesContextByPackage:
-        Map<String, Double> = emptyMap()
     // The control-plane start retry (flag + runnable + delay
     // policy) is runtime-owned: attached and detached bind
     // failures share it, and attach/destroy transitions cancel
@@ -1306,8 +1279,6 @@ class DikcizHomeActivity : Activity() {
         pageHost.releaseNeighbors(selectedPageID)
         pruneSuggestionsWidgetViews()
         registerSuggestionAutomationViews()
-        pruneCategoriesWidgetViews()
-        registerCategoryAutomationViews()
         appIconCache.trimToHalf()
     }
 
@@ -1877,9 +1848,6 @@ class DikcizHomeActivity : Activity() {
         if (routeDragTouch(event)) {
             return true
         }
-        if (dismissExpandedCategoryOnOutsideTouch(event)) {
-            return true
-        }
         if (routeResizeFrameTouch(event)) {
             return true
         }
@@ -1935,59 +1903,10 @@ class DikcizHomeActivity : Activity() {
             drawerHost.handleBack()
             return true
         }
-        // Back gesture/button closes an expanded category
-        // popup before doing anything else.
-        if (categoriesWidgetViews.values.any { it.isExpanded && it.isShown }) {
-            categoriesWidgetViews.values.forEach {
-                if (it.isShown) it.collapseExpanded()
-            }
-            refreshSystemBackCallback()
-            return true
-        }
         // Root Back is a no-op, like a stock launcher: letting
         // it fall through finished the Home activity, so the
         // next launch recreated it with an empty dock row
         // until the usage scan landed (0.91.0).
-        return true
-    }
-
-    private var expandedCategoryDismissTouch = false
-
-    /**
-     * Tap outside the categories widget while a group popup
-     * is open dismisses it (regular-group behaviour) and
-     * consumes that touch sequence; taps inside the widget
-     * hit the popup scrim/panel themselves.
-     */
-    private fun dismissExpandedCategoryOnOutsideTouch(
-        event: MotionEvent,
-    ): Boolean {
-        if (expandedCategoryDismissTouch) {
-            if (event.actionMasked == MotionEvent.ACTION_UP ||
-                event.actionMasked == MotionEvent.ACTION_CANCEL
-            ) {
-                expandedCategoryDismissTouch = false
-            }
-            return true
-        }
-        if (event.actionMasked != MotionEvent.ACTION_DOWN) {
-            return false
-        }
-        val expanded = categoriesWidgetViews.values
-            .filter { it.isExpanded && it.isShown }
-        if (expanded.isEmpty()) return false
-        val location = IntArray(2)
-        val inside = expanded.any { view ->
-            view.getLocationOnScreen(location)
-            event.rawX >= location[0] &&
-                event.rawX <= location[0] + view.width &&
-                event.rawY >= location[1] &&
-                event.rawY <= location[1] + view.height
-        }
-        if (inside) return false
-        expanded.forEach { it.collapseExpanded() }
-        refreshSystemBackCallback()
-        expandedCategoryDismissTouch = true
         return true
     }
 
@@ -2000,17 +1919,14 @@ class DikcizHomeActivity : Activity() {
         // Always registered (0.91.0): root Back must be
         // consumed or Android finishes the Home activity and
         // the dock row vanishes on the next launch. Overlay
-        // priority only while the drawer/category popup is
+        // priority only while the drawer is
         // open: the drawer then orders Back itself (keyboard
         // first, list second, on every Android version); at
         // root, default priority leaves IME/dialog Back
         // behaviour untouched.
         val overlay = (::overlayHost.isInitialized && overlayHost.hasModal) ||
             settingsHostHolder?.isOpen == true || appDrawer.isOpen ||
-            dragState.activeWidgetResize != null ||
-            categoriesWidgetViews.values.any {
-                it.isExpanded && it.isShown
-            }
+            dragState.activeWidgetResize != null
         // PL-1.6 predictive Back (API 34+): the top overlay
         // shrinks with the finger and returns if let go early.
         val callback: OnBackInvokedCallback =
@@ -3948,14 +3864,9 @@ class DikcizHomeActivity : Activity() {
                 handled
             }
             val content = LinearLayout(this@DikcizHomeActivity).apply {
-                // Categories/suggestions own a scrolling or
-                // fitted grid: their content must fill the
-                // cell, not wrap it, or the ScrollView inside
-                // measures against the whole catalogue height
-                // and the visible window lands mid-list
-                // (0.84.0 categories page).
+                // Suggestions own a fitted grid: their
+                // content must fill the cell, not wrap it.
                 val fillsCell = isContentOwnedSurface ||
-                    widget is CategoriesHomeWidget ||
                     widget is SuggestionsHomeWidget
                 layoutParams = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
@@ -3987,10 +3898,6 @@ class DikcizHomeActivity : Activity() {
                     is AppGroupHomeWidget -> addAppGroupWidgetContent(this, widget, style, isEnabled)
                     is ProviderHomeWidget -> addProviderWidgetContent(this, widget, isEnabled)
                     is SuggestionsHomeWidget -> addSuggestionsWidgetContent(
-                        this, widget, isEnabled, widgetFrame,
-                        isEditingLocked,
-                    )
-                    is CategoriesHomeWidget -> addCategoriesWidgetContent(
                         this, widget, isEnabled, widgetFrame,
                         isEditingLocked,
                     )
@@ -4133,7 +4040,6 @@ class DikcizHomeActivity : Activity() {
         when (widget) {
             is HtmlHomeWidget -> Unit
             is SuggestionsHomeWidget -> Unit
-            is CategoriesHomeWidget -> Unit
             is QuarantinedHomeWidget -> Unit
             is AppHomeWidget,
             is AppGroupHomeWidget,
@@ -4568,19 +4474,6 @@ class DikcizHomeActivity : Activity() {
         val group = this as? ViewGroup ?: return null
         for (index in 0 until group.childCount) {
             group.getChildAt(index).findHtmlWidgetView()?.let { return it }
-        }
-        return null
-    }
-
-    internal fun View.findCategoriesWidgetView():
-        DikcizCategoriesWidgetView? {
-        if (this is DikcizCategoriesWidgetView) {
-            return this
-        }
-        val group = this as? ViewGroup ?: return null
-        for (index in 0 until group.childCount) {
-            group.getChildAt(index)
-                .findCategoriesWidgetView()?.let { return it }
         }
         return null
     }
@@ -6028,21 +5921,6 @@ class DikcizHomeActivity : Activity() {
             is QuarantinedHomeWidget -> document
                 .put("kind", "widget")
                 .put("headline", widget.plainHeadline)
-            is CategoriesHomeWidget -> document
-                .put(
-                    DikcizAutomationControlPlane.KEY_TOP_COUNT,
-                    widget.topCount ?: JSONObject.NULL,
-                )
-                .put(
-                    DikcizAutomationControlPlane.KEY_SHOW_SEARCH,
-                    widget.showSearch,
-                )
-                .put(
-                    "categoryCount",
-                    homeConfiguration?.let {
-                        DikcizCategories.effective(it).size
-                    } ?: 0,
-                )
         }
         return document
     }
@@ -6205,30 +6083,21 @@ class DikcizHomeActivity : Activity() {
     }
 
     /**
-     * Context multipliers (item 5) for search: hour bucket
-     * + previous-app transitions from the event log,
+     * Context multipliers (item 5) for drawer search: hour
+     * bucket + previous-app transitions from the event log,
      * capped at 2x inside the ranker, exact-prefix tier
-     * above it. Only packages with evidence appear.
-     * Returns the drawer context to the categories-widget
-     * context from one log scan: they differ only in the
-     * follow lift (NS-5 review B3, see
-     * [dikcizSearchUseFollow]) — the drawer receives graph
-     * affinities, so graph search owning transition
-     * affinity turns its follow lift off to avoid
-     * double-counting, while the widget receives no graph
-     * inputs and keeps follow. When the graph does not
-     * own follow both are the same map, computed once;
-     * default-off configs are byte-identical to the
-     * single-context shape.
+     * above it. Only packages with evidence appear. The
+     * drawer receives graph affinities, so graph search
+     * owning transition affinity turns its follow lift off
+     * to avoid double-counting (see [dikcizSearchUseFollow]).
      */
     internal fun searchContextsByPackage():
-        Pair<Map<String, Double>, Map<String, Double>> {
+        Map<String, Double> {
         val frecency = homeConfiguration?.frecency
         val dontLearn = frecency?.dontLearnPackages ?: emptySet()
         val rawEvents = DikcizLaunchEventLog.read(applicationContext)
         val events = rawEvents.filter { it.packageName !in dontLearn }
-        if (events.size < 4) return emptyMap<String, Double>() to
-            emptyMap()
+        if (events.size < 4) return emptyMap()
         val calendar = java.util.Calendar.getInstance()
         val context = DikcizSearchContext(
             hourOfDay = calendar.get(java.util.Calendar.HOUR_OF_DAY),
@@ -6262,32 +6131,16 @@ class DikcizHomeActivity : Activity() {
             frecency?.graphSearchEnabled == true
         val hasGraphData = graphSearchEnabled &&
             graphWiring.hasGraphData()
-        fun multipliers(
-            surfaceHasGraphInputs: Boolean,
-        ): Map<String, Double> {
-            val useFollow = dikcizSearchUseFollow(
-                graphSearchEnabled = graphSearchEnabled,
-                hasGraphData = hasGraphData,
-                surfaceHasGraphInputs = surfaceHasGraphInputs,
-            )
-            // Batch form memoises hourOf per timestamp.
-            return DikcizContextBoost.multipliers(
-                packages, events,
-                context.copy(useFollow = useFollow), hourOf,
-            ).filterValues { it > 1.0 }
-        }
-        val drawer = multipliers(surfaceHasGraphInputs = true)
-        val graphOwnsFollow = !dikcizSearchUseFollow(
+        val useFollow = dikcizSearchUseFollow(
             graphSearchEnabled = graphSearchEnabled,
             hasGraphData = hasGraphData,
             surfaceHasGraphInputs = true,
         )
-        val categories = if (graphOwnsFollow) {
-            multipliers(surfaceHasGraphInputs = false)
-        } else {
-            drawer
-        }
-        return drawer to categories
+        // Batch form memoises hourOf per timestamp.
+        return DikcizContextBoost.multipliers(
+            packages, events,
+            context.copy(useFollow = useFollow), hourOf,
+        ).filterValues { it > 1.0 }
     }
 
     internal fun requireHiddenAuthority(command: DikcizAutomationCommand) =
@@ -6696,10 +6549,6 @@ class DikcizHomeActivity : Activity() {
             AUTOMATION_WIDGET_TYPE_HTML -> DikcizWidgetSpans.HTML
             DikcizAutomationControlPlane.WIDGET_TYPE_APP_GROUP -> DikcizWidgetSpans.appGroup(nativeGrid())
             AUTOMATION_WIDGET_TYPE_SUGGESTIONS -> DikcizWidgetSpans.SUGGESTIONS
-            AUTOMATION_WIDGET_TYPE_CATEGORIES -> DikcizGridSpan(
-                columnSpan = nativeGrid().columns,
-                rowSpan = nativeGrid().rows,
-            )
             else -> throw automationFailure(MESSAGE_UNSUPPORTED_WIDGET_TYPE)
         }
     }
@@ -6710,9 +6559,6 @@ class DikcizHomeActivity : Activity() {
             DikcizAutomationControlPlane.WIDGET_TYPE_APP_GROUP -> getString(R.string.dikciz_app_group_default_title)
             AUTOMATION_WIDGET_TYPE_SUGGESTIONS ->
                 getString(R.string.dikciz_suggestions_title)
-            AUTOMATION_WIDGET_TYPE_CATEGORIES ->
-                getString(R.string.dikciz_categories_title)
-
             else -> throw automationFailure(MESSAGE_UNSUPPORTED_WIDGET_TYPE)
         }
     }
@@ -8306,65 +8152,6 @@ class DikcizHomeActivity : Activity() {
         )
     }
 
-    private fun pruneCategoriesWidgetViews() {
-        if (!::pageCanvasHost.isInitialized) {
-            categoriesWidgetViews.clear()
-            return
-        }
-        val liveIDs = homeConfiguration?.pages
-            ?.flatMap { it.widgets }
-            ?.filterIsInstance<CategoriesHomeWidget>()
-            ?.map { it.id }?.toSet()
-        val iterator = categoriesWidgetViews.entries.iterator()
-        while (iterator.hasNext()) {
-            val (widgetID, view) = iterator.next()
-            var ancestor: View? = view
-            var attached = false
-            while (ancestor != null) {
-                if (ancestor === pageCanvasHost) {
-                    attached = true
-                    break
-                }
-                ancestor = ancestor.parent as? View
-            }
-            if (!attached ||
-                (liveIDs != null && widgetID !in liveIDs)
-            ) {
-                iterator.remove()
-            }
-        }
-    }
-
-    /**
-     * Search-ranking inputs for the categories widget,
-     * built on the main thread strictly from in-memory
-     * caches and configuration: adopted frecency
-     * scores/pins, the widget's own context multipliers
-     * cached by the async drawer-metadata scan (follow
-     * lift kept, NS-5 review B3: this surface gets no
-     * graph affinity input), and owner aliases / tags /
-     * notes derived from the loaded configuration. Never
-     * reads the usage event log (context is the only
-     * event-log-derived input, and it arrives via
-     * [lastCategoriesContextByPackage]).
-     */
-    private fun currentCategoriesSearchInputs():
-        DikcizAppSearchInputs {
-        val frecency = homeConfiguration?.frecency
-        return withSearchWiring(DikcizAppSearchInputs(
-            scoresByPackage = lastFrecencyScores,
-            pinIndexByPackage = lastFrecencyPins,
-            contextByPackage = lastCategoriesContextByPackage,
-            extraTextByPackage = frecency?.let { config ->
-                searchExtraTextByPackage(config)
-            } ?: emptyMap(),
-            aliasesByToken = frecency?.let { config ->
-                searchAliasesByToken(config.aliases)
-            } ?: emptyMap(),
-        ))
-    }
-
-    /** Owner tags/notes text per package, as drawer search. */
     internal fun searchExtraTextByPackage(
         config: DikcizFrecencyConfiguration,
     ): Map<String, String> {
@@ -8389,488 +8176,6 @@ class DikcizHomeActivity : Activity() {
             ).joinToString(" ")
         }
         return merged
-    }
-
-    /**
-     * Owner aliases normalized to the value-equal
-     * token -> packages shape [DikcizAppSearchInputs]
-     * carries (trimmed, lowercase keys; blank tokens and
-     * packages dropped; case-variant tokens union).
-     */
-    private fun searchAliasesByToken(
-        aliases: Map<String, String>,
-    ): Map<String, Set<String>> {
-        if (aliases.isEmpty()) return emptyMap()
-        val byToken = mutableMapOf<String, MutableSet<String>>()
-        for ((token, packageName) in aliases) {
-            val normalized = token.trim().lowercase()
-            if (normalized.isEmpty() || packageName.isBlank()) {
-                continue
-            }
-            byToken.getOrPut(normalized) { mutableSetOf() } +=
-                packageName
-        }
-        return byToken
-    }
-
-    /**
-     * Push fresh search inputs to every mounted categories
-     * widget. The snapshot is value-equal and the widget
-     * re-renders only while its query is non-empty, so an
-     * unchanged or idle push is zero view churn.
-     */
-    internal fun pushCategoriesSearchInputs() {
-        pruneCategoriesWidgetViews()
-        if (categoriesWidgetViews.isEmpty()) return
-        val inputs = currentCategoriesSearchInputs()
-        categoriesWidgetViews.values.forEach { view ->
-            view.setSearchInputs(inputs)
-        }
-    }
-
-    internal fun bindCategoriesWidgets(
-        adoptNewOrder: Boolean = false,
-        catalogue: List<DikcizLaunchableApp>? = null,
-    ) {
-        pruneCategoriesWidgetViews()
-        val configuration = homeConfiguration ?: return
-        // Never load the catalogue synchronously here: a
-        // package event invalidates the cache, and this
-        // bind runs on the broadcast main thread. Bind the
-        // pruned displayed snapshot; prewarm refills
-        // off-main and rebinds with the fresh catalogue.
-        val displayed = catalogue ?: catalogueForDisplay()
-        if (catalogue == null && cachedLaunchableApps == null) {
-            prewarmCatalogue { fresh ->
-                bindCategoriesWidgets(adoptNewOrder, fresh)
-            }
-        }
-        val widgets = configuration.pages.flatMap { page ->
-            page.widgets.filterIsInstance<CategoriesHomeWidget>()
-                .map { page to it }
-        }
-        // One snapshot per bind, pushed before setSections
-        // so a search render triggered by either call ranks
-        // with the fresh inputs. This is also the score /
-        // metadata refresh landing: dock adoption and
-        // configuration renders both rebind here.
-        val searchInputs = if (widgets.isEmpty()) {
-            null
-        } else {
-            currentCategoriesSearchInputs()
-        }
-        widgets.forEach { (page, widget) ->
-            val view = categoriesWidgetViews[widget.id]
-                ?: return@forEach
-            view.editingEnabled = widget.enabled && !widget.locked &&
-                !page.locked && !isSafeMode
-            searchInputs?.let { view.setSearchInputs(it) }
-            view.setSections(
-                if (widget.enabled) {
-                    stabilizeCategorySections(
-                        widget,
-                        categorySections(
-                            configuration, widget, displayed,
-                        ),
-                        adoptNewOrder = adoptNewOrder,
-                        margin = configuration.frecency
-                            .effectiveHysteresisMargin(),
-                    )
-                } else {
-                    emptyList()
-                },
-                widget.columns,
-                widget.iconSizeDp,
-                widget.showLabels,
-                widget.showSearch,
-            )
-        }
-        registerCategoryAutomationViews()
-    }
-
-    /**
-     * Freeze or hysteresis-merge section entry order against
-     * what is currently displayed, and record the result as
-     * the displayed order. The top row arrives with overscan
-     * candidates and truncates to its count after ordering,
-     * so an incumbent is not evicted by a near-peer newcomer.
-     */
-    private fun stabilizeCategorySections(
-        widget: CategoriesHomeWidget,
-        sections: List<DikcizCategorySection>,
-        adoptNewOrder: Boolean,
-        margin: Double,
-    ): List<DikcizCategorySection> {
-        val columns = widget.columns
-            ?: DikcizCategoriesWidgetView.DEFAULT_COLUMNS
-        val topCount = widget.topCount ?: columns
-        return sections.map { section ->
-            val key = "${widget.id}:${section.key}"
-            val displayed = displayedCategoryOrder[key].orEmpty()
-            val candidate = section.entries.map { it.packageName }
-            val order = when {
-                displayed.isEmpty() -> candidate
-                adoptNewOrder || !isActivityStarted ->
-                    DikcizHomeOrderStability.hysteresisOrder(
-                        previousOrder = displayed,
-                        candidateOrder = candidate,
-                        scores = lastFrecencyScores,
-                        margin = margin,
-                        pinned = lastFrecencyPins.keys,
-                    )
-                else -> DikcizHomeOrderStability.frozenOrder(
-                    displayedOrder = displayed,
-                    candidateOrder = candidate,
-                )
-            }
-            var entries = DikcizHomeOrderStability.reorderByKeys(
-                section.entries, order,
-            ) { it.packageName }
-            if (section.isTopRow && topCount > 0) {
-                entries = entries.take(topCount)
-            }
-            displayedCategoryOrder[key] =
-                entries.map { it.packageName }
-            section.copy(entries = entries)
-        }
-    }
-
-    /**
-     * Sections for the categories widget: top-frecency row,
-     * then each effective category (members frecency-ordered),
-     * then Ungrouped. Hidden/excluded/self never render.
-     */
-    private fun categorySections(
-        configuration: HomeConfiguration,
-        widget: CategoriesHomeWidget,
-        displayedCatalogue: List<DikcizLaunchableApp>,
-    ): List<DikcizCategorySection> {
-        val frecency = configuration.frecency
-        val blocked = frecency.excludedPackages + packageName
-        val catalogue = displayedCatalogue
-            .filter {
-                it.component.packageName !in blocked &&
-                    !frecency.isHidden(it.targetKey())
-            }
-            .distinctBy {
-                it.component.packageName to it.userSerialNumber
-            }
-        val byKey = catalogue.associateBy {
-            it.serializedTargetKey
-        }
-        fun ordered(
-            apps: List<DikcizLaunchableApp>,
-        ): List<DikcizLaunchableApp> = DikcizCategories.frecencyOrder(
-            apps,
-            packageName = { it.component.packageName },
-            label = { it.label },
-            scores = lastFrecencyScores,
-            pinIndexByPackage = lastFrecencyPins,
-        )
-        fun entry(
-            app: DikcizLaunchableApp,
-            sourceCategoryId: String?,
-            ungrouped: Boolean = false,
-        ): DikcizCategoryTileEntry {
-            val iconCapDp = widget.iconSizeDp
-                ?: APP_SHORTCUT_ICON_MAXIMUM_DP
-            return DikcizCategoryTileEntry(
-                label = app.label,
-                component = app.component.flattenToString(),
-                packageName = app.component.packageName,
-                icon = appIconCache.icon(
-                    app.targetKey(), densityPixels(iconCapDp),
-                ) ?: appIconCache.packageIcon(
-                    app.component.packageName,
-                    densityPixels(iconCapDp),
-                ) ?: getDrawable(
-                    android.R.drawable.sym_def_app_icon,
-                ),
-                sourceCategoryId = sourceCategoryId,
-                ungrouped = ungrouped,
-                userSerialNumber = app.userSerialNumber,
-            )
-        }
-        val categories = DikcizCategories.effective(configuration)
-        val grouped = DikcizCategories.groupedKeys(categories)
-        val columns = widget.columns
-            ?: DikcizCategoriesWidgetView.DEFAULT_COLUMNS
-        val sections = mutableListOf<DikcizCategorySection>()
-        val topCount = widget.topCount ?: columns
-        if (topCount > 0) {
-            sections += DikcizCategorySection(
-                categoryId = null,
-                title = getString(R.string.dikciz_categories_top_apps),
-                // Overscan 2x: stabilizeCategorySections orders
-                // against the displayed row (freeze/hysteresis)
-                // and truncates to topCount, so a near-peer
-                // newcomer cannot evict an incumbent outright.
-                entries = ordered(catalogue).take(topCount * 2)
-                    .map { entry(it, null) },
-                isTopRow = true,
-            )
-        }
-        for (category in categories) {
-            // Members are serialized keys: resolve the
-            // named copy, never whichever copy of the
-            // package the catalogue listed last.
-            val members = category.components
-                .mapNotNull { byKey[it] }
-                .distinctBy { it.serializedTargetKey }
-            sections += DikcizCategorySection(
-                categoryId = category.id,
-                title = category.title,
-                entries = ordered(members)
-                    .map { entry(it, category.id) },
-            )
-        }
-        val ungrouped = catalogue.filter {
-            it.serializedTargetKey !in grouped
-        }
-        sections += DikcizCategorySection(
-            categoryId = null,
-            title = getString(R.string.dikciz_categories_ungrouped),
-            entries = ordered(ungrouped)
-                .map { entry(it, null, ungrouped = true) },
-            isUngrouped = true,
-        )
-        return sections
-    }
-
-    /**
-     * Persist a drag/menu membership move. Same config write
-     * path as other UI edits (journaled, undoable); MCP
-     * categoriesList reads the same namespace.
-     */
-    internal fun moveCategoryEntry(
-        entry: DikcizCategoryTileEntry,
-        toCategoryId: String?,
-    ) {
-        val configuration = homeConfiguration ?: return
-        // Dragging within Ungrouped is a no-op; only the top
-        // row dropped on Ungrouped ungroups everywhere.
-        if (entry.ungrouped && toCategoryId == null) return
-        val memberKey = if (
-            entry.userSerialNumber ==
-            AppTargetKey.PERSONAL_USER_SERIAL
-        ) {
-            entry.component
-        } else {
-            "${entry.component}#u${entry.userSerialNumber}"
-        }
-        DikcizCategories.moved(
-            DikcizCategories.effective(configuration),
-            memberKey,
-            entry.sourceCategoryId,
-            toCategoryId,
-        ) ?: return
-        updateConfiguration { current ->
-            val before = DikcizCategories.effective(current)
-            val next = DikcizCategories.moved(
-                before,
-                memberKey,
-                entry.sourceCategoryId,
-                toCategoryId,
-            ) ?: return@updateConfiguration current
-            // A manual move pins every membership it
-            // changed, added or removed (NS-4).
-            var organization = current.categoryOrganization
-            for (category in next) {
-                val was = before.firstOrNull {
-                    it.id == category.id
-                }?.components.orEmpty()
-                if ((memberKey in was) !=
-                    (memberKey in category.components)
-                ) {
-                    organization = organization.withPin(
-                        category.id, memberKey,
-                    )
-                }
-            }
-            DikcizCategories.withCategories(current, next)
-                .copy(categoryOrganization = organization)
-        }
-        dikcizLogger.info(
-            EVENT_WIDGET_MANAGED,
-            mapOf(FIELD_ACTION to "categoryMove"),
-        )
-    }
-
-    private fun addCategoriesWidgetContent(
-        container: LinearLayout,
-        widget: CategoriesHomeWidget,
-        isEnabled: Boolean,
-        widgetFrame: View,
-        isEditingLocked: Boolean,
-    ) {
-        val view = DikcizCategoriesWidgetView(this).apply {
-            id = R.id.dikciz_categories
-            editingEnabled = isEnabled && !isEditingLocked &&
-                !isSafeMode
-            onLaunch = { entry ->
-                // Work-profile tile must launch the work copy,
-                // not the personal component (P2.2).
-                val component = ComponentName
-                    .unflattenFromString(entry.component)
-                if (component != null) {
-                    if (entry.userSerialNumber !=
-                        AppTargetKey.PERSONAL_USER_SERIAL
-                    ) {
-                        // N4/B4: result-checked + frecency
-                        // recording, same as Drawer/Command Sheet.
-                        launchWorkAppFromUI(
-                            AppTargetKey(
-                                entry.component,
-                                component.packageName,
-                                entry.userSerialNumber,
-                            ),
-                            entry.label,
-                            DikcizLaunchSource.Home,
-                        )
-                    } else {
-                        launchExplicitComponent(component)
-                    }
-                }
-            }
-            onTileMenu = { entry, tile ->
-                val component = ComponentName.unflattenFromString(
-                    entry.component,
-                )
-                if (component != null) {
-                    showAppMenu(
-                        DikcizLaunchableApp(
-                            label = entry.label,
-                            component = component,
-                            userSerialNumber = entry.userSerialNumber,
-                        ),
-                        AppSurface.CATEGORIES_TILE,
-                        anchorView = tile,
-                        fingerDown = true,
-                        widgetId = widget.id,
-                        categoryId = entry.sourceCategoryId,
-                        isWidgetLocked = isEditingLocked,
-                        onCategoryMove = {
-                            showCategoryEntryMenu(entry)
-                        },
-                    )
-                }
-            }
-            onCategoryMenu = { section, bubble ->
-                val category = homeConfiguration?.let {
-                    DikcizCategories.effective(it)
-                        .firstOrNull { candidate ->
-                            candidate.id == section.categoryId
-                        }
-                }
-                if (category != null) {
-                    showCategoryMenu(category, bubble) {
-                        // Open: expand is the view's own tap;
-                        // re-issue through its bubble click.
-                        bubble.performClick()
-                    }
-                }
-            }
-            onTileHold = { entry, tile ->
-                onTileMenu(entry, tile)
-            }
-            onTileHoldLift = { setHoldMenuFingerDown(false) }
-            onTileHoldCancel = {
-                dismissHoldMenu()
-                appActionSheetController
-                    ?.dismissAll(restoreFocus = false)
-            }
-            onMove = { entry, toCategoryId ->
-                moveCategoryEntry(entry, toCategoryId)
-            }
-            onAddToHome = { entry ->
-                val component = ComponentName
-                    .unflattenFromString(entry.component)
-                if (component == null) {
-                    false
-                } else {
-                    addExternalTileToHome(
-                        DikcizLaunchableApp(
-                            label = entry.label,
-                            component = component,
-                            userSerialNumber =
-                                entry.userSerialNumber,
-                        ),
-                    )
-                }
-            }
-            onDragSessionBegin = { onCancel ->
-                beginDragSession(DragOwner.CATEGORY_TILE, widget.id, onCancel)
-            }
-            onDragSessionEnd = { endDragSession() }
-            // P2.3-T4b: dragging a category tile to the
-            // widget's top edge lifts it to Home; the
-            // category itself is unchanged until drop.
-            onLiftToHome = { entry, rawX, rawY ->
-                val component = ComponentName
-                    .unflattenFromString(entry.component)
-                if (component == null) {
-                    false
-                } else {
-                    beginExternalDrag(
-                        application = DikcizLaunchableApp(
-                            label = entry.label,
-                            component = component,
-                            userSerialNumber = entry.userSerialNumber,
-                        ),
-                        surface = InteractionSurface.CategoryTile,
-                        rawX = rawX,
-                        rawY = rawY,
-                        // The tile drag holds the session;
-                        // transfer it (P2.3 review B2) or the
-                        // lift can never begin.
-                        transferSession = true,
-                    )
-                }
-            }
-            onWidgetLongPressed = {
-                if (!isEditingLocked) {
-                    showWidgetEditActions(widget, widgetFrame)
-                }
-            }
-            onRendered = { registerCategoryAutomationViews() }
-            onExpandedChanged = { refreshSystemBackCallback() }
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.MATCH_PARENT,
-            )
-        }
-        categoriesWidgetViews[widget.id] = view
-        container.addView(view)
-        // Seed search ranking before the first sections
-        // render; later score/metadata landings re-push via
-        // bindCategoriesWidgets / pushCategoriesSearchInputs.
-        view.setSearchInputs(currentCategoriesSearchInputs())
-        val configuration = homeConfiguration
-        view.setSections(
-            if (isEnabled && configuration != null) {
-                stabilizeCategorySections(
-                    widget,
-                    categorySections(
-                        configuration, widget,
-                        catalogueForDisplay(),
-                    ),
-                    adoptNewOrder = false,
-                    margin = configuration.frecency
-                        .effectiveHysteresisMargin(),
-                )
-            } else {
-                emptyList()
-            },
-            widget.columns,
-            widget.iconSizeDp,
-            widget.showLabels,
-            widget.showSearch,
-        )
-        if (cachedLaunchableApps == null) {
-            prewarmCatalogue { fresh ->
-                bindCategoriesWidgets(catalogue = fresh)
-            }
-        }
     }
 
     internal fun buildSuggestionEntries(
@@ -9079,7 +8384,7 @@ class DikcizHomeActivity : Activity() {
 
     /**
      * Adopt a computed refresh: publish scores/pins/dock row,
-     * rebind dock, Frequent/suggestions, categories and group
+     * rebind dock, Frequent/suggestions and group
      * previews. Only at an adoption boundary (return, off-screen,
      * idle, first fill, owner change); pre-reset results drop (B1).
      */
@@ -9133,7 +8438,6 @@ class DikcizHomeActivity : Activity() {
             lastSuggestionEntries = result.suggestionEntries
             lastFrequentEntries = result.frequentEntries
             bindSuggestionsWidgets()
-            bindCategoriesWidgets(adoptNewOrder = true)
             // Fresh scores/prediction can reorder
             // group previews; refresh the tiles.
             cachedPageAutomationViews.values.forEach { views ->
@@ -9170,8 +8474,8 @@ class DikcizHomeActivity : Activity() {
 
     /**
      * Whether [result] may adopt now or must hold as pending.
-     * Holds when any displayed surface (dock, suggestions,
-     * categories) already shows an order and Home is visible
+     * Holds when any displayed surface (dock, suggestions)
+     * already shows an order and Home is visible
      * and not idle; the held result applies at the next
      * return/off-screen/idle boundary.
      */
@@ -9241,21 +8545,6 @@ class DikcizHomeActivity : Activity() {
                 return DikcizSurfaceCoordinator.Landing.HoldPending
             }
         }
-        // Categories-only change: fresh scores would reorder
-        // the top row/members even when dock and suggestions
-        // happen to be unchanged.
-        if (!userInitiated && isActivityStarted &&
-            result.scores.isNotEmpty() &&
-            result.scores != lastFrecencyScores &&
-            displayedCategoryOrder.values.any { it.isNotEmpty() } &&
-            !DikcizHomeOrderStability.isIdle(
-                now,
-                homeVisibleSinceMilliseconds,
-                homeLastTouchMilliseconds,
-            )
-        ) {
-            return DikcizSurfaceCoordinator.Landing.HoldPending
-        }
         return DikcizSurfaceCoordinator.Landing.ApplyNow
     }
 
@@ -9319,12 +8608,9 @@ class DikcizHomeActivity : Activity() {
         refreshChromeColours(chrome, configuration)
         val suggestionsEnabled =
             configuration.frecency.suggestionsEnabled
-        val hasCategoriesWidget = configuration.pages.any { page ->
-            page.widgets.any { it is CategoriesHomeWidget && it.enabled }
-        }
         if (isSafeMode ||
             (chrome.dockMode == DikcizDockMode.Static &&
-                !suggestionsEnabled && !hasCategoriesWidget)
+                !suggestionsEnabled)
         ) {
             dockRefreshGeneration += 1
             dockRefreshPending = false
@@ -9338,7 +8624,6 @@ class DikcizHomeActivity : Activity() {
             lastSuggestionEntries = emptyList()
             lastFrequentEntries = emptyMap()
             bindSuggestionsWidgets()
-            bindCategoriesWidgets(adoptNewOrder = true)
             dockVariablePackage = null
             val clearedEpoch = DikcizDockRowState.clear()
             runCatching {
@@ -9474,12 +8759,7 @@ class DikcizHomeActivity : Activity() {
         val publishScores = chrome.dockMode ==
             DikcizDockMode.Frecency ||
             chrome.dockMode == DikcizDockMode.Predictive ||
-            frecency.suggestionsEnabled ||
-            homeConfiguration?.pages?.any { page ->
-                page.widgets.any {
-                    it is CategoriesHomeWidget && it.enabled
-                }
-            } == true
+            frecency.suggestionsEnabled
         // Taskbar scores publish only under publishScores.
         val needsScores = publishScores ||
             chrome.dockMode == DikcizDockMode.Recents
@@ -9488,8 +8768,8 @@ class DikcizHomeActivity : Activity() {
         var detailedUsage: DikcizDetailedUsage? = null
         // Fresh scores/pins stay local to the scan and publish
         // only when the result is adopted (0.87.0); writing
-        // the shared cache here let a page-switch categories
-        // bind reorder mid-aim before the dock even applied.
+        // the shared cache here let a page-switch bind
+        // reorder mid-aim before the dock even applied.
         var freshScores: Map<String, Double> = emptyMap()
         var freshPins: Map<String, Int> = emptyMap()
         if (needsScores) {
@@ -9943,30 +9223,6 @@ class DikcizHomeActivity : Activity() {
                     startOnHtmlWidget = htmlView != null
                     startOnWidgetGestureRegion =
                         htmlView?.isGestureRegionStart(rawX, rawY) == true
-                    // Native categories widget scrolls too:
-                    // without this declaration the paging
-                    // detector claimed its vertical drags
-                    // and bounced to the page below (the
-                    // ScrollView's disallow-intercept does
-                    // not reach the activity detector).
-                    val categoriesView =
-                        child.findCategoriesWidgetView()
-                    if (categoriesView != null) {
-                        nativeScrollable = true
-                        nativeCanScrollUp =
-                            categoriesView.canScrollUp()
-                        nativeCanScrollDown = nativeCanScrollDown ||
-                            categoriesView.canScrollDown()
-                        val location = IntArray(2)
-                        categoriesView.getLocationOnScreen(location)
-                        val strip = densityPixels(
-                            WIDGET_EDGE_STRIP_DP,
-                        )
-                        startInWidgetEdgeStrip =
-                            rawX < location[0] + strip ||
-                            rawX >= location[0] +
-                            categoriesView.width - strip
-                    }
                     val declaration = htmlView?.scrollDeclaration
                     if (htmlView != null && declaration == null) {
                         when (
@@ -9979,7 +9235,7 @@ class DikcizHomeActivity : Activity() {
                             null -> widgetScrollUnknown = true
                             false -> Unit
                         }
-                    } else if (htmlView == null && categoriesView == null &&
+                    } else if (htmlView == null &&
                         child.hasScrollableContentAt(rawX, rawY)
                     ) {
                         nativeScrollable = true
@@ -11315,20 +10571,6 @@ class DikcizHomeActivity : Activity() {
             title = title,
             enabled = true,
             cell = requestedCell(DikcizWidgetSpans.SUGGESTIONS),
-        )
-        if (insertWidget(target, widget)) {
-            refreshDock(userInitiated = true)
-        }
-    }
-
-    internal fun addCategoriesWidget(target: WidgetInsertionTarget) {
-        val title = getString(R.string.dikciz_categories_title)
-        val widgetID = newWidgetIDOrShowError(title) ?: return
-        val widget = CategoriesHomeWidget(
-            id = widgetID,
-            title = title,
-            enabled = true,
-            cell = fullPageCell(),
         )
         if (insertWidget(target, widget)) {
             refreshDock(userInitiated = true)
@@ -12788,7 +12030,6 @@ class DikcizHomeActivity : Activity() {
         const val SEMANTIC_CHROME_APP_PREFIX = "launcher:chrome:app:"
         const val SEMANTIC_DOCK = "launcher:dock"
         const val SEMANTIC_SUGGESTIONS = "launcher:suggestions"
-        const val SEMANTIC_CATEGORIES = "launcher:categories"
         const val SEMANTIC_SUGGESTION_PREFIX = "launcher:suggestion:"
         const val SEMANTIC_DRAWER_SUGGESTIONS =
             "launcher:drawerSuggestions"
@@ -12953,12 +12194,11 @@ class DikcizHomeActivity : Activity() {
         const val MESSAGE_APP_WIDGET_REQUIRED = "semantic ID must name an app widget"
         const val AUTOMATION_WIDGET_TYPE_HTML = "html"
         const val AUTOMATION_WIDGET_TYPE_SUGGESTIONS = "suggestions"
-        const val AUTOMATION_WIDGET_TYPE_CATEGORIES = "categories"
         const val FIELD_WIDGET_TYPE = "widget_type"
         const val MESSAGE_CONFIGURATION_SAVE_FAILED = "configuration could not be saved"
         const val MESSAGE_GRID_CELL_REQUIRED = "cell is required for this command"
         const val MESSAGE_UNSUPPORTED_WIDGET_TYPE =
-            "widgetType must be html, appGroup, suggestions, or categories"
+            "widgetType must be html, appGroup, or suggestions"
         const val MESSAGE_WIDGET_ID_UNAVAILABLE = "a widget id could not be generated"
         const val MESSAGE_WIDGET_INSERTION_FAILED = "the widget could not be inserted"
         const val MESSAGE_CONFIGURATION_UNAVAILABLE = "launcher configuration is unavailable"
@@ -13061,8 +12301,6 @@ class DikcizHomeActivity : Activity() {
         const val SEMANTIC_EDITOR_ICON_SIZE = "icon-size"
         const val SEMANTIC_EDITOR_SHOW_LABELS = "show-labels"
         const val SEMANTIC_EDITOR_MAX_COUNT = "max-count"
-        const val SEMANTIC_EDITOR_SHOW_SEARCH = "show-search"
-        const val SEMANTIC_EDITOR_TOP_COUNT = "top-count"
         const val SEMANTIC_ID_HORIZONTAL_PAGE_INDICATOR = "page:navigation:horizontal"
         const val SEMANTIC_ID_PAGE_CANVAS = "page:canvas"
         const val SEMANTIC_ID_PAGE_SCROLL = "pageScroll"

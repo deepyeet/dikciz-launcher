@@ -722,15 +722,9 @@ internal class DrawerHost(
         activity.dockExecutor.execute {
             val (scores, pins) = runCatching { activity.frecencyScoresByPackage() }
                 .getOrElse { emptyMap<String, Double>() to emptyMap() }
-            // Drawer and categories-widget contexts from
-            // one scan; they differ only in the follow
-            // lift when graph search owns transitions on
-            // the drawer (NS-5 review B3).
-            val (context, categoriesContext) = runCatching {
+            val context = runCatching {
                 activity.searchContextsByPackage()
-            }.getOrElse {
-                emptyMap<String, Double>() to emptyMap()
-            }
+            }.getOrElse { emptyMap() }
             val drawerSuggestions = runCatching {
                 val configuration = activity.homeConfiguration?.frecency
                     ?: DikcizFrecencyConfiguration()
@@ -754,11 +748,8 @@ internal class DrawerHost(
                 activity.lastFrecencyScores = scores
                 activity.lastFrecencyPins = pins
                 activity.lastContextByPackage = context
-                activity.lastCategoriesContextByPackage =
-                    categoriesContext
                 cachedNewAppPackages = freshBadges
                 cachedDrawerSuggestions = drawerSuggestions
-                activity.pushCategoriesSearchInputs()
                 pushSearchInputs()
                 if (activity.searchWiring.snapshot.generation !=
                     activity.appCatalogueGeneration

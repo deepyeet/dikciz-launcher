@@ -66,9 +66,6 @@ internal fun DikcizHomeActivity.createWidgetEditBar(
         is SuggestionsHomeWidget -> createWidgetEditButton(widget) {
             showEditSuggestionsWidgetDialog(widget)
         }
-        is CategoriesHomeWidget -> createWidgetEditButton(widget) {
-            showEditCategoriesWidgetDialog(widget)
-        }
         is QuarantinedHomeWidget -> createWidgetEditButton(widget) {
             showQuarantineItemDetails(widget)
         }

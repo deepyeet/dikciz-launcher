@@ -24,9 +24,9 @@ import org.robolectric.RobolectricTestRunner
  * PL-6 Commit B golden sheets (invented apps only, P-11):
  * - 78-resize-frame-and-steps: normal "3 × 2" frame + outside fill buttons,
  *   horizontal-only provider widget handles, and rejected error frame state.
- * - 79-folder-panel-and-category: kit FolderPanelView (A2 surface + corner 24 +
+ * - 79-folder-panel: kit FolderPanelView (A2 surface + corner 24 +
  *   1dp divider, 48dp icons, two-line labels, Own order / By use, inline rename
- *   selected) and expanded Category panel sharing FolderPanelHeaderView (P3).
+ *   selected).
  */
 @RunWith(RobolectricTestRunner::class)
 class Pl6ResizeAndFolderPictureTest : UiStageTest() {
@@ -199,7 +199,7 @@ class Pl6ResizeAndFolderPictureTest : UiStageTest() {
     }
 
     @Test
-    fun folderPanelAndCategoryPicture() {
+    fun folderPanelPicture() {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(UiTheme.current.background)
@@ -258,40 +258,6 @@ class Pl6ResizeAndFolderPictureTest : UiStageTest() {
             ),
         )
 
-        // 3. Category expanded overlay using the SAME kit panel header (E6 check-2 P3)
-        root.addView(sectionHeader("3. Category expanded panel — shared kit header (P3)"))
-        val categories = DikcizCategoriesWidgetView(context)
-        val catEntries = (0 until 4).map { idx ->
-            DikcizCategoryTileEntry(
-                label = UiFixtures.labels[idx],
-                component = "example.invented.app$idx/.Main",
-                packageName = "example.invented.app$idx",
-                icon = UiFixtures.icon(idx),
-                sourceCategoryId = "reading",
-            )
-        }
-        categories.setSections(
-            sections = listOf(
-                DikcizCategorySection(
-                    categoryId = "reading",
-                    title = "Reading",
-                    entries = catEntries,
-                ),
-            ),
-            columns = 4,
-            iconSizeDp = 48,
-            showLabels = true,
-            showSearch = false,
-        )
-        categories.bubbleViews.first { it.first == "reading" }.second.performClick()
-        root.addView(
-            categories,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                context.uiDp(308),
-            ),
-        )
-
-        capture("79-folder-panel-and-category", root, widthDp = 412, heightDp = 1000)
+        capture("79-folder-panel", root, widthDp = 412, heightDp = 610)
     }
 }

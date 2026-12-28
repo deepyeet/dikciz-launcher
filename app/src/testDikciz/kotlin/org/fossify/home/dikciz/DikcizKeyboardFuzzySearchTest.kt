@@ -14,7 +14,7 @@ import org.junit.Test
  * (SEARCH-RANKING-PLAN.md v1.1, unit U6): QWERTY geometry,
  * the five owner acceptance examples under adversarial
  * frecency, the section 8.2 regression corpus, score
- * breakdown conservation, drawer == categorized == MCP
+ * breakdown conservation, drawer == MCP
  * equivalence, MCP label-only privacy, and Kotlin validation
  * of the shared JS parity corpus.
  */
@@ -897,10 +897,10 @@ class DikcizKeyboardFuzzySearchTest {
         assertEquals(80, rddt.text.textScore)
     }
 
-    // ---- Drawer == categorized == MCP equivalence -------------
+    // ---- Drawer == MCP equivalence ----------------------------
 
     @Test
-    fun drawerCategorizedAndMcpRankingAgree() {
+    fun drawerAndMcpRankingAgree() {
         val inputs = DikcizAppSearchInputs(
             scoresByPackage = mapOf(
                 "net.superblock.pushover" to 200.0,
@@ -919,60 +919,16 @@ class DikcizKeyboardFuzzySearchTest {
             app("Gemini", "com.google.gemini"),
             app("Camera", "com.example.camera"),
         )
-        // Categorized path: first-wins dedup over sections
-        // (with a duplicate and a top-row-only entry), then
-        // the identical ranking call the widget makes.
-        fun entry(fake: FakeApp, categoryId: String?) =
-            DikcizCategoryTileEntry(
-                label = fake.label,
-                component = fake.component,
-                packageName = fake.packageName,
-                icon = null,
-                sourceCategoryId = categoryId,
-            )
-        val sections = listOf(
-            DikcizCategorySection(
-                categoryId = null,
-                title = "Top",
-                entries = listOf(
-                    entry(app("Voice", "com.google.android.apps.googlevoice"), null),
-                ),
-                isTopRow = true,
-            ),
-            DikcizCategorySection(
-                categoryId = "all",
-                title = "All",
-                entries = apps.map { entry(it, "all") } +
-                    entry(apps.first(), "all"),
-            ),
+        // Owner drawer inputs: the alias and note-only
+        // queries surface their apps through the inputs.
+        assertTrue(
+            drawerRank(apps, "chat", inputs)
+                .any { it.packageName == "org.thoughtcrime.securesms" },
         )
-        fun categorizedRank(query: String): List<String> {
-            val seen = mutableSetOf<String>()
-            val candidates = sections
-                .filter { !it.isTopRow }
-                .flatMap { it.entries }
-                .filter { seen.add(it.component) }
-            val aliasPackages = inputs.aliasPackagesFor(query)
-            return DikcizFrecencyScoring.rankSearchMatchingBy(
-                candidates, query,
-                label = { it.label },
-                packageName = { it.packageName },
-                component = { it.component },
-                score = {
-                    inputs.scoresByPackage[it.packageName] ?: 0.0
-                },
-                pinIndex = {
-                    inputs.pinIndexByPackage[it.packageName]
-                },
-                contextMultiplier = {
-                    inputs.contextByPackage[it.packageName] ?: 1.0
-                },
-                aliasMatch = { it.packageName in aliasPackages },
-                extraText = {
-                    inputs.extraTextByPackage[it.packageName].orEmpty()
-                },
-            ).map { it.component }
-        }
+        assertTrue(
+            drawerRank(apps, "security", inputs)
+                .any { it.packageName == "com.vault" },
+        )
         // MCP catalogue path (label-only actor): appScore
         // filter, then rankSearch with empty score/pin maps.
         fun mcpRank(query: String): List<String> {
@@ -992,13 +948,6 @@ class DikcizKeyboardFuzzySearchTest {
             "Rddt", "Nuse", "2pass", "AGV", "sgv", "gm", "cam",
             "goo maps", "chat", "security",
         )) {
-            val drawer = drawerRank(apps, query, inputs)
-                .map { it.component }
-            assertEquals(
-                "drawer == categorized, query=$query",
-                drawer,
-                categorizedRank(query),
-            )
             // MCP has no alias/extraText input for any actor,
             // so its matched set is the appScore set; with
             // empty usage maps its order equals the drawer

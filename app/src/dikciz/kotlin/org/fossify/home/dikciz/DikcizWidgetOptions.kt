@@ -159,19 +159,6 @@ internal object DikcizWidgetOptionsCodec {
                     widget.showLabels
                 },
             )
-            is CategoriesHomeWidget -> widget.copy(
-                columns = if (patch.hasColumns) patch.columns else widget.columns,
-                iconSizeDp = if (patch.hasIconSizeDp) {
-                    patch.iconSizeDp
-                } else {
-                    widget.iconSizeDp
-                },
-                showLabels = if (patch.hasShowLabels) {
-                    patch.showLabels ?: true
-                } else {
-                    widget.showLabels
-                },
-            )
             is AppGroupHomeWidget -> widget.copy(
                 columns = if (patch.hasColumns) patch.columns else widget.columns,
                 iconSizeDp = if (patch.hasIconSizeDp) {
@@ -222,11 +209,6 @@ internal object DikcizWidgetOptionsCodec {
         return when (widget) {
             is HtmlHomeWidget -> htmlStateOptions(widget.state)
             is SuggestionsHomeWidget -> DikcizWidgetOptions(
-                columns = widget.columns,
-                iconSizeDp = widget.iconSizeDp,
-                showLabels = widget.showLabels,
-            )
-            is CategoriesHomeWidget -> DikcizWidgetOptions(
                 columns = widget.columns,
                 iconSizeDp = widget.iconSizeDp,
                 showLabels = widget.showLabels,

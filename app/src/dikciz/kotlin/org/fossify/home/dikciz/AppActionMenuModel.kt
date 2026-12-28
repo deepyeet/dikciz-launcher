@@ -17,7 +17,6 @@ internal enum class AppSurface {
     DRAWER_ROW,
     FRECENT_DOCK,
     SUGGESTIONS_OR_FREQUENT,
-    CATEGORIES_TILE,
     HTML_WIDGET_CELL,
 }
 
@@ -68,7 +67,6 @@ internal data class AppActionRequest(
     val tileId: String? = null,
     val pageId: String? = null,
     val widgetId: String? = null,
-    val categoryId: String? = null,
     // DR-1 two lock axes: isPageLocked is the target-page lock
     // only (Add/Remove/shortcut-pin/B8 notice); isWidgetLocked
     // is the source widget's editing lock (Edit/chips). The
@@ -111,7 +109,6 @@ internal enum class AppQuickAction {
     DISABLE,
     SETTINGS,
     UNLOCK_PAGE,
-    CATEGORY_MOVE,
     MOVE_TO_PAGE,
     MORE,
 }
@@ -129,7 +126,6 @@ internal enum class AppMoreAction {
     STORE,
     PROJECT_TRAY,
     EDIT,
-    CATEGORY_MOVE,
     MOVE_TO_PAGE,
     FORCE_STOP,
 }
@@ -190,7 +186,6 @@ internal object AppMenuSemanticIds {
     const val DISABLE = "app_menu:action:disable"
     const val SETTINGS = "app_menu:action:settings"
     const val UNLOCK_PAGE = "app_menu:action:unlock_page"
-    const val CATEGORY_MOVE = "app_menu:action:category_move"
     const val MOVE_TO_PAGE = "app_menu:action:move_to_page"
     const val MORE = "app_menu:action:more"
 
@@ -211,7 +206,6 @@ internal object AppMenuSemanticIds {
         AppMoreAction.STORE -> "app_menu:more:store"
         AppMoreAction.PROJECT_TRAY -> "app_menu:more:project_tray"
         AppMoreAction.EDIT -> "app_menu:more:edit"
-        AppMoreAction.CATEGORY_MOVE -> CATEGORY_MOVE
         AppMoreAction.MOVE_TO_PAGE -> MOVE_TO_PAGE
         AppMoreAction.FORCE_STOP -> "app_menu:more:force_stop"
     }
@@ -219,7 +213,7 @@ internal object AppMenuSemanticIds {
     val ALL: List<String> = (listOf(
         POPUP, MORE_SHEET, APP_INFO, HOME_TOGGLE, EDIT_NAME,
         UNINSTALL, UNINSTALL_UPDATES, DISABLE, SETTINGS,
-        UNLOCK_PAGE, CATEGORY_MOVE, MOVE_TO_PAGE, MORE,
+        UNLOCK_PAGE, MOVE_TO_PAGE, MORE,
     ) + (0 until AppActionMenuBuilder.MAXIMUM_POPUP_SHORTCUTS)
         .flatMap { listOf(shortcut(it), shortcutPin(it)) } +
         AppMoreAction.entries.map(::more)).distinct()
@@ -435,13 +429,6 @@ internal object AppActionMenuBuilder {
             item(AppMoreAction.STORE),
             item(AppMoreAction.PROJECT_TRAY, flags.inProjectTray),
         )
-        if (request.surface == AppSurface.CATEGORIES_TILE) {
-            actions += item(
-                AppMoreAction.CATEGORY_MOVE,
-                enabled = !request.isSafeMode &&
-                    !request.isPageLocked && !request.isWidgetLocked,
-            )
-        }
         if (request.surface == AppSurface.GROUP_MEMBER) {
             actions += item(
                 AppMoreAction.MOVE_TO_PAGE,

@@ -27,9 +27,6 @@ import org.fossify.home.dikciz.AppQuickActionItem
 import org.fossify.home.dikciz.AppShortcutItem
 import org.fossify.home.dikciz.DikcizAppDrawerView
 import org.fossify.home.dikciz.DikcizButtonRole
-import org.fossify.home.dikciz.DikcizCategoriesWidgetView
-import org.fossify.home.dikciz.DikcizCategorySection
-import org.fossify.home.dikciz.DikcizCategoryTileEntry
 import org.fossify.home.dikciz.DikcizDialogPalette
 import org.fossify.home.dikciz.DikcizDockReason
 import org.fossify.home.dikciz.DikcizDockView
@@ -48,7 +45,7 @@ import org.fossify.home.dikciz.ui.uiSurfaceDrawable
 /**
  * PL-0.3: the "before" scenes of plan section 5.1, invented
  * apps only (P-11). Where a real surface view exists it is used
- * (drawer, dock, anchored popup, categories widget, dialog
+ * (drawer, dock, anchored popup, dialog
  * builder, settings registry texts). The Home pictures come from
  * the real activity ([UiHomeScenes], E6 A10); the menu, folder,
  * drag, resize and start scenes still compose stand-ins. The
@@ -66,7 +63,6 @@ internal object UiScenes {
         "17-drawer-grid", "18-drawer-list", "19-drawer-results",
         "20-drawer-nothing", "21-drawer-category", "22-drawer-work",
         "23-drawer-half-open",
-        "25-category-widget",
         "27-drag-fits", "28-drag-nofit", "29-drag-folder-ring",
         "30-folder-open", "31-widget-resize", "32-widget-picker",
         "33-settings-root", "34-settings-home-grid", "35-settings-appearance",
@@ -105,7 +101,6 @@ internal object UiScenes {
         "21-drawer-category" -> drawer(context, query = "g:travel")
         "22-drawer-work" -> drawer(context, work = true, layout = org.fossify.home.dikciz.drawer.DrawerLayoutMode.List)
         "23-drawer-half-open" -> drawer(context, halfOpen = true)
-        "25-category-widget" -> categoryWidget(context)
         "27-drag-fits" -> drag(context, fits = true)
         "28-drag-nofit" -> drag(context, fits = false)
         "29-drag-folder-ring" -> drag(context, fits = true, ring = true)
@@ -166,7 +161,7 @@ internal object UiScenes {
         return list
     }
 
-    /** The chips the host passes in from the categories widget. */
+    /** Drawer category chips for the category scenes. */
     private fun drawerCategories(
         apps: List<org.fossify.home.dikciz.DikcizLaunchableApp>,
     ) = listOf("Travel" to 0, "Media" to 6).map { (title, from) ->
@@ -537,33 +532,6 @@ internal object UiScenes {
         }
     }
 
-    private fun categoryWidget(context: Context): View {
-        val root = wallpaper(context)
-        val widget = DikcizCategoriesWidgetView(context)
-        widget.setSections(
-            listOf(
-                DikcizCategorySection(
-                    categoryId = "travel", title = "Travel",
-                    entries = (0 until 8).map { index ->
-                        DikcizCategoryTileEntry(
-                            label = UiFixtures.labels[index],
-                            component = "example.invented.app$index/.Main",
-                            packageName = "example.invented.app$index",
-                            icon = UiFixtures.icon(index),
-                            sourceCategoryId = "travel",
-                        )
-                    },
-                ),
-            ),
-            columns = 4, iconSizeDp = 48, showLabels = true,
-            showSearch = true,
-        )
-        root.addView(widget, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, dp(context, 420),
-        ).apply { topMargin = dp(context, 48) })
-        return root
-    }
-
     private fun drag(context: Context, fits: Boolean, ring: Boolean = false): View {
         val root = wallpaper(context)
         val gridLayout = org.fossify.home.dikciz.DikcizPageGridLayout(context).apply {
@@ -811,8 +779,8 @@ internal object UiScenes {
                     description = context.getString(org.fossify.home.R.string.dikciz_suggestions_widget_description),
                     askedSpan = org.fossify.home.dikciz.DikcizGridSpan(8, 2),
                 ),
-                // NS-2: Categories is grandfathered out of
-                // the picker; the fixture mirrors production.
+                // DW-2: Categories widget removed; the
+                // fixture mirrors production.
             ),
         )
         return org.fossify.home.dikciz.widgets.WidgetPickerView(

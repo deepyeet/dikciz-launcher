@@ -16,12 +16,12 @@ Scenes are the PL-0.3 goldens in `app/src/testDikciz/goldens/`.
 |---|---|---|---|
 | Kit (colours, type, sizes, motion, parts, overlay) | `DikcizDialogs.kt`, `DikcizUiStyle.kt`, `DikcizTheme.kt`, `LauncherDesignTokens.kt`, `res/values/colors.xml` | 43–59 (see below) | PL-1 |
 | Hold menu | `AppActionMenuModel.kt`, `AppAnchoredPopupView.kt`, `AppMenuHost.kt`, `AppFrecencyMoreSheet.kt`, `DikcizDragController.kt` | 10–16 | PL-2 |
-| Icons and labels | `DikcizAppIcon.kt`, `DikcizAppIconCache.kt`, `DikcizTheme.kt` | 01–08, 17–26 | PL-3 |
+| Icons and labels | `DikcizAppIcon.kt`, `DikcizAppIconCache.kt`, `DikcizTheme.kt` | 01–08, 17–23 | PL-3 |
 | App list and search | `DikcizAppDrawerView.kt`, `DikcizSearchProviders.kt`, `DikcizGestures.kt` | 17–23, 40, 60 | PL-4 |
 | Home pages | `DikcizHomeActivity.kt` (14,790 lines at 0.114.0; only shrinks) | 01–09 | PL-5 |
 | Taskbar and shortcut row | `DikcizDockView.kt`, `DikcizChrome.kt`, `AppsDockScreens.kt` | 07, 08 | PL-5 |
 | Frequent and suggestions | `DikcizFrequentSurface.kt`, `DikcizFrequentRanker.kt` | 24, 26 | PL-5 |
-| Dragging, folders, widgets | `DikcizDragController.kt`, `DikcizDragSession.kt`, `DikcizCategoriesWidgetView.kt`, `DikcizWidgetPickerCatalogue.kt` | 25, 27–32 | PL-6 |
+| Dragging, folders, widgets | `DikcizDragController.kt`, `DikcizDragSession.kt`, `DikcizWidgetPickerCatalogue.kt` | 27–32 | PL-6 |
 | Settings | `FrecencySettingsHost.kt`, `SettingsRegistry.kt`, `*Screens.kt`, `DikcizSettingsDialogs.kt` | 33–38 | PL-7 |
 | First start and backup | `DikcizWalkthroughUi.kt`, `DikcizWalkthroughMachine.kt`, `DikcizHomeRole.kt`, `DikcizTrySearch.kt`, `ui/UiIntro.kt`, `DikcizBackups.kt`, `DikcizBackupRestore.kt`, `DikcizBackupScreens.kt`, `DikcizBackupContents.kt`, `DikcizBackupIndex.kt` | 39–42, 111–142 | PL-8 |
 | Notification dots, pinning, wallpaper, gestures | `DikcizDots.kt`, `DikcizDotStore.kt`, `NotificationDotsScreens.kt`, `DikcizPinRequestActivity.kt`, `DikcizPinPlacement.kt`, `DikcizGestures.kt`, `DikcizGestureActions.kt`, `DikcizSystemActions.kt`, `DikcizHomeGestureDetector.kt`, `DikcizHomeBackground.kt`, `DikcizOpeningOrigin.kt`, `DikcizAppState.kt`, `ui/UiInsets.kt` | 01, 33, 35, 38, 85, 146–173 | PL-9 |

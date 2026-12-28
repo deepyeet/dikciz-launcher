@@ -218,10 +218,6 @@ class DikcizGestureMachineTest {
                 GestureEffect.ShowAppPopup(
                     InteractionSurface.FrequentCell,
                 ),
-            InteractionSurface.CategoryTile to
-                GestureEffect.ShowAppPopup(
-                    InteractionSurface.CategoryTile,
-                ),
             InteractionSurface.HtmlAppCell to
                 GestureEffect.ShowAppPopup(
                     InteractionSurface.HtmlAppCell,

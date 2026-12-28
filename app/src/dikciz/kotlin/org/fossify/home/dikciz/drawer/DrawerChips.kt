@@ -7,7 +7,7 @@ import org.fossify.home.dikciz.DikcizParsedQuery
 import org.fossify.home.dikciz.DikcizSearchGrammar
 import org.fossify.home.dikciz.DikcizSearchScope
 
-/** One category as the drawer shows it; shared with the categories widget. */
+/** One category as the drawer shows it. */
 internal data class DrawerCategory(
     val id: String,
     val title: String,
