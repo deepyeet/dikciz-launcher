@@ -678,6 +678,18 @@
       "class": "OUT",
       "note": "F3b durable reset-pending marker; OUT, never exported; removed when graph/query/key deletion verifiably succeeds",
       "clearedByReset": false
+    },
+    {
+      "location": "filesDir",
+      "name": "migrations",
+      "class": "OUT",
+      "note": "DW-1 removed-widget migration archives; local safety copies, never exported"
+    },
+    {
+      "location": "filesDir/migrations",
+      "name": "removed-categories-widgets",
+      "class": "OUT",
+      "note": "DW-1 raw JSON of migrated categories widgets, archived before pruning; never exported"
     }
   ],
   "notStores": [

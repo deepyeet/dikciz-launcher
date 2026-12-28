@@ -102,7 +102,17 @@ internal class HomeConfigStore(
      */
     fun loadOrCreate(
         mode: ConfigParseMode = ConfigParseMode.QUARANTINE,
-    ): HomeConfiguration = withConfigurationLock {
+    ): HomeConfiguration = loadOrCreateWithMigration(mode).configuration
+
+    /**
+     * [loadOrCreate] plus the categories-widget migration the
+     * load produced (DW-1). Backup preview reads the count
+     * from a staged store without archiving or persisting;
+     * restore archives from the same record before applying.
+     */
+    fun loadOrCreateWithMigration(
+        mode: ConfigParseMode = ConfigParseMode.QUARANTINE,
+    ): ConfigLoadResult = withConfigurationLock {
         if (!environment.isOverrideRoot && DikcizBackups.blocksConfiguration(environment)) {
             throw HomeConfigException("Restore recovery is pending. Open Frecency Home to finish recovery.")
         }
@@ -111,7 +121,7 @@ internal class HomeConfigStore(
 
     private fun loadStoredConfiguration(
         mode: ConfigParseMode = ConfigParseMode.QUARANTINE,
-    ): HomeConfiguration {
+    ): ConfigLoadResult {
         requireSharedStorageAccess()
         ensureConfigurationDirectory()
         ensurePublicDirectory(pagesDirectory, "pages")
@@ -146,7 +156,44 @@ internal class HomeConfigStore(
             )
         }
 
-        val loaded = loadConfigurationTree(mode)
+        val loadResult = loadConfigurationTreeWithMigration(mode)
+        val loaded = loadResult.configuration
+        // DW-1 categories-widget migration: the widget is
+        // already dropped in memory and grouped browsing
+        // applied. Persist the pruned tree exactly once, and
+        // only on a clean live load: while quarantined the
+        // auto-save is suppressed (raw files stay untouched
+        // until the quarantine resolves), and a staged
+        // (override-root) tree is never archived or rewritten
+        // by a preview. Archive before pruning so placement
+        // is reversible; this runs before the bundled-widget
+        // refresh and HTML state migration saves, which would
+        // otherwise prune the widget file first.
+        if (loaded.quarantineReport.isEmpty &&
+            !loadResult.migration.isEmpty &&
+            !environment.isOverrideRoot
+        ) {
+            DikcizCategoriesWidgetMigration.archiveDroppedWidgets(
+                environment.appPrivateFilesDir,
+                loadResult.migration,
+            )
+            try {
+                save(
+                    loaded,
+                    DikcizUndoContext.system(
+                        "categoriesWidgetMigration",
+                        skipJournalReason = "migration",
+                    ),
+                )
+            // detekt: migration save failure retries next load
+            } catch (_: HomeConfigException) {
+                // A failed migration save must not brick the
+                // home: the in-memory configuration is already
+                // migrated, the raw widget file is still on
+                // disk (and archived above), and the next load
+                // retries the one-time persist.
+            }
+        }
         val configuration = if (loaded.quarantineReport.isEmpty) {
             refreshBundledPlacedWidgets(loaded)
         } else {
@@ -169,7 +216,7 @@ internal class HomeConfigStore(
                 DikcizUndoContext.system("htmlWidgetStateMigration", skipJournalReason = "migration"),
             )
         }
-        return configuration
+        return ConfigLoadResult(configuration, loadResult.migration)
     }
 
     /**
@@ -911,8 +958,18 @@ internal class HomeConfigStore(
         val currentRevision = currentDocumentOrNull()
             ?.let { DikcizCanonicalJson.structuralRevision(it) }
         DikcizUndoRecovery.recover(journal, currentRevision) { _, document ->
+            val recovered = parseConfigurationWithMigration(
+                document.toString(JSON_INDENTATION_SPACES),
+            )
+            DikcizCategoriesWidgetMigration.archiveDroppedWidgets(
+                environment.appPrivateFilesDir,
+                recovered.migration,
+            )
             writeConfigurationTree(
-                parseConfiguration(document.toString(JSON_INDENTATION_SPACES)),
+                DikcizCategoriesWidgetMigration.applyMigration(
+                    recovered.configuration,
+                    recovered.migration,
+                ),
             )
         }
     }
@@ -1165,14 +1222,26 @@ internal class HomeConfigStore(
      * is not required, so this also works while safe mode or a storage
      * error blocks the saved configuration.
      */
-    fun validateConfigurationDocument(document: JSONObject): HomeConfiguration {
+    fun validateConfigurationDocument(document: JSONObject): HomeConfiguration =
+        validateConfigurationDocumentWithMigration(document).configuration
+
+    /**
+     * Pure [validateConfigurationDocument] plus the
+     * categories-widget migration the document would produce
+     * (DW-1): no archive, no save, no grouped-mode rewrite.
+     * Callers that report or apply the migration use this.
+     */
+    fun validateConfigurationDocumentWithMigration(
+        document: JSONObject,
+    ): ConfigLoadResult {
         val serializedConfiguration = document.toString(JSON_INDENTATION_SPACES)
         if (serializedConfiguration.toByteArray(StandardCharsets.UTF_8).size > MAXIMUM_CONFIGURATION_DOCUMENT_BYTES) {
             throw HomeConfigException(
                 "$CONFIGURATION_FILE_NAME exceeds the $MAXIMUM_CONFIGURATION_DOCUMENT_BYTES-byte recovery limit",
             )
         }
-        val configuration = parseConfiguration(serializedConfiguration)
+        val parsed = parseConfigurationWithMigration(serializedConfiguration)
+        val configuration = parsed.configuration
         validateConfiguration(configuration)
         if (serializeConfiguration(configuration).toByteArray(StandardCharsets.UTF_8).size >
             configuration.limits.maxConfigBytes
@@ -1181,14 +1250,33 @@ internal class HomeConfigStore(
                 "$CONFIGURATION_FILE_NAME exceeds its configured maxConfigBytes limit",
             )
         }
-        return configuration
+        return parsed
     }
 
     fun replaceConfigurationDocument(
         document: JSONObject,
         undo: DikcizUndoContext,
         discardQuarantined: Boolean = false,
-    ): HomeConfiguration {
+    ): HomeConfiguration =
+        replaceConfigurationDocumentWithMigration(
+            document, undo, discardQuarantined,
+        ).configuration
+
+    /**
+     * Whole-document replace (configReplace, undo apply,
+     * last-good keep) with the DW-1 migration: legacy
+     * categories widgets in the incoming document are
+     * dropped, archived to private storage before the save
+     * prunes them, and grouped browsing is enabled when an
+     * enabled widget migrated and no mode was chosen. A
+     * staged (override-root) replace never archives into
+     * live private storage.
+     */
+    fun replaceConfigurationDocumentWithMigration(
+        document: JSONObject,
+        undo: DikcizUndoContext,
+        discardQuarantined: Boolean = false,
+    ): ConfigLoadResult {
         requireSharedStorageAccess()
         // Class C (RB5/RB8): replacing the whole document over a
         // quarantined disk discards raw data, so it needs owner
@@ -1215,7 +1303,17 @@ internal class HomeConfigStore(
                 "$CONFIGURATION_FILE_NAME exceeds the $MAXIMUM_CONFIGURATION_DOCUMENT_BYTES-byte recovery limit",
             )
         }
-        val configuration = parseConfiguration(serializedConfiguration)
+        val parsed = parseConfigurationWithMigration(serializedConfiguration)
+        val configuration = DikcizCategoriesWidgetMigration.applyMigration(
+            parsed.configuration,
+            parsed.migration,
+        )
+        if (!parsed.migration.isEmpty && !environment.isOverrideRoot) {
+            DikcizCategoriesWidgetMigration.archiveDroppedWidgets(
+                environment.appPrivateFilesDir,
+                parsed.migration,
+            )
+        }
         save(
             configuration,
             if (discarding) undo.copy(discardQuarantined = true) else undo,
@@ -1225,7 +1323,7 @@ internal class HomeConfigStore(
         if (discarding && probe != null) {
             deleteQuarantinedRaw(probe, configuration)
         }
-        return configuration
+        return ConfigLoadResult(configuration, parsed.migration)
     }
 
 
@@ -1370,9 +1468,21 @@ internal class HomeConfigStore(
 
     private fun loadConfigurationTree(
         mode: ConfigParseMode = ConfigParseMode.STRICT,
-    ): HomeConfiguration {
+    ): HomeConfiguration =
+        loadConfigurationTreeWithMigration(mode).configuration
+
+    /**
+     * Directory-tree load with its DW-1 migration record.
+     * The returned configuration already has the migration
+     * applied in memory (widget dropped, grouped browsing
+     * when the rule fires); persisting and archiving are
+     * the caller's decision (see loadStoredConfiguration).
+     */
+    internal fun loadConfigurationTreeWithMigration(
+        mode: ConfigParseMode = ConfigParseMode.STRICT,
+    ): ConfigLoadResult {
         if (mode == ConfigParseMode.QUARANTINE) {
-            return loadQuarantineTree()
+            return loadQuarantineTreeWithMigration()
         }
         val root = readJsonDocument(configurationFile, CONFIGURATION_FILE_NAME)
         val limits = root.requireObject(LIMITS_NAMESPACE_KEY, CONFIGURATION_FILE_NAME).parseLimits()
@@ -1394,7 +1504,14 @@ internal class HomeConfigStore(
         // the on-disk script/automation directories are left alone.
         val expandedRoot = JSONObject(root.toString())
             .put(LAUNCHER_NAMESPACE_KEY, expandedLauncher)
-        return parseConfiguration(expandedRoot.toString())
+        val parsed = parseConfigurationWithMigration(expandedRoot.toString())
+        return ConfigLoadResult(
+            DikcizCategoriesWidgetMigration.applyMigration(
+                parsed.configuration,
+                parsed.migration,
+            ),
+            parsed.migration,
+        )
     }
 
 
@@ -1550,7 +1667,20 @@ internal class HomeConfigStore(
     private fun parseConfiguration(
         rawConfiguration: String,
         validate: Boolean = true,
-    ): HomeConfiguration {
+    ): HomeConfiguration =
+        parseConfigurationWithMigration(rawConfiguration, validate)
+            .configuration
+
+    /**
+     * Pure expanded-document parse (DW-1): legacy categories
+     * widgets drop into the returned migration record with
+     * zero side effects. Grouped-mode application, archiving
+     * and persistence belong to the caller.
+     */
+    private fun parseConfigurationWithMigration(
+        rawConfiguration: String,
+        validate: Boolean = true,
+    ): ConfigLoadResult {
         val root = try {
             JSONObject(rawConfiguration)
         } catch (exception: JSONException) {
@@ -1566,6 +1696,10 @@ internal class HomeConfigStore(
             "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY",
             limits,
         )
+        val (pages, droppedCategories) = home.requireArray(
+            PAGES_KEY,
+            "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY",
+        ).parsePages(limits)
         val configuration = HomeConfiguration(
             version = root.requireInt(VERSION_KEY, CONFIGURATION_FILE_NAME),
             limits = limits,
@@ -1638,13 +1772,13 @@ internal class HomeConfigStore(
                 home,
                 "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY",
             ),
-            pages = home.requireArray(
-                PAGES_KEY,
-                "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY",
-            ).parsePages(limits),
+            pages = pages,
         )
         if (validate) validateConfiguration(configuration)
-        return configuration
+        return ConfigLoadResult(
+            configuration,
+            LegacyWidgetMigration(droppedCategories),
+        )
     }
 
     private fun JSONObject.parseLogging(): DikcizLoggingConfiguration {
@@ -1935,28 +2069,39 @@ internal class HomeConfigStore(
         )
     }
 
-    private fun JSONArray.parsePages(limits: DikcizLimits): List<HomePage> {
+    private fun JSONArray.parsePages(
+        limits: DikcizLimits,
+    ): Pair<List<HomePage>, List<DroppedLegacyWidget>> {
         if (length() !in MINIMUM_PAGE_COUNT..limits.maxPages) {
             throw HomeConfigException(
                 "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY.$PAGES_KEY must contain " +
                     "$MINIMUM_PAGE_COUNT through ${limits.maxPages} pages",
             )
         }
-        return List(length()) { index ->
+        val parsed = List(length()) { index ->
             getJSONObjectAt(index, "$PAGES_KEY[$index]").parsePage(index, limits)
         }
+        return parsed.map { it.first } to
+            parsed.flatMap { it.second }
     }
 
-    private fun JSONObject.parsePage(index: Int, limits: DikcizLimits): HomePage {
+    private fun JSONObject.parsePage(
+        index: Int,
+        limits: DikcizLimits,
+    ): Pair<HomePage, List<DroppedLegacyWidget>> {
         val context = "$PAGES_KEY[$index]"
         requireOnlyKeys(PAGE_KEYS, context)
+        val pageId = requireIdentifier(ID_KEY, context, limits)
+        val (widgets, droppedCategories) =
+            requireArray(WIDGETS_KEY, context)
+                .parseWidgets(context, pageId, limits)
         return HomePage(
-            id = requireIdentifier(ID_KEY, context, limits),
+            id = pageId,
             title = requireTitle(TITLE_KEY, context, limits),
             position = requirePagePosition(context, limits),
-            widgets = requireArray(WIDGETS_KEY, context).parseWidgets(context, limits),
+            widgets = widgets,
             locked = optionalBoolean(DikcizStyleCodec.LOCKED_KEY, context),
-        )
+        ) to droppedCategories
     }
 
     private fun JSONObject.requirePagePosition(
@@ -1984,32 +2129,71 @@ internal class HomeConfigStore(
 
     private fun JSONArray.parseWidgets(
         pageContext: String,
+        pageId: String,
         limits: DikcizLimits,
-    ): List<HomeWidget> {
+    ): Pair<List<HomeWidget>, List<DroppedLegacyWidget>> {
         if (length() > limits.maxWidgetsPerPage) {
             throw HomeConfigException("$pageContext has more than ${limits.maxWidgetsPerPage} widgets")
         }
-        return List(length()) { index ->
+        val widgets = mutableListOf<HomeWidget>()
+        val droppedCategories = mutableListOf<DroppedLegacyWidget>()
+        repeat(length()) { index ->
             val context = "$pageContext.$WIDGETS_KEY[$index]"
-            getJSONObjectAt(index, context).parseWidget(context, limits)
-        }.filterNotNull()
+            when (
+                val result = getJSONObjectAt(index, context)
+                    .parseWidget(context, limits, pageId)
+            ) {
+                is ParsedWidgetResult.Loaded -> widgets += result.widget
+                is ParsedWidgetResult.DroppedLegacy -> {
+                    if (result.legacy.type == CATEGORIES_WIDGET_TYPE) {
+                        droppedCategories += result.legacy
+                    }
+                }
+            }
+        }
+        return widgets to droppedCategories
     }
 
+    /**
+     * Pure widget parse (DW-1): removed widget types return
+     * [ParsedWidgetResult.DroppedLegacy] with their raw JSON
+     * instead of a placed widget or a parse failure, so a
+     * legacy layout never bricks and the caller can archive
+     * and count the migration. No side effects.
+     */
     private fun JSONObject.parseWidget(
         context: String,
         limits: DikcizLimits,
-    ): HomeWidget? {
+        pageId: String = "",
+    ): ParsedWidgetResult {
         return when (val type = requireString(TYPE_KEY, context, MAXIMUM_TYPE_LENGTH)) {
-            HTML_WIDGET_TYPE -> parseHtmlWidget(context, limits)
-            APP_WIDGET_TYPE -> parseAppWidget(context, limits)
-            APP_GROUP_WIDGET_TYPE -> parseAppGroupWidget(context, limits)
-            PROVIDER_WIDGET_TYPE -> parseProviderWidget(context, limits)
+            HTML_WIDGET_TYPE ->
+                ParsedWidgetResult.Loaded(parseHtmlWidget(context, limits))
+            APP_WIDGET_TYPE ->
+                ParsedWidgetResult.Loaded(parseAppWidget(context, limits))
+            APP_GROUP_WIDGET_TYPE ->
+                ParsedWidgetResult.Loaded(parseAppGroupWidget(context, limits))
+            PROVIDER_WIDGET_TYPE ->
+                ParsedWidgetResult.Loaded(parseProviderWidget(context, limits))
             // Script dashboard widget removed with the script runtime
-            // (0.97.0): a placed copy is dropped on load so the rest
-            // of the layout keeps working.
-            SCRIPT_DASHBOARD_WIDGET_TYPE -> null
-            SUGGESTIONS_WIDGET_TYPE -> parseSuggestionsWidget(context, limits)
-            CATEGORIES_WIDGET_TYPE -> parseCategoriesWidget(context, limits)
+            // (0.97.0) and the categories widget removed by the
+            // drawer overhaul (DW-1): a placed copy is dropped on
+            // load so the rest of the layout keeps working. The
+            // raw document is carried in the result, unvalidated
+            // beyond its type, so even a damaged legacy copy
+            // migrates instead of bricking the home.
+            SCRIPT_DASHBOARD_WIDGET_TYPE, CATEGORIES_WIDGET_TYPE ->
+                ParsedWidgetResult.DroppedLegacy(
+                    DroppedLegacyWidget(
+                        type = type,
+                        widgetId = optString(ID_KEY),
+                        pageId = pageId,
+                        enabled = optBoolean(ENABLED_KEY, false),
+                        rawJson = toString(),
+                    ),
+                )
+            SUGGESTIONS_WIDGET_TYPE ->
+                ParsedWidgetResult.Loaded(parseSuggestionsWidget(context, limits))
             else -> throw HomeConfigException("$context has an unknown widget type: $type")
         }
     }
@@ -2242,31 +2426,6 @@ internal class HomeConfigStore(
             ranking = DikcizSuggestionsWidgetCodec
                 .parseRanking(this, context),
             layoutMode = layoutMode,
-        )
-    }
-
-    private fun JSONObject.parseCategoriesWidget(
-        context: String,
-        limits: DikcizLimits,
-    ): CategoriesHomeWidget {
-        requireOnlyKeys(CATEGORIES_WIDGET_KEYS, context)
-        return CategoriesHomeWidget(
-            id = requireIdentifier(ID_KEY, context, limits),
-            title = requireTitle(TITLE_KEY, context, limits),
-            enabled = requireBoolean(ENABLED_KEY, context),
-            cell = requireWidgetCell(context),
-            style = DikcizStyleCodec.parseOptionalStyle(this, context),
-            locked = optionalBoolean(DikcizStyleCodec.LOCKED_KEY, context),
-            topCount = DikcizCategoriesWidgetCodec
-                .parseTopCount(this, context),
-            showSearch = DikcizCategoriesWidgetCodec
-                .parseShowSearch(this, context),
-            columns = DikcizWidgetOptionsCodec
-                .parsePersistedColumns(this, context),
-            iconSizeDp = DikcizWidgetOptionsCodec
-                .parsePersistedIconSizeDp(this, context),
-            showLabels = DikcizWidgetOptionsCodec
-                .parsePersistedShowLabels(this, context),
         )
     }
 
@@ -3545,6 +3704,10 @@ internal class HomeConfigStore(
         val placed: QuarantinedHomeWidget?,
         val unplaced: QuarantinedUnplacedWidget?,
         val originalIndex: Int,
+        // DW-1: a removed categories widget screened out of
+        // the page, carried for archive/count. Never a
+        // placeholder: migration is not quarantine.
+        val droppedCategories: DroppedLegacyWidget? = null,
     )
 
     private data class PageScreening(
@@ -3552,6 +3715,7 @@ internal class HomeConfigStore(
         val placeholders: List<QuarantinedHomeWidget>,
         val unplaced: List<QuarantinedUnplacedWidget>,
         val widgetOrder: List<String>,
+        val droppedCategories: List<DroppedLegacyWidget> = emptyList(),
     )
 
     /**
@@ -3560,7 +3724,7 @@ internal class HomeConfigStore(
      * inject placeholders and validate the whole. Still-fatal set
      * (Decision 3) throws exactly as STRICT does.
      */
-    private fun loadQuarantineTree(): HomeConfiguration {
+    private fun loadQuarantineTreeWithMigration(): ConfigLoadResult {
         val root = readJsonDocument(configurationFile, CONFIGURATION_FILE_NAME)
         if (root.requireInt(VERSION_KEY, CONFIGURATION_FILE_NAME) !=
             CURRENT_CONFIGURATION_VERSION
@@ -3725,7 +3889,16 @@ internal class HomeConfigStore(
         // references to quarantined pages stay unfiltered.
         configuration = quarantineInvalidProfiles(configuration, root)
         validateConfiguration(configuration)
-        return configuration
+        val migration = LegacyWidgetMigration(
+            screenings.values.flatMap { it.droppedCategories },
+        )
+        return ConfigLoadResult(
+            DikcizCategoriesWidgetMigration.applyMigration(
+                configuration,
+                migration,
+            ),
+            migration,
+        )
     }
 
     private class QuarantinePageFailure(
@@ -3804,6 +3977,7 @@ internal class HomeConfigStore(
         val healthyJson = JSONArray()
         val placeholders = mutableListOf<QuarantinedHomeWidget>()
         val unplaced = mutableListOf<QuarantinedUnplacedWidget>()
+        val droppedCategories = mutableListOf<DroppedLegacyWidget>()
         val widgetOrder = mutableListOf<String>()
         val occupied = mutableListOf<DikcizGridRectangle>()
         var placedCount = 0
@@ -3828,6 +4002,7 @@ internal class HomeConfigStore(
             screening.healthyJson?.let { healthyJson.put(it) }
             screening.placed?.let { placeholders += it }
             screening.unplaced?.let { unplaced += it }
+            screening.droppedCategories?.let { droppedCategories += it }
             if (screening.healthyJson != null || screening.placed != null) {
                 widgetOrder += widgetId
                 placedCount++
@@ -3844,6 +4019,7 @@ internal class HomeConfigStore(
             placeholders = placeholders,
             unplaced = unplaced,
             widgetOrder = widgetOrder,
+            droppedCategories = droppedCategories,
         )
     }
 
@@ -3993,8 +4169,23 @@ internal class HomeConfigStore(
             }
         }
         val parsed = try {
-            val widget = widgetJson.parseWidget("widget $widgetId", limits)
-                ?: return WidgetScreening(null, null, null, null, index)
+            val widget = when (
+                val result = widgetJson.parseWidget(
+                    "widget $widgetId", limits, pageId,
+                )
+            ) {
+                is ParsedWidgetResult.Loaded -> result.widget
+                is ParsedWidgetResult.DroppedLegacy -> return WidgetScreening(
+                    healthyJson = null,
+                    healthyWidget = null,
+                    placed = null,
+                    unplaced = null,
+                    originalIndex = index,
+                    droppedCategories = result.legacy.takeIf {
+                        it.type == CATEGORIES_WIDGET_TYPE
+                    },
+                )
+            }
             validateWidget(widget, limits, mutableSetOf())
             widget
         } catch (failure: HomeConfigException) {
@@ -5276,7 +5467,8 @@ internal class HomeConfigStore(
         private const val WIDGETS_DIRECTORY_NAME = "widgets"
         private const val SCRIPT_DASHBOARD_WIDGET_TYPE = "scriptDashboard"
         private const val SUGGESTIONS_WIDGET_TYPE = "suggestions"
-        private const val CATEGORIES_WIDGET_TYPE = "categories"
+        private const val CATEGORIES_WIDGET_TYPE =
+            DikcizCategoriesWidgetMigration.CATEGORIES_WIDGET_TYPE
         private const val ONE_STATE_LEVEL = 1
         private const val ROOT_STATE_DEPTH = 0
 
@@ -5321,14 +5513,6 @@ internal class HomeConfigStore(
                 DikcizSuggestionsWidgetCodec.MAX_COUNT_KEY,
                 DikcizSuggestionsWidgetCodec.RANKING_KEY,
                 DikcizSuggestionsWidgetCodec.LAYOUT_MODE_KEY,
-                DikcizWidgetOptionsCodec.COLUMNS_KEY,
-                DikcizWidgetOptionsCodec.ICON_SIZE_DP_KEY,
-                DikcizWidgetOptionsCodec.SHOW_LABELS_KEY,
-            )
-        private val CATEGORIES_WIDGET_KEYS =
-            NATIVE_WIDGET_KEYS + setOf(
-                DikcizCategoriesWidgetCodec.TOP_COUNT_KEY,
-                DikcizCategoriesWidgetCodec.SHOW_SEARCH_KEY,
                 DikcizWidgetOptionsCodec.COLUMNS_KEY,
                 DikcizWidgetOptionsCodec.ICON_SIZE_DP_KEY,
                 DikcizWidgetOptionsCodec.SHOW_LABELS_KEY,

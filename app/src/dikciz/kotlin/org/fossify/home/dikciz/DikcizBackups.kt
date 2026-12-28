@@ -1087,21 +1087,39 @@ internal object DikcizBackups {
             val stagedStore = session.stagedStore(File(stage, "root"))
             // P1.5 RB8: preview validates the archive strictly in
             // staging; live quarantine does not block preview.
-            val configuration = stagedStore.loadOrCreate(
+            // DW-1: the staged load is pure for migration: a
+            // legacy categories widget drops in memory and is
+            // counted for the preview answer, but nothing is
+            // archived and the staged tree keeps the raw widget
+            // file until restore decides. Preview never writes
+            // the migration archive or the live tree.
+            val stagedLoad = stagedStore.loadOrCreateWithMigration(
                 ConfigParseMode.STRICT,
             )
+            val configuration = stagedLoad.configuration
             if (stagedStore.configurationDocument(configuration).toString() != stagedConfiguration.toString()) {
-                // JSON key order is not significant; compare a normalized round trip through the existing parser.
-                val normalized = stagedStore.replaceConfigurationDocument(
-                    stagedConfiguration,
-                    DikcizUndoContext.system("backupPreview", skipJournalReason = "staging"),
-                )
+                // JSON key order is not significant; compare a
+                // normalized round trip through the pure parser,
+                // with the same migration applied in memory.
+                val normalizedParsed =
+                    stagedStore.validateConfigurationDocumentWithMigration(
+                        stagedConfiguration,
+                    )
+                val normalized =
+                    DikcizCategoriesWidgetMigration.applyMigration(
+                        normalizedParsed.configuration,
+                        normalizedParsed.migration,
+                    )
                 if (!stagedStore.hasSameSerializedConfiguration(configuration, normalized)) DikcizNativeCommands.invalid("Backup manifest and assembled home disagree")
             }
             val checksum = DikcizBackupCodec.digest(bytes)
             val metadata = JSONObject().put("id", id).put("sha256", checksum).put("createdAt", System.currentTimeMillis())
                 .put("files", files.length()).put("bytes", total).put("pages", configuration.pages.size)
                 .put("widgets", configuration.pages.sumOf { it.widgets.size })
+                .put(
+                    DikcizCategoriesWidgetMigration.MIGRATED_COUNT_KEY,
+                    stagedLoad.migration.migratedCategoriesWidgets,
+                )
                 .put("legacyChatIgnored", parsed.legacySectionsIgnored)
                 .put("version", version)
                 .put("preset", parsed.preset.wire)
@@ -1365,9 +1383,40 @@ internal object DikcizBackups {
                     }
                 }.toString().toByteArray(Charsets.UTF_8),
             )
+            var migratedCategoriesWidgets = metadata.optInt(
+                DikcizCategoriesWidgetMigration.MIGRATED_COUNT_KEY, 0,
+            )
             try {
                 DikcizBackupRestore.crashPoint("afterCheckpoint")
-                stagedStore.loadOrCreate(ConfigParseMode.STRICT)
+                // DW-1: archive legacy categories widgets from
+                // the staged tree into live private storage and
+                // prune the stage before the commit marker, so
+                // the applied tree, crash recovery and the undo
+                // after-document all see the migrated home and
+                // launcher.categories survives verbatim (full
+                // preset). A retry after a crash here finds the
+                // stage already pruned and keeps the preview
+                // count from the metadata.
+                val stagedLoad = stagedStore.loadOrCreateWithMigration(
+                    ConfigParseMode.STRICT,
+                )
+                if (!stagedLoad.migration.isEmpty) {
+                    DikcizCategoriesWidgetMigration.archiveDroppedWidgets(
+                        session.filesDir,
+                        stagedLoad.migration,
+                    )
+                    stagedStore.save(
+                        stagedLoad.configuration,
+                        DikcizUndoContext.system(
+                            "categoriesWidgetMigration",
+                            skipJournalReason = "migration",
+                        ),
+                    )
+                    migratedCategoriesWidgets = maxOf(
+                        migratedCategoriesWidgets,
+                        stagedLoad.migration.migratedCategoriesWidgets,
+                    )
+                }
                 // Journal the pre-restore configuration document before
                 // replacing the public tree (§3.4). Scope is partial:
                 // themes/fonts/wallpapers/widget-library/custom-app
@@ -1474,6 +1523,10 @@ internal object DikcizBackups {
                     .put(
                         "quarantinedDiscarded",
                         liveQuarantined?.quarantineReport?.items?.size ?: 0,
+                    )
+                    .put(
+                        DikcizCategoriesWidgetMigration.MIGRATED_COUNT_KEY,
+                        migratedCategoriesWidgets,
                     )
                     .put("automationActivated", activateAutomation)
                     .put("activatedUnits", JSONArray(activatedUnits))
@@ -1644,9 +1697,9 @@ internal object DikcizBackups {
                     .put("type", "boolean").put("default", true),
                 "includeWallpaper" to BOOLEAN,
             ), setOf("passphrase"), readOnly = false),
-        DikcizNativeCommands.Definition(TYPE_PREVIEW, "frecency_backup_preview", "Decrypt and validate an archive into protected staging without replacing current state. Returns counts, previewId and sha256 for explicit restore confirmation. Preview expires after 15 minutes. Requires the matching explicit operation grant for scoped remote clients.",
+        DikcizNativeCommands.Definition(TYPE_PREVIEW, "frecency_backup_preview", "Decrypt and validate an archive into protected staging without replacing current state. Returns counts, previewId and sha256 for explicit restore confirmation. A legacy categories widget in the archive is counted in migratedCategoriesWidgets and will be migrated on restore; preview writes no migration archive and does not touch the live home. Preview expires after 15 minutes. Requires the matching explicit operation grant for scoped remote clients.",
             mapOf("path" to text(4096), "passphrase" to PASSWORD), setOf("path", "passphrase"), readOnly = false),
-        DikcizNativeCommands.Definition(TYPE_RESTORE, "frecency_backup_restore", "Replace home from a validated preview, with rollback recovery and an undo-journal entry for the previous configuration document (partial scope: assets and custom-app runtime are not in the undo pre-image; owner allowWithoutUndo proceeds when the pre-image exceeds the journal cap). A legacy chat section in an older archive is ignored. Requires previewId, exact sha256 and confirm=true. Restored widgets remain inactive unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Authorization state on this phone is never changed by restore; the response checklist names what to set up again. Usage history in the archive replaces this phone's only with replaceHistory=true when this phone already has history.",
+        DikcizNativeCommands.Definition(TYPE_RESTORE, "frecency_backup_restore", "Replace home from a validated preview, with rollback recovery and an undo-journal entry for the previous configuration document (partial scope: assets and custom-app runtime are not in the undo pre-image; owner allowWithoutUndo proceeds when the pre-image exceeds the journal cap). A legacy chat section in an older archive is ignored. Requires previewId, exact sha256 and confirm=true. Restored widgets remain inactive unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Authorization state on this phone is never changed by restore; the response checklist names what to set up again. Usage history in the archive replaces this phone's only with replaceHistory=true when this phone already has history. A legacy categories widget in the archive is dropped and archived to private storage before applying, launcher.categories is preserved, grouped drawer browsing is enabled when an enabled widget migrated and no browse mode was chosen, and the count is reported as migratedCategoriesWidgets.",
             mapOf("previewId" to text(36), "sha256" to text(64), "confirm" to BOOLEAN, "activateAutomation" to BOOLEAN, "allowWithoutUndo" to BOOLEAN, "replaceHistory" to BOOLEAN),
             setOf("previewId", "sha256", "confirm"), readOnly = false),
         DikcizNativeCommands.Definition(TYPE_LIST, "frecency_backups_list", "List encrypted archive paths and metadata without reading contents. Requires the matching explicit operation grant for scoped remote clients.",

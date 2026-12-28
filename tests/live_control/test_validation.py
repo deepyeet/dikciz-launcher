@@ -10,7 +10,6 @@ CURRENT_WIDGET_TYPES = (
     "appGroup",
     "provider",
     "suggestions",
-    "categories",
 )
 REMOVED_WIDGET_Z_INDEX_TITLE = "Removed z index"
 REMOVED_WIDGET_Z_INDEX_HTML = "<p>Removed z index</p>"
@@ -28,7 +27,6 @@ REMOVED_WIDGET_Z_INDEX_TYPE_PROPERTIES = {
         "appWidgetId": REMOVED_WIDGET_Z_INDEX_APP_WIDGET_ID,
     },
     "suggestions": {},
-    "categories": {},
 }
 
 

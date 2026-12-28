@@ -1672,10 +1672,16 @@ internal class DikcizAutomationControlPlane(
 
     private fun validateAddWidget(request: JSONObject) {
         val widgetType = request.requireBoundedString(KEY_WIDGET_TYPE, MAXIMUM_SEMANTIC_ID_CHARACTERS)
+        if (widgetType == DikcizCategoriesWidgetMigration.CATEGORIES_WIDGET_TYPE) {
+            throw DikcizAutomationRequestException(
+                ERROR_VALIDATION_FAILED,
+                DikcizCategoriesWidgetMigration.REMOVED_MESSAGE,
+            )
+        }
         if (widgetType !in SUPPORTED_ADD_WIDGET_TYPES) {
             throw DikcizAutomationRequestException(
                 ERROR_VALIDATION_FAILED,
-                "widgetType must be html, appGroup, suggestions, or categories",
+                "widgetType must be html, appGroup, or suggestions",
             )
         }
         if (request.has(KEY_PAGE_ID)) request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
@@ -1922,12 +1928,24 @@ internal class DikcizAutomationControlPlane(
                 if (request.has(KEY_CONFIRM)) request.requireBooleanField(KEY_CONFIRM)
             }
             ACTION_PATCH -> {
+                // DW-1: topCount/showSearch stay in the allowed
+                // key set only so they fail with the migration
+                // message instead of a generic field error.
+                if (request.has(KEY_TOP_COUNT) ||
+                    request.has(KEY_SHOW_SEARCH)
+                ) {
+                    throw DikcizAutomationRequestException(
+                        ERROR_VALIDATION_FAILED,
+                        DikcizCategoriesWidgetMigration
+                            .REMOVED_FIELD_MESSAGE,
+                    )
+                }
                 request.requireOnlyFields(
                     setOf(
                         KEY_ACTION, KEY_WIDGET_ADDRESS, KEY_TITLE, KEY_ENABLED, KEY_LOCKED, KEY_STYLE,
                         KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS, KEY_SHOW_TITLE,
                         KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT, KEY_AUTO_SORT,
-                        KEY_TOP_COUNT, KEY_SHOW_SEARCH, KEY_RANKING,
+                        KEY_RANKING,
                         KEY_LAYOUT_MODE, KEY_SIZE, KEY_OPTIONS,
                     ),
                     "widgetManage patch",
@@ -1937,7 +1955,7 @@ internal class DikcizAutomationControlPlane(
                     KEY_TITLE, KEY_ENABLED, KEY_LOCKED, KEY_STYLE,
                     KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS, KEY_SHOW_TITLE,
                     KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT, KEY_AUTO_SORT,
-                    KEY_TOP_COUNT, KEY_SHOW_SEARCH, KEY_RANKING,
+                    KEY_RANKING,
                     KEY_LAYOUT_MODE, KEY_SIZE, KEY_OPTIONS,
                 ).filter(request::has)
                 if (patchFields.isEmpty()) {
@@ -1954,9 +1972,6 @@ internal class DikcizAutomationControlPlane(
                     !request.isNull(KEY_AUTO_SORT)
                 ) {
                     request.requireBooleanField(KEY_AUTO_SORT)
-                }
-                if (request.has(KEY_SHOW_SEARCH)) {
-                    request.requireBooleanField(KEY_SHOW_SEARCH)
                 }
                 if (request.has(KEY_RANKING) &&
                     !request.isNull(KEY_RANKING) &&
@@ -1978,27 +1993,6 @@ internal class DikcizAutomationControlPlane(
                         ERROR_VALIDATION_FAILED,
                         "layoutMode must be \"grid\" or null",
                     )
-                }
-                if (request.has(KEY_TOP_COUNT) &&
-                    !request.isNull(KEY_TOP_COUNT)
-                ) {
-                    val topCount = request.opt(KEY_TOP_COUNT)
-                    if (topCount !is Number ||
-                        topCount.toLong().toDouble() !=
-                        topCount.toDouble() ||
-                        topCount.toLong() !in
-                        DikcizCategoriesWidgetCodec
-                            .MINIMUM_TOP_COUNT.toLong()..
-                        DikcizCategoriesWidgetCodec
-                            .MAXIMUM_TOP_COUNT.toLong()
-                    ) {
-                        throw DikcizAutomationRequestException(
-                            ERROR_VALIDATION_FAILED,
-                            "topCount must be null (one row) or " +
-                                "${DikcizCategoriesWidgetCodec.MINIMUM_TOP_COUNT} through " +
-                                "${DikcizCategoriesWidgetCodec.MAXIMUM_TOP_COUNT}",
-                        )
-                    }
                 }
                 if (request.has(KEY_MAX_COUNT) &&
                     !request.isNull(KEY_MAX_COUNT)
@@ -3267,7 +3261,6 @@ internal class DikcizAutomationControlPlane(
         const val ACTION_UNASSIGN = "unassign"
         const val WIDGET_TYPE_HTML = "html"
         const val WIDGET_TYPE_SUGGESTIONS = "suggestions"
-        const val WIDGET_TYPE_CATEGORIES = "categories"
         const val MAXIMUM_ACTION_CHARACTERS = 32
         const val MAXIMUM_PACKAGE_ID_CHARACTERS = 80
         const val MAXIMUM_CATALOGUE_OFFSET = 100_000
@@ -3276,7 +3269,7 @@ internal class DikcizAutomationControlPlane(
         const val MAXIMUM_USAGE_WINDOW_DAYS = 90
         val SUPPORTED_ADD_WIDGET_TYPES = setOf(
             WIDGET_TYPE_HTML, WIDGET_TYPE_APP_GROUP,
-            WIDGET_TYPE_SUGGESTIONS, WIDGET_TYPE_CATEGORIES,
+            WIDGET_TYPE_SUGGESTIONS,
         )
         val PAGE_AXES = setOf("horizontal", "vertical")
         val PAGE_SIDES = setOf("before", "after")

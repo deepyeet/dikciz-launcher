@@ -60,12 +60,22 @@ internal object DikcizLayoutApply {
                 -> requireField("widgetAddress")
                 "widgetAdd" -> {
                     requireField("widgetType")
+                    if (operation.optString("widgetType") ==
+                        DikcizCategoriesWidgetMigration
+                            .CATEGORIES_WIDGET_TYPE
+                    ) {
+                        invalid(
+                            "operations[$index].widgetType: " +
+                                DikcizCategoriesWidgetMigration
+                                    .REMOVED_MESSAGE,
+                        )
+                    }
                     if (operation.optString("widgetType") !in
-                        setOf("html", "appGroup", "suggestions", "categories")
+                        setOf("html", "appGroup", "suggestions")
                     ) {
                         invalid(
                             "operations[$index].widgetType must be html, " +
-                                "appGroup, suggestions or categories; provider " +
+                                "appGroup or suggestions; provider " +
                                 "widgets cannot be added atomically",
                         )
                     }

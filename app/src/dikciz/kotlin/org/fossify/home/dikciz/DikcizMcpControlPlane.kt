@@ -2525,8 +2525,8 @@ internal class DikcizMcpControlPlane private constructor(
                 true,
             ),
             ToolDefinition("frecency_config_get", "Read Frecency configuration", "Read the clean validated Frecency configuration document (including launcher.appNames: own app names by serialized target key, at most 512 entries of at most 40 characters, absent when empty; launcher.drawer: {layout grid|list, openKeyboard, showSuggestions, searchHidden}, keys omitted at defaults) with its structural configRevision and configFullRevision. Broken saved items are set aside (quarantined), never in the document: the result carries quarantineDigest (empty when clean) and quarantined[{kind,id,pageId?,path,errorCode,headline}] with no raw content or technical detail.", emptyList(), true),
-            ToolDefinition("frecency_config_replace", "Replace Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document. launcher.appNames maps a serialized target key (pkg/cls, or pkg/cls#u<serial> for a work copy) to an own name of at most 40 characters, at most 512 entries; omit it for original names. launcher.drawer holds optional app list settings {layout grid|list default grid, openKeyboard default true, showSuggestions default true, searchHidden default false}; omit default keys. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision is a CAS guard against concurrent edits; allowWithoutUndo (owner only) proceeds when the undo pre-image exceeds the journal cap. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument(), discardQuarantinedArgument()), false),
-            ToolDefinition("frecency_config_seed", "Seed Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document before launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument(), discardQuarantinedArgument()), false),
+            ToolDefinition("frecency_config_replace", "Replace Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document. launcher.appNames maps a serialized target key (pkg/cls, or pkg/cls#u<serial> for a work copy) to an own name of at most 40 characters, at most 512 entries; omit it for original names. launcher.drawer holds optional app list settings {layout grid|list default grid, openKeyboard default true, showSuggestions default true, searchHidden default false}; omit default keys. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision is a CAS guard against concurrent edits; allowWithoutUndo (owner only) proceeds when the undo pre-image exceeds the journal cap. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first. A legacy categories widget in the document is dropped and archived to private storage, launcher.categories is preserved, grouped drawer browsing is enabled when an enabled widget migrated and no browse mode was chosen, and the count is reported as migratedCategoriesWidgets.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument(), discardQuarantinedArgument()), false),
+            ToolDefinition("frecency_config_seed", "Seed Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document before launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first. A legacy categories widget in the document is dropped and archived to private storage, launcher.categories is preserved, grouped drawer browsing is enabled when an enabled widget migrated and no browse mode was chosen, and the count is reported as migratedCategoriesWidgets.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument(), discardQuarantinedArgument()), false),
             ToolDefinition("frecency_config_validate", "Validate Frecency configuration", "Dry-run the strict configuration parse and validation used by configReplace, without saving, rendering or activating anything. Returns valid with page/widget counts, or a configuration_invalid error. Works in safe mode and while storage access blocks the saved configuration.", listOf(configArgument()), true),
             ToolDefinition("frecency_automation_service_sync", "Sync Frecency automation service", "Ask the private Android service to reload its public configuration and re-register widget event subscriptions.", emptyList(), false),
             ToolDefinition("frecency_automation_status", "Read Frecency automation status", "Read automation event types, widget subscription fields, Android access state and inactive widget units.", emptyList(), true),
@@ -2549,7 +2549,7 @@ internal class DikcizMcpControlPlane private constructor(
             ),
             ToolDefinition(
                 "frecency_layout_apply", "Apply an atomic Frecency layout batch",
-                "Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/suggestions/categories, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3. Refused with configuration_quarantined while any saved item is quarantined (broken and set aside); fix or remove them on Home first.",
+                "Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/suggestions, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3. Refused with configuration_quarantined while any saved item is quarantined (broken and set aside); fix or remove them on Home first.",
                 listOf(
                     ToolArgument("operations", "Layout operation objects, each {op, ...fields of the equivalent single command}.", SCHEMA_TYPE_ARRAY, true, items = JSONObject().put(KEY_TYPE, SCHEMA_TYPE_OBJECT), itemCount = 1..64),
                     ToolArgument("expectedConfigRevision", "Mandatory CAS: structural configRevision the batch was planned against.", SCHEMA_TYPE_STRING, true, maximumLength = 128),
@@ -2616,10 +2616,8 @@ internal class DikcizMcpControlPlane private constructor(
                 "Add Frecency widget",
                 "Place one new item in the first fitting free cells of pageId, or the selected page when omitted. " +
                     "For appGroup, pass components from frecency_app_catalogue and an optional title. " +
-                    "For categories, the native full-page category widget renders every app category " +
-                    "from frecency_categories_list (top-frecency row, category sections, Ungrouped, " +
-                    "search; drag tiles between sections to edit membership) with an optional title; " +
-                    "place it on its own page and resize with widgetManage size/options/topCount/showSearch. " +
+                    "The categories widget was removed: use the app drawer grouped browsing and " +
+                    "frecency_categories_list / frecency_category_manage. " +
                     "For html, packageId optionally instantiates a widget-library template from frecency_launcher_catalogue " +
                     "(source, height mode and default span come from the template; title overrides its title). " +
                     "Returns the saved address and cell. Rejects locked or full pages without writing.",
@@ -2793,7 +2791,7 @@ internal class DikcizMcpControlPlane private constructor(
             ),
             ToolDefinition(
                 "frecency_categories_list", "List app categories",
-                "List app categories (first-class named membership lists, independent of placed widgets): id, title, member components and counts, whether categories are materialized (absent namespace means implicit categories derived from enabled app-group widgets, id = group widget id; the first categoryManage write materializes them), plus ungrouped launchable apps (label, component, packageName; hidden apps excluded without hidden authority) up to limit. An app may belong to several categories. The native categories widget and the Frequent widget category sections render from this list. Needs explicit command.categoriesList, launcher.read.v6 or launcher.edit.v7.",
+                "List app categories (first-class named membership lists, independent of placed widgets): id, title, member components and counts, whether categories are materialized (absent namespace means implicit categories derived from enabled app-group widgets, id = group widget id; the first categoryManage write materializes them), plus ungrouped launchable apps (label, component, packageName; hidden apps excluded without hidden authority) up to limit. An app may belong to several categories. The app drawer grouped browsing and the Frequent widget category sections render from this list. Needs explicit command.categoriesList, launcher.read.v6 or launcher.edit.v7.",
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_LIMIT, "Maximum ungrouped apps to return, 1 to 512. Defaults to 512.", SCHEMA_TYPE_INTEGER, false, minimum = 1, maximum = 512),
                 ),
@@ -2894,15 +2892,14 @@ internal class DikcizMcpControlPlane private constructor(
                     "options {columns?, iconSizeDp?, showLabels?} (unified icon-grid density: " +
                     "columns 2 to 8 or null for auto, iconSizeDp 24 to 96 or null for auto, " +
                     "showLabels boolean or null for the default; html stores it in state.options, " +
-                    "suggestions/appGroup/categories render it natively, app takes iconSizeDp/showLabels only, " +
+                    "suggestions/appGroup render it natively, app takes iconSizeDp/showLabels only, " +
                     "provider widgets reject options as they have no icon grid; size and " +
                     "options are reported by frecency_widget_get and frecency_home_get for every widget), " +
                     "component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), " +
                     "components (appGroup only: 1 to 32 unique components in configured order), autoSort (appGroup only: true frecency+prediction member order, false configured order, null global chrome groupAutoSort default; reported by frecency_widget_get), " +
                     "showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get), " +
                     "showWhyLabels, maxCount, ranking and layoutMode (suggestions widgets only: why-label visibility, default true; a 1 to 8 cap, 1 to 12 with layoutMode \"grid\", or null for span-derived Auto; ranking \"dynamic\" for dynamic Frequent ranking of this widget or null for today's ranking, written to the saved config only as \"dynamic\", which older builds refuse; layoutMode \"grid\" for the 4x3 grid or null, written only as \"grid\", which older builds refuse; all reported by frecency_widget_get), " +
-                    "topCount and showSearch (categories widgets only: top-frecency row size 0 to 16 or null for one row of the column count, and search-field visibility, default true; both reported by frecency_widget_get). " +
-                    "Title patch also renames provider widgets. " +
+                                        "Title patch also renames provider widgets. " +
                     "Fields invalid for the widget type are rejected. " +
                     "action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. " +
                     "A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.",
@@ -2915,8 +2912,6 @@ internal class DikcizMcpControlPlane private constructor(
                     showTitleArgument(), showWhyLabelsArgument(),
                     maxCountArgument(), rankingArgument(),
                     layoutModeArgument(),
-                    topCountArgument(),
-                    showSearchArgument(),
                     autoSortArgument(),
                     widgetSizeArgument(), widgetOptionsArgument(),
                 ),
@@ -3152,23 +3147,6 @@ internal class DikcizMcpControlPlane private constructor(
                 maximumLength = 32,
             )
 
-        private fun topCountArgument(): ToolArgument = ToolArgument(
-            DikcizAutomationControlPlane.KEY_TOP_COUNT,
-            "Categories widget top-frecency row size for widgetManage patch: 0 to 16, or null for one row of the effective column count.",
-            SCHEMA_TYPE_INTEGER,
-            false,
-            minimum = DikcizCategoriesWidgetCodec.MINIMUM_TOP_COUNT,
-            maximum = DikcizCategoriesWidgetCodec.MAXIMUM_TOP_COUNT,
-        )
-
-        private fun showSearchArgument(): ToolArgument =
-            ToolArgument(
-                DikcizAutomationControlPlane.KEY_SHOW_SEARCH,
-                "Categories widget search-field visibility for widgetManage patch (default true).",
-                SCHEMA_TYPE_BOOLEAN,
-                false,
-            )
-
         private fun widgetSizeArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_SIZE,
             "Unified widget size for widgetManage patch, every type: {columnSpan?, rowSpan?} " +
@@ -3197,8 +3175,8 @@ internal class DikcizMcpControlPlane private constructor(
             DikcizAutomationControlPlane.KEY_OPTIONS,
             "Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, " +
                 "showLabels?}; omitted fields keep their value, null resets to auto/default. " +
-                "HTML stores options in state.options (selfWidget.state.options); suggestions, " +
-                "appGroup and categories render columns/iconSizeDp/showLabels natively; app accepts " +
+                "HTML stores options in state.options (selfWidget.state.options); suggestions " +
+                "and appGroup render columns/iconSizeDp/showLabels natively; app accepts " +
                 "iconSizeDp/showLabels only; provider widgets reject options (no " +
                 "icon grid). Reported by frecency_widget_get/home_get with a supported flag.",
             SCHEMA_TYPE_OBJECT,
@@ -3477,7 +3455,7 @@ internal class DikcizMcpControlPlane private constructor(
 
         private fun widgetTypeArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_WIDGET_TYPE,
-            "Item type to create: html, appGroup, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list; grandfathered — existing placed widgets keep working and this command can still place one, but it is no longer offered in the on-phone widget picker).",
+            "Item type to create: html, appGroup, or suggestions (next-app suggestions widget, span-aware). The categories widget was removed; placed legacy copies migrate on load to grouped drawer browsing.",
             SCHEMA_TYPE_STRING,
             true,
             maximumLength = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
@@ -3485,7 +3463,7 @@ internal class DikcizMcpControlPlane private constructor(
 
         private fun groupTitleArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_TITLE,
-            "Optional appGroup/categories label. Omit it to use the default label.",
+            "Optional appGroup label. Omit it to use the default label.",
             SCHEMA_TYPE_STRING,
             false,
             maximumLength = HomeConfigStore.HARD_MAXIMUM_TITLE_CHARACTERS,

@@ -1,6 +1,6 @@
 # Expected discovery delta
 
-Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capture: 196 tools, 355 registry cells. The captured file is unchanged until the post-install capture; this list is the complete expected difference, with no remainder in either direction.
+Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capture: 196 tools, 354 registry cells. The captured file is unchanged until the post-install capture; this list is the complete expected difference, with no remainder in either direction.
 
 ## List A — capture-visible
 
@@ -41,6 +41,8 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_app_shortcuts.userSerial` | P2.2 | discovery change: userSerial on frecency_app_shortcuts/shortcut_launch/shortcut_pin |
 | `frecency_shortcut_launch.userSerial` | P2.2 | discovery change: userSerial on frecency_app_shortcuts/shortcut_launch/shortcut_pin |
 | `frecency_shortcut_pin.userSerial` | P2.2 | discovery change: userSerial on frecency_app_shortcuts/shortcut_launch/shortcut_pin |
+| `frecency_widget_manage.topCount` | DW-1 | removed with the categories widget (DW-1); patching it fails closed with the migration message |
+| `frecency_widget_manage.showSearch` | DW-1 | removed with the categories widget (DW-1); patching it fails closed with the migration message |
 
 ### Changed descriptions
 
@@ -73,7 +75,13 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_gestures_get` | PL-4.3/PL-9.3 | discovery change: description of frecency_gestures_get (swipe-up precedence table; action kinds notifications, quickSettings, recentApps, lockScreen, homeMenu) |
 | `frecency_gestures_update` | PL-9.3 | discovery change: description of frecency_gestures_update names the five new action kinds |
 | `frecency_appearance_set` | PL-9.4 | discovery change: description of frecency_appearance_set names background fit and dim |
-| `frecency_add_widget` | NS-2 | discovery change: description of frecency_add_widget widgetType argument (categories grandfathered, no longer in on-phone picker; wire contract identical) |
+| `frecency_add_widget` | DW-1 | discovery change: frecency_add_widget widgetType enum drops categories and the addWidget widgetType=categories registry cell is removed (registry 355 to 354); placed copies migrate to grouped drawer browsing |
+| `frecency_layout_apply` | DW-1 | discovery change: description of frecency_layout_apply widgetAdd drops categories |
+| `frecency_categories_list` | DW-1 | discovery change: description of frecency_categories_list renders in grouped drawer browsing, not the removed categories widget |
+| `frecency_widget_manage` | DW-1 | discovery change: description of frecency_widget_manage drops topCount/showSearch |
+| `frecency_backup_preview` | DW-1 | discovery change: description of frecency_backup_preview reports migratedCategoriesWidgets |
+| `frecency_backup_restore` | DW-1 | discovery change: description of frecency_backup_restore reports migratedCategoriesWidgets and the private archive |
+| `frecency_config_replace` | DW-1 | discovery change: description of frecency_config_replace migrates a legacy categories widget and reports migratedCategoriesWidgets |
 | `frecency_category_suggest` | NS-4 | discovery change: description of frecency_category_suggest (evidenceTier, ordinal score/confidence, suggest-only, pinned/dismissed suppression) |
 | `frecency_frecency_explain` | NS-5 | discovery change: description of frecency_frecency_explain (shadowEval pairedCandidates, flip-gate labelling) |
 
@@ -124,5 +132,8 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `remote-tokens:sms-addresses` removed with the SMS field of the token form | PL-10 E6 C8 |
 | `frecency_category_suggest result evidenceTier` | NS-4 |
 | `frecency_frecency_explain shadowEval pairedCandidates` | NS-5 |
+| `frecency_backup_preview result migratedCategoriesWidgets` | DW-1 |
+| `frecency_backup_restore result migratedCategoriesWidgets` | DW-1 |
+| `frecency_config_replace result migratedCategoriesWidgets` | DW-1 |
 
 At capture: review the live diff against List A only. Any List A difference not listed here, and any listed List A difference absent from the capture, is a finding. List B appearing in answers is expected and must not be treated as a capture deviation.

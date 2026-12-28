@@ -19,7 +19,7 @@ internal object DikcizCommandChoices {
         "widgetManage" to mapOf("action" to listOf("delete", "patch", "saveToLibrary")),
         "providerManage" to mapOf("action" to listOf("add", "reconfigure")),
         "appCatalogue" to mapOf("sort" to listOf("label", "foreground", "frecency")),
-        "addWidget" to mapOf("widgetType" to listOf("html", "appGroup", "suggestions", "categories")),
+        "addWidget" to mapOf("widgetType" to listOf("html", "appGroup", "suggestions")),
         "categoryManage" to mapOf("action" to listOf("create", "rename", "delete", "assign", "unassign")),
     )
 

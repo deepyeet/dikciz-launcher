@@ -782,6 +782,12 @@ internal fun DikcizHomeActivity.addAutomationWidget(command: DikcizAutomationCom
         ?: throw DikcizAutomationRequestException("page_not_found", "Widget target page does not exist")
     if (page.locked) throw DikcizAutomationRequestException("page_locked", "Widget target page is locked")
     val widgetType = command.request.getString(DikcizAutomationControlPlane.KEY_WIDGET_TYPE)
+    if (widgetType == DikcizCategoriesWidgetMigration.CATEGORIES_WIDGET_TYPE) {
+        throw launcherFailure(
+            "validation_failed",
+            DikcizCategoriesWidgetMigration.REMOVED_MESSAGE,
+        )
+    }
     val templatePackage = if (command.request.has(DikcizAutomationControlPlane.KEY_PACKAGE_ID)) {
         try {
             homeConfigStore.loadHtmlWidgetPackage(
@@ -1181,6 +1187,14 @@ internal fun DikcizHomeActivity.applyLayoutOperation(
                 throw launcherFailure("page_locked", "Widget target page is locked")
             }
             val widgetType = operation.getString("widgetType")
+            if (widgetType ==
+                DikcizCategoriesWidgetMigration.CATEGORIES_WIDGET_TYPE
+            ) {
+                throw launcherFailure(
+                    "validation_failed",
+                    DikcizCategoriesWidgetMigration.REMOVED_MESSAGE,
+                )
+            }
             val templatePackage = if (operation.has("packageId")) {
                 try {
                     homeConfigStore.loadHtmlWidgetPackage(
@@ -1279,7 +1293,7 @@ internal fun DikcizHomeActivity.applyLayoutOperation(
                 "title", "enabled", "locked", "style", "component",
                 "displayStyle", "components", "showTitle",
                 "showWhyLabels", "maxCount", "autoSort",
-                "topCount", "showSearch", "ranking",
+                "ranking",
                 "layoutMode", "size", "options",
             ).filter(operation::has)
             val isUnlockOnly = patchFields == listOf("locked") &&
@@ -1726,8 +1740,6 @@ internal fun DikcizHomeActivity.patchAutomationWidget(
         DikcizAutomationControlPlane.KEY_SHOW_WHY_LABELS,
         DikcizAutomationControlPlane.KEY_MAX_COUNT,
         DikcizAutomationControlPlane.KEY_AUTO_SORT,
-        DikcizAutomationControlPlane.KEY_TOP_COUNT,
-        DikcizAutomationControlPlane.KEY_SHOW_SEARCH,
         DikcizAutomationControlPlane.KEY_RANKING,
         DikcizAutomationControlPlane.KEY_SIZE,
         DikcizAutomationControlPlane.KEY_OPTIONS,
@@ -1880,16 +1892,15 @@ internal fun DikcizHomeActivity.patchWidgetFields(
     ) {
         rejectField("autoSort", "non-appGroup")
     }
-    if (widget !is CategoriesHomeWidget) {
-        if (request.has(DikcizAutomationControlPlane.KEY_TOP_COUNT)) {
-            rejectField("topCount", "non-categories")
-        }
-        if (request.has(
-                DikcizAutomationControlPlane.KEY_SHOW_SEARCH,
-            )
-        ) {
-            rejectField("showSearch", "non-categories")
-        }
+    // DW-1: the categories widget's own fields fail closed
+    // for every widget type, placed legacy copies included.
+    if (request.has(DikcizAutomationControlPlane.KEY_TOP_COUNT) ||
+        request.has(DikcizAutomationControlPlane.KEY_SHOW_SEARCH)
+    ) {
+        throw launcherFailure(
+            "validation_failed",
+            DikcizCategoriesWidgetMigration.REMOVED_FIELD_MESSAGE,
+        )
     }
     val patched = when (widget) {
         is HtmlHomeWidget -> {
@@ -2047,41 +2058,15 @@ internal fun DikcizHomeActivity.patchWidgetFields(
             if (request.has(DikcizAutomationControlPlane.KEY_COMPONENT)) rejectField("component", "categories")
             if (request.has(DikcizAutomationControlPlane.KEY_DISPLAY_STYLE)) rejectField("displayStyle", "categories")
             if (request.has(DikcizAutomationControlPlane.KEY_COMPONENTS)) rejectField("components", "categories")
+            // Placed legacy copies keep their saved values
+            // until load migration drops them (DW-2 deletes
+            // the model); topCount/showSearch patches are
+            // refused above.
             widget.copy(
                 title = title,
                 enabled = enabled,
                 locked = locked,
                 style = style,
-                topCount = if (
-                    request.has(
-                        DikcizAutomationControlPlane.KEY_TOP_COUNT,
-                    )
-                ) {
-                    try {
-                        DikcizCategoriesWidgetCodec.parseTopCount(
-                            request, "widgetManage patch",
-                        )
-                    } catch (exception: HomeConfigException) {
-                        throw launcherFailure(
-                            "validation_failed",
-                            exception.message.orEmpty(),
-                            cause = exception,
-                        )
-                    }
-                } else {
-                    widget.topCount
-                },
-                showSearch = if (
-                    request.has(
-                        DikcizAutomationControlPlane.KEY_SHOW_SEARCH,
-                    )
-                ) {
-                    request.getBoolean(
-                        DikcizAutomationControlPlane.KEY_SHOW_SEARCH,
-                    )
-                } else {
-                    widget.showSearch
-                },
             )
         }
     }
@@ -2196,7 +2181,7 @@ internal fun DikcizHomeActivity.launcherCatalogueAutomation(): JSONObject {
     }
     return JSONObject()
         .put("widgetPackages", widgetPackages)
-        .put("widgetTypes", JSONArray(listOf("html", "appGroup", "suggestions", "categories")))
+        .put("widgetTypes", JSONArray(listOf("html", "appGroup", "suggestions")))
         .put("themes", themes)
         .put("selectedThemeId", configuration.selectedThemeID ?: JSONObject.NULL)
         .put("themeState", configuration.themeState(catalog).persistedValue)
@@ -4638,11 +4623,9 @@ internal fun DikcizHomeActivity.buildAutomationWidget(
             cell = cell,
         )
 
-        AUTOMATION_WIDGET_TYPE_CATEGORIES -> CategoriesHomeWidget(
-            id = widgetID,
-            title = title,
-            enabled = true,
-            cell = cell,
+        AUTOMATION_WIDGET_TYPE_CATEGORIES -> throw launcherFailure(
+            "validation_failed",
+            DikcizCategoriesWidgetMigration.REMOVED_MESSAGE,
         )
 
         else -> throw automationFailure(MESSAGE_UNSUPPORTED_WIDGET_TYPE)
@@ -5036,8 +5019,12 @@ internal fun DikcizHomeActivity.replaceAutomationConfiguration(command: DikcizAu
             profile.gestureMappings,
         )
     }
-    val configuration = try {
-        homeConfigStore.replaceConfigurationDocument(
+    // DW-1: a legacy document carrying categories widgets
+    // migrates through the same pure engine as config load:
+    // dropped, archived, grouped when the rule fires, and
+    // counted in the answer instead of bricking automation.
+    val replaceResult = try {
+        homeConfigStore.replaceConfigurationDocumentWithMigration(
             document,
             DikcizUndoContext.fromActor(
                 command.actor ?: DikcizActorContext.current(),
@@ -5064,6 +5051,9 @@ internal fun DikcizHomeActivity.replaceAutomationConfiguration(command: DikcizAu
         )
         throw automationFailure(exception.message.orEmpty(), cause = exception)
     }
+    val configuration = replaceResult.configuration
+    val migratedCategoriesWidgets =
+        replaceResult.migration.migratedCategoriesWidgets
     if (isSafeMode) {
         // Recovery path: the document was strictly validated and
         // atomically saved, but nothing from it is rendered, synced or
@@ -5086,6 +5076,10 @@ internal fun DikcizHomeActivity.replaceAutomationConfiguration(command: DikcizAu
             .put(KEY_CONFIG, savedDocument)
             .put("configRevision", DikcizCanonicalJson.structuralRevision(savedDocument))
             .put("configFullRevision", DikcizCanonicalJson.fullRevision(savedDocument))
+            .put(
+                DikcizCategoriesWidgetMigration.MIGRATED_COUNT_KEY,
+                migratedCategoriesWidgets,
+            )
             .put("inactiveUnitDetails", inactiveUnitDetails(configuration))
     }
     dikcizLogger.configure(configuration.logging)
@@ -5107,6 +5101,10 @@ internal fun DikcizHomeActivity.replaceAutomationConfiguration(command: DikcizAu
         .put("configRevision", DikcizCanonicalJson.structuralRevision(savedDocument))
         .put("configFullRevision", DikcizCanonicalJson.fullRevision(savedDocument))
         .put(DikcizAutomationControlPlane.KEY_SNAPSHOT, automationSnapshot())
+        .put(
+            DikcizCategoriesWidgetMigration.MIGRATED_COUNT_KEY,
+            migratedCategoriesWidgets,
+        )
         .put("inactiveUnitDetails", inactiveUnitDetails(configuration))
 }
 

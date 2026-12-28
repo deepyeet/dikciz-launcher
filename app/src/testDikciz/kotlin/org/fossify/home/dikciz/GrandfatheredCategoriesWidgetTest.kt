@@ -17,15 +17,13 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * NS-2 (D2, slim grandfather): the Categories widget leaves
- * the on-phone picker only. Placed widgets keep parsing,
- * round-tripping and editing; deleting one never touches
- * `launcher.categories`; the edit dialog says where
- * categories live now. The backup claim is covered here,
- * with a real placed-widget fixture: a real backup
- * create/preview/restore round-trip, plus legacy v1/v2
- * payloads built from the seeded config. (Pl8BackupTest
- * has no Categories widget fixture.)
+ * NS-2 then DW-1: the Categories widget left the on-phone
+ * picker (NS-2) and placed copies now migrate away on load
+ * (DW-1): dropped, raw JSON archived to private storage,
+ * `launcher.categories` never touched. A real backup taken
+ * from a migrated home carries no widget; legacy v1/v2
+ * payloads carrying one still parse (restore migration is
+ * covered by CategoriesWidgetRemovalMigrationTest).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -60,7 +58,7 @@ class GrandfatheredCategoriesWidgetTest {
     }
 
     @Test
-    fun placedWidgetRoundTripsAndRemovalKeepsCategories() {
+    fun placedWidgetMigratesOnLoadAndKeepsCategories() {
         val environment = environment()
         val store = HomeConfigStore(environment)
         val starter = store.loadOrCreate()
@@ -106,60 +104,42 @@ class GrandfatheredCategoriesWidgetTest {
             ),
         )
 
+        val categoriesBefore = categoriesSubtree(environment)
         val loaded = HomeConfigStore(environment)
             .loadOrCreate(ConfigParseMode.STRICT)
-        val loadedWidget = loaded.pages
-            .flatMap { it.widgets }
-            .filterIsInstance<CategoriesHomeWidget>()
-            .single()
-        assertEquals(widget, loadedWidget)
-        assertEquals(categories, loaded.categories)
-        val categoriesBefore = categoriesSubtree(environment)
-
-        val removed = loaded.copy(
-            pages = loaded.pages.map { page ->
-                page.copy(
-                    widgets = page.widgets.filterNot {
-                        it.id == widget.id
-                    },
-                )
-            },
-        )
-        store.save(
-            removed,
-            DikcizUndoContext.system(
-                "testRemove",
-                skipJournalReason = "test",
-            ),
-        )
-
-        val afterRemoval = HomeConfigStore(environment)
-            .loadOrCreate(ConfigParseMode.STRICT)
         assertTrue(
-            afterRemoval.pages.flatMap { it.widgets }
+            loaded.pages.flatMap { it.widgets }
                 .none { it is CategoriesHomeWidget },
         )
-        assertEquals(categories, afterRemoval.categories)
+        assertEquals(categories, loaded.categories)
         assertEquals(
             "launcher.categories must be byte-identical " +
-                "after widget removal",
+                "after migration",
             categoriesBefore,
             categoriesSubtree(environment),
+        )
+        val archived = File(
+            environment.appPrivateFilesDir,
+            "migrations/removed-categories-widgets",
+        ).listFiles().orEmpty().filter { it.isFile }
+        assertEquals(1, archived.size)
+        assertEquals(
+            3,
+            JSONObject(archived.single().readText())
+                .getInt("topCount"),
         )
     }
 
     /**
-     * NS-2 review blocker 4: the backup claim needs a real
-     * fixture. Seed a placed Categories widget plus real
-     * categories, take a real backup, diverge the live
-     * home (widget and categories gone), restore, and the
-     * grandfathered widget and its categories come back
-     * STRICT-equal. Legacy v1/v2 payloads built from the
-     * same seeded config still parse with the widget in
-     * them.
+     * DW-1: backup create loads the live home first, so a
+     * placed widget migrates before the backup is taken;
+     * preview/restore then report zero migrated widgets and
+     * the categories come back without the widget. Legacy
+     * v1/v2 payloads built from the seeded config still
+     * parse with the widget in them.
      */
     @Test
-    fun realBackupRestoresPlacedCategoriesWidget() {
+    fun realBackupAfterMigrationRestoresCategoriesWithoutWidget() {
         val environment = environment()
         val store = HomeConfigStore(environment)
         val starter = store.loadOrCreate()
@@ -271,20 +251,20 @@ class GrandfatheredCategoriesWidgetTest {
                 .put("confirm", true),
         )
         assertEquals("restored", restored.getString("state"))
+        assertEquals(0, preview.getInt("migratedCategoriesWidgets"))
+        assertEquals(0, restored.getInt("migratedCategoriesWidgets"))
 
         val loaded = HomeConfigStore(environment)
             .loadOrCreate(ConfigParseMode.STRICT)
-        assertEquals(
-            widget,
+        assertTrue(
             loaded.pages.flatMap { it.widgets }
-                .filterIsInstance<CategoriesHomeWidget>()
-                .single(),
+                .none { it is CategoriesHomeWidget },
         )
         assertEquals(categories, loaded.categories)
     }
 
     @Test
-    fun editDialogNoticeAndMcpNoteExist() {
+    fun editDialogNoticeExistsAndMcpNoLongerOffersWidget() {
         val context = RuntimeEnvironment.getApplication()
         val notice = context.getString(
             R.string.dikciz_categories_widget_grandfathered_notice,
@@ -299,10 +279,9 @@ class GrandfatheredCategoriesWidgetTest {
             ),
         )
         val mcp = source("DikcizMcpControlPlane.kt")
-        assertTrue(mcp.contains("grandfathered"))
-        assertTrue(
-            mcp.contains("no longer offered in the on-phone"),
-        )
+        assertFalse(mcp.contains("grandfathered"))
+        assertFalse(mcp.contains("topCountArgument"))
+        assertTrue(mcp.contains("categories widget was removed"))
     }
 
     private fun environment(): HomeStorageEnvironment {
