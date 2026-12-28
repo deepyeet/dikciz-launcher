@@ -42,6 +42,8 @@ internal data class DrawerPlanKey(
     val labelLines: Int,
     val iconSize: Int,
     val paletteId: Int,
+    // B3: don't-learn copies excluded from previews.
+    val previewExcludedKeys: Set<String> = emptySet(),
 )
 
 /**
@@ -74,6 +76,13 @@ internal data class DrawerPreparedPlan(
     val layout: DrawerEffectiveLayout,
     val spanCount: Int,
     val appCount: Int,
+    // B1: the exact list and sort inputs this plan was
+    // built from. A key hit is only trusted when both
+    // still equal the opening's, so a plan prewarmed
+    // from a stale list can never paint.
+    val sourceApplications: List<DikcizLaunchableApp> =
+        emptyList(),
+    val sortInputs: DrawerSortInputs = DrawerSortInputs.EMPTY,
 )
 
 /**
@@ -89,6 +98,17 @@ internal class DrawerWarmCache {
 
     fun get(key: DrawerPlanKey): DrawerPreparedPlan? =
         plan?.takeIf { it.key == key }
+
+    /** B1: key hit plus exact source list and sort inputs. */
+    fun get(
+        key: DrawerPlanKey,
+        applications: List<DikcizLaunchableApp>,
+        sortInputs: DrawerSortInputs,
+    ): DrawerPreparedPlan? = plan?.takeIf {
+        it.key == key &&
+            it.sourceApplications == applications &&
+            it.sortInputs == sortInputs
+    }
 
     fun store(prepared: DrawerPreparedPlan) {
         plan = prepared
@@ -131,6 +151,7 @@ internal data class DrawerBrowseInputs(
     val layout: DrawerEffectiveLayout,
     val cardColumns: Int,
     val locale: Locale,
+    val previewExcludedKeys: Set<String> = emptySet(),
 )
 
 /**
@@ -184,6 +205,7 @@ internal object DrawerBrowsePlanBuilder {
                 categoryOrder =
                     organization.effectiveCategoryOrder,
                 sortInputs = inputs.sortInputs,
+                previewExcludedKeys = inputs.previewExcludedKeys,
                 openedSectionKey = inputs.openedCategoryKey,
             )
         } else {
@@ -208,6 +230,7 @@ internal object DrawerBrowsePlanBuilder {
                     organization.effectiveSectionCollapseMode,
                 expanded = inputs.expandedSections,
                 columns = inputs.layout.columns,
+                previewExcludedKeys = inputs.previewExcludedKeys,
             )
         }
         // A vanished opened category falls back to the
@@ -242,6 +265,8 @@ internal object DrawerBrowsePlanBuilder {
             layout = inputs.layout,
             spanCount = spanCount,
             appCount = inputs.filteredApplications.size,
+            sourceApplications = inputs.applications,
+            sortInputs = inputs.sortInputs,
         )
     }
 
@@ -286,6 +311,8 @@ internal object DrawerBrowsePlanBuilder {
             layout = inputs.layout,
             spanCount = inputs.layout.columns,
             appCount = inputs.filteredApplications.size,
+            sourceApplications = inputs.applications,
+            sortInputs = inputs.sortInputs,
         )
     }
 }

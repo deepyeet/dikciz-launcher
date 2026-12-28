@@ -469,6 +469,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 UiSize.ICON_LIST_DP
             },
             paletteId = appliedPalette.hashCode(),
+            previewExcludedKeys = gestureExcludedKeys,
         )
     }
 
@@ -521,6 +522,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         layout = effectiveLayout(isSearching = false),
         cardColumns = cardColumns(),
         locale = Locale.getDefault(),
+        previewExcludedKeys = gestureExcludedKeys,
     )
 
     /**
@@ -531,8 +533,13 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
      * main so the build can run off-main. Null until a
      * catalogue has been shown once.
      */
-    internal fun snapshotNextOpenPlanInputs(): DrawerBrowseInputs? {
-        if (warmApplications.isEmpty()) return null
+    internal fun snapshotNextOpenPlanInputs(
+        freshApplications: List<DikcizLaunchableApp>,
+    ): DrawerBrowseInputs? {
+        // B1: the host passes the current catalogue
+        // (hidden/archived filtered), never the previous
+        // opening's list.
+        if (freshApplications.isEmpty()) return null
         val organization = drawerOrganization
         return browseInputs(
             key = planKey(
@@ -541,7 +548,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 expanded = emptySet(),
                 organization = organization,
             ),
-            sourceApplications = warmApplications,
+            sourceApplications = freshApplications,
             filter = DrawerChip.All,
             opened = null,
             expanded = emptySet(),
@@ -1793,7 +1800,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         gestureOverlay.hide()
         if (!apply) {
             // Cancel, second finger: restore exactly what
-            // the gesture started from.
+            // the gesture started from, and suppress the
+            // performClick the final finger-up fires.
+            suppressFilterHandleClick = true
             if (gestureJumpMode) {
                 gestureScrollBefore?.let { (position, offset) ->
                     layoutManager.scrollToPositionWithOffset(position, offset)
@@ -2360,7 +2369,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             // (correctness first) and warms the cache for
             // the next opening.
             val key = planKey()
-            val plan = warmCache.get(key) ?: DrawerBrowsePlanBuilder
+            val plan = warmCache.get(
+                key, applications, frozenSortInputs,
+            ) ?: DrawerBrowsePlanBuilder
                 .build(
                     browseInputs(
                         key = key,

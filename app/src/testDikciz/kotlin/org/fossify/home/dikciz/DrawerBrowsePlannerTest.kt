@@ -313,6 +313,34 @@ class DrawerBrowsePlannerTest {
     }
 
     @Test
+    fun dontLearnAppsNeverReachPreviews() {
+        // B3 (I-11): excluded copies stay normal rows but
+        // never preview icons or spoken card labels.
+        val excluded = setOf(atlas.serializedTargetKey)
+        val folded = DrawerBrowsePlanner.build(
+            apps, categories, true, Locale.US,
+            DrawerSearchInputs(),
+            collapseMode = DrawerSectionCollapseMode.Collapsed,
+            previewExcludedKeys = excluded,
+        )
+        val travel = folded.items.first()
+            as DrawerItem.CategorySectionHeader
+        assertEquals(
+            listOf("Delta", "Mail"),
+            travel.previewApps.map { it.label },
+        )
+        val grid = DrawerBrowsePlanner.buildCategoryItems(
+            apps, categories, true, Locale.US,
+            DrawerSearchInputs(),
+            previewExcludedKeys = excluded,
+        )
+        val card = grid.items.first()
+            as DrawerItem.CategoryCardEntry
+        assertTrue(card.previewApps.none { it.label == "Atlas" })
+        assertTrue("Atlas" !in card.contentDescription)
+    }
+
+    @Test
     fun oneRowModePeeksOneRowAndCountsTheRest() {
         val plan = DrawerBrowsePlanner.build(
             apps, categories, true, Locale.US, DrawerSearchInputs(),

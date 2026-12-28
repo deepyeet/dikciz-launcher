@@ -295,11 +295,39 @@ internal class DrawerHost(
      * the first viewport's icons. A snapshot whose key
      * no longer matches at open is simply never read.
      */
+    /** I-11 exclusions: hidden/archived/don't-learn copies. */
+    private fun excludedKeys(
+        apps: List<org.fossify.home.dikciz.DikcizLaunchableApp>,
+        frecency: org.fossify.home.dikciz
+            .DikcizFrecencyConfiguration?,
+    ): Set<String> = if (frecency == null) {
+        emptySet()
+    } else {
+        apps.filter { application ->
+            frecency.isHidden(application.targetKey()) ||
+                frecency.isDontLearn(application.targetKey())
+        }.mapTo(mutableSetOf()) { it.serializedTargetKey }
+    }
+
     private fun schedulePrewarm() {
         if (activity.isDestroyed || activity.isFinishing) return
         publishWarmKeyInputs()
-        val inputs = view.snapshotNextOpenPlanInputs() ?: return
-        if (view.warmCache.get(inputs.key) != null) return
+        // B1/B3: prewarm from the current catalogue and
+        // current don't-learn set, not the last opening.
+        val frecency = activity.homeConfiguration?.frecency
+        val fresh = activity.catalogueForDisplay().filter {
+            frecency == null || !frecency.isHidden(it.targetKey())
+        }
+        view.gestureExcludedKeys = excludedKeys(fresh, frecency)
+        val inputs = view.snapshotNextOpenPlanInputs(fresh)
+            ?: return
+        if (view.warmCache.get(
+                inputs.key, inputs.applications,
+                inputs.sortInputs,
+            ) != null
+        ) {
+            return
+        }
         val density = view.resources.displayMetrics.density
         activity.catalogueExecutor.execute {
             val plan = DrawerBrowsePlanBuilder.build(inputs)
@@ -475,6 +503,10 @@ internal class DrawerHost(
                         !current.isHidden(application.targetKey())
                 }
                 publishWarmKeyInputs()
+                // B3: cold landing recomputes exclusions
+                // from the landed list, not the empty one.
+                view.gestureExcludedKeys =
+                    excludedKeys(browse, current)
                 view.replaceApplications(browse)
                 refreshMetadata(browse)
             }
@@ -593,14 +625,8 @@ internal class DrawerHost(
 
         // DW-11 I-11: hidden, archived and dont-learn apps
         // never reach gesture-filter counts or previews.
-        view.gestureExcludedKeys = if (frecency == null) {
-            emptySet()
-        } else {
-            browseApps.filter { application ->
-                frecency.isHidden(application.targetKey()) ||
-                    frecency.isDontLearn(application.targetKey())
-            }.mapTo(mutableSetOf()) { it.serializedTargetKey }
-        }
+        view.gestureExcludedKeys =
+            excludedKeys(browseApps, frecency)
         // DW-12: cached environment only; no binder IPC.
         view.setCategorySources(drawerCategories(), cachedContactsAvailable)
         view.workState = cachedWorkState
@@ -698,6 +724,15 @@ internal class DrawerHost(
 
     fun onFrecencyUpdated() {
         val frecency = activity.homeConfiguration?.frecency
+        // B3: a don't-learn change re-derives exclusions
+        // and rewarms under the new preview key.
+        view.gestureExcludedKeys = excludedKeys(
+            activity.catalogueForDisplay().filter {
+                frecency == null ||
+                    !frecency.isHidden(it.targetKey())
+            },
+            frecency,
+        )
         val aliases = frecency?.aliases ?: emptyMap()
         val changed = aliases != view.searchAliases
         if (view.isOpen) {
@@ -705,6 +740,8 @@ internal class DrawerHost(
         }
         if (changed) {
             noteFrecencyInputsChanged()
+        } else {
+            schedulePrewarm()
         }
     }
 

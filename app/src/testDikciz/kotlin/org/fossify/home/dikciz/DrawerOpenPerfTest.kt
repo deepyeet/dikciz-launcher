@@ -27,7 +27,7 @@ import org.robolectric.RuntimeEnvironment
 /**
  * DW-12 proofs: a repeat unchanged opening reads no
  * SharedPreferences, builds no Collator and fires no
- * adapter notify; every one of the 20 plan-key fields
+ * adapter notify; every one of the 21 plan-key fields
  * invalidates; trim evicts cleanly. Invented apps only.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -121,8 +121,11 @@ class DrawerOpenPerfTest : UiStageTest() {
             "labelLines" to base.copy(labelLines = 2),
             "iconSize" to base.copy(iconSize = 40),
             "paletteId" to base.copy(paletteId = 43),
+            "previewExcludedKeys" to base.copy(
+                previewExcludedKeys = setOf("a/.Main"),
+            ),
         )
-        assertEquals(20, mutations.size)
+        assertEquals(21, mutations.size)
         for ((field, mutated) in mutations) {
             assertNull(field, cache.get(mutated))
         }
@@ -215,7 +218,7 @@ class DrawerOpenPerfTest : UiStageTest() {
         val adapter = view.recyclerView.adapter as DrawerAdapter
         assertTrue(adapter.items.isEmpty())
         // Host prewarm: snapshot on main, build off-main.
-        val inputs = view.snapshotNextOpenPlanInputs()
+        val inputs = view.snapshotNextOpenPlanInputs(apps)
         assertNotNull(inputs)
         val sectionsBefore = DrawerAlphabet.sectionsBuildCount
         val plan = DrawerBrowsePlanBuilder.build(inputs!!)
@@ -252,5 +255,49 @@ class DrawerOpenPerfTest : UiStageTest() {
         )
         assertTrue(adapter.items.isNotEmpty())
         adapter.unregisterAdapterDataObserver(counter)
+    }
+
+    @Test
+    fun staleSourceListOrSortInputsNeverHitTheWarmPlan() {
+        // B1: a plan prewarmed from the previous opening's
+        // list (hide/install/uninstall/rename since) must
+        // not paint under a fresh key.
+        val apps = UiFixtures.apps(20)
+        val view = flatDrawer()
+        view.open(apps)
+        attach(view, 412, 915)
+        view.close()
+        view.evictWarmPlan()
+        val inputs = view.snapshotNextOpenPlanInputs(apps)!!
+        val plan = DrawerBrowsePlanBuilder.build(inputs)
+        view.warmCache.store(plan)
+        val changed = apps.drop(1)
+        assertNull(
+            view.warmCache.get(
+                inputs.key, changed, inputs.sortInputs,
+            ),
+        )
+        assertNull(
+            view.warmCache.get(
+                inputs.key, apps,
+                inputs.sortInputs.copy(
+                    frecencyScores = mapOf("x" to 1.0),
+                ),
+            ),
+        )
+        assertNotNull(
+            view.warmCache.get(
+                inputs.key, apps, inputs.sortInputs,
+            ),
+        )
+        // Reopening with the changed list rebuilds and the
+        // dropped app is gone.
+        view.open(changed)
+        attach(view, 412, 915)
+        val adapter = view.recyclerView.adapter as DrawerAdapter
+        val labels = adapter.items.filterIsInstance<
+            org.fossify.home.dikciz.drawer.DrawerItem.AppEntry
+            >().map { it.app.label }
+        assertTrue(apps.first().label !in labels)
     }
 }

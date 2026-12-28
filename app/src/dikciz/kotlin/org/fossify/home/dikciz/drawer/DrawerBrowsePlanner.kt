@@ -165,8 +165,15 @@ internal object DrawerBrowsePlanner {
      */
     private fun previewApps(
         apps: List<DikcizLaunchableApp>,
+        previewExcludedKeys: Set<String> = emptySet(),
     ): List<DikcizLaunchableApp> {
-        if (apps.isEmpty()) return emptyList()
+        // B3 (I-11): don't-learn copies never appear in
+        // quick-look or card previews, icon or spoken.
+        val visible = apps.filter {
+            it.serializedTargetKey !in previewExcludedKeys
+        }
+        if (visible.isEmpty()) return emptyList()
+        val apps = visible
         val byComponent = apps.associateBy { it.serializedTargetKey }
         return DikcizCategoryPreview.compute(
             apps.mapIndexed { index, app ->
@@ -208,6 +215,7 @@ internal object DrawerBrowsePlanner {
             DrawerSectionCollapseMode.Remember,
         expanded: Set<String> = emptySet(),
         columns: Int = 4,
+        previewExcludedKeys: Set<String> = emptySet(),
     ): DrawerGroupedPlan {
         val assembled = assemble(
             applications, categories, locale, titles, workPauseRow,
@@ -245,7 +253,7 @@ internal object DrawerBrowsePlanner {
                 showSuggest = hasCategorySuggestions &&
                     section.key == DrawerChip.Ungrouped.key,
                 previewApps = if (folded || peek) {
-                    previewApps(section.apps)
+                    previewApps(section.apps, previewExcludedKeys)
                 } else {
                     emptyList()
                 },
@@ -290,6 +298,7 @@ internal object DrawerBrowsePlanner {
             DrawerCategoryOrderMode.Custom,
         sortInputs: DrawerSortInputs = DrawerSortInputs.EMPTY,
         openedSectionKey: String? = null,
+        previewExcludedKeys: Set<String> = emptySet(),
     ): DrawerGroupedPlan {
         val assembled = assemble(
             applications, categories, locale, titles, workPauseRow,
@@ -301,7 +310,9 @@ internal object DrawerBrowsePlanner {
         val positions = linkedMapOf<String, Int>()
         if (opened == null) {
             assembled.sections.forEach { section ->
-                val preview = previewApps(section.apps)
+                val preview = previewApps(
+                    section.apps, previewExcludedKeys,
+                )
                 positions[section.key] = items.size
                 items += DrawerItem.CategoryCardEntry(
                     sectionKey = section.key,
