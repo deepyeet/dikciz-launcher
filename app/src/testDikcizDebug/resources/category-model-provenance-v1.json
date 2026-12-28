@@ -1,0 +1,610 @@
+{
+ "assets": {
+  "classifier-model-v1.json": {
+   "bytes": 131063,
+   "sha256": "55a4f06e3d59d1ae6ee9ee4a06676958bb7debd07b39045deab794c77436a9ea"
+  },
+  "popular-apps-v1.json": {
+   "bytes": 28056,
+   "packages": 982,
+   "sha256": "4bfdf1269755b2741f8aad9148ac8d5976c097b354ed4ffa36d7e2b196d797cf"
+  },
+  "projectionHash": "4862a94b097063f804c95534ce04eb623aa743c5c3b6e52a44c5d04d7044122f"
+ },
+ "corpus": {
+  "byDomain": {
+   "banking": 30,
+   "books_comics": 18,
+   "browser": 32,
+   "calendar": 16,
+   "camera": 16,
+   "cloud_storage": 24,
+   "dating": 6,
+   "device_tools": 64,
+   "dialer_contacts": 19,
+   "email": 27,
+   "files_dev_admin": 40,
+   "fitness_sports": 20,
+   "flights_hotels_auto": 14,
+   "food_delivery_dining": 19,
+   "games_action_rpg": 29,
+   "games_casual_puzzle": 18,
+   "general_assistant": 22,
+   "groceries_deals": 13,
+   "investing_crypto": 33,
+   "learning_education": 28,
+   "maps_navigation": 28,
+   "medical_wellness": 18,
+   "messaging": 30,
+   "music_streaming": 18,
+   "news": 32,
+   "notes_tasks": 37,
+   "office_docs_pdf": 8,
+   "password_auth": 40,
+   "payments_wallet": 19,
+   "photo_gallery_edit": 22,
+   "podcasts": 18,
+   "radio_audio_rec": 20,
+   "retail_marketplace": 34,
+   "smart_home_hardware": 25,
+   "social_feeds": 29,
+   "transit_rideshare": 17,
+   "translation_reference": 17,
+   "video_meetings": 14,
+   "video_streaming": 25,
+   "vpn_adblock": 43
+  },
+  "heldOutByDomain": {
+   "banking": 8,
+   "books_comics": 4,
+   "browser": 8,
+   "calendar": 4,
+   "camera": 4,
+   "cloud_storage": 6,
+   "dating": 2,
+   "device_tools": 16,
+   "dialer_contacts": 8,
+   "email": 8,
+   "files_dev_admin": 10,
+   "fitness_sports": 5,
+   "flights_hotels_auto": 4,
+   "food_delivery_dining": 5,
+   "games_action_rpg": 7,
+   "games_casual_puzzle": 4,
+   "general_assistant": 6,
+   "groceries_deals": 3,
+   "investing_crypto": 8,
+   "learning_education": 7,
+   "maps_navigation": 7,
+   "medical_wellness": 4,
+   "messaging": 9,
+   "music_streaming": 4,
+   "news": 8,
+   "notes_tasks": 11,
+   "office_docs_pdf": 3,
+   "password_auth": 10,
+   "payments_wallet": 5,
+   "photo_gallery_edit": 6,
+   "podcasts": 4,
+   "radio_audio_rec": 5,
+   "retail_marketplace": 8,
+   "smart_home_hardware": 6,
+   "social_feeds": 7,
+   "transit_rideshare": 4,
+   "translation_reference": 4,
+   "video_meetings": 5,
+   "video_streaming": 6,
+   "vpn_adblock": 11
+  },
+  "heldOutPackages": 254,
+  "labelSources": {
+   "alias-hint": 390,
+   "alias-hint-override": 78,
+   "alias-unhinted-audit": 104,
+   "fdroid-category": 410
+  },
+  "totalPackages": 982,
+  "trainPackages": 728
+ },
+ "heldOutEval": {
+  "ablations": {
+   "iconOnly": {
+    "coverage": 0,
+    "covered": 0,
+    "n": 254,
+    "note": "icon prior total cap 0.12 < margin threshold 2.0; abstains by construction",
+    "precision": 0
+   },
+   "packageLabel": {
+    "coverage": 0.2165,
+    "covered": 55,
+    "n": 254,
+    "precision": 0.8909,
+    "purposeBucketPrecision": 0.9455
+   },
+   "packageLabelDesc": {
+    "coverage": 0.5236,
+    "covered": 133,
+    "n": 254,
+    "precision": 0.9398,
+    "purposeBucketPrecision": 0.9774
+   },
+   "packageLabelDescPerm": {
+    "coverage": 0.5315,
+    "covered": 135,
+    "n": 254,
+    "precision": 0.9333,
+    "purposeBucketPrecision": 0.9778
+   },
+   "packageOnly": {
+    "coverage": 0.1457,
+    "covered": 37,
+    "n": 254,
+    "precision": 0.8649,
+    "purposeBucketPrecision": 0.8919
+   }
+  },
+  "baselineV1": {
+   "coverage": 0.281,
+   "n": 146,
+   "note": "0.116.0 suggest-only classifier, 18 canonical buckets, catalog-hint ground truth; not the same label space or split, shown for scale",
+   "precision": 0.854
+  },
+  "bySource": {
+   "app-aliases": {
+    "coverage": 0.6196,
+    "covered": 101,
+    "n": 163,
+    "precision": 0.9604,
+    "purposeBucketPrecision": 0.9901
+   },
+   "fdroid": {
+    "coverage": 0.3736,
+    "covered": 34,
+    "n": 91,
+    "precision": 0.8529,
+    "purposeBucketPrecision": 0.9412
+   }
+  },
+  "marginThreshold": 2.0,
+  "overall": {
+   "coverage": 0.5315,
+   "covered": 135,
+   "n": 254,
+   "precision": 0.9333,
+   "purposeBucketPrecision": 0.9778
+  },
+  "perDomain": {
+   "banking": {
+    "correct": 0,
+    "covered": 1,
+    "n": 8
+   },
+   "books_comics": {
+    "correct": 0,
+    "covered": 0,
+    "n": 4
+   },
+   "browser": {
+    "correct": 6,
+    "covered": 7,
+    "n": 8
+   },
+   "calendar": {
+    "correct": 3,
+    "covered": 3,
+    "n": 4
+   },
+   "camera": {
+    "correct": 0,
+    "covered": 0,
+    "n": 4
+   },
+   "cloud_storage": {
+    "correct": 2,
+    "covered": 2,
+    "n": 6
+   },
+   "dating": {
+    "correct": 0,
+    "covered": 0,
+    "n": 2
+   },
+   "device_tools": {
+    "correct": 15,
+    "covered": 15,
+    "n": 16
+   },
+   "dialer_contacts": {
+    "correct": 4,
+    "covered": 4,
+    "n": 8
+   },
+   "email": {
+    "correct": 8,
+    "covered": 8,
+    "n": 8
+   },
+   "files_dev_admin": {
+    "correct": 5,
+    "covered": 5,
+    "n": 10
+   },
+   "fitness_sports": {
+    "correct": 2,
+    "covered": 2,
+    "n": 5
+   },
+   "flights_hotels_auto": {
+    "correct": 3,
+    "covered": 3,
+    "n": 4
+   },
+   "food_delivery_dining": {
+    "correct": 1,
+    "covered": 1,
+    "n": 5
+   },
+   "games_action_rpg": {
+    "correct": 0,
+    "covered": 0,
+    "n": 7
+   },
+   "games_casual_puzzle": {
+    "correct": 0,
+    "covered": 0,
+    "n": 4
+   },
+   "general_assistant": {
+    "correct": 1,
+    "covered": 1,
+    "n": 6
+   },
+   "groceries_deals": {
+    "correct": 0,
+    "covered": 1,
+    "n": 3
+   },
+   "investing_crypto": {
+    "correct": 5,
+    "covered": 5,
+    "n": 8
+   },
+   "learning_education": {
+    "correct": 4,
+    "covered": 5,
+    "n": 7
+   },
+   "maps_navigation": {
+    "correct": 5,
+    "covered": 5,
+    "n": 7
+   },
+   "medical_wellness": {
+    "correct": 0,
+    "covered": 0,
+    "n": 4
+   },
+   "messaging": {
+    "correct": 2,
+    "covered": 2,
+    "n": 9
+   },
+   "music_streaming": {
+    "correct": 4,
+    "covered": 4,
+    "n": 4
+   },
+   "news": {
+    "correct": 6,
+    "covered": 6,
+    "n": 8
+   },
+   "notes_tasks": {
+    "correct": 9,
+    "covered": 10,
+    "n": 11
+   },
+   "office_docs_pdf": {
+    "correct": 0,
+    "covered": 1,
+    "n": 3
+   },
+   "password_auth": {
+    "correct": 8,
+    "covered": 8,
+    "n": 10
+   },
+   "payments_wallet": {
+    "correct": 2,
+    "covered": 2,
+    "n": 5
+   },
+   "photo_gallery_edit": {
+    "correct": 2,
+    "covered": 3,
+    "n": 6
+   },
+   "podcasts": {
+    "correct": 2,
+    "covered": 2,
+    "n": 4
+   },
+   "radio_audio_rec": {
+    "correct": 2,
+    "covered": 2,
+    "n": 5
+   },
+   "retail_marketplace": {
+    "correct": 8,
+    "covered": 8,
+    "n": 8
+   },
+   "smart_home_hardware": {
+    "correct": 4,
+    "covered": 4,
+    "n": 6
+   },
+   "social_feeds": {
+    "correct": 0,
+    "covered": 0,
+    "n": 7
+   },
+   "transit_rideshare": {
+    "correct": 1,
+    "covered": 2,
+    "n": 4
+   },
+   "translation_reference": {
+    "correct": 0,
+    "covered": 0,
+    "n": 4
+   },
+   "video_meetings": {
+    "correct": 0,
+    "covered": 1,
+    "n": 5
+   },
+   "video_streaming": {
+    "correct": 5,
+    "covered": 5,
+    "n": 6
+   },
+   "vpn_adblock": {
+    "correct": 7,
+    "covered": 7,
+    "n": 11
+   }
+  }
+ },
+ "note": "DW-6 classifier provenance. Real packages only in popular-apps and held-out; synthetic augmentation is train-only. No raw description prose ships: F-Droid summaries were distilled to token weights/fixtures. F-Droid package metadata (name, categories, summary) comes from the official index; per-package licences vary and are recorded in the index, not here. Manifest-role and icon weights are deterministic tables / a bounded prior, not measured data.",
+ "sources": {
+  "appAliases": {
+   "packages": 572,
+   "path": "app/src/dikciz/assets/search/app-aliases.json",
+   "sha256": "c08d83dbee2a7632e55f0224568c80e164a74f1c2b61a08dacf803c00014e346"
+  },
+  "augmentation": {
+   "path": "scripts/category_classifier/augmentation-v1.json",
+   "rows": 200,
+   "sampleWeight": 0.35,
+   "sha256": "ed96831f3c20dfaa398c248b009d4d15cc30854501986f7273fca0107aaf6a99",
+   "synthetic": true
+  },
+  "fdroidIndex": {
+   "bytes": 80177794,
+   "eligibleByDomain": {
+    "banking": 88,
+    "books_comics": 47,
+    "browser": 19,
+    "calendar": 83,
+    "camera": 38,
+    "cloud_storage": 29,
+    "device_tools": 645,
+    "dialer_contacts": 9,
+    "email": 21,
+    "files_dev_admin": 246,
+    "fitness_sports": 36,
+    "food_delivery_dining": 10,
+    "games_action_rpg": 131,
+    "games_casual_puzzle": 285,
+    "general_assistant": 32,
+    "groceries_deals": 13,
+    "investing_crypto": 34,
+    "learning_education": 36,
+    "maps_navigation": 181,
+    "medical_wellness": 107,
+    "messaging": 55,
+    "news": 39,
+    "notes_tasks": 215,
+    "password_auth": 91,
+    "payments_wallet": 49,
+    "photo_gallery_edit": 99,
+    "podcasts": 17,
+    "radio_audio_rec": 50,
+    "retail_marketplace": 18,
+    "smart_home_hardware": 49,
+    "social_feeds": 68,
+    "transit_rideshare": 10,
+    "translation_reference": 49,
+    "video_meetings": 9,
+    "vpn_adblock": 86
+   },
+   "selectedPackages": 410,
+   "selection": "fine category maps to exactly one domain, English name+summary, not in alias catalog, per-domain cap 12 by stable package hash",
+   "sha256": "3e3a9cade2fbf1b9d3e99a8137dad5627220bdd4f09918d9bbd321ca7e57e8ff",
+   "url": "https://f-droid.org/repo/index-v2.json"
+  }
+ },
+ "split": {
+  "developerGrouped": true,
+  "heldOutFractionTarget": 0.25,
+  "seed": "drawer-dw6-v1",
+  "syntheticInHeldOut": 0
+ },
+ "training": {
+  "chosen": {
+   "cvCoverage": 0.5082,
+   "cvPrecision": 0.8514,
+   "l2": 0.001,
+   "marginThreshold": 2.0
+  },
+  "cvCandidates": [
+   {
+    "cvCoverage": 0.8338,
+    "cvPrecision": 0.7216,
+    "l2": 0.0003,
+    "marginThreshold": 0.5
+   },
+   {
+    "cvCoverage": 0.6951,
+    "cvPrecision": 0.7964,
+    "l2": 0.0003,
+    "marginThreshold": 1.0
+   },
+   {
+    "cvCoverage": 0.592,
+    "cvPrecision": 0.819,
+    "l2": 0.0003,
+    "marginThreshold": 1.5
+   },
+   {
+    "cvCoverage": 0.5137,
+    "cvPrecision": 0.8422,
+    "l2": 0.0003,
+    "marginThreshold": 2.0
+   },
+   {
+    "cvCoverage": 0.4327,
+    "cvPrecision": 0.8794,
+    "l2": 0.0003,
+    "marginThreshold": 2.5
+   },
+   {
+    "cvCoverage": 0.3846,
+    "cvPrecision": 0.8857,
+    "l2": 0.0003,
+    "marginThreshold": 3.0
+   },
+   {
+    "cvCoverage": 0.8338,
+    "cvPrecision": 0.7249,
+    "l2": 0.001,
+    "marginThreshold": 0.5
+   },
+   {
+    "cvCoverage": 0.7005,
+    "cvPrecision": 0.7922,
+    "l2": 0.001,
+    "marginThreshold": 1.0
+   },
+   {
+    "cvCoverage": 0.5934,
+    "cvPrecision": 0.8102,
+    "l2": 0.001,
+    "marginThreshold": 1.5
+   },
+   {
+    "cvCoverage": 0.5082,
+    "cvPrecision": 0.8514,
+    "l2": 0.001,
+    "marginThreshold": 2.0
+   },
+   {
+    "cvCoverage": 0.4162,
+    "cvPrecision": 0.8812,
+    "l2": 0.001,
+    "marginThreshold": 2.5
+   },
+   {
+    "cvCoverage": 0.3668,
+    "cvPrecision": 0.8839,
+    "l2": 0.001,
+    "marginThreshold": 3.0
+   },
+   {
+    "cvCoverage": 0.8187,
+    "cvPrecision": 0.7332,
+    "l2": 0.003,
+    "marginThreshold": 0.5
+   },
+   {
+    "cvCoverage": 0.6799,
+    "cvPrecision": 0.7838,
+    "l2": 0.003,
+    "marginThreshold": 1.0
+   },
+   {
+    "cvCoverage": 0.5742,
+    "cvPrecision": 0.8182,
+    "l2": 0.003,
+    "marginThreshold": 1.5
+   },
+   {
+    "cvCoverage": 0.4821,
+    "cvPrecision": 0.849,
+    "l2": 0.003,
+    "marginThreshold": 2.0
+   },
+   {
+    "cvCoverage": 0.3805,
+    "cvPrecision": 0.8917,
+    "l2": 0.003,
+    "marginThreshold": 2.5
+   },
+   {
+    "cvCoverage": 0.2734,
+    "cvPrecision": 0.8995,
+    "l2": 0.003,
+    "marginThreshold": 3.0
+   },
+   {
+    "cvCoverage": 0.7679,
+    "cvPrecision": 0.7406,
+    "l2": 0.01,
+    "marginThreshold": 0.5
+   },
+   {
+    "cvCoverage": 0.6168,
+    "cvPrecision": 0.7996,
+    "l2": 0.01,
+    "marginThreshold": 1.0
+   },
+   {
+    "cvCoverage": 0.4835,
+    "cvPrecision": 0.8438,
+    "l2": 0.01,
+    "marginThreshold": 1.5
+   },
+   {
+    "cvCoverage": 0.3352,
+    "cvPrecision": 0.8484,
+    "l2": 0.01,
+    "marginThreshold": 2.0
+   },
+   {
+    "cvCoverage": 0.2335,
+    "cvPrecision": 0.8824,
+    "l2": 0.01,
+    "marginThreshold": 2.5
+   },
+   {
+    "cvCoverage": 0.1662,
+    "cvPrecision": 0.9256,
+    "l2": 0.01,
+    "marginThreshold": 3.0
+   }
+  ],
+  "epochs": 80,
+  "learningRate": 0.5,
+  "model": "multinomial logistic regression, sparse binary features, pure Python",
+  "pruning": {
+   "keptFeatures": 2832,
+   "prunedFeatures": 2320,
+   "vocabularyFeatures": 5152
+  },
+  "quantScale": 256,
+  "seed": 20261228
+ },
+ "version": 1
+}

@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+"""Gate the DW-6 category classifier assets.
+
+Enforces the honesty and size contract from plan
+section 4.2 / invariant I-9:
+
+- byte caps: popular-apps <= 64 KB, model <= 128 KB,
+  combined <= 192 KB (raw, as shipped in the APK);
+- popular-apps is real packages only: strict package
+  regex, zero case-insensitive duplicates, valid domain
+  indexes, domain order identical to the Kotlin
+  ``DikcizAppDomain`` enum;
+- the model's projection hash matches the taxonomy
+  table, feature names are token features (no raw prose:
+  no spaces, no summary/description fields anywhere in
+  the shipped assets), weights are int16-quantised, and
+  the bounded icon prior can never clear the margin
+  threshold on its own;
+- provenance hashes match the shipped assets, the
+  held-out fixture is real-only (zero synthetic rows)
+  and every held-out package is in popular-apps (the
+  lookup DW-7 must mask when evaluating);
+- the audited label tables still line up with the alias
+  catalog (every unhinted package labelled, every
+  override naming a hinted package) and the Python hint
+  map matches the Kotlin one, so the two cannot drift.
+"""
+import json
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(
+    0, str(ROOT / "scripts/category_classifier")
+)
+from build_real_corpus import (  # noqa: E402
+    DOMAINS, HINT_OVERRIDES, HINT_TO_DOMAIN, UNHINTED_LABELS,
+)
+from train_category_classifier import (  # noqa: E402
+    ICON_TOTAL_CAP, projection_hash,
+)
+
+POPULAR = ROOT / "app/src/dikciz/assets/categories/popular-apps-v1.json"
+MODEL = ROOT / "app/src/dikciz/assets/categories/classifier-model-v1.json"
+EVAL = ROOT / "app/src/testDikcizDebug/resources/category-eval-v2.json"
+PROVENANCE = (
+    ROOT / "app/src/testDikcizDebug/resources"
+    / "category-model-provenance-v1.json"
+)
+TAXONOMY_KT = (
+    ROOT / "app/src/dikciz/kotlin/org/fossify/home/dikciz"
+    / "DikcizTaxonomyAxis.kt"
+)
+ALIAS_CATALOG = ROOT / "app/src/dikciz/assets/search/app-aliases.json"
+PACKAGE_RE = re.compile(
+    r"^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$"
+)
+FEATURE_RE = re.compile(r"^(pkg|label|char|desc|perm):\S+$")
+
+
+def kotlin_domains():
+    text = TAXONOMY_KT.read_text(encoding="utf-8")
+    block = text.split("enum class DikcizAppDomain")[1]
+    block = block.split("companion object")[0]
+    return re.findall(r'\(\"([a-z_]+)\"\)', block)
+
+
+def kotlin_hint_map():
+    text = TAXONOMY_KT.read_text(encoding="utf-8")
+    block = text.split("LEGACY_HINT_TO_DOMAIN")[1]
+    block = block.split("LEGACY_TITLE_EQUIVALENTS")[0]
+    pairs = re.findall(
+        r'\"([a-z_]+)\" to DikcizAppDomain\.([A-Za-z]+)', block
+    )
+    enum_names = {
+        name: domain
+        for name, domain in zip(
+            re.findall(
+                r"^\s{4}([A-Z][A-Za-z]+)\(",
+                text.split("enum class DikcizAppDomain")[1]
+                .split("companion object")[0],
+                re.MULTILINE,
+            ),
+            kotlin_domains(),
+        )
+    }
+    return {hint: enum_names[name] for hint, name in pairs}
+
+
+def main():
+    errors = []
+
+    def check(condition, message):
+        if not condition:
+            errors.append(message)
+
+    popular_bytes = POPULAR.read_bytes().strip()
+    model_bytes = MODEL.read_bytes().strip()
+    check(
+        len(popular_bytes) <= 64 * 1024,
+        f"popular-apps {len(popular_bytes)} B > 64 KB cap",
+    )
+    check(
+        len(model_bytes) <= 128 * 1024,
+        f"classifier model {len(model_bytes)} B > 128 KB cap",
+    )
+    check(
+        len(popular_bytes) + len(model_bytes) <= 192 * 1024,
+        "combined classifier assets > 192 KB cap",
+    )
+    popular = json.loads(popular_bytes)
+    model = json.loads(model_bytes)
+    provenance = json.loads(PROVENANCE.read_text(encoding="utf-8"))
+    fixture = json.loads(EVAL.read_text(encoding="utf-8"))
+
+    check(popular.get("version") == 1, "popular-apps version != 1")
+    check(model.get("version") == 1, "model version != 1")
+    check(
+        popular.get("domains") == DOMAINS == kotlin_domains(),
+        "popular-apps domains drifted from DikcizAppDomain",
+    )
+    check(
+        model.get("domains") == DOMAINS,
+        "model domains drifted from DikcizAppDomain",
+    )
+    check(
+        model.get("projectionHash") == projection_hash(),
+        "model projection hash mismatch",
+    )
+
+    apps = popular.get("apps", {})
+    check(
+        900 <= len(apps) <= 1100,
+        f"popular-apps package count {len(apps)} outside "
+        "900..1100 (plan: ~900-1000 real packages)",
+    )
+    seen_lower = {}
+    for package, domain_index in apps.items():
+        check(
+            bool(PACKAGE_RE.match(package)),
+            f"bad packageName {package!r}",
+        )
+        lower = package.lower()
+        check(
+            lower not in seen_lower,
+            f"case-duplicate package {package} vs "
+            f"{seen_lower.get(lower)}",
+        )
+        seen_lower[lower] = package
+        check(
+            isinstance(domain_index, int)
+            and 0 <= domain_index < len(DOMAINS),
+            f"{package}: bad domain index {domain_index!r}",
+        )
+
+    # No raw prose in shipped assets.
+    for name, asset in (("popular", popular), ("model", model)):
+        text = json.dumps(asset)
+        check(
+            '"summary"' not in text and '"description"' not in text,
+            f"{name} asset carries raw prose fields",
+        )
+    features = model.get("features", {})
+    check(bool(features), "model has no features")
+    for feature, entries in features.items():
+        check(
+            bool(FEATURE_RE.match(feature)),
+            f"bad feature name {feature!r}",
+        )
+        for domain_id, weight in entries:
+            check(
+                0 <= domain_id < len(DOMAINS),
+                f"{feature}: bad domain id {domain_id}",
+            )
+            check(
+                isinstance(weight, int)
+                and -32768 <= weight <= 32767,
+                f"{feature}: weight {weight} not int16",
+            )
+    check(
+        len(model.get("bias", [])) == len(DOMAINS),
+        "model bias length != domain count",
+    )
+    margin = model.get("marginThreshold", 0)
+    icon_totals = {}
+    for weights in model.get("iconWeights", {}).values():
+        for domain, weight in weights.items():
+            check(domain in DOMAINS, f"icon domain {domain}")
+            icon_totals[domain] = (
+                icon_totals.get(domain, 0) + abs(weight)
+            )
+    check(
+        all(total <= ICON_TOTAL_CAP + 1e-9
+            for total in icon_totals.values()),
+        "icon prior exceeds total cap",
+    )
+    check(
+        margin > ICON_TOTAL_CAP,
+        "margin threshold must exceed icon cap "
+        "(icon-only must abstain)",
+    )
+    for role, domain in model.get("manifestRoles", {}).items():
+        check(domain in DOMAINS, f"manifest role {role}: {domain}")
+    for category, domain in model.get(
+        "androidCategoryToDomain", {}
+    ).items():
+        check(
+            domain in DOMAINS,
+            f"android category {category}: {domain}",
+        )
+
+    # Provenance pins the shipped bytes.
+    import hashlib
+    assets = provenance.get("assets", {})
+    check(
+        assets.get("popular-apps-v1.json", {}).get("sha256")
+        == hashlib.sha256(popular_bytes).hexdigest(),
+        "popular-apps sha256 != provenance",
+    )
+    check(
+        assets.get("classifier-model-v1.json", {}).get("sha256")
+        == hashlib.sha256(model_bytes).hexdigest(),
+        "classifier model sha256 != provenance",
+    )
+    check(
+        provenance.get("split", {}).get("syntheticInHeldOut") == 0,
+        "provenance must record zero synthetic held-out rows",
+    )
+
+    held_out = fixture.get("heldOut", [])
+    check(bool(held_out), "held-out fixture is empty")
+    for row in held_out:
+        check(
+            row.get("source") in ("app-aliases", "fdroid"),
+            f"held-out non-real row {row.get('packageName')}",
+        )
+        check(
+            row.get("domain") in DOMAINS,
+            f"held-out bad domain {row.get('domain')}",
+        )
+        check(
+            row.get("packageName") in apps,
+            f"held-out {row.get('packageName')} not in "
+            "popular-apps (lookup masking impossible)",
+        )
+        check(
+            "summary" not in row and "description" not in row,
+            "held-out fixture carries raw prose",
+        )
+    check(
+        len(held_out)
+        == provenance.get("corpus", {}).get("heldOutPackages"),
+        "held-out count != provenance",
+    )
+
+    # Audited label tables still line up with the catalog.
+    catalog = json.loads(ALIAS_CATALOG.read_text(encoding="utf-8"))
+    hinted = {}
+    unhinted = set()
+    for entry in catalog["entries"]:
+        if entry.get("categoryHint"):
+            hinted[entry["packageName"]] = entry["categoryHint"]
+        else:
+            unhinted.add(entry["packageName"])
+    check(
+        set(UNHINTED_LABELS) == unhinted,
+        "UNHINTED_LABELS drifted from catalog unhinted set: "
+        f"missing {sorted(unhinted - set(UNHINTED_LABELS))[:5]} "
+        f"extra {sorted(set(UNHINTED_LABELS) - unhinted)[:5]}",
+    )
+    check(
+        set(HINT_OVERRIDES) <= set(hinted),
+        "HINT_OVERRIDES names a non-hinted package: "
+        f"{sorted(set(HINT_OVERRIDES) - set(hinted))[:5]}",
+    )
+    check(
+        all(domain in DOMAINS for domain in UNHINTED_LABELS.values()),
+        "UNHINTED_LABELS has a bad domain",
+    )
+    check(
+        all(domain in DOMAINS for domain in HINT_OVERRIDES.values()),
+        "HINT_OVERRIDES has a bad domain",
+    )
+    check(
+        kotlin_hint_map() == HINT_TO_DOMAIN,
+        "Kotlin LEGACY_HINT_TO_DOMAIN drifted from Python "
+        "HINT_TO_DOMAIN",
+    )
+
+    if errors:
+        for error in errors[:50]:
+            print(f"FAIL {error}")
+        print(f"check-category-model: {len(errors)} errors")
+        return 1
+    print(
+        f"check-category-model OK: popular {len(apps)} packages "
+        f"{len(popular_bytes)} B, model {len(features)} features "
+        f"{len(model_bytes)} B, held-out {len(held_out)} real rows, "
+        f"margin {margin} > icon cap {ICON_TOTAL_CAP}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -300,6 +300,7 @@ test-tooling-native-python: ## Native: pytest suites, search corpus, discipline,
 	@$(PYTHON) scripts/check-detekt-discipline.py
 	@$(PYTHON) scripts/check-ui-kit.py
 	@$(PYTHON) scripts/check-app-aliases.py
+	@$(PYTHON) scripts/check-category-model.py
 	@$(PYTHON) scripts/gen-semantic-settings-inventory.py --check
 test-tooling-native-node: ## Native: search-ranking parity, eval-JS parity and widget-js (blocking since OD-M11 resolved: flat rank order during text search)
 	@$(NODE) scripts/check-search-ranking-parity.mjs

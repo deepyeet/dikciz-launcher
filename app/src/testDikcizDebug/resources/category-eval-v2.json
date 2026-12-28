@@ -1,0 +1,3538 @@
+{
+ "domains": [
+  "messaging",
+  "email",
+  "dialer_contacts",
+  "video_meetings",
+  "social_feeds",
+  "dating",
+  "notes_tasks",
+  "calendar",
+  "office_docs_pdf",
+  "cloud_storage",
+  "browser",
+  "general_assistant",
+  "news",
+  "books_comics",
+  "podcasts",
+  "learning_education",
+  "translation_reference",
+  "music_streaming",
+  "video_streaming",
+  "radio_audio_rec",
+  "camera",
+  "photo_gallery_edit",
+  "games_action_rpg",
+  "games_casual_puzzle",
+  "banking",
+  "payments_wallet",
+  "investing_crypto",
+  "retail_marketplace",
+  "groceries_deals",
+  "food_delivery_dining",
+  "maps_navigation",
+  "transit_rideshare",
+  "flights_hotels_auto",
+  "fitness_sports",
+  "medical_wellness",
+  "password_auth",
+  "vpn_adblock",
+  "smart_home_hardware",
+  "files_dev_admin",
+  "device_tools"
+ ],
+ "heldOut": [
+  {
+   "descriptionTokens": [
+    "ai",
+    "assistant",
+    "chat",
+    "chatbot",
+    "llm"
+   ],
+   "domain": "general_assistant",
+   "name": null,
+   "packageName": "ai.replika.app",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "blurry",
+    "codes",
+    "damaged",
+    "device",
+    "easy",
+    "entirely",
+    "on",
+    "or",
+    "qr",
+    "reconstruct",
+    "scanning"
+   ],
+   "domain": "photo_gallery_edit",
+   "name": "QR Code Displayer",
+   "packageName": "app.cbdm.qrcodedisplayer",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "in",
+    "simplest",
+    "world"
+   ],
+   "domain": "messaging",
+   "name": "Yo - Just Yo",
+   "packageName": "app.justyo.android.floss",
+   "permissions": [
+    "CAMERA",
+    "RECORD_AUDIO",
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "fast",
+    "matrix",
+    "messenger",
+    "native"
+   ],
+   "domain": "messaging",
+   "name": "Kite",
+   "packageName": "app.kite",
+   "permissions": [
+    "RECORD_AUDIO"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "directions",
+    "gps",
+    "maps",
+    "navigation"
+   ],
+   "domain": "maps_navigation",
+   "name": null,
+   "packageName": "app.organicmaps",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "modern",
+    "open",
+    "podcast",
+    "source"
+   ],
+   "domain": "podcasts",
+   "name": "podium (Podcasts)",
+   "packageName": "app.podiumpodcasts.podium",
+   "permissions": [
+    "FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "account",
+    "ads",
+    "currency",
+    "every",
+    "expense",
+    "no",
+    "offline",
+    "one",
+    "per",
+    "private",
+    "tap"
+   ],
+   "domain": "banking",
+   "name": "Tally",
+   "packageName": "app.tally.expenses",
+   "permissions": [
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "aditu",
+    "de",
+    "http",
+    "new",
+    "reader",
+    "rss",
+    "selfoss"
+   ],
+   "domain": "news",
+   "name": "Reader for Selfoss",
+   "packageName": "bou.amine.apps.readerforselfossv2.android",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "email",
+    "inbox",
+    "mail",
+    "privacy"
+   ],
+   "domain": "email",
+   "name": null,
+   "packageName": "ch.protonmail.android",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "privacy",
+    "vpn"
+   ],
+   "domain": "vpn_adblock",
+   "name": null,
+   "packageName": "ch.protonvpn.android",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "advanced",
+    "features",
+    "privacy",
+    "security",
+    "swiss",
+    "vpn"
+   ],
+   "domain": "vpn_adblock",
+   "name": "Proton VPN - Secure and Free VPN",
+   "packageName": "ch.protonvpn.android.reproducible",
+   "permissions": [
+    "CAMERA",
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "alternative",
+    "big",
+    "european",
+    "messaging",
+    "non",
+    "open",
+    "profit",
+    "source",
+    "tech",
+    "to",
+    "vid"
+   ],
+   "domain": "messaging",
+   "name": "FluffyChat Matrix Messenger",
+   "packageName": "chat.fluffy.fluffychat",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "CAMERA",
+    "RECORD_AUDIO",
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "based",
+    "element",
+    "generation",
+    "matrix",
+    "messenger",
+    "next",
+    "on",
+    "schildichat"
+   ],
+   "domain": "messaging",
+   "name": "SchildiChat Next",
+   "packageName": "chat.schildi.android",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "CAMERA",
+    "FOREGROUND_SERVICE_LOCATION",
+    "RECORD_AUDIO",
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "flights",
+    "hotels",
+    "travel"
+   ],
+   "domain": "flights_hotels_auto",
+   "name": null,
+   "packageName": "com.aa.android",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "weather"
+   ],
+   "domain": "device_tools",
+   "name": null,
+   "packageName": "com.accuweather.android",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "finance",
+    "investing",
+    "stocks"
+   ],
+   "domain": "investing_crypto",
+   "name": null,
+   "packageName": "com.acorns.android",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "ads",
+    "age",
+    "device",
+    "encryption",
+    "file",
+    "message",
+    "no",
+    "on",
+    "post",
+    "private",
+    "quantum"
+   ],
+   "domain": "password_auth",
+   "name": "AgePony: Encrypt & Sign",
+   "packageName": "com.agepony.app",
+   "permissions": [
+    "CAMERA",
+    "NFC",
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "flights",
+    "hotels",
+    "travel"
+   ],
+   "domain": "flights_hotels_auto",
+   "name": null,
+   "packageName": "com.alaskaairlines.android",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "shopping"
+   ],
+   "domain": "retail_marketplace",
+   "name": null,
+   "packageName": "com.alibaba.aliexpresshd",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "files",
+    "storage"
+   ],
+   "domain": "files_dev_admin",
+   "name": null,
+   "packageName": "com.amaze.filemanager",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "movies",
+    "streaming",
+    "tv",
+    "video"
+   ],
+   "domain": "video_streaming",
+   "name": null,
+   "packageName": "com.amazon.avod.thirdpartyclient",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "gallery",
+    "photos"
+   ],
+   "domain": "cloud_storage",
+   "name": null,
+   "packageName": "com.amazon.clouddrive.photos",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "home",
+    "iot",
+    "smart",
+    "tools"
+   ],
+   "domain": "smart_home_hardware",
+   "name": null,
+   "packageName": "com.amazon.dee.app",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "books",
+    "ebook",
+    "reader"
+   ],
+   "domain": "books_comics",
+   "name": null,
+   "packageName": "com.amazon.kindle",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "shopping"
+   ],
+   "domain": "retail_marketplace",
+   "name": null,
+   "packageName": "com.amazon.mShop.android",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "shopping"
+   ],
+   "domain": "retail_marketplace",
+   "name": null,
+   "packageName": "com.amazon.mShop.android.shopping",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "audio",
+    "music",
+    "streaming"
+   ],
+   "domain": "music_streaming",
+   "name": null,
+   "packageName": "com.amazon.mp3",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "directions",
+    "transit",
+    "travel"
+   ],
+   "domain": "transit_rideshare",
+   "name": null,
+   "packageName": "com.amtrak.rider",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "desktop",
+    "remote",
+    "tools"
+   ],
+   "domain": "files_dev_admin",
+   "name": null,
+   "packageName": "com.anydesk.anydeskandroid",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "privacy",
+    "vpn"
+   ],
+   "domain": "vpn_adblock",
+   "name": null,
+   "packageName": "com.astrill.astrillvpn",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "bluetooth",
+    "control",
+    "remote",
+    "tv"
+   ],
+   "domain": "smart_home_hardware",
+   "name": "Bluetooth Remote",
+   "packageName": "com.atharok.btremote",
+   "permissions": [
+    "ACCESS_FINE_LOCATION",
+    "BLUETOOTH_CONNECT",
+    "FOREGROUND_SERVICE_CONNECTED_DEVICE"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "directions",
+    "gps",
+    "maps",
+    "navigation"
+   ],
+   "domain": "maps_navigation",
+   "name": null,
+   "packageName": "com.autonavi.minimap",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "privacy"
+   ],
+   "domain": "password_auth",
+   "name": null,
+   "packageName": "com.avast.android.mobilesecurity",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "privacy",
+    "vpn"
+   ],
+   "domain": "vpn_adblock",
+   "name": null,
+   "packageName": "com.avg.android.vpn",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "dating",
+    "social"
+   ],
+   "domain": "dating",
+   "name": null,
+   "packageName": "com.badoo.mobile",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "between",
+    "costs",
+    "expenses",
+    "friends",
+    "kids",
+    "or",
+    "parents",
+    "separated",
+    "share",
+    "trips"
+   ],
+   "domain": "banking",
+   "name": "Baluchon",
+   "packageName": "com.baluchon.app",
+   "permissions": [
+    "READ_CONTACTS"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "about",
+    "groceries",
+    "out",
+    "running",
+    "track",
+    "without",
+    "worrying"
+   ],
+   "domain": "groceries_deals",
+   "name": "Baly Groceries Tracker",
+   "packageName": "com.baly_groceries_tracker.app",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "banking",
+    "finance",
+    "wallet"
+   ],
+   "domain": "banking",
+   "name": null,
+   "packageName": "com.barclays.android.barclaysmobilebanking",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "meetings",
+    "work"
+   ],
+   "domain": "notes_tasks",
+   "name": null,
+   "packageName": "com.basecamp.bc3",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "banking",
+    "finance",
+    "wallet"
+   ],
+   "domain": "banking",
+   "name": null,
+   "packageName": "com.bbva.bbvacontigo",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "social"
+   ],
+   "domain": "social_feeds",
+   "name": null,
+   "packageName": "com.bereal.ft",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "shopping"
+   ],
+   "domain": "retail_marketplace",
+   "name": null,
+   "packageName": "com.bestbuy.android",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "finance",
+    "investing",
+    "stocks"
+   ],
+   "domain": "investing_crypto",
+   "name": null,
+   "packageName": "com.betterment",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "audio",
+    "bluos",
+    "control",
+    "multi",
+    "network",
+    "on",
+    "players",
+    "room",
+    "sonos"
+   ],
+   "domain": "smart_home_hardware",
+   "name": "BlueSound Controller",
+   "packageName": "com.bluesound.bluesoundplayer",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "bitcoin",
+    "secure",
+    "seedless",
+    "signatures",
+    "threshold",
+    "using",
+    "wallet"
+   ],
+   "domain": "payments_wallet",
+   "name": "Bold Bitcoin Wallet",
+   "packageName": "com.boldwallet",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "CAMERA",
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "directions",
+    "transit",
+    "travel"
+   ],
+   "domain": "flights_hotels_auto",
+   "name": null,
+   "packageName": "com.booking",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "adblock",
+    "browser",
+    "internet",
+    "privacy"
+   ],
+   "domain": "browser",
+   "name": null,
+   "packageName": "com.brave.browser",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "after",
+    "burn",
+    "encrypted",
+    "install",
+    "link",
+    "notes",
+    "nothing",
+    "one",
+    "reading",
+    "share",
+    "that",
+    "to"
+   ],
+   "domain": "notes_tasks",
+   "name": "BurnPony: Self-Destruct Notes",
+   "packageName": "com.burnpony.android",
+   "permissions": [
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "health",
+    "workout"
+   ],
+   "domain": "medical_wellness",
+   "name": null,
+   "packageName": "com.calm.android",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "access",
+    "an",
+    "document",
+    "framework",
+    "provider",
+    "rclone",
+    "storage"
+   ],
+   "domain": "cloud_storage",
+   "name": "RSAF",
+   "packageName": "com.chiller3.rsaf",
+   "permissions": [
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "social"
+   ],
+   "domain": "social_feeds",
+   "name": null,
+   "packageName": "com.clubhouse.app",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "peercoin",
+    "testnet",
+    "wallet"
+   ],
+   "domain": "payments_wallet",
+   "name": "Peercoin Wallet",
+   "packageName": "com.coinerella.peercoin",
+   "permissions": [
+    "CAMERA",
+    "RECORD_AUDIO",
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "dictionary",
+    "french"
+   ],
+   "domain": "translation_reference",
+   "name": "Diconfinement",
+   "packageName": "com.confinement.diconfinement",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "shopping"
+   ],
+   "domain": "retail_marketplace",
+   "name": null,
+   "packageName": "com.costco.app.android",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "movies",
+    "streaming",
+    "tv",
+    "video"
+   ],
+   "domain": "video_streaming",
+   "name": null,
+   "packageName": "com.crunchyroll.crunchyroid",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "ai",
+    "analytics",
+    "coaching",
+    "connect",
+    "health",
+    "integration",
+    "logger",
+    "workout"
+   ],
+   "domain": "fitness_sports",
+   "name": "RepForge",
+   "packageName": "com.devasy.repforge",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "calls",
+    "games",
+    "voice"
+   ],
+   "domain": "social_feeds",
+   "name": null,
+   "packageName": "com.discord",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "channel",
+    "discord",
+    "on",
+    "own",
+    "permanent",
+    "server",
+    "tiny",
+    "two",
+    "video",
+    "voice"
+   ],
+   "domain": "video_meetings",
+   "name": "Duetto",
+   "packageName": "com.duetto",
+   "permissions": [
+    "BLUETOOTH_CONNECT",
+    "CAMERA",
+    "RECORD_AUDIO"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "game",
+    "games"
+   ],
+   "domain": "games_action_rpg",
+   "name": null,
+   "packageName": "com.ea.gp.apexlegendsmobilefps",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "news",
+    "reader"
+   ],
+   "domain": "news",
+   "name": null,
+   "packageName": "com.economist.lamarr",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "flights",
+    "hotels",
+    "travel"
+   ],
+   "domain": "flights_hotels_auto",
+   "name": null,
+   "packageName": "com.emirates.ek.android",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "game",
+    "games"
+   ],
+   "domain": "games_action_rpg",
+   "name": null,
+   "packageName": "com.epicgames.fortnite",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "privacy"
+   ],
+   "domain": "password_auth",
+   "name": null,
+   "packageName": "com.eset.ems2.gp",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "health",
+    "scores",
+    "sports"
+   ],
+   "domain": "news",
+   "name": null,
+   "packageName": "com.espn.score_center",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "health",
+    "workout"
+   ],
+   "domain": "medical_wellness",
+   "name": null,
+   "packageName": "com.fitnow.loseit",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "assistant",
+    "calendar",
+    "cookbook",
+    "cooking",
+    "eco",
+    "friendly",
+    "manager",
+    "recipe",
+    "seasonal"
+   ],
+   "domain": "food_delivery_dining",
+   "name": "Broccoli: The Green Recipe App",
+   "packageName": "com.flauschcode.broccoli",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "shopping"
+   ],
+   "domain": "retail_marketplace",
+   "name": null,
+   "packageName": "com.flipkart.android",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "contacts",
+    "identicons"
+   ],
+   "domain": "dialer_contacts",
+   "name": "Identiconizer!",
+   "packageName": "com.germainz.identiconizer",
+   "permissions": [
+    "READ_CONTACTS"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "camera",
+    "photos",
+    "video"
+   ],
+   "domain": "camera",
+   "name": null,
+   "packageName": "com.google.android.GoogleCamera",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "authenticator",
+    "fa"
+   ],
+   "domain": "password_auth",
+   "name": null,
+   "packageName": "com.google.android.apps.authenticator2",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "ai",
+    "assistant",
+    "bard",
+    "chat",
+    "chatbot",
+    "llm"
+   ],
+   "domain": "general_assistant",
+   "name": null,
+   "packageName": "com.google.android.apps.bard",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "books",
+    "ebook",
+    "reader"
+   ],
+   "domain": "books_comics",
+   "name": null,
+   "packageName": "com.google.android.apps.books",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "home",
+    "iot",
+    "smart",
+    "tools"
+   ],
+   "domain": "smart_home_hardware",
+   "name": null,
+   "packageName": "com.google.android.apps.chromecast.app",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "cloud",
+    "documents",
+    "drive",
+    "storage"
+   ],
+   "domain": "cloud_storage",
+   "name": null,
+   "packageName": "com.google.android.apps.docs",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "docs",
+    "documents",
+    "notes"
+   ],
+   "domain": "office_docs_pdf",
+   "name": null,
+   "packageName": "com.google.android.apps.docs.editors.docs",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "documents",
+    "finance",
+    "sheets"
+   ],
+   "domain": "office_docs_pdf",
+   "name": null,
+   "packageName": "com.google.android.apps.docs.editors.sheets",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "docs",
+    "documents",
+    "sheets",
+    "slides"
+   ],
+   "domain": "office_docs_pdf",
+   "name": null,
+   "packageName": "com.google.android.apps.docs.editors.slides",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "health",
+    "workout"
+   ],
+   "domain": "fitness_sports",
+   "name": null,
+   "packageName": "com.google.android.apps.fitness",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "calls",
+    "voice"
+   ],
+   "domain": "dialer_contacts",
+   "name": null,
+   "packageName": "com.google.android.apps.googlevoice",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "family",
+    "kids",
+    "learning"
+   ],
+   "domain": "device_tools",
+   "name": null,
+   "packageName": "com.google.android.apps.kids.familylink",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "news",
+    "reader"
+   ],
+   "domain": "news",
+   "name": null,
+   "packageName": "com.google.android.apps.magazines",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "directions",
+    "gps",
+    "maps",
+    "navigation",
+    "transit"
+   ],
+   "domain": "maps_navigation",
+   "name": null,
+   "packageName": "com.google.android.apps.maps",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "chat",
+    "msg",
+    "text"
+   ],
+   "domain": "messaging",
+   "name": null,
+   "packageName": "com.google.android.apps.messaging",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "files",
+    "storage"
+   ],
+   "domain": "files_dev_admin",
+   "name": null,
+   "packageName": "com.google.android.apps.nbu.files",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "wallpaper",
+    "widgets"
+   ],
+   "domain": "device_tools",
+   "name": null,
+   "packageName": "com.google.android.apps.nexuslauncher",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "gallery",
+    "photos"
+   ],
+   "domain": "photo_gallery_edit",
+   "name": null,
+   "packageName": "com.google.android.apps.photos",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "audio",
+    "podcast",
+    "podcasts"
+   ],
+   "domain": "podcasts",
+   "name": null,
+   "packageName": "com.google.android.apps.podcasts",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "audio",
+    "recorder",
+    "voice"
+   ],
+   "domain": "radio_audio_rec",
+   "name": null,
+   "packageName": "com.google.android.apps.recorder",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "calls",
+    "meetings",
+    "video"
+   ],
+   "domain": "video_meetings",
+   "name": null,
+   "packageName": "com.google.android.apps.tachyon",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "tasks",
+    "todo"
+   ],
+   "domain": "notes_tasks",
+   "name": null,
+   "packageName": "com.google.android.apps.tasks",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "language",
+    "translate"
+   ],
+   "domain": "translation_reference",
+   "name": null,
+   "packageName": "com.google.android.apps.translate",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "finance",
+    "payments",
+    "tickets",
+    "wallet"
+   ],
+   "domain": "payments_wallet",
+   "name": null,
+   "packageName": "com.google.android.apps.walletnfcrel",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "weather"
+   ],
+   "domain": "device_tools",
+   "name": null,
+   "packageName": "com.google.android.apps.weather",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "family",
+    "kids",
+    "learning"
+   ],
+   "domain": "video_streaming",
+   "name": null,
+   "packageName": "com.google.android.apps.youtube.kids",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "audio",
+    "music",
+    "podcasts",
+    "streaming"
+   ],
+   "domain": "music_streaming",
+   "name": null,
+   "packageName": "com.google.android.apps.youtube.music",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "calculator"
+   ],
+   "domain": "device_tools",
+   "name": null,
+   "packageName": "com.google.android.calculator",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "calendar",
+    "meetings",
+    "tasks"
+   ],
+   "domain": "calendar",
+   "name": null,
+   "packageName": "com.google.android.calendar",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "calls",
+    "contacts"
+   ],
+   "domain": "dialer_contacts",
+   "name": null,
+   "packageName": "com.google.android.contacts",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "alarm",
+    "clock"
+   ],
+   "domain": "device_tools",
+   "name": null,
+   "packageName": "com.google.android.deskclock",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "calls",
+    "contacts"
+   ],
+   "domain": "dialer_contacts",
+   "name": null,
+   "packageName": "com.google.android.dialer",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "email",
+    "inbox",
+    "mail"
+   ],
+   "domain": "email",
+   "name": null,
+   "packageName": "com.google.android.gm",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "keyboard"
+   ],
+   "domain": "device_tools",
+   "name": null,
+   "packageName": "com.google.android.inputmethod.latin",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "notes",
+    "tasks",
+    "todo"
+   ],
+   "domain": "notes_tasks",
+   "name": null,
+   "packageName": "com.google.android.keep",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "audio",
+    "music",
+    "streaming"
+   ],
+   "domain": "music_streaming",
+   "name": null,
+   "packageName": "com.google.android.music",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "game",
+    "games"
+   ],
+   "domain": "games_action_rpg",
+   "name": null,
+   "packageName": "com.google.android.play.games",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "movies",
+    "streaming",
+    "tv",
+    "video"
+   ],
+   "domain": "video_streaming",
+   "name": null,
+   "packageName": "com.google.android.youtube",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "movies",
+    "streaming",
+    "tv",
+    "video"
+   ],
+   "domain": "video_streaming",
+   "name": null,
+   "packageName": "com.hulu.plus",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "budget",
+    "finance",
+    "payments"
+   ],
+   "domain": "investing_crypto",
+   "name": null,
+   "packageName": "com.ibkr.gt.app",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "learn",
+    "learning"
+   ],
+   "domain": "learning_education",
+   "name": null,
+   "packageName": "com.ichi2.anki",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "classic",
+    "digital",
+    "game",
+    "multiplayer",
+    "now",
+    "open",
+    "party",
+    "source"
+   ],
+   "domain": "games_casual_puzzle",
+   "name": "Impostor MX",
+   "packageName": "com.impostormx.org",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "news",
+    "reader"
+   ],
+   "domain": "news",
+   "name": null,
+   "packageName": "com.innologica.inoreader",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "shopping"
+   ],
+   "domain": "groceries_deals",
+   "name": null,
+   "packageName": "com.instacart.client",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "social"
+   ],
+   "domain": "messaging",
+   "name": null,
+   "packageName": "com.kakao.talk",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "directions",
+    "gps",
+    "maps",
+    "navigation"
+   ],
+   "domain": "transit_rideshare",
+   "name": null,
+   "packageName": "com.kakao.taxi",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "account",
+    "client",
+    "mastodon",
+    "multi",
+    "network",
+    "social"
+   ],
+   "domain": "social_feeds",
+   "name": "Tusky",
+   "packageName": "com.keylesspalace.tusky",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "browser",
+    "compatible",
+    "cultural",
+    "events",
+    "in",
+    "leipzig",
+    "offline"
+   ],
+   "domain": "calendar",
+   "name": "Hypezig",
+   "packageName": "com.kolloware.hypezigapp",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "authenticator",
+    "fa"
+   ],
+   "domain": "password_auth",
+   "name": null,
+   "packageName": "com.lastpass.authenticator",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "passkey",
+    "password",
+    "pw",
+    "vault"
+   ],
+   "domain": "password_auth",
+   "name": null,
+   "packageName": "com.lastpass.lpandroid",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "finance",
+    "fitness",
+    "habits",
+    "life",
+    "one",
+    "score",
+    "study",
+    "work"
+   ],
+   "domain": "banking",
+   "name": "Nexus Command Center",
+   "packageName": "com.limecore.nexus",
+   "permissions": [
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "client",
+    "clutterfree",
+    "droid"
+   ],
+   "domain": "retail_marketplace",
+   "name": "Droid-ify",
+   "packageName": "com.looker.droidify",
+   "permissions": [
+    "CAMERA"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "client",
+    "droid",
+    "feature",
+    "modern",
+    "rich"
+   ],
+   "domain": "retail_marketplace",
+   "name": "Neo Store",
+   "packageName": "com.machiav3lli.fdroid",
+   "permissions": [
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "learn",
+    "learning"
+   ],
+   "domain": "learning_education",
+   "name": null,
+   "packageName": "com.memrise.android.memrisecompanion",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "application",
+    "internet",
+    "radio",
+    "simple"
+   ],
+   "domain": "radio_audio_rec",
+   "name": "Acoustic",
+   "packageName": "com.metalshard.projectwave",
+   "permissions": [
+    "FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "tasks",
+    "todo"
+   ],
+   "domain": "notes_tasks",
+   "name": null,
+   "packageName": "com.monday.monday",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "movies",
+    "streaming",
+    "tv",
+    "video"
+   ],
+   "domain": "video_streaming",
+   "name": null,
+   "packageName": "com.mxtech.videoplayer.ad",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "email",
+    "inbox",
+    "mail"
+   ],
+   "domain": "email",
+   "name": null,
+   "packageName": "com.my.mail",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "dating",
+    "social"
+   ],
+   "domain": "dating",
+   "name": null,
+   "packageName": "com.okcupid.okcupid",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "calculator",
+    "finance"
+   ],
+   "domain": "device_tools",
+   "name": null,
+   "packageName": "com.oneplus.calculator",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "camera",
+    "photos",
+    "video"
+   ],
+   "domain": "camera",
+   "name": null,
+   "packageName": "com.oneplus.camera",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "alarm",
+    "clock"
+   ],
+   "domain": "device_tools",
+   "name": null,
+   "packageName": "com.oneplus.deskclock",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "gallery",
+    "photos"
+   ],
+   "domain": "photo_gallery_edit",
+   "name": null,
+   "packageName": "com.oneplus.gallery",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "tools",
+    "utilities"
+   ],
+   "domain": "device_tools",
+   "name": null,
+   "packageName": "com.oneplus.security",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "ai",
+    "assistant",
+    "chat",
+    "chatbot",
+    "llm"
+   ],
+   "domain": "general_assistant",
+   "name": null,
+   "packageName": "com.openai.chatgpt",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "encrypted",
+    "finance",
+    "first",
+    "manager",
+    "personal",
+    "privacy"
+   ],
+   "domain": "banking",
+   "name": "OssWallet",
+   "packageName": "com.osscabinet.ossWallet",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "health",
+    "workout"
+   ],
+   "domain": "medical_wellness",
+   "name": null,
+   "packageName": "com.ouraring.oura",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "audio",
+    "music",
+    "streaming"
+   ],
+   "domain": "music_streaming",
+   "name": null,
+   "packageName": "com.pandora.android",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "account",
+    "cloud",
+    "control",
+    "devices",
+    "home",
+    "local",
+    "network",
+    "no",
+    "on",
+    "shelly",
+    "smart"
+   ],
+   "domain": "smart_home_hardware",
+   "name": "Pearlnode",
+   "packageName": "com.pearlnode",
+   "permissions": [
+    "ACCESS_FINE_LOCATION",
+    "BLUETOOTH_CONNECT"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "baker",
+    "calculate",
+    "ease",
+    "percentages",
+    "recipes",
+    "scale"
+   ],
+   "domain": "food_delivery_dining",
+   "name": "Baker's Percentage Calculator",
+   "packageName": "com.pep1lo.bakerspercentagecalculator",
+   "permissions": [
+    "CAMERA"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "adblock",
+    "privacy"
+   ],
+   "domain": "vpn_adblock",
+   "name": null,
+   "packageName": "com.quad9.aegis",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "ai",
+    "assistant",
+    "chat",
+    "chatbot",
+    "llm"
+   ],
+   "domain": "general_assistant",
+   "name": null,
+   "packageName": "com.quillbot.mobile",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "news",
+    "social"
+   ],
+   "domain": "social_feeds",
+   "name": null,
+   "packageName": "com.reddit.frontpage",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "camera",
+    "fast",
+    "front",
+    "mirror",
+    "private",
+    "simple"
+   ],
+   "domain": "camera",
+   "name": "Miroji",
+   "packageName": "com.rogeriodocarmo.miroji",
+   "permissions": [
+    "CAMERA"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "an",
+    "easy",
+    "in",
+    "learn",
+    "letters",
+    "sanskrit",
+    "way"
+   ],
+   "domain": "learning_education",
+   "name": "SanskritBasicsLetters",
+   "packageName": "com.sanskritbasics",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "budget",
+    "finance",
+    "payments"
+   ],
+   "domain": "investing_crypto",
+   "name": null,
+   "packageName": "com.schwab.mobile",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "backup",
+    "cloud",
+    "storage",
+    "sync"
+   ],
+   "domain": "cloud_storage",
+   "name": null,
+   "packageName": "com.seafile.seadroid2",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "code",
+    "git",
+    "terminal"
+   ],
+   "domain": "files_dev_admin",
+   "name": null,
+   "packageName": "com.server.auditor.ssh.client",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "board",
+    "game",
+    "multiplayer"
+   ],
+   "domain": "games_casual_puzzle",
+   "name": "Ludo",
+   "packageName": "com.sidhant.ludo",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "100",
+    "ads",
+    "first",
+    "lightweight",
+    "no",
+    "open",
+    "privacy",
+    "source",
+    "step",
+    "tracker",
+    "tracking"
+   ],
+   "domain": "fitness_sports",
+   "name": "Path : Step Counter",
+   "packageName": "com.sidhant.path",
+   "permissions": [
+    "ACTIVITY_RECOGNITION",
+    "FOREGROUND_SERVICE_HEALTH"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "ads",
+    "color",
+    "infinite",
+    "levels",
+    "no",
+    "puzzle",
+    "relaxing",
+    "sorting",
+    "tracking",
+    "zero"
+   ],
+   "domain": "games_casual_puzzle",
+   "name": "Water Sort",
+   "packageName": "com.sidhant.watersort",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "social"
+   ],
+   "domain": "social_feeds",
+   "name": null,
+   "packageName": "com.sina.weibo",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "ai",
+    "assistant",
+    "chat",
+    "chatbot",
+    "llm"
+   ],
+   "domain": "social_feeds",
+   "name": null,
+   "packageName": "com.snapchat.android",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "delivery",
+    "food",
+    "restaurants"
+   ],
+   "domain": "food_delivery_dining",
+   "name": null,
+   "packageName": "com.starbucks.mobilecard",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "game",
+    "games"
+   ],
+   "domain": "games_action_rpg",
+   "name": null,
+   "packageName": "com.supercell.clashofclans",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "game",
+    "games"
+   ],
+   "domain": "games_action_rpg",
+   "name": null,
+   "packageName": "com.supercell.clashroyale",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "directions",
+    "gps",
+    "maps",
+    "navigation"
+   ],
+   "domain": "maps_navigation",
+   "name": null,
+   "packageName": "com.sygic.aura",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "code",
+    "terminal"
+   ],
+   "domain": "files_dev_admin",
+   "name": null,
+   "packageName": "com.termux",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "applications",
+    "from",
+    "gui",
+    "plugin",
+    "terminal",
+    "termux",
+    "to",
+    "use"
+   ],
+   "domain": "files_dev_admin",
+   "name": "Termux:GUI",
+   "packageName": "com.termux.gui",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "news",
+    "reader"
+   ],
+   "domain": "news",
+   "name": null,
+   "packageName": "com.thomsonreuters.reuters",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "keyboard"
+   ],
+   "domain": "device_tools",
+   "name": null,
+   "packageName": "com.touchtype.swiftkey",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "directions",
+    "gps",
+    "maps",
+    "navigation"
+   ],
+   "domain": "maps_navigation",
+   "name": null,
+   "packageName": "com.trailbehind.android.gaiagps.pro",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "000",
+    "ads",
+    "art",
+    "fractals",
+    "gif",
+    "julia",
+    "mandelbrot",
+    "no",
+    "offline",
+    "wallpaper"
+   ],
+   "domain": "photo_gallery_edit",
+   "name": "Fractal Forge",
+   "packageName": "com.trebuchetdynamics.fractal.forge",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "calls",
+    "video"
+   ],
+   "domain": "dialer_contacts",
+   "name": null,
+   "packageName": "com.truecaller",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "privacy",
+    "vpn"
+   ],
+   "domain": "vpn_adblock",
+   "name": null,
+   "packageName": "com.tunnelbear.android",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "baresip",
+    "based",
+    "calling",
+    "library",
+    "messaging",
+    "on",
+    "voip"
+   ],
+   "domain": "video_meetings",
+   "name": "baresip",
+   "packageName": "com.tutpro.baresip",
+   "permissions": [
+    "BLUETOOTH_CONNECT",
+    "CALL_PHONE",
+    "READ_CONTACTS",
+    "READ_SMS",
+    "RECORD_AUDIO",
+    "SEND_SMS"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "baresip",
+    "based",
+    "calling",
+    "library",
+    "messaging",
+    "on",
+    "voip"
+   ],
+   "domain": "video_meetings",
+   "name": "baresip+",
+   "packageName": "com.tutpro.baresip.plus",
+   "permissions": [
+    "BLUETOOTH_CONNECT",
+    "CALL_PHONE",
+    "CAMERA",
+    "READ_CONTACTS",
+    "READ_SMS",
+    "RECORD_AUDIO",
+    "SEND_SMS"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "authenticator",
+    "fa"
+   ],
+   "domain": "password_auth",
+   "name": null,
+   "packageName": "com.twofasapp",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "budget",
+    "finance",
+    "payments"
+   ],
+   "domain": "investing_crypto",
+   "name": null,
+   "packageName": "com.vanguard",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "client",
+    "email",
+    "inbox",
+    "modern",
+    "open",
+    "source",
+    "unified"
+   ],
+   "domain": "email",
+   "name": "MA Email",
+   "packageName": "com.vayunmathur.email",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "collaboration",
+    "editor",
+    "ee",
+    "files",
+    "odf",
+    "supporting",
+    "viewer"
+   ],
+   "domain": "notes_tasks",
+   "name": "MA Office",
+   "packageName": "com.vayunmathur.office",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "directions",
+    "gps",
+    "maps",
+    "navigation",
+    "transit"
+   ],
+   "domain": "maps_navigation",
+   "name": null,
+   "packageName": "com.waze",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "finance",
+    "investing",
+    "stocks"
+   ],
+   "domain": "investing_crypto",
+   "name": null,
+   "packageName": "com.wealthfront",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "weather"
+   ],
+   "domain": "device_tools",
+   "name": null,
+   "packageName": "com.weather.Weather",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "vpn"
+   ],
+   "domain": "vpn_adblock",
+   "name": null,
+   "packageName": "com.wireguard.android",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "health",
+    "workout"
+   ],
+   "domain": "medical_wellness",
+   "name": null,
+   "packageName": "com.withings.wiscale2",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "browser",
+    "internet"
+   ],
+   "domain": "browser",
+   "name": null,
+   "packageName": "com.yandex.browser",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "authenticator",
+    "fa"
+   ],
+   "domain": "password_auth",
+   "name": null,
+   "packageName": "com.yubico.yubioath",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "email",
+    "inbox",
+    "mail"
+   ],
+   "domain": "email",
+   "name": null,
+   "packageName": "com.zoho.mail",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "documents",
+    "notes"
+   ],
+   "domain": "notes_tasks",
+   "name": null,
+   "packageName": "com.zoho.notebook",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "passkey",
+    "password",
+    "pw",
+    "vault"
+   ],
+   "domain": "password_auth",
+   "name": null,
+   "packageName": "com.zoho.vault",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "chat",
+    "focused",
+    "helps",
+    "open",
+    "productive",
+    "source",
+    "stay",
+    "team",
+    "teams",
+    "that"
+   ],
+   "domain": "messaging",
+   "name": "Zulip",
+   "packageName": "com.zulipmobile",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "game",
+    "games"
+   ],
+   "domain": "games_casual_puzzle",
+   "name": null,
+   "packageName": "com.zynga.words",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "browser",
+    "gemini",
+    "simple"
+   ],
+   "domain": "browser",
+   "name": "Buran",
+   "packageName": "corewala.gemini.buran",
+   "permissions": [
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "adblock",
+    "browser",
+    "first",
+    "handed",
+    "one",
+    "per",
+    "privacy",
+    "rules",
+    "site",
+    "ui",
+    "webview"
+   ],
+   "domain": "browser",
+   "name": "FOSS Browser",
+   "packageName": "de.baumann.browser",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "CAMERA",
+    "RECORD_AUDIO"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "client",
+    "mete"
+   ],
+   "domain": "banking",
+   "name": "meteroid",
+   "packageName": "de.chaosdorf.meteroid",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "content",
+    "email",
+    "notes",
+    "share",
+    "via"
+   ],
+   "domain": "email",
+   "name": "BlitzMail",
+   "packageName": "de.grobox.blitzmail",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "appointment",
+    "calendar",
+    "confirmation",
+    "create",
+    "entry",
+    "from",
+    "message",
+    "send"
+   ],
+   "domain": "calendar",
+   "name": "CalEF (Calendar Entry Formatter)",
+   "packageName": "de.k3b.android.calef",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "all",
+    "in",
+    "instance",
+    "nextcloud",
+    "recipes",
+    "stored",
+    "view"
+   ],
+   "domain": "food_delivery_dining",
+   "name": "Nextcloud Cookbook",
+   "packageName": "de.lukasneugebauer.nextcloudcookbook",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "auto",
+    "connect",
+    "to",
+    "tunnel",
+    "wireguard"
+   ],
+   "domain": "vpn_adblock",
+   "name": "WG Auto Connect",
+   "packageName": "de.marionoll.wgautoconnect",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "FOREGROUND_SERVICE_LOCATION"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "cookbook",
+    "from",
+    "nextcloud",
+    "recipes",
+    "view"
+   ],
+   "domain": "food_delivery_dining",
+   "name": "Nextcloud Cookbook",
+   "packageName": "de.micmun.android.nextcloudcookbook",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "ard",
+    "bbc",
+    "integration",
+    "podcast",
+    "public",
+    "radio",
+    "sounds"
+   ],
+   "domain": "podcasts",
+   "name": "Öffi Sounds",
+   "packageName": "de.oeffisounds.app",
+   "permissions": [
+    "FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "build",
+    "droid",
+    "from",
+    "monitors",
+    "shows",
+    "status"
+   ],
+   "domain": "files_dev_admin",
+   "name": "F-Droid Build Status",
+   "packageName": "de.storchp.fdroidbuildstatus",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "an",
+    "application",
+    "brain",
+    "to",
+    "train"
+   ],
+   "domain": "learning_education",
+   "name": "brainjogging",
+   "packageName": "de.telefongarten.brainjogging",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "bus",
+    "cycle",
+    "in",
+    "lets",
+    "london",
+    "rent",
+    "santander",
+    "shows",
+    "transport",
+    "tube"
+   ],
+   "domain": "transit_rideshare",
+   "name": "London Transport",
+   "packageName": "dev.davidv.londontransport",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "CAMERA",
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "control",
+    "network",
+    "traffic"
+   ],
+   "domain": "vpn_adblock",
+   "name": "AFWall+",
+   "packageName": "dev.ukanth.ufirewall",
+   "permissions": [
+    "BLUETOOTH_CONNECT",
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "grouping",
+    "item",
+    "list",
+    "ordering",
+    "shop",
+    "shopping",
+    "simple"
+   ],
+   "domain": "groceries_deals",
+   "name": "Shopt",
+   "packageName": "eu.domob.shopt2",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "an",
+    "children",
+    "dedicated",
+    "fun",
+    "in",
+    "interactive",
+    "learn",
+    "numbers",
+    "to",
+    "way"
+   ],
+   "domain": "learning_education",
+   "name": "Digits",
+   "packageName": "eu.mokrzycki.learndigits",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "altcoin",
+    "in",
+    "monitor",
+    "prices",
+    "real",
+    "time"
+   ],
+   "domain": "investing_crypto",
+   "name": "Altcoin Prices",
+   "packageName": "eu.uwot.fabio.altcoinprices",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "news",
+    "reader"
+   ],
+   "domain": "news",
+   "name": null,
+   "packageName": "flipboard.app",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "dictionary",
+    "flutter",
+    "japanese",
+    "made"
+   ],
+   "domain": "translation_reference",
+   "name": "Fujiten",
+   "packageName": "fr.odrevet.fujiten",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "calls",
+    "privacy"
+   ],
+   "domain": "messaging",
+   "name": null,
+   "packageName": "im.vector.app",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "clean",
+    "client",
+    "fidelity",
+    "gmail",
+    "high",
+    "inspired",
+    "resend"
+   ],
+   "domain": "email",
+   "name": "Remail",
+   "packageName": "ink.hifuu.rusend_next",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "backup",
+    "cloud",
+    "storage",
+    "sync"
+   ],
+   "domain": "cloud_storage",
+   "name": null,
+   "packageName": "io.filen.app",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "audio",
+    "files",
+    "listen",
+    "or",
+    "other",
+    "podcasts",
+    "to",
+    "together"
+   ],
+   "domain": "podcasts",
+   "name": "ListenTogether",
+   "packageName": "io.gitlab.listentogether",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "address",
+    "book",
+    "contacts",
+    "into",
+    "mail",
+    "proton",
+    "sync",
+    "system"
+   ],
+   "domain": "dialer_contacts",
+   "name": "pcontacts",
+   "packageName": "io.pcontacts.app",
+   "permissions": [
+    "READ_CONTACTS"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "connections",
+    "delays",
+    "italian",
+    "real",
+    "schedules",
+    "time",
+    "trains"
+   ],
+   "domain": "transit_rideshare",
+   "name": "TreniRT",
+   "packageName": "it.trenirt",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "dictionary",
+    "offline"
+   ],
+   "domain": "translation_reference",
+   "name": "Aard 2",
+   "packageName": "itkach.aard2",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "documents",
+    "notes"
+   ],
+   "domain": "notes_tasks",
+   "name": null,
+   "packageName": "md.obsidian",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "news",
+    "reader"
+   ],
+   "domain": "news",
+   "name": null,
+   "packageName": "me.ash.reader",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "accounts",
+    "authenticator",
+    "device",
+    "encrypted",
+    "fa",
+    "no",
+    "on",
+    "open",
+    "source"
+   ],
+   "domain": "password_auth",
+   "name": "Tokn - MFA / 2FA authenticator",
+   "packageName": "me.diamondforge.tokn",
+   "permissions": [
+    "ACCESS_FINE_LOCATION",
+    "CAMERA",
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "application",
+    "css",
+    "html",
+    "javascript",
+    "markdown",
+    "notes",
+    "support",
+    "taken"
+   ],
+   "domain": "notes_tasks",
+   "name": "Open Markdown Notes (OMN)",
+   "packageName": "net.basov.omn.fdroid",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "based",
+    "game",
+    "multiplayer",
+    "platform",
+    "voxel"
+   ],
+   "domain": "games_action_rpg",
+   "name": "Luanti",
+   "packageName": "net.minetest.minetest",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "at",
+    "best",
+    "deal",
+    "different",
+    "find",
+    "item",
+    "prices",
+    "same"
+   ],
+   "domain": "investing_crypto",
+   "name": "Price Per Unit",
+   "packageName": "net.nitratine.priceperunit",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "vpn"
+   ],
+   "domain": "vpn_adblock",
+   "name": null,
+   "packageName": "net.openvpn.openvpn",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "documents",
+    "notes",
+    "tasks",
+    "work"
+   ],
+   "domain": "notes_tasks",
+   "name": null,
+   "packageName": "notion.id",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "aliases",
+    "custom",
+    "domains",
+    "email",
+    "encryption",
+    "end",
+    "private",
+    "to"
+   ],
+   "domain": "email",
+   "name": "Aster Mail: Encrypted Email",
+   "packageName": "org.astermail.android",
+   "permissions": [
+    "NFC",
+    "READ_CONTACTS",
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "learn",
+    "learning"
+   ],
+   "domain": "learning_education",
+   "name": null,
+   "packageName": "org.coursera.android",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "manga",
+    "open",
+    "reader",
+    "source"
+   ],
+   "domain": "books_comics",
+   "name": "Usagi",
+   "packageName": "org.draken.usagi",
+   "permissions": [
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "ai",
+    "duck",
+    "focused",
+    "lightweight",
+    "privacy",
+    "webview",
+    "wrapper"
+   ],
+   "domain": "general_assistant",
+   "name": "duckAssist",
+   "packageName": "org.duckassist.app",
+   "permissions": [
+    "CAMERA",
+    "RECORD_AUDIO"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "cryptocoins",
+    "mine",
+    "miner",
+    "on",
+    "smartphone",
+    "xmrig"
+   ],
+   "domain": "payments_wallet",
+   "name": "Android XMRig Miner",
+   "packageName": "org.elijaxapps.androidxmrigminer",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "calculator",
+    "finance"
+   ],
+   "domain": "device_tools",
+   "name": null,
+   "packageName": "org.fossify.calculator",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "calendar",
+    "meetings",
+    "tasks"
+   ],
+   "domain": "calendar",
+   "name": null,
+   "packageName": "org.fossify.calendar",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "camera",
+    "photos",
+    "video"
+   ],
+   "domain": "camera",
+   "name": null,
+   "packageName": "org.fossify.camera",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "alarm",
+    "clock"
+   ],
+   "domain": "device_tools",
+   "name": null,
+   "packageName": "org.fossify.clock",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "calls",
+    "contacts"
+   ],
+   "domain": "dialer_contacts",
+   "name": null,
+   "packageName": "org.fossify.contacts",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "files",
+    "storage"
+   ],
+   "domain": "files_dev_admin",
+   "name": null,
+   "packageName": "org.fossify.filemanager",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "gallery",
+    "photos"
+   ],
+   "domain": "photo_gallery_edit",
+   "name": null,
+   "packageName": "org.fossify.gallery",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "wallpaper",
+    "widgets"
+   ],
+   "domain": "device_tools",
+   "name": null,
+   "packageName": "org.fossify.home",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "keyboard"
+   ],
+   "domain": "device_tools",
+   "name": null,
+   "packageName": "org.fossify.keyboard",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "msg",
+    "text"
+   ],
+   "domain": "messaging",
+   "name": null,
+   "packageName": "org.fossify.messages",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "documents",
+    "notes"
+   ],
+   "domain": "notes_tasks",
+   "name": null,
+   "packageName": "org.fossify.notes",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "photos",
+    "tools"
+   ],
+   "domain": "photo_gallery_edit",
+   "name": null,
+   "packageName": "org.fossify.paint",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "calls",
+    "video"
+   ],
+   "domain": "dialer_contacts",
+   "name": null,
+   "packageName": "org.fossify.phone",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "audio",
+    "recorder",
+    "voice"
+   ],
+   "domain": "radio_audio_rec",
+   "name": null,
+   "packageName": "org.fossify.voicerecorder",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "explore",
+    "game",
+    "lottery",
+    "money",
+    "simulation",
+    "spending",
+    "strategies",
+    "without"
+   ],
+   "domain": "games_action_rpg",
+   "name": "Golden Ticket",
+   "packageName": "org.golden_ticket.golden_ticket",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "audiobookshelf",
+    "clean",
+    "player"
+   ],
+   "domain": "books_comics",
+   "name": "Lissen: Audiobookshelf client",
+   "packageName": "org.grakovne.lissen",
+   "permissions": [
+    "FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "application",
+    "connect",
+    "enables",
+    "or",
+    "password",
+    "server",
+    "sftp",
+    "this",
+    "to",
+    "using"
+   ],
+   "domain": "cloud_storage",
+   "name": "Spider",
+   "packageName": "org.kknickkk.spider",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "tickets",
+    "wallet"
+   ],
+   "domain": "payments_wallet",
+   "name": null,
+   "packageName": "org.ligi.passandroid",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "browser",
+    "internet",
+    "privacy"
+   ],
+   "domain": "browser",
+   "name": null,
+   "packageName": "org.mozilla.firefox",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "browser",
+    "internet"
+   ],
+   "domain": "browser",
+   "name": null,
+   "packageName": "org.mozilla.focus",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "back",
+    "change",
+    "loops",
+    "movement",
+    "musical",
+    "play",
+    "record",
+    "sound",
+    "them"
+   ],
+   "domain": "radio_audio_rec",
+   "name": "Alligator Bytes",
+   "packageName": "org.residuum.alligator",
+   "permissions": [
+    "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+    "RECORD_AUDIO"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "advanced",
+    "an",
+    "audio",
+    "cues",
+    "gps",
+    "open",
+    "runnerup",
+    "source",
+    "tracker",
+    "workout"
+   ],
+   "domain": "fitness_sports",
+   "name": "RunnerUp",
+   "packageName": "org.runnerup.free",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "ACTIVITY_RECOGNITION",
+    "BLUETOOTH_CONNECT",
+    "FOREGROUND_SERVICE_HEALTH",
+    "FOREGROUND_SERVICE_LOCATION"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "background",
+    "counts",
+    "customize",
+    "daily",
+    "goals",
+    "in",
+    "secuso",
+    "steps"
+   ],
+   "domain": "fitness_sports",
+   "name": "Pedometer (PFA)",
+   "packageName": "org.secuso.privacyfriendlyactivitytracker",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "ACTIVITY_RECOGNITION",
+    "FOREGROUND_SERVICE_HEALTH"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "card",
+    "cards",
+    "find",
+    "friendly",
+    "game",
+    "of",
+    "pairs",
+    "privacy",
+    "secuso",
+    "to"
+   ],
+   "domain": "learning_education",
+   "name": "Memo Game (Privacy Friendly)",
+   "packageName": "org.secuso.privacyfriendlymemory",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "agent",
+    "ai",
+    "cloud",
+    "drive",
+    "fleet",
+    "from",
+    "herdr",
+    "no",
+    "over",
+    "phone",
+    "ssh"
+   ],
+   "domain": "files_dev_admin",
+   "name": "Sherpr",
+   "packageName": "org.sherpr.app",
+   "permissions": [
+    "CAMERA",
+    "RECORD_AUDIO",
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "alpha",
+    "bluetooth",
+    "cameras",
+    "remote",
+    "sony"
+   ],
+   "domain": "smart_home_hardware",
+   "name": "α-Remote",
+   "packageName": "org.staacks.alpharemote",
+   "permissions": [
+    "BLUETOOTH_CONNECT",
+    "FOREGROUND_SERVICE_CONNECTED_DEVICE"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "privacy",
+    "vpn"
+   ],
+   "domain": "browser",
+   "name": null,
+   "packageName": "org.torproject.torbrowser",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "huggingchat",
+    "webview",
+    "wrapper"
+   ],
+   "domain": "general_assistant",
+   "name": "huggingAssist",
+   "packageName": "org.woheller69.hugassist",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "connection",
+    "data",
+    "dns",
+    "through",
+    "tunneling"
+   ],
+   "domain": "vpn_adblock",
+   "name": "AndIodine",
+   "packageName": "org.xapek.andiodine",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "computer",
+    "glide",
+    "maps",
+    "tactical"
+   ],
+   "domain": "maps_navigation",
+   "name": "XCSoar",
+   "packageName": "org.xcsoar",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "BLUETOOTH_CONNECT",
+    "CAMERA",
+    "FOREGROUND_SERVICE_LOCATION"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "across",
+    "files",
+    "local",
+    "network",
+    "share"
+   ],
+   "domain": "files_dev_admin",
+   "name": "Warpinator for Android (unofficial)",
+   "packageName": "slowscript.warpinator",
+   "permissions": [],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "automatic",
+    "browser",
+    "console",
+    "developer",
+    "eruda",
+    "injection"
+   ],
+   "domain": "browser",
+   "name": "ConsoleFlow",
+   "packageName": "space.karrarnazim.ConsoleFlow",
+   "permissions": [
+    "CAMERA"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "calls",
+    "meetings",
+    "video",
+    "work"
+   ],
+   "domain": "video_meetings",
+   "name": null,
+   "packageName": "us.zoom.videomeetings",
+   "permissions": [],
+   "source": "app-aliases"
+  },
+  {
+   "descriptionTokens": [
+    "commons",
+    "contribute",
+    "pronunciations",
+    "record",
+    "them",
+    "to",
+    "wikidata",
+    "wikimedia",
+    "word"
+   ],
+   "domain": "radio_audio_rec",
+   "name": "Wiki-Say-It!",
+   "packageName": "wiki.asaf.wikisayit",
+   "permissions": [
+    "RECORD_AUDIO"
+   ],
+   "source": "fdroid"
+  },
+  {
+   "descriptionTokens": [
+    "firefly",
+    "iii",
+    "wrapper"
+   ],
+   "domain": "banking",
+   "name": "Firefly III Mobile",
+   "packageName": "xyz.hisname.fireflyiii",
+   "permissions": [
+    "ACCESS_FINE_LOCATION",
+    "USE_BIOMETRIC"
+   ],
+   "source": "fdroid"
+  }
+ ],
+ "note": "Real developer-grouped held-out split (DW-6). Zero synthetic rows. Popular-apps lookup must be masked when evaluating the model tiers. descriptionTokens are distilled tokens, not raw prose; alias rows carry curated alias terms there and have no label or manifest data (name/permissions empty), F-Droid rows carry the real name, summary tokens and informative permission bits.",
+ "version": 2
+}

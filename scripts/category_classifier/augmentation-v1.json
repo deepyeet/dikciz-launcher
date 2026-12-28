@@ -1,0 +1,1206 @@
+{
+ "version": 1,
+ "note": "Agent-generated synthetic training augmentation (DW-6). Invented generic names and description phrases, no real packages or brands. Train-only: never in the real held-out split, never in popular-apps-v1.json. Weighted below real rows in training.",
+ "rows": [
+  {
+   "domain": "messaging",
+   "name": "Chatly",
+   "description": "send text messages and group chats",
+   "synthetic": true
+  },
+  {
+   "domain": "messaging",
+   "name": "Chatly",
+   "description": "chat messages stickers and voice notes",
+   "synthetic": true
+  },
+  {
+   "domain": "messaging",
+   "name": "Textly",
+   "description": "private messaging with friends",
+   "synthetic": true
+  },
+  {
+   "domain": "messaging",
+   "name": "Pingchat",
+   "description": "send text messages and group chats",
+   "synthetic": true
+  },
+  {
+   "domain": "messaging",
+   "name": "Pingchat",
+   "description": "chat messages stickers and voice notes",
+   "synthetic": true
+  },
+  {
+   "domain": "email",
+   "name": "Mailly",
+   "description": "read and send email from your inbox",
+   "synthetic": true
+  },
+  {
+   "domain": "email",
+   "name": "Mailly",
+   "description": "manage mail accounts and messages",
+   "synthetic": true
+  },
+  {
+   "domain": "email",
+   "name": "Inboxly",
+   "description": "email client with folders and search",
+   "synthetic": true
+  },
+  {
+   "domain": "email",
+   "name": "Postmail",
+   "description": "read and send email from your inbox",
+   "synthetic": true
+  },
+  {
+   "domain": "email",
+   "name": "Postmail",
+   "description": "manage mail accounts and messages",
+   "synthetic": true
+  },
+  {
+   "domain": "dialer_contacts",
+   "name": "Dially",
+   "description": "phone dialer and contacts manager",
+   "synthetic": true
+  },
+  {
+   "domain": "dialer_contacts",
+   "name": "Dially",
+   "description": "caller id and address book",
+   "synthetic": true
+  },
+  {
+   "domain": "dialer_contacts",
+   "name": "Callbook",
+   "description": "make calls and manage contact list",
+   "synthetic": true
+  },
+  {
+   "domain": "dialer_contacts",
+   "name": "Phonebook",
+   "description": "phone dialer and contacts manager",
+   "synthetic": true
+  },
+  {
+   "domain": "dialer_contacts",
+   "name": "Phonebook",
+   "description": "caller id and address book",
+   "synthetic": true
+  },
+  {
+   "domain": "video_meetings",
+   "name": "Meetly",
+   "description": "video meetings and conference calls",
+   "synthetic": true
+  },
+  {
+   "domain": "video_meetings",
+   "name": "Meetly",
+   "description": "video conferencing for teams",
+   "synthetic": true
+  },
+  {
+   "domain": "video_meetings",
+   "name": "Videocall",
+   "description": "join online meetings with screen sharing",
+   "synthetic": true
+  },
+  {
+   "domain": "video_meetings",
+   "name": "Confly",
+   "description": "video meetings and conference calls",
+   "synthetic": true
+  },
+  {
+   "domain": "video_meetings",
+   "name": "Confly",
+   "description": "video conferencing for teams",
+   "synthetic": true
+  },
+  {
+   "domain": "social_feeds",
+   "name": "Socialfeed",
+   "description": "social feed posts and followers",
+   "synthetic": true
+  },
+  {
+   "domain": "social_feeds",
+   "name": "Socialfeed",
+   "description": "social network timeline and stories",
+   "synthetic": true
+  },
+  {
+   "domain": "social_feeds",
+   "name": "Socially",
+   "description": "share photos and follow friends",
+   "synthetic": true
+  },
+  {
+   "domain": "social_feeds",
+   "name": "Postfeed",
+   "description": "social feed posts and followers",
+   "synthetic": true
+  },
+  {
+   "domain": "social_feeds",
+   "name": "Postfeed",
+   "description": "social network timeline and stories",
+   "synthetic": true
+  },
+  {
+   "domain": "dating",
+   "name": "Dately",
+   "description": "dating app meet singles nearby",
+   "synthetic": true
+  },
+  {
+   "domain": "dating",
+   "name": "Dately",
+   "description": "find a date and relationship",
+   "synthetic": true
+  },
+  {
+   "domain": "dating",
+   "name": "Matchly",
+   "description": "match and chat with new people",
+   "synthetic": true
+  },
+  {
+   "domain": "dating",
+   "name": "Singles",
+   "description": "dating app meet singles nearby",
+   "synthetic": true
+  },
+  {
+   "domain": "dating",
+   "name": "Singles",
+   "description": "find a date and relationship",
+   "synthetic": true
+  },
+  {
+   "domain": "notes_tasks",
+   "name": "Notely",
+   "description": "notes and to do lists tasks",
+   "synthetic": true
+  },
+  {
+   "domain": "notes_tasks",
+   "name": "Notely",
+   "description": "write notes and plan your day",
+   "synthetic": true
+  },
+  {
+   "domain": "notes_tasks",
+   "name": "Taskly",
+   "description": "organize tasks reminders and checklists",
+   "synthetic": true
+  },
+  {
+   "domain": "notes_tasks",
+   "name": "Tasknotes",
+   "description": "notes and to do lists tasks",
+   "synthetic": true
+  },
+  {
+   "domain": "notes_tasks",
+   "name": "Tasknotes",
+   "description": "write notes and plan your day",
+   "synthetic": true
+  },
+  {
+   "domain": "calendar",
+   "name": "Daycalendar",
+   "description": "calendar agenda and events schedule",
+   "synthetic": true
+  },
+  {
+   "domain": "calendar",
+   "name": "Daycalendar",
+   "description": "monthly calendar with holidays",
+   "synthetic": true
+  },
+  {
+   "domain": "calendar",
+   "name": "Agendly",
+   "description": "plan appointments and reminders",
+   "synthetic": true
+  },
+  {
+   "domain": "calendar",
+   "name": "Dayplan",
+   "description": "calendar agenda and events schedule",
+   "synthetic": true
+  },
+  {
+   "domain": "calendar",
+   "name": "Dayplan",
+   "description": "monthly calendar with holidays",
+   "synthetic": true
+  },
+  {
+   "domain": "office_docs_pdf",
+   "name": "Docly",
+   "description": "view and edit pdf documents",
+   "synthetic": true
+  },
+  {
+   "domain": "office_docs_pdf",
+   "name": "Docly",
+   "description": "document reader and pdf editor",
+   "synthetic": true
+  },
+  {
+   "domain": "office_docs_pdf",
+   "name": "Pdfly",
+   "description": "office documents spreadsheets presentations",
+   "synthetic": true
+  },
+  {
+   "domain": "office_docs_pdf",
+   "name": "Officely",
+   "description": "view and edit pdf documents",
+   "synthetic": true
+  },
+  {
+   "domain": "office_docs_pdf",
+   "name": "Officely",
+   "description": "document reader and pdf editor",
+   "synthetic": true
+  },
+  {
+   "domain": "cloud_storage",
+   "name": "Cloudly",
+   "description": "cloud storage files backup sync",
+   "synthetic": true
+  },
+  {
+   "domain": "cloud_storage",
+   "name": "Cloudly",
+   "description": "drive storage for documents photos",
+   "synthetic": true
+  },
+  {
+   "domain": "cloud_storage",
+   "name": "Drivebox",
+   "description": "store files online and share folders",
+   "synthetic": true
+  },
+  {
+   "domain": "cloud_storage",
+   "name": "Syncly",
+   "description": "cloud storage files backup sync",
+   "synthetic": true
+  },
+  {
+   "domain": "cloud_storage",
+   "name": "Syncly",
+   "description": "drive storage for documents photos",
+   "synthetic": true
+  },
+  {
+   "domain": "browser",
+   "name": "Browsely",
+   "description": "web browser fast private surfing",
+   "synthetic": true
+  },
+  {
+   "domain": "browser",
+   "name": "Browsely",
+   "description": "internet browser with ad blocking",
+   "synthetic": true
+  },
+  {
+   "domain": "browser",
+   "name": "Webly",
+   "description": "browse websites with tabs bookmarks",
+   "synthetic": true
+  },
+  {
+   "domain": "browser",
+   "name": "Surfnet",
+   "description": "web browser fast private surfing",
+   "synthetic": true
+  },
+  {
+   "domain": "browser",
+   "name": "Surfnet",
+   "description": "internet browser with ad blocking",
+   "synthetic": true
+  },
+  {
+   "domain": "general_assistant",
+   "name": "Assistly AI",
+   "description": "ai assistant chatbot answers questions",
+   "synthetic": true
+  },
+  {
+   "domain": "general_assistant",
+   "name": "Assistly AI",
+   "description": "artificial intelligence helper and chatbot",
+   "synthetic": true
+  },
+  {
+   "domain": "general_assistant",
+   "name": "Chatbotly",
+   "description": "chat with ai assistant write text",
+   "synthetic": true
+  },
+  {
+   "domain": "general_assistant",
+   "name": "Askai",
+   "description": "ai assistant chatbot answers questions",
+   "synthetic": true
+  },
+  {
+   "domain": "general_assistant",
+   "name": "Askai",
+   "description": "artificial intelligence helper and chatbot",
+   "synthetic": true
+  },
+  {
+   "domain": "news",
+   "name": "Newsly",
+   "description": "breaking news headlines daily",
+   "synthetic": true
+  },
+  {
+   "domain": "news",
+   "name": "Newsly",
+   "description": "top stories and news feed",
+   "synthetic": true
+  },
+  {
+   "domain": "news",
+   "name": "Dailynews",
+   "description": "read news articles and newspapers",
+   "synthetic": true
+  },
+  {
+   "domain": "news",
+   "name": "Headlinely",
+   "description": "breaking news headlines daily",
+   "synthetic": true
+  },
+  {
+   "domain": "news",
+   "name": "Headlinely",
+   "description": "top stories and news feed",
+   "synthetic": true
+  },
+  {
+   "domain": "books_comics",
+   "name": "Bookly",
+   "description": "read ebooks and comics library",
+   "synthetic": true
+  },
+  {
+   "domain": "books_comics",
+   "name": "Bookly",
+   "description": "manga comics and novels reader",
+   "synthetic": true
+  },
+  {
+   "domain": "books_comics",
+   "name": "Bookreader",
+   "description": "audiobooks and book reader",
+   "synthetic": true
+  },
+  {
+   "domain": "books_comics",
+   "name": "Comicsly",
+   "description": "read ebooks and comics library",
+   "synthetic": true
+  },
+  {
+   "domain": "books_comics",
+   "name": "Comicsly",
+   "description": "manga comics and novels reader",
+   "synthetic": true
+  },
+  {
+   "domain": "podcasts",
+   "name": "Podly",
+   "description": "listen to podcasts episodes",
+   "synthetic": true
+  },
+  {
+   "domain": "podcasts",
+   "name": "Podly",
+   "description": "audio shows and podcast library",
+   "synthetic": true
+  },
+  {
+   "domain": "podcasts",
+   "name": "Castly",
+   "description": "podcast player subscriptions downloads",
+   "synthetic": true
+  },
+  {
+   "domain": "podcasts",
+   "name": "Podplayer",
+   "description": "listen to podcasts episodes",
+   "synthetic": true
+  },
+  {
+   "domain": "podcasts",
+   "name": "Podplayer",
+   "description": "audio shows and podcast library",
+   "synthetic": true
+  },
+  {
+   "domain": "learning_education",
+   "name": "Learnly",
+   "description": "learn languages and online courses",
+   "synthetic": true
+  },
+  {
+   "domain": "learning_education",
+   "name": "Learnly",
+   "description": "learn math science and skills",
+   "synthetic": true
+  },
+  {
+   "domain": "learning_education",
+   "name": "Studly",
+   "description": "education lessons quizzes study",
+   "synthetic": true
+  },
+  {
+   "domain": "learning_education",
+   "name": "Coursey",
+   "description": "learn languages and online courses",
+   "synthetic": true
+  },
+  {
+   "domain": "learning_education",
+   "name": "Coursey",
+   "description": "learn math science and skills",
+   "synthetic": true
+  },
+  {
+   "domain": "translation_reference",
+   "name": "Transly",
+   "description": "translate languages dictionary offline",
+   "synthetic": true
+  },
+  {
+   "domain": "translation_reference",
+   "name": "Transly",
+   "description": "translate text between languages",
+   "synthetic": true
+  },
+  {
+   "domain": "translation_reference",
+   "name": "Dictly",
+   "description": "translator and dictionary reference",
+   "synthetic": true
+  },
+  {
+   "domain": "translation_reference",
+   "name": "Wordly",
+   "description": "translate languages dictionary offline",
+   "synthetic": true
+  },
+  {
+   "domain": "translation_reference",
+   "name": "Wordly",
+   "description": "translate text between languages",
+   "synthetic": true
+  },
+  {
+   "domain": "music_streaming",
+   "name": "Musicly",
+   "description": "stream music songs playlists",
+   "synthetic": true
+  },
+  {
+   "domain": "music_streaming",
+   "name": "Musicly",
+   "description": "music player streaming radio songs",
+   "synthetic": true
+  },
+  {
+   "domain": "music_streaming",
+   "name": "Songly",
+   "description": "listen to music albums artists",
+   "synthetic": true
+  },
+  {
+   "domain": "music_streaming",
+   "name": "Tunely",
+   "description": "stream music songs playlists",
+   "synthetic": true
+  },
+  {
+   "domain": "music_streaming",
+   "name": "Tunely",
+   "description": "music player streaming radio songs",
+   "synthetic": true
+  },
+  {
+   "domain": "video_streaming",
+   "name": "Videoly",
+   "description": "watch movies tv shows streaming",
+   "synthetic": true
+  },
+  {
+   "domain": "video_streaming",
+   "name": "Videoly",
+   "description": "watch videos and live tv",
+   "synthetic": true
+  },
+  {
+   "domain": "video_streaming",
+   "name": "Streamly",
+   "description": "video streaming films series",
+   "synthetic": true
+  },
+  {
+   "domain": "video_streaming",
+   "name": "Moviely",
+   "description": "watch movies tv shows streaming",
+   "synthetic": true
+  },
+  {
+   "domain": "video_streaming",
+   "name": "Moviely",
+   "description": "watch videos and live tv",
+   "synthetic": true
+  },
+  {
+   "domain": "radio_audio_rec",
+   "name": "Radioly",
+   "description": "internet radio stations live",
+   "synthetic": true
+  },
+  {
+   "domain": "radio_audio_rec",
+   "name": "Radioly",
+   "description": "record audio and listen radio",
+   "synthetic": true
+  },
+  {
+   "domain": "radio_audio_rec",
+   "name": "Recordly",
+   "description": "voice recorder audio recording",
+   "synthetic": true
+  },
+  {
+   "domain": "radio_audio_rec",
+   "name": "Voicely",
+   "description": "internet radio stations live",
+   "synthetic": true
+  },
+  {
+   "domain": "radio_audio_rec",
+   "name": "Voicely",
+   "description": "record audio and listen radio",
+   "synthetic": true
+  },
+  {
+   "domain": "camera",
+   "name": "Cameraly",
+   "description": "camera take photos videos",
+   "synthetic": true
+  },
+  {
+   "domain": "camera",
+   "name": "Cameraly",
+   "description": "capture photos with filters",
+   "synthetic": true
+  },
+  {
+   "domain": "camera",
+   "name": "Snaply",
+   "description": "professional camera manual controls",
+   "synthetic": true
+  },
+  {
+   "domain": "camera",
+   "name": "Photocam",
+   "description": "camera take photos videos",
+   "synthetic": true
+  },
+  {
+   "domain": "camera",
+   "name": "Photocam",
+   "description": "capture photos with filters",
+   "synthetic": true
+  },
+  {
+   "domain": "photo_gallery_edit",
+   "name": "Galleryly",
+   "description": "photo gallery editor filters",
+   "synthetic": true
+  },
+  {
+   "domain": "photo_gallery_edit",
+   "name": "Galleryly",
+   "description": "picture editor collage effects",
+   "synthetic": true
+  },
+  {
+   "domain": "photo_gallery_edit",
+   "name": "Photoly",
+   "description": "edit photos and organize gallery",
+   "synthetic": true
+  },
+  {
+   "domain": "photo_gallery_edit",
+   "name": "Editly",
+   "description": "photo gallery editor filters",
+   "synthetic": true
+  },
+  {
+   "domain": "photo_gallery_edit",
+   "name": "Editly",
+   "description": "picture editor collage effects",
+   "synthetic": true
+  },
+  {
+   "domain": "games_action_rpg",
+   "name": "Questly",
+   "description": "action rpg adventure battle game",
+   "synthetic": true
+  },
+  {
+   "domain": "games_action_rpg",
+   "name": "Questly",
+   "description": "shooter racing action game",
+   "synthetic": true
+  },
+  {
+   "domain": "games_action_rpg",
+   "name": "Battlely",
+   "description": "fight monsters quests role playing",
+   "synthetic": true
+  },
+  {
+   "domain": "games_action_rpg",
+   "name": "Dragonquest",
+   "description": "action rpg adventure battle game",
+   "synthetic": true
+  },
+  {
+   "domain": "games_action_rpg",
+   "name": "Dragonquest",
+   "description": "shooter racing action game",
+   "synthetic": true
+  },
+  {
+   "domain": "games_casual_puzzle",
+   "name": "Puzzlely",
+   "description": "puzzle game match three casual",
+   "synthetic": true
+  },
+  {
+   "domain": "games_casual_puzzle",
+   "name": "Puzzlely",
+   "description": "casual board card game fun",
+   "synthetic": true
+  },
+  {
+   "domain": "games_casual_puzzle",
+   "name": "Matchly Game",
+   "description": "word puzzle brain training game",
+   "synthetic": true
+  },
+  {
+   "domain": "games_casual_puzzle",
+   "name": "Braingame",
+   "description": "puzzle game match three casual",
+   "synthetic": true
+  },
+  {
+   "domain": "games_casual_puzzle",
+   "name": "Braingame",
+   "description": "casual board card game fun",
+   "synthetic": true
+  },
+  {
+   "domain": "banking",
+   "name": "Bankly",
+   "description": "mobile banking accounts balance",
+   "synthetic": true
+  },
+  {
+   "domain": "banking",
+   "name": "Bankly",
+   "description": "manage bank account and payments",
+   "synthetic": true
+  },
+  {
+   "domain": "banking",
+   "name": "Moneybank",
+   "description": "bank transfers statements cards",
+   "synthetic": true
+  },
+  {
+   "domain": "banking",
+   "name": "Accountly",
+   "description": "mobile banking accounts balance",
+   "synthetic": true
+  },
+  {
+   "domain": "banking",
+   "name": "Accountly",
+   "description": "manage bank account and payments",
+   "synthetic": true
+  },
+  {
+   "domain": "payments_wallet",
+   "name": "Payly",
+   "description": "pay friends wallet payments",
+   "synthetic": true
+  },
+  {
+   "domain": "payments_wallet",
+   "name": "Payly",
+   "description": "payments cards tickets wallet",
+   "synthetic": true
+  },
+  {
+   "domain": "payments_wallet",
+   "name": "Walletly",
+   "description": "digital wallet send money",
+   "synthetic": true
+  },
+  {
+   "domain": "payments_wallet",
+   "name": "Cashly",
+   "description": "pay friends wallet payments",
+   "synthetic": true
+  },
+  {
+   "domain": "payments_wallet",
+   "name": "Cashly",
+   "description": "payments cards tickets wallet",
+   "synthetic": true
+  },
+  {
+   "domain": "investing_crypto",
+   "name": "Investly",
+   "description": "invest stocks crypto trading",
+   "synthetic": true
+  },
+  {
+   "domain": "investing_crypto",
+   "name": "Investly",
+   "description": "buy sell shares cryptocurrency",
+   "synthetic": true
+  },
+  {
+   "domain": "investing_crypto",
+   "name": "Stockly",
+   "description": "portfolio market prices charts",
+   "synthetic": true
+  },
+  {
+   "domain": "investing_crypto",
+   "name": "Cryptoly",
+   "description": "invest stocks crypto trading",
+   "synthetic": true
+  },
+  {
+   "domain": "investing_crypto",
+   "name": "Cryptoly",
+   "description": "buy sell shares cryptocurrency",
+   "synthetic": true
+  },
+  {
+   "domain": "retail_marketplace",
+   "name": "Shoply",
+   "description": "online shopping store deals",
+   "synthetic": true
+  },
+  {
+   "domain": "retail_marketplace",
+   "name": "Shoply",
+   "description": "shop clothes electronics sale",
+   "synthetic": true
+  },
+  {
+   "domain": "retail_marketplace",
+   "name": "Marketly",
+   "description": "buy products marketplace shopping",
+   "synthetic": true
+  },
+  {
+   "domain": "retail_marketplace",
+   "name": "Storely",
+   "description": "online shopping store deals",
+   "synthetic": true
+  },
+  {
+   "domain": "retail_marketplace",
+   "name": "Storely",
+   "description": "shop clothes electronics sale",
+   "synthetic": true
+  },
+  {
+   "domain": "groceries_deals",
+   "name": "Groceryly",
+   "description": "grocery shopping list deals",
+   "synthetic": true
+  },
+  {
+   "domain": "groceries_deals",
+   "name": "Groceryly",
+   "description": "coupons deals grocery store",
+   "synthetic": true
+  },
+  {
+   "domain": "groceries_deals",
+   "name": "Shopfood",
+   "description": "order groceries supermarket delivery",
+   "synthetic": true
+  },
+  {
+   "domain": "groceries_deals",
+   "name": "Dealsly",
+   "description": "grocery shopping list deals",
+   "synthetic": true
+  },
+  {
+   "domain": "groceries_deals",
+   "name": "Dealsly",
+   "description": "coupons deals grocery store",
+   "synthetic": true
+  },
+  {
+   "domain": "food_delivery_dining",
+   "name": "Foodly",
+   "description": "order food delivery restaurants",
+   "synthetic": true
+  },
+  {
+   "domain": "food_delivery_dining",
+   "name": "Foodly",
+   "description": "restaurant menus dining reservations",
+   "synthetic": true
+  },
+  {
+   "domain": "food_delivery_dining",
+   "name": "Eatly",
+   "description": "pizza burgers food delivery",
+   "synthetic": true
+  },
+  {
+   "domain": "food_delivery_dining",
+   "name": "Dinely",
+   "description": "order food delivery restaurants",
+   "synthetic": true
+  },
+  {
+   "domain": "food_delivery_dining",
+   "name": "Dinely",
+   "description": "restaurant menus dining reservations",
+   "synthetic": true
+  },
+  {
+   "domain": "maps_navigation",
+   "name": "Maply",
+   "description": "maps navigation directions gps",
+   "synthetic": true
+  },
+  {
+   "domain": "maps_navigation",
+   "name": "Maply",
+   "description": "driving directions traffic navigation",
+   "synthetic": true
+  },
+  {
+   "domain": "maps_navigation",
+   "name": "Navly",
+   "description": "offline maps route planner",
+   "synthetic": true
+  },
+  {
+   "domain": "maps_navigation",
+   "name": "Routely",
+   "description": "maps navigation directions gps",
+   "synthetic": true
+  },
+  {
+   "domain": "maps_navigation",
+   "name": "Routely",
+   "description": "driving directions traffic navigation",
+   "synthetic": true
+  },
+  {
+   "domain": "transit_rideshare",
+   "name": "Transitly",
+   "description": "bus train transit schedules",
+   "synthetic": true
+  },
+  {
+   "domain": "transit_rideshare",
+   "name": "Transitly",
+   "description": "public transport departures tickets",
+   "synthetic": true
+  },
+  {
+   "domain": "transit_rideshare",
+   "name": "Ridely",
+   "description": "book rides taxi rideshare",
+   "synthetic": true
+  },
+  {
+   "domain": "transit_rideshare",
+   "name": "Busly",
+   "description": "bus train transit schedules",
+   "synthetic": true
+  },
+  {
+   "domain": "transit_rideshare",
+   "name": "Busly",
+   "description": "public transport departures tickets",
+   "synthetic": true
+  },
+  {
+   "domain": "flights_hotels_auto",
+   "name": "Travelly",
+   "description": "book flights hotels travel",
+   "synthetic": true
+  },
+  {
+   "domain": "flights_hotels_auto",
+   "name": "Travelly",
+   "description": "hotel booking vacation trips car rental",
+   "synthetic": true
+  },
+  {
+   "domain": "flights_hotels_auto",
+   "name": "Flyly",
+   "description": "cheap flights airline tickets",
+   "synthetic": true
+  },
+  {
+   "domain": "flights_hotels_auto",
+   "name": "Hotelly",
+   "description": "book flights hotels travel",
+   "synthetic": true
+  },
+  {
+   "domain": "flights_hotels_auto",
+   "name": "Hotelly",
+   "description": "hotel booking vacation trips car rental",
+   "synthetic": true
+  },
+  {
+   "domain": "fitness_sports",
+   "name": "Fitly",
+   "description": "workout fitness training exercises",
+   "synthetic": true
+  },
+  {
+   "domain": "fitness_sports",
+   "name": "Fitly",
+   "description": "gym workouts health fitness goals",
+   "synthetic": true
+  },
+  {
+   "domain": "fitness_sports",
+   "name": "Workoutly",
+   "description": "running tracker sports activity",
+   "synthetic": true
+  },
+  {
+   "domain": "fitness_sports",
+   "name": "Runly",
+   "description": "workout fitness training exercises",
+   "synthetic": true
+  },
+  {
+   "domain": "fitness_sports",
+   "name": "Runly",
+   "description": "gym workouts health fitness goals",
+   "synthetic": true
+  },
+  {
+   "domain": "medical_wellness",
+   "name": "Healthly",
+   "description": "health tracker sleep meditation",
+   "synthetic": true
+  },
+  {
+   "domain": "medical_wellness",
+   "name": "Healthly",
+   "description": "wellness mental health breathing",
+   "synthetic": true
+  },
+  {
+   "domain": "medical_wellness",
+   "name": "Medly",
+   "description": "medical records medication reminders",
+   "synthetic": true
+  },
+  {
+   "domain": "medical_wellness",
+   "name": "Wellnessly",
+   "description": "health tracker sleep meditation",
+   "synthetic": true
+  },
+  {
+   "domain": "medical_wellness",
+   "name": "Wellnessly",
+   "description": "wellness mental health breathing",
+   "synthetic": true
+  },
+  {
+   "domain": "password_auth",
+   "name": "Passly",
+   "description": "password manager vault secure",
+   "synthetic": true
+  },
+  {
+   "domain": "password_auth",
+   "name": "Passly",
+   "description": "store passwords passkeys safely",
+   "synthetic": true
+  },
+  {
+   "domain": "password_auth",
+   "name": "Vaultly",
+   "description": "two factor authenticator codes",
+   "synthetic": true
+  },
+  {
+   "domain": "password_auth",
+   "name": "Authly",
+   "description": "password manager vault secure",
+   "synthetic": true
+  },
+  {
+   "domain": "password_auth",
+   "name": "Authly",
+   "description": "store passwords passkeys safely",
+   "synthetic": true
+  },
+  {
+   "domain": "vpn_adblock",
+   "name": "Vpnly",
+   "description": "vpn private secure connection",
+   "synthetic": true
+  },
+  {
+   "domain": "vpn_adblock",
+   "name": "Vpnly",
+   "description": "fast vpn proxy anonymous browsing",
+   "synthetic": true
+  },
+  {
+   "domain": "vpn_adblock",
+   "name": "Shieldly",
+   "description": "ad blocker privacy protection",
+   "synthetic": true
+  },
+  {
+   "domain": "vpn_adblock",
+   "name": "Blockly",
+   "description": "vpn private secure connection",
+   "synthetic": true
+  },
+  {
+   "domain": "vpn_adblock",
+   "name": "Blockly",
+   "description": "fast vpn proxy anonymous browsing",
+   "synthetic": true
+  },
+  {
+   "domain": "smart_home_hardware",
+   "name": "Homely Smart",
+   "description": "smart home control lights thermostat",
+   "synthetic": true
+  },
+  {
+   "domain": "smart_home_hardware",
+   "name": "Homely Smart",
+   "description": "security camera doorbell smart devices",
+   "synthetic": true
+  },
+  {
+   "domain": "smart_home_hardware",
+   "name": "Devicely",
+   "description": "control devices remote home automation",
+   "synthetic": true
+  },
+  {
+   "domain": "smart_home_hardware",
+   "name": "Controly",
+   "description": "smart home control lights thermostat",
+   "synthetic": true
+  },
+  {
+   "domain": "smart_home_hardware",
+   "name": "Controly",
+   "description": "security camera doorbell smart devices",
+   "synthetic": true
+  },
+  {
+   "domain": "files_dev_admin",
+   "name": "Filely",
+   "description": "file manager explore storage folders",
+   "synthetic": true
+  },
+  {
+   "domain": "files_dev_admin",
+   "name": "Filely",
+   "description": "admin server files transfer",
+   "synthetic": true
+  },
+  {
+   "domain": "files_dev_admin",
+   "name": "Devly",
+   "description": "developer tools terminal ssh",
+   "synthetic": true
+  },
+  {
+   "domain": "files_dev_admin",
+   "name": "Terminally",
+   "description": "file manager explore storage folders",
+   "synthetic": true
+  },
+  {
+   "domain": "files_dev_admin",
+   "name": "Terminally",
+   "description": "admin server files transfer",
+   "synthetic": true
+  },
+  {
+   "domain": "device_tools",
+   "name": "Toolly",
+   "description": "calculator clock weather tools",
+   "synthetic": true
+  },
+  {
+   "domain": "device_tools",
+   "name": "Toolly",
+   "description": "device tools battery cleaner",
+   "synthetic": true
+  },
+  {
+   "domain": "device_tools",
+   "name": "Utilityly",
+   "description": "utilities flashlight scanner qr",
+   "synthetic": true
+  },
+  {
+   "domain": "device_tools",
+   "name": "Devicetools",
+   "description": "calculator clock weather tools",
+   "synthetic": true
+  },
+  {
+   "domain": "device_tools",
+   "name": "Devicetools",
+   "description": "device tools battery cleaner",
+   "synthetic": true
+  }
+ ]
+}
