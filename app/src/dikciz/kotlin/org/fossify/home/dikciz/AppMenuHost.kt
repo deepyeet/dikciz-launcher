@@ -1047,6 +1047,28 @@ private fun DikcizHomeActivity.showAddToCategory(
                 },
             ),
         )
+        if (member) {
+            // B2 (I-6/I-15): membership itself is
+            // removable in the UI, recording the same
+            // negative pin MCP unassign records.
+            column.addView(
+                UiRow(this).configure(
+                    title = getString(
+                        R.string
+                            .frecency_app_menu_remove_category,
+                        category.title,
+                    ),
+                    icon = UiIcon.Close,
+                    onClick = {
+                        overlayHostOrNull()?.dismiss(entry)
+                        removeFromCategory(
+                            category.id, category.title,
+                            component, application,
+                        )
+                    },
+                ),
+            )
+        }
     }
     column.addView(
         UiRow(this).configure(
@@ -1140,6 +1162,86 @@ private fun DikcizHomeActivity.addToCategory(
                         .withExcluded(categoryId, component)
                 } else {
                     configuration.drawerOrganization
+                },
+            )
+        }
+        refreshDock(userInitiated = true)
+    }
+}
+
+private fun DikcizHomeActivity.removeFromCategory(
+    categoryId: String,
+    categoryTitle: String,
+    component: String,
+    application: DikcizLaunchableApp,
+) {
+    val wasPinned = homeConfiguration?.categoryOrganization
+        ?.isPinned(categoryId, component) ?: false
+    val wasExcluded = homeConfiguration?.drawerOrganization
+        ?.isExcluded(categoryId, component) ?: false
+    val updated = updateConfiguration { configuration ->
+        val categories = DikcizCategories.effective(configuration)
+            .map { category ->
+                if (category.id == categoryId) {
+                    category.copy(
+                        components = category.components
+                            .filterNot {
+                                dikcizCopyKey(it) ==
+                                    dikcizCopyKey(component)
+                            },
+                    )
+                } else {
+                    category
+                }
+            }
+        val (organization, drawerOrganization) =
+            DikcizCategoryPinParity.unassigned(
+                configuration.categoryOrganization,
+                configuration.drawerOrganization,
+                listOf(categoryId to component),
+            )
+        DikcizCategories.withCategories(configuration, categories)
+            .copy(
+                categoryOrganization = organization,
+                drawerOrganization = drawerOrganization,
+            )
+    }
+    if (!updated) return
+    refreshDock(userInitiated = true)
+    DikcizMessages.showUndo(
+        this,
+        getString(
+            R.string.frecency_app_menu_removed_category,
+            application.label, categoryTitle,
+        ),
+    ) {
+        updateConfiguration { configuration ->
+            val categories =
+                DikcizCategories.effective(configuration)
+                    .map { category ->
+                        if (category.id == categoryId) {
+                            DikcizCategories.withMember(
+                                category, component,
+                            )
+                        } else {
+                            category
+                        }
+                    }
+            DikcizCategories.withCategories(
+                configuration, categories,
+            ).copy(
+                // Undo restores the prior decision state.
+                categoryOrganization = if (wasPinned) {
+                    configuration.categoryOrganization
+                        .withPin(categoryId, component)
+                } else {
+                    configuration.categoryOrganization
+                },
+                drawerOrganization = if (wasExcluded) {
+                    configuration.drawerOrganization
+                } else {
+                    configuration.drawerOrganization
+                        .withoutExcluded(categoryId, component)
                 },
             )
         }

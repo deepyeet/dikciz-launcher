@@ -701,6 +701,8 @@
     <string name="frecency_app_menu_category_name">Category name</string>
     <string name="frecency_app_menu_folder_name">Folder name</string>
     <string name="frecency_app_menu_added_category">Added %1$s to %2$s</string>
+    <string name="frecency_app_menu_remove_category">Remove from %1$s</string>
+    <string name="frecency_app_menu_removed_category">Removed %1$s from %2$s</string>
     <string name="frecency_app_menu_added_folder">Added %1$s to folder %2$s</string>
     <string name="frecency_app_menu_already_there">%1$s is already in %2$s</string>
     <string name="frecency_app_menu_store_missing">No store app found for %1$s</string>
