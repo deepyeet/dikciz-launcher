@@ -1011,6 +1011,18 @@ private fun DikcizHomeActivity.showAddToCategory(
                                                 component,
                                             )
                                     },
+                                // Pinning by hand also clears
+                                // any negative pin (DW-5).
+                                drawerOrganization =
+                                    if (pinned) {
+                                        current.drawerOrganization
+                                    } else {
+                                        current.drawerOrganization
+                                            .withoutExcluded(
+                                                category.id,
+                                                component,
+                                            )
+                                    },
                             )
                         }
                         DikcizMessages.show(
@@ -1063,6 +1075,10 @@ private fun DikcizHomeActivity.addToCategory(
     component: String,
     application: DikcizLaunchableApp,
 ) {
+    val wasPinned = homeConfiguration?.categoryOrganization
+        ?.isPinned(categoryId, component) ?: false
+    val wasExcluded = homeConfiguration?.drawerOrganization
+        ?.isExcluded(categoryId, component) ?: false
     val updated = updateConfiguration { configuration ->
         val categories = DikcizCategories.effective(configuration)
             .map { category ->
@@ -1077,6 +1093,9 @@ private fun DikcizHomeActivity.addToCategory(
                 categoryOrganization = configuration
                     .categoryOrganization
                     .withPin(categoryId, component),
+                drawerOrganization = configuration
+                    .drawerOrganization
+                    .withoutExcluded(categoryId, component),
             )
     }
     if (!updated) return
@@ -1095,7 +1114,10 @@ private fun DikcizHomeActivity.addToCategory(
                         if (category.id == categoryId) {
                             category.copy(
                                 components = category.components
-                                    .filter { it != component },
+                                    .filterNot {
+                                        dikcizCopyKey(it) ==
+                                            dikcizCopyKey(component)
+                                    },
                             )
                         } else {
                             category
@@ -1104,9 +1126,21 @@ private fun DikcizHomeActivity.addToCategory(
             DikcizCategories.withCategories(
                 configuration, categories,
             ).copy(
-                categoryOrganization = configuration
-                    .categoryOrganization
-                    .withoutPin(categoryId, component),
+                // Undo restores the prior decision state; it
+                // is not a manual unassign, so it records no
+                // new negative pin of its own (DW-5).
+                categoryOrganization = if (wasPinned) {
+                    configuration.categoryOrganization
+                } else {
+                    configuration.categoryOrganization
+                        .withoutPin(categoryId, component)
+                },
+                drawerOrganization = if (wasExcluded) {
+                    configuration.drawerOrganization
+                        .withExcluded(categoryId, component)
+                } else {
+                    configuration.drawerOrganization
+                },
             )
         }
         refreshDock(userInitiated = true)
@@ -1176,6 +1210,13 @@ private fun DikcizHomeActivity.showNewCategory(
                                 DikcizCategories
                                     .effective(current)
                                     .filter { it.id != id },
+                            ).copy(
+                                categoryOrganization = current
+                                    .categoryOrganization
+                                    .withoutCategoryPins(id),
+                                drawerOrganization = current
+                                    .drawerOrganization
+                                    .withoutCategoryExclusions(id),
                             )
                         }
                         refreshDock(userInitiated = true)

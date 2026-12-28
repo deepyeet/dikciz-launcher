@@ -43,31 +43,66 @@ internal data class DikcizCategoryOrganization(
     val effectiveDrawerBrowseMode: DrawerBrowseMode
         get() = drawerBrowseMode ?: DrawerBrowseMode.Alphabetical
 
+    /**
+     * Copy-level: a pin recorded under a stale activity of
+     * the same app copy (package + profile serial) still
+     * pins that copy (DW-5, invariant I-6).
+     */
     fun isPinned(categoryId: String, component: String): Boolean =
-        DikcizCategoryMembership(categoryId, component) in
-            pinnedMemberships
+        pinnedMemberships.any { pair ->
+            pair.categoryId == categoryId &&
+                dikcizCopyKey(pair.component) ==
+                dikcizCopyKey(component)
+        }
 
-    /** Pin one membership decision; capped, oldest kept. */
+    /**
+     * Pin one membership decision, copy-deduped (a same-copy
+     * entry under a stale activity is replaced by the live
+     * component); capped, oldest kept.
+     */
     fun withPin(
         categoryId: String,
         component: String,
     ): DikcizCategoryOrganization {
-        val pair = DikcizCategoryMembership(categoryId, component)
-        if (pair in pinnedMemberships ||
-            pinnedMemberships.size >= MAXIMUM_MEMBERSHIPS
-        ) {
+        val copyKey = dikcizCopyKey(component)
+        val existing = pinnedMemberships.indexOfFirst { pair ->
+            pair.categoryId == categoryId &&
+                dikcizCopyKey(pair.component) == copyKey
+        }
+        if (existing >= 0) {
+            if (pinnedMemberships[existing].component == component) {
+                return this
+            }
+            return copy(
+                pinnedMemberships = pinnedMemberships.mapIndexed {
+                        index, pair ->
+                    if (index == existing) {
+                        DikcizCategoryMembership(categoryId, component)
+                    } else {
+                        pair
+                    }
+                },
+            )
+        }
+        if (pinnedMemberships.size >= MAXIMUM_MEMBERSHIPS) {
             return this
         }
-        return copy(pinnedMemberships = pinnedMemberships + pair)
+        return copy(
+            pinnedMemberships = pinnedMemberships +
+                DikcizCategoryMembership(categoryId, component),
+        )
     }
 
-    /** Unpin: suggestions may propose this membership again. */
+    /** Unpin (copy-level): suggestions may propose it again. */
     fun withoutPin(
         categoryId: String,
         component: String,
     ): DikcizCategoryOrganization = copy(
-        pinnedMemberships = pinnedMemberships -
-            DikcizCategoryMembership(categoryId, component),
+        pinnedMemberships = pinnedMemberships.filterNot { pair ->
+            pair.categoryId == categoryId &&
+                dikcizCopyKey(pair.component) ==
+                dikcizCopyKey(component)
+        },
     )
 
     /**

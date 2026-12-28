@@ -614,6 +614,8 @@ internal fun DikcizHomeActivity.showCategoryMenu(
                 val previous = categories
                 val previousOrganization =
                     configuration.categoryOrganization
+                val previousDrawerOrganization =
+                    configuration.drawerOrganization
                 updateConfiguration { current ->
                     DikcizCategories.withCategories(
                         current,
@@ -623,6 +625,9 @@ internal fun DikcizHomeActivity.showCategoryMenu(
                         categoryOrganization = current
                             .categoryOrganization
                             .withoutCategoryPins(category.id),
+                        drawerOrganization = current
+                            .drawerOrganization
+                            .withoutCategoryExclusions(category.id),
                     )
                 }
                 refreshDock(userInitiated = true)
@@ -638,6 +643,8 @@ internal fun DikcizHomeActivity.showCategoryMenu(
                         ).copy(
                             categoryOrganization =
                                 previousOrganization,
+                            drawerOrganization =
+                                previousDrawerOrganization,
                         )
                     }
                     refreshDock(userInitiated = true)
@@ -759,6 +766,9 @@ private fun DikcizHomeActivity.addToCategoryPublic(
             categoryOrganization = configuration
                 .categoryOrganization
                 .withPin(category.id, component),
+            drawerOrganization = configuration
+                .drawerOrganization
+                .withoutExcluded(category.id, component),
         )
     }
     refreshDock(userInitiated = true)
@@ -769,6 +779,7 @@ private fun DikcizHomeActivity.addToCategoryPublic(
             application.label, category.title,
         ),
     ) {
+        // Undo, not a manual unassign: no negative pin.
         updateConfiguration { configuration ->
             DikcizCategories.withCategories(
                 configuration,
@@ -776,12 +787,19 @@ private fun DikcizHomeActivity.addToCategoryPublic(
                     if (it.id == category.id) {
                         it.copy(
                             components = it.components
-                                .filter { c -> c != component },
+                                .filterNot { c ->
+                                    dikcizCopyKey(c) ==
+                                        dikcizCopyKey(component)
+                                },
                         )
                     } else {
                         it
                     }
                 },
+            ).copy(
+                categoryOrganization = configuration
+                    .categoryOrganization
+                    .withoutPin(category.id, component),
             )
         }
         refreshDock(userInitiated = true)

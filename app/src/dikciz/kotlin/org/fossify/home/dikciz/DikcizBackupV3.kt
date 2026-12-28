@@ -567,6 +567,31 @@ internal object DikcizBackupV3 {
                     selectKeys(organization, SHARE_ORGANIZATION_KEYS),
                 )
             }
+        // Drawer organisation (DW-5): structural preferences
+        // travel; excludedMemberships name the owner's apps
+        // and autoCategorizeNewApps would act on the
+        // recipient's installs, so neither is shared. A
+        // namespace holding only those two is omitted.
+        launcher.optJSONObject(
+            DikcizDrawerOrganizationCodec.DRAWER_ORGANIZATION_KEY,
+        )?.let { organization ->
+            val selected = selectKeys(
+                organization,
+                DikcizDrawerOrganizationCodec.SHARE_KEYS,
+            )
+            if (selected.length() > 1 ||
+                (selected.length() == 1 &&
+                    !selected.has(
+                        DikcizDrawerOrganizationCodec.VERSION_KEY,
+                    ))
+            ) {
+                selectedLauncher.put(
+                    DikcizDrawerOrganizationCodec
+                        .DRAWER_ORGANIZATION_KEY,
+                    selected,
+                )
+            }
+        }
         val selected = JSONObject()
         SHARE_ROOT_KEYS.forEach { key ->
             if (copy.has(key)) selected.put(key, copy.opt(key))

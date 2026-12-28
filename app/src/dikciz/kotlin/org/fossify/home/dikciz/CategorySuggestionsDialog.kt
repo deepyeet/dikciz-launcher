@@ -205,6 +205,7 @@ internal fun categorySuggestions(
         categories,
         catalogHintsByPackage = catalogHintsByPackage,
         organization = configuration.categoryOrganization,
+        drawerOrganization = configuration.drawerOrganization,
     ) { category ->
         category.components.mapNotNull { byKey[it] }
     }.filter { it.targetTitle != null }
@@ -284,6 +285,8 @@ internal fun dismissedSuggestionPairs(
 internal data class DikcizCategorySuggestionApplyResult(
     val categories: List<DikcizAppCategory>,
     val organization: DikcizCategoryOrganization,
+    val drawerOrganization: DikcizDrawerOrganization =
+        DikcizDrawerOrganization(),
     /** Memberships actually added (pins alone do not count). */
     val applied: Int,
 )
@@ -302,12 +305,15 @@ internal fun applyCategorySuggestionsTo(
     organization: DikcizCategoryOrganization,
     selected: List<DikcizCategorySuggestion>,
     unselected: List<DikcizCategorySuggestion>,
+    drawerOrganization: DikcizDrawerOrganization =
+        DikcizDrawerOrganization(),
 ): DikcizCategorySuggestionApplyResult {
     val dismissed = dismissedSuggestionPairs(unselected, categories)
     // Stale/legacy input may carry copy-level duplicates;
     // never write them back (validation rejects the save).
     var nextCategories = DikcizCategories.deduped(categories)
     var nextOrganization = organization
+    var nextDrawerOrganization = drawerOrganization
     var appliedCount = 0
     for (suggestion in selected) {
         val title = suggestion.targetTitle ?: continue
@@ -350,6 +356,8 @@ internal fun applyCategorySuggestionsTo(
             nextOrganization = nextOrganization.withPin(
                 category.id, suggestion.component,
             )
+            nextDrawerOrganization = nextDrawerOrganization
+                .withoutExcluded(category.id, suggestion.component)
             continue
         }
         if (category.components.size >=
@@ -371,11 +379,14 @@ internal fun applyCategorySuggestionsTo(
         nextOrganization = nextOrganization.withPin(
             targetId, suggestion.component,
         )
+        nextDrawerOrganization = nextDrawerOrganization
+            .withoutExcluded(targetId, suggestion.component)
         appliedCount += 1
     }
     return DikcizCategorySuggestionApplyResult(
         categories = nextCategories,
         organization = nextOrganization.withDismissed(dismissed),
+        drawerOrganization = nextDrawerOrganization,
         applied = appliedCount,
     )
 }
@@ -408,11 +419,15 @@ private fun DikcizHomeActivity.applyCategorySuggestions(
             organization = configuration.categoryOrganization,
             selected = selected,
             unselected = unselected,
+            drawerOrganization = configuration.drawerOrganization,
         )
         applied = result.applied
         DikcizCategories.withCategories(
             configuration, result.categories,
-        ).copy(categoryOrganization = result.organization)
+        ).copy(
+            categoryOrganization = result.organization,
+            drawerOrganization = result.drawerOrganization,
+        )
     }
     if (!updated) return
     refreshDock(userInitiated = true)
@@ -427,6 +442,7 @@ private fun DikcizHomeActivity.applyCategorySuggestions(
                 categories = previous.categories,
                 categoryOrganization =
                     previous.categoryOrganization,
+                drawerOrganization = previous.drawerOrganization,
             )
         }
         refreshDock(userInitiated = true)

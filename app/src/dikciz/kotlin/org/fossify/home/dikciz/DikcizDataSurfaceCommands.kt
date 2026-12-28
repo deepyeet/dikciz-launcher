@@ -1003,6 +1003,8 @@ internal object DikcizDataSurfaceCommands {
                 ungroupedApps, categories,
                 // No catalog hints on this projection path.
                 organization = configuration.categoryOrganization,
+                drawerOrganization =
+                    configuration.drawerOrganization,
             ) { category ->
                 category.components.mapNotNull {
                     byPackage[it.substringBefore('/')]

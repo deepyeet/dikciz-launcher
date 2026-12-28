@@ -19,8 +19,9 @@ import org.robolectric.annotation.Config
  * NS-3: 0.115.0 rejects unknown keys inside `launcher.drawer`,
  * `launcher.categories` and `launcher.frecency`, and copies an
  * unknown sibling under `launcher` verbatim. So everything new
- * lives in `launcher.categoryOrganization`, and these key sets
- * (frozen from 783c9c0c) must never grow.
+ * lives in `launcher.categoryOrganization` (and, since DW-5,
+ * its sibling `launcher.drawerOrganization`), and these key
+ * sets (frozen from 783c9c0c) must never grow.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -59,6 +60,10 @@ class Schema0115DowngradeCompatTest {
             starter.copy(
                 categories = categories,
                 categoryOrganization = organization,
+                drawerOrganization = DikcizDrawerOrganization(
+                    taxonomyAxis = DikcizTaxonomyAxis.Purpose,
+                    excludedMemberships = listOf(membership),
+                ),
                 drawer = DikcizDrawerConfiguration(
                     layout = DrawerLayoutMode.List,
                     // DW-3 defaults are OFF; true is the written opt-in.
@@ -78,7 +83,11 @@ class Schema0115DowngradeCompatTest {
             assertKeys(FROZEN_CATEGORY_KEYS, stored.getJSONObject(index))
         }
         assertKeys(FROZEN_FRECENCY_KEYS, launcher.getJSONObject("frecency"))
-        assertKeys(FROZEN_LAUNCHER_KEYS + "categoryOrganization", launcher)
+        assertKeys(
+            FROZEN_LAUNCHER_KEYS +
+                setOf("categoryOrganization", "drawerOrganization"),
+            launcher,
+        )
         assertEquals(128, DikcizCategoriesConfiguration.MAXIMUM_COMPONENTS)
 
         val loaded = HomeConfigStore(environment).loadOrCreate(ConfigParseMode.STRICT)
@@ -86,6 +95,11 @@ class Schema0115DowngradeCompatTest {
         assertEquals(categories, loaded.categories)
         // Nothing of ours is left in the pass-through bag to be written twice.
         assertFalse(loaded.launcherNamespaces.has("categoryOrganization"))
+        assertFalse(loaded.launcherNamespaces.has("drawerOrganization"))
+        assertEquals(
+            DikcizTaxonomyAxis.Purpose,
+            loaded.drawerOrganization.taxonomyAxis,
+        )
     }
 
     @Test

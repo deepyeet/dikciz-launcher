@@ -527,10 +527,13 @@ internal data class DikcizCategorySuggestion(
  * (title match, e.g. "Money" covers Finance) or proposed
  * as a new category. Suggest-only: nothing here writes.
  *
- * A per-membership pin or a dismissed suggestion for the
- * exact (category, copy) pair suppresses the suggestion:
- * the owner already decided that membership, and the
+ * A per-membership pin, a dismissed suggestion or a
+ * negative pin (DW-5 `excludedMemberships`) for the
+ * (category, copy) pair suppresses the suggestion: the
+ * owner already decided that membership, and the
  * classifier never proposes undoing a manual decision.
+ * Matching is copy-level (package + profile serial), so a
+ * decision recorded under a stale activity still holds.
  * For a proposed new category the pair is keyed by the
  * slug its creation would use.
  */
@@ -544,6 +547,8 @@ internal object DikcizCategorySuggester {
         catalogHintsByPackage: Map<String, String> = emptyMap(),
         organization: DikcizCategoryOrganization =
             DikcizCategoryOrganization(),
+        drawerOrganization: DikcizDrawerOrganization =
+            DikcizDrawerOrganization(),
         memberApps: (DikcizAppCategory) -> List<DikcizLaunchableApp>,
     ): List<DikcizCategorySuggestion> {
         // Centroid vectors/norms are precomputed once for
@@ -565,6 +570,7 @@ internal object DikcizCategorySuggester {
             suggestOne(
                 app, categories, covered, profiles,
                 catalogHintsByPackage, organization,
+                drawerOrganization,
             )
         }
     }
@@ -594,6 +600,7 @@ internal object DikcizCategorySuggester {
         profiles: List<DikcizCategoryCentroidProfile>,
         catalogHintsByPackage: Map<String, String>,
         organization: DikcizCategoryOrganization,
+        drawerOrganization: DikcizDrawerOrganization,
     ): DikcizCategorySuggestion {
         val component = app.serializedTargetKey
         fun none(reasons: List<String> = emptyList()) =
@@ -628,13 +635,17 @@ internal object DikcizCategorySuggester {
         if (existing == null && newCategory == null) return none()
         val targetId = existing?.id
             ?: DikcizCategories.newCategoryId(newCategory!!, categories)
-        val pair = DikcizCategoryMembership(targetId, component)
-        if (pair in organization.pinnedMemberships ||
-            pair in organization.dismissedSuggestions
-        ) {
+        val decided = organization.isPinned(targetId, component) ||
+            organization.dismissedSuggestions.any { pair ->
+                pair.categoryId == targetId &&
+                    dikcizCopyKey(pair.component) ==
+                    dikcizCopyKey(component)
+            } ||
+            drawerOrganization.isExcluded(targetId, component)
+        if (decided) {
             return none(
                 listOf(
-                    "Suppressed by a pin or dismissed suggestion",
+                    "Suppressed by a pin, dismissal or exclusion",
                 ),
             )
         }

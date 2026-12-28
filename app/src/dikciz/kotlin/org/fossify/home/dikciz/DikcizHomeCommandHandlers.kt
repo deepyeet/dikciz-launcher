@@ -4069,6 +4069,7 @@ internal fun DikcizHomeActivity.categorySuggestAutomation(
         categories,
         catalogHintsByPackage = categoryHintsByPackage(),
         organization = configuration.categoryOrganization,
+        drawerOrganization = configuration.drawerOrganization,
     ) { category -> resolveAppGroupMembers(category.components) }
     val limit = command.request.optInt(
         DikcizAutomationControlPlane.KEY_LIMIT, 512,
@@ -4122,6 +4123,13 @@ internal fun DikcizHomeActivity.categoryManageAutomation(
         command, "categoryManage $action",
     ) { configuration ->
         var deletedCategoryId: String? = null
+        // DW-5 pin parity: manual MCP edits pin exactly like
+        // UI edits. Assign/create record positive pins and
+        // clear negative pins; unassign removes the positive
+        // pin and records a negative pin so auto-organisation
+        // never re-adds what the owner removed by hand.
+        val assignedPairs = mutableListOf<Pair<String, String>>()
+        val unassignedPairs = mutableListOf<Pair<String, String>>()
         val categories =
             DikcizCategories.effective(configuration).toMutableList()
         fun find(id: String): Int {
@@ -4203,11 +4211,15 @@ internal fun DikcizHomeActivity.categoryManageAutomation(
                         "Category $id already exists",
                     )
                 }
+                val createdComponents = components()
                 categories += DikcizAppCategory(
                     id = id,
                     title = title,
-                    components = components(),
+                    components = createdComponents,
                 )
+                createdComponents.forEach { component ->
+                    assignedPairs += id to component
+                }
                 resultCategoryId = id
                 changed = true
             }
@@ -4268,6 +4280,7 @@ internal fun DikcizHomeActivity.categoryManageAutomation(
                     if (action ==
                         DikcizAutomationControlPlane.ACTION_ASSIGN
                     ) {
+                        assignedPairs += id to component
                         if (copyKey !in copies) {
                             if (members.size >=
                                 DikcizCategoriesConfiguration
@@ -4283,12 +4296,18 @@ internal fun DikcizHomeActivity.categoryManageAutomation(
                             copies += copyKey
                             changed = true
                         }
-                    } else if (copyKey in copies) {
-                        members = members.filterNot {
-                            dikcizCopyKey(it) == copyKey
+                    } else {
+                        // Recorded even when the copy was not a
+                        // member: unassign is also how a caller
+                        // pre-emptively excludes a pair.
+                        unassignedPairs += id to component
+                        if (copyKey in copies) {
+                            members = members.filterNot {
+                                dikcizCopyKey(it) == copyKey
+                            }
+                            copies -= copyKey
+                            changed = true
                         }
-                        copies -= copyKey
-                        changed = true
                     }
                 }
                 categories[index] =
@@ -4301,14 +4320,45 @@ internal fun DikcizHomeActivity.categoryManageAutomation(
                     "assign, or unassign",
             )
         }
-        val next = DikcizCategories.withCategories(
+        var next = DikcizCategories.withCategories(
             configuration, categories,
         )
-        // A deleted category leaves no orphan pins behind.
+        if (assignedPairs.isNotEmpty() ||
+            unassignedPairs.isNotEmpty()
+        ) {
+            val afterAssign = DikcizCategoryPinParity.assigned(
+                next.categoryOrganization,
+                next.drawerOrganization,
+                assignedPairs,
+            )
+            val (organization, drawerOrganization) =
+                DikcizCategoryPinParity.unassigned(
+                    afterAssign.first,
+                    afterAssign.second,
+                    unassignedPairs,
+                )
+            if (organization != next.categoryOrganization ||
+                drawerOrganization != next.drawerOrganization
+            ) {
+                changed = true
+            }
+            next = next.copy(
+                categoryOrganization = organization,
+                drawerOrganization = drawerOrganization,
+            )
+        }
+        // A deleted category leaves no orphan pins behind,
+        // positive or negative.
         deletedCategoryId?.let { deletedId ->
+            val (organization, drawerOrganization) =
+                DikcizCategoryPinParity.categoryDeleted(
+                    next.categoryOrganization,
+                    next.drawerOrganization,
+                    deletedId,
+                )
             next.copy(
-                categoryOrganization = next.categoryOrganization
-                    .withoutCategoryPins(deletedId),
+                categoryOrganization = organization,
+                drawerOrganization = drawerOrganization,
             )
         } ?: next
     }

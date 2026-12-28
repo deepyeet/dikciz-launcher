@@ -497,6 +497,7 @@ internal class HomeConfigStore(
             appNames = bundledConfiguration.appNames,
             drawer = bundledConfiguration.drawer,
             categoryOrganization = bundledConfiguration.categoryOrganization,
+            drawerOrganization = bundledConfiguration.drawerOrganization,
             pages = bundledConfiguration.pages,
             quarantinedPages = emptyList(),
             quarantinedNamespaces = emptyList(),
@@ -1839,6 +1840,7 @@ internal class HomeConfigStore(
                     DikcizAppNamesCodec.APP_NAMES_KEY,
                     org.fossify.home.dikciz.drawer.DikcizDrawerCodec.DRAWER_KEY,
                     DikcizCategoryOrganizationCodec.CATEGORY_ORGANIZATION_KEY,
+                    DikcizDrawerOrganizationCodec.DRAWER_ORGANIZATION_KEY,
                 ),
                 LAUNCHER_NAMESPACE_KEY,
             ),
@@ -1862,6 +1864,9 @@ internal class HomeConfigStore(
                 launcher, LAUNCHER_NAMESPACE_KEY,
             ),
             categoryOrganization = DikcizCategoryOrganizationCodec.parseOptional(
+                launcher, LAUNCHER_NAMESPACE_KEY,
+            ),
+            drawerOrganization = DikcizDrawerOrganizationCodec.parseOptional(
                 launcher, LAUNCHER_NAMESPACE_KEY,
             ),
             launcherBackground = DikcizLauncherBackgroundCodec.parseOptional(
@@ -2667,6 +2672,11 @@ internal class HomeConfigStore(
             "$LAUNCHER_NAMESPACE_KEY." +
                 DikcizCategoryOrganizationCodec.CATEGORY_ORGANIZATION_KEY,
         )
+        DikcizDrawerOrganizationCodec.validate(
+            configuration.drawerOrganization,
+            "$LAUNCHER_NAMESPACE_KEY." +
+                DikcizDrawerOrganizationCodec.DRAWER_ORGANIZATION_KEY,
+        )
         DikcizProfilesCodec.validateAgainstPages(
             configuration.profiles,
             configuration.pages.map(HomePage::id).toSet() +
@@ -3134,6 +3144,14 @@ internal class HomeConfigStore(
                             },
                         )
                     }
+                    if (!configuration.drawerOrganization.isDefault) {
+                        put(
+                            DikcizDrawerOrganizationCodec.DRAWER_ORGANIZATION_KEY,
+                            with(DikcizDrawerOrganizationCodec) {
+                                configuration.drawerOrganization.toJson()
+                            },
+                        )
+                    }
                 },
             )
         }
@@ -3232,6 +3250,14 @@ internal class HomeConfigStore(
                             DikcizCategoryOrganizationCodec.CATEGORY_ORGANIZATION_KEY,
                             with(DikcizCategoryOrganizationCodec) {
                                 configuration.categoryOrganization.toJson()
+                            },
+                        )
+                    }
+                    if (!configuration.drawerOrganization.isDefault) {
+                        put(
+                            DikcizDrawerOrganizationCodec.DRAWER_ORGANIZATION_KEY,
+                            with(DikcizDrawerOrganizationCodec) {
+                                configuration.drawerOrganization.toJson()
                             },
                         )
                     }
@@ -4674,6 +4700,25 @@ internal class HomeConfigStore(
                 )
             },
         )
+        launcherNamespace(
+            DikcizDrawerOrganizationCodec.DRAWER_ORGANIZATION_KEY,
+            DikcizDrawerOrganization(),
+            {
+                DikcizDrawerOrganizationCodec.validate(
+                    DikcizDrawerOrganizationCodec.parseOptional(
+                        launcher,
+                        LAUNCHER_NAMESPACE_KEY,
+                    ),
+                    "$LAUNCHER_NAMESPACE_KEY." +
+                        DikcizDrawerOrganizationCodec.DRAWER_ORGANIZATION_KEY,
+                )
+            },
+            {
+                expandedLauncher.remove(
+                    DikcizDrawerOrganizationCodec.DRAWER_ORGANIZATION_KEY,
+                )
+            },
+        )
         if (home.has(DikcizLauncherBackgroundCodec.BACKGROUND_KEY)) {
             try {
                 DikcizLauncherBackgroundCodec.parseOptional(
@@ -4804,6 +4849,9 @@ internal class HomeConfigStore(
         NamespaceParent.LAUNCHER to
             DikcizCategoryOrganizationCodec.CATEGORY_ORGANIZATION_KEY ->
             configuration.categoryOrganization
+        NamespaceParent.LAUNCHER to
+            DikcizDrawerOrganizationCodec.DRAWER_ORGANIZATION_KEY ->
+            configuration.drawerOrganization
         NamespaceParent.HOME to DikcizLauncherBackgroundCodec.BACKGROUND_KEY ->
             configuration.launcherBackground
         NamespaceParent.HOME to DikcizStyleCodec.STYLE_DEFAULTS_KEY ->

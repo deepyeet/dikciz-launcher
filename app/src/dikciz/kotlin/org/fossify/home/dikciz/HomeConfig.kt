@@ -44,9 +44,16 @@ internal data class HomeConfiguration(
     val drawer: org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration =
         org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration(),
     // NS-3 category organisation (launcher.categoryOrganization):
-    // absent is the default and keeps the drawer A–Z.
+    // absent is the default and keeps the drawer A–Z. Frozen
+    // at its 0.116.0 shape for downgrade safety (DW-5).
     val categoryOrganization: DikcizCategoryOrganization =
         DikcizCategoryOrganization(),
+    // DW-5 drawer organisation (launcher.drawerOrganization):
+    // post-0.116.0 settings in a sibling namespace older
+    // builds copy verbatim; absent means existing-install
+    // behaviour (alphabetical sort, custom category order).
+    val drawerOrganization: DikcizDrawerOrganization =
+        DikcizDrawerOrganization(),
     // P1.5 quarantine tiers (spec v2.1 Decision 1). Empty/null on a
     // clean load; the clean expanded document never contains these.
     val quarantinedPages: List<QuarantinedPage> = emptyList(),
