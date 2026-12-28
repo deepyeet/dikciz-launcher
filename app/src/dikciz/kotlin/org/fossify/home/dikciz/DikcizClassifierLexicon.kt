@@ -37,20 +37,24 @@ internal object DikcizClassifierLexicon {
         "keepass", "yubikey", "authenticator", "totp", "2fa",
         "veracrypt", "cryptomator",
     )
-    private val NON_SEGMENT = Regex("[^a-z0-9]+")
+    private val NON_SEGMENT = Regex("[^A-Za-z0-9]+")
     private val CAMEL_BOUNDARY = Regex("([a-z])([A-Z])")
+    private val DIGIT_BOUNDARY =
+        Regex("([0-9])([a-zA-Z])|([a-zA-Z])([0-9])")
 
     fun matchesEncryption(
         label: String,
         packageName: String,
     ): Boolean {
         val segments = mutableSetOf<String>()
-        segments += segmentsOf(label)
+        label.split(NON_SEGMENT).forEach { word ->
+            segments += segmentsOfWord(word)
+        }
         packageName.split('.').forEach { part ->
-            segments += segmentsOf(
-                part.replace(CAMEL_BOUNDARY, "$1 $2"),
-            )
             segments += part.lowercase(Locale.ROOT)
+            part.split(NON_SEGMENT).forEach { word ->
+                segments += segmentsOfWord(word)
+            }
         }
         segments += DikcizClassifierTokens.tokens(label)
         segments += DikcizClassifierTokens.packageTokens(packageName)
@@ -60,7 +64,34 @@ internal object DikcizClassifierLexicon {
         }
     }
 
-    private fun segmentsOf(text: String): List<String> =
-        text.lowercase(Locale.ROOT).split(NON_SEGMENT)
-            .filter { it.isNotEmpty() }
+    /**
+     * One glued word as the segments it can hide: the raw
+     * word, its camel-case parts (EasyPGP,
+     * BankAuthenticator), adjacent camel parts rejoined
+     * (MyKeePass hides keepass across a boundary), and
+     * digit-boundary parts (authenticator2). Mirrored for
+     * package names in scripts/check-category-model.py.
+     */
+    private fun segmentsOfWord(word: String): Set<String> {
+        if (word.isEmpty()) return emptySet()
+        val parts = word.replace(CAMEL_BOUNDARY, "$1 $2")
+            .split(" ").filter { it.isNotEmpty() }
+        val segments = mutableSetOf(word.lowercase(Locale.ROOT))
+        for (index in parts.indices) {
+            var joined = ""
+            for (next in index until parts.size) {
+                joined += parts[next].lowercase(Locale.ROOT)
+                // Longer than the longest whole token
+                // (authenticator) a join can match nothing
+                // its first part does not already match.
+                if (joined.length > 13) break
+                segments += joined
+            }
+        }
+        segments += segments.flatMap { segment ->
+            segment.replace(DIGIT_BOUNDARY, "$1$3 $2$4")
+                .split(" ")
+        }
+        return segments.filter { it.isNotEmpty() }.toSet()
+    }
 }

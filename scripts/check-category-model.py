@@ -85,13 +85,35 @@ AUDITED_ENCRYPTION_FINANCE = {}
 
 
 def matches_encryption_package(package):
+    # Mirror DikcizClassifierLexicon.segmentsOfWord for
+    # package parts: raw part, camel parts, adjacent camel
+    # parts rejoined (MyKeePass hides keepass), and
+    # digit-boundary parts (authenticator2). The Kotlin
+    # side also sees classifier tokens; every token that
+    # could match the lexicon is already a segment here.
     segments = set()
     for part in package.split("."):
-        camel = re.sub(r"([a-z])([A-Z])", r"\1 \2", part)
-        segments.update(
-            s for s in re.split(r"[^a-z0-9]+", camel.lower()) if s
-        )
+        if not part:
+            continue
         segments.add(part.lower())
+        for word in re.split(r"[^A-Za-z0-9]+", part):
+            if not word:
+                continue
+            camel = re.sub(r"([a-z])([A-Z])", r"\1 \2", word)
+            parts = [s for s in camel.split(" ") if s]
+            for index in range(len(parts)):
+                joined = ""
+                for nxt in range(index, len(parts)):
+                    joined += parts[nxt].lower()
+                    if len(joined) > 13:
+                        break
+                    segments.add(joined)
+        for segment in list(segments):
+            split = re.sub(
+                r"([0-9])([a-z])|([a-z])([0-9])",
+                r"\1\3 \2\4", segment,
+            )
+            segments.update(s for s in split.split(" ") if s)
     return any(
         segment in ENCRYPTION_WHOLE
         or segment.startswith(ENCRYPTION_PREFIXES)

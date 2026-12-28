@@ -323,5 +323,41 @@ class DikcizCategoryClassifierGuardTest {
             ),
         )
         assertEquals("Finance", bucket(bank.domain))
+        // A crypto wallet is Finance: crypto/wallet are
+        // deliberately not encryption vocabulary.
+        val wallet = classifier.appVerdict(
+            DikcizAppClassifierSignals(
+                packageName = "com.example.cryptowallet",
+                label = "Crypto Wallet",
+                manifestFlags = DikcizManifestFlags(
+                    capabilities = setOf(DikcizAppCapability.NFC_HCE),
+                    permissionBits = setOf(
+                        "NFC", "CAMERA", "USE_BIOMETRIC",
+                    ),
+                ),
+            ),
+        )
+        assertEquals("Finance", bucket(wallet.domain))
+    }
+
+    @Test
+    fun lexiconSeesGluedEncryptionNames() {
+        // Camel-glued labels hide the vocabulary across a
+        // boundary; the label alone must still match.
+        for (label in listOf(
+            "EasyPGP", "MyKeePass", "BankAuthenticator",
+        )) {
+            assertTrue(
+                label,
+                DikcizClassifierLexicon.matchesEncryption(
+                    label, "org.example.tool",
+                ),
+            )
+        }
+        assertFalse(
+            DikcizClassifierLexicon.matchesEncryption(
+                "OTP Bank", "hu.otpbank.mobile",
+            ),
+        )
     }
 }
