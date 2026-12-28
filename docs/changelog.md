@@ -38,6 +38,19 @@ nav_order: 10
   for Security & Privacy, never Finance, unless the
   bundled known-app table or an explicit Android role
   says otherwise.
+- **Review suggestions works and explains itself.**
+  Unticking a row in the sheet flipped it straight back
+  on, so nothing could be deselected; rows now report
+  through the switch only, and the sheet refuses the
+  combination that caused it. Ungrouped apps with no
+  confident suggestion were simply absent; they are now
+  listed under **No confident suggestion**, with a weak
+  lean shown as a question where there is one, and each
+  opens the category picker for manual filing. The
+  **Suggest** pill and the overflow entry show while
+  ungrouped apps remain, not only when a suggestion
+  does. **Dismiss** still dismisses only unticked
+  suggestions.
 
 ## [0.117.0] - 2026-12-28
 

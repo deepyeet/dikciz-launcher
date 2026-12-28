@@ -955,11 +955,26 @@ private fun DikcizHomeActivity.applyAppName(
 private fun DikcizHomeActivity.showAddToCategory(
     request: AppActionRequest,
     application: DikcizLaunchableApp,
+) = showCategoryPicker(
+    request.target.serializedKey(), application,
+)
+
+/**
+ * The existing category picker, also opened from the
+ * Review suggestions sheet for an abstained app
+ * (D29-3). Assigning files through [addToCategory]:
+ * the membership is pinned and any exclusion cleared.
+ * [onAssigned] runs after a filing (not after a
+ * pin/unpin of an existing membership).
+ */
+internal fun DikcizHomeActivity.showCategoryPicker(
+    component: String,
+    application: DikcizLaunchableApp,
+    onAssigned: () -> Unit = {},
 ) {
     val host = overlayHostOrNull() ?: return
     val configuration = homeConfiguration ?: return
     val categories = DikcizCategories.effective(configuration)
-    val component = request.target.serializedKey()
     lateinit var entry: org.fossify.home.dikciz.ui.overlay
         .UiOverlayHost.Entry
     val column = LinearLayout(this).apply {
@@ -1043,6 +1058,7 @@ private fun DikcizHomeActivity.showAddToCategory(
                             category.id, category.title,
                             component, application,
                         )
+                        onAssigned()
                     }
                 },
             ),
@@ -1078,7 +1094,7 @@ private fun DikcizHomeActivity.showAddToCategory(
             icon = UiIcon.Add,
             onClick = {
                 overlayHostOrNull()?.dismiss(entry)
-                showNewCategory(component, application)
+                showNewCategory(component, application, onAssigned)
             },
         ),
     )
@@ -1252,6 +1268,7 @@ private fun DikcizHomeActivity.removeFromCategory(
 private fun DikcizHomeActivity.showNewCategory(
     component: String,
     application: DikcizLaunchableApp,
+    onAssigned: () -> Unit = {},
 ) {
     val host = overlayHostOrNull() ?: return
     val field = UiField(this).configure(
@@ -1297,6 +1314,7 @@ private fun DikcizHomeActivity.showNewCategory(
                     )
                 }
                 if (updated) {
+                    onAssigned()
                     refreshDock(userInitiated = true)
                     DikcizMessages.showUndo(
                         this,

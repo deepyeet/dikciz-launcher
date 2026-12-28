@@ -28,12 +28,49 @@ import org.fossify.home.dikciz.ui.overlay.UiSheet
  * taps Apply on. Accepted memberships are pinned;
  * unchecked rows are recorded as dismissed so they stop
  * nagging. No MCP surface, no auto-apply.
+ *
+ * D29-3: ungrouped apps the classifier abstained on are
+ * listed too, under "No confident suggestion", each
+ * opening the existing category picker for manual
+ * filing. Dismiss still dismisses only unticked
+ * suggestions, never abstained apps.
  */
 internal class CategorySuggestionsDialog(
     val view: View,
     val selected: () -> List<DikcizCategorySuggestion>,
     val unselected: () -> List<DikcizCategorySuggestion>,
+    private val abstainedRows: MutableMap<String, View> =
+        mutableMapOf(),
+) {
+    /** The row leaves the sheet once the app is filed. */
+    fun removeAbstained(component: String) {
+        val row = abstainedRows.remove(component) ?: return
+        (row.parent as? LinearLayout)?.removeView(row)
+    }
+
+    fun abstainedShown(): Int = abstainedRows.size
+}
+
+/**
+ * One ungrouped visible app the classifier abstained on.
+ * [weakGuess] is a bucket title the model leaned toward
+ * without clearing its margin, or null; it is shown as a
+ * question, never as a suggestion.
+ */
+internal data class DikcizAbstainedApp(
+    val component: String,
+    val label: String,
+    val weakGuess: String?,
 )
+
+/** Everything the review sheet shows, computed together. */
+internal data class DikcizCategoryReview(
+    val suggestions: List<DikcizCategorySuggestion>,
+    val abstained: List<DikcizAbstainedApp>,
+) {
+    val isEmpty: Boolean
+        get() = suggestions.isEmpty() && abstained.isEmpty()
+}
 
 internal fun buildCategorySuggestionsDialog(
     context: Context,
@@ -42,6 +79,10 @@ internal fun buildCategorySuggestionsDialog(
     iconFor: (DikcizCategorySuggestion) -> Drawable?,
     onApply: (List<DikcizCategorySuggestion>, List<DikcizCategorySuggestion>) -> Unit,
     onDismiss: (List<DikcizCategorySuggestion>) -> Unit,
+    abstained: List<DikcizAbstainedApp> = emptyList(),
+    abstainedIconFor: (DikcizAbstainedApp) -> Drawable? =
+        { null },
+    onPickCategory: (DikcizAbstainedApp) -> Unit = {},
 ): CategorySuggestionsDialog {
     val shown = suggestions.filter { it.targetTitle != null }
     val checked = shown.associateWith { true }.toMutableMap()
@@ -62,7 +103,7 @@ internal fun buildCategorySuggestionsDialog(
         setPadding(pad, uiDp(UiSize.spacingDp[1]), pad, 0)
     }
     column.addView(intro)
-    if (shown.isEmpty()) {
+    if (shown.isEmpty() && abstained.isEmpty()) {
         column.addView(
             UiState(context).configure(
                 icon = org.fossify.home.dikciz.ui.UiIcon.Category,
@@ -116,25 +157,48 @@ internal fun buildCategorySuggestionsDialog(
                 .setAccessibilityHeading(this, true)
         })
         for (row in rows.sortedBy { it.label.lowercase() }) {
-            lateinit var uiRow: UiRow
-            uiRow = UiRow(context).configure(
+            // Switch rows report through onSwitchChanged
+            // only; an onClick here flipped the row back
+            // (D29-3).
+            val uiRow = UiRow(context).configure(
                 title = row.label,
                 subtitle = (listOfNotNull(categoryTierBadge(row)?.let(context::getString)) + row.reasons)
                     .joinToString(" · "),
                 iconDrawable = iconFor(row),
                 trailing = UiRowTrailing.Switch,
                 switchChecked = true,
-                onClick = {
-                    val next = checked[row] != true
-                    checked[row] = next
-                    uiRow.switchChecked = next
-                    refreshApply()
-                },
                 onSwitchChanged = { next ->
                     checked[row] = next
                     refreshApply()
                 },
             )
+            column.addView(uiRow)
+        }
+    }
+    val abstainedRows = mutableMapOf<String, View>()
+    if (abstained.isNotEmpty()) {
+        column.addView(sectionHeader(
+            context,
+            context.getString(
+                R.string.dikciz_category_review_no_suggestion,
+            ),
+        ))
+        for (app in abstained.sortedBy { it.label.lowercase() }) {
+            val uiRow = UiRow(context).configure(
+                title = app.label,
+                subtitle = app.weakGuess?.let { guess ->
+                    context.getString(
+                        R.string.dikciz_category_review_maybe,
+                        guess,
+                    )
+                } ?: context.getString(
+                    R.string.dikciz_category_review_choose,
+                ),
+                iconDrawable = abstainedIconFor(app),
+                trailing = UiRowTrailing.Arrow,
+                onClick = { onPickCategory(app) },
+            )
+            abstainedRows[app.component] = uiRow
             column.addView(uiRow)
         }
     }
@@ -163,7 +227,30 @@ internal fun buildCategorySuggestionsDialog(
         view = column,
         selected = { shown.filter { checked[it] == true } },
         unselected = { shown.filter { checked[it] != true } },
+        abstainedRows = abstainedRows,
     )
+}
+
+private fun sectionHeader(
+    context: Context,
+    text: String,
+): TextView = TextView(context).apply {
+    this.text = text
+    applyUiType(
+        UiTypeRole.Section,
+        color = UiTheme.current.accent,
+    )
+    maxLines = Int.MAX_VALUE
+    ellipsize = null
+    val pad = uiDp(UiSize.SCREEN_MARGIN_DP)
+    setPadding(
+        pad, uiDp(UiSize.spacingDp[3]), pad,
+        uiDp(UiSize.spacingDp[1]),
+    )
+    importantForAccessibility =
+        View.IMPORTANT_FOR_ACCESSIBILITY_YES
+    androidx.core.view.ViewCompat
+        .setAccessibilityHeading(this, true)
 }
 
 /** Where a suggestion came from, in one word. Null when there is no tier to name. */
@@ -247,12 +334,12 @@ internal fun categoryOwnerText(
  * review B3). Hidden, archived and don't-learn apps are
  * never listed.
  */
-internal fun categorySuggestions(
+internal fun categoryReview(
     configuration: HomeConfiguration,
     apps: List<DikcizLaunchableApp>,
     ownPackageName: String,
     evidence: DikcizCategoryEvidenceSource,
-): List<DikcizCategorySuggestion> {
+): DikcizCategoryReview {
     val categories = DikcizCategories.effective(configuration)
     val grouped = DikcizCategories.groupedCopyKeys(categories)
     val blocked = configuration.frecency.hiddenPackages +
@@ -263,7 +350,7 @@ internal fun categorySuggestions(
             it.packageName != ownPackageName &&
             it.packageName !in blocked
     }
-    return DikcizCategorySuggester.suggest(
+    val all = DikcizCategorySuggester.suggest(
         ungrouped,
         categories,
         evidence,
@@ -271,7 +358,75 @@ internal fun categorySuggestions(
         drawerOrganization = configuration.drawerOrganization,
     ) { category ->
         category.components.mapNotNull { byKey[it] }
-    }.filter { it.targetTitle != null }
+    }
+    val axis = configuration.drawerOrganization.taxonomyAxis
+        ?: DikcizTaxonomyAxis.Purpose
+    val ungroupedByKey = ungrouped.associateBy {
+        it.serializedTargetKey
+    }
+    return DikcizCategoryReview(
+        suggestions = all.filter { it.targetTitle != null },
+        abstained = all.filter { it.targetTitle == null }
+            .map { row ->
+                DikcizAbstainedApp(
+                    component = row.component,
+                    label = row.label,
+                    weakGuess = weakGuess(
+                        row,
+                        ungroupedByKey[row.component],
+                        axis,
+                        evidence,
+                    ),
+                )
+            },
+    )
+}
+
+/**
+ * The bucket the model leaned toward without clearing
+ * its margin, or null. Read from the guarded prediction
+ * (D29-2), never raw scores: the margin must reach half
+ * the threshold, the text winner must agree on the
+ * bucket, and an encryption name never leans Finance. A
+ * suggestion suppressed by the owner's pin, dismissal or
+ * exclusion shows no guess: that membership was already
+ * decided.
+ */
+private fun weakGuess(
+    row: DikcizCategorySuggestion,
+    app: DikcizLaunchableApp?,
+    axis: DikcizTaxonomyAxis,
+    evidence: DikcizCategoryEvidenceSource,
+): String? {
+    if (app == null || axis == DikcizTaxonomyAxis.None) {
+        return null
+    }
+    if (row.reasons.any { it.startsWith("Suppressed") }) {
+        return null
+    }
+    val signals = evidence.signalsFor(app)
+    val prediction = evidence.classifier.predict(signals)
+        ?: return null
+    if (prediction.clearsMargin) return null
+    if (prediction.margin <
+        evidence.classifier.model.marginThreshold / 2
+    ) {
+        return null
+    }
+    val textDomain = prediction.textDomain ?: return null
+    val bucket = DikcizTaxonomy.project(prediction.domain, axis)
+        ?: return null
+    if (DikcizTaxonomy.project(textDomain, axis) != bucket) {
+        return null
+    }
+    if (bucket == "Finance" &&
+        DikcizClassifierLexicon.matchesEncryption(
+            signals.label, signals.packageName,
+        )
+    ) {
+        return null
+    }
+    return bucket
 }
 
 /** Opens the sheet waiting, computes off the main thread, then fills it. */
@@ -301,8 +456,8 @@ internal fun DikcizHomeActivity.showCategorySuggestionsDialog() {
     )
     categoryReviewLoading = true
     dockExecutor.execute {
-        val suggestions = runCatching {
-            categorySuggestions(
+        val review = runCatching {
+            categoryReview(
                 configuration = configuration,
                 apps = apps,
                 ownPackageName = ownPackageName,
@@ -318,12 +473,12 @@ internal fun DikcizHomeActivity.showCategorySuggestionsDialog() {
             categoryReviewLoading = false
             if (closed || isDestroyed || isFinishing) return@post
             container.removeAllViews()
-            if (suggestions == null) {
+            if (review == null) {
                 container.addView(
                     categoryReviewState(R.string.dikciz_category_review_failed, loading = false),
                 )
             } else {
-                presentCategorySuggestions(suggestions, container, entry)
+                presentCategorySuggestions(review, container, entry)
             }
         }
     }
@@ -337,25 +492,26 @@ private fun DikcizHomeActivity.categoryReviewState(sentence: Int, loading: Boole
     )
 
 private fun DikcizHomeActivity.presentCategorySuggestions(
-    suggestions: List<DikcizCategorySuggestion>,
+    review: DikcizCategoryReview,
     container: LinearLayout,
     entry: UiOverlayHost.Entry,
 ) {
     val iconPx = densityPixels(UiSize.LINE_ICON_DP)
     val byComponent = launchableApps()
         .associateBy { it.serializedTargetKey }
-    val content = buildCategorySuggestionsDialog(
+    fun icon(component: String): Drawable? =
+        byComponent[component]?.let { app ->
+            appIconCache.icon(app.targetKey(), iconPx)
+                ?: appIconCache.packageIcon(
+                    app.packageName, iconPx,
+                )
+        }
+    lateinit var content: CategorySuggestionsDialog
+    content = buildCategorySuggestionsDialog(
         context = this,
-        suggestions = suggestions,
+        suggestions = review.suggestions,
         safeMode = isSafeMode,
-        iconFor = { suggestion ->
-            byComponent[suggestion.component]?.let { app ->
-                appIconCache.icon(app.targetKey(), iconPx)
-                    ?: appIconCache.packageIcon(
-                        app.packageName, iconPx,
-                    )
-            }
-        },
+        iconFor = { suggestion -> icon(suggestion.component) },
         onApply = { selected, unselected ->
             overlayHostOrNull()?.dismiss(entry)
             applyCategorySuggestions(selected, unselected)
@@ -363,6 +519,19 @@ private fun DikcizHomeActivity.presentCategorySuggestions(
         onDismiss = { unselected ->
             overlayHostOrNull()?.dismiss(entry)
             dismissCategorySuggestions(unselected)
+        },
+        abstained = review.abstained,
+        abstainedIconFor = { app -> icon(app.component) },
+        onPickCategory = { app ->
+            // The picker stacks over this sheet; filing
+            // the app removes its row and returns here.
+            byComponent[app.component]?.let { application ->
+                showCategoryPicker(
+                    app.component, application,
+                ) {
+                    content.removeAbstained(app.component)
+                }
+            }
         },
     )
     container.addView(content.view)

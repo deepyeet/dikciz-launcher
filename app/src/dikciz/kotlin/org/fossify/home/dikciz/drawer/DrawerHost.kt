@@ -100,7 +100,7 @@ import org.fossify.home.dikciz.showAppMenu
 import org.fossify.home.dikciz.showCategoryAddApps
 import org.fossify.home.dikciz.showCategoryMenu
 import org.fossify.home.dikciz.categoryEvidence
-import org.fossify.home.dikciz.categorySuggestions
+import org.fossify.home.dikciz.categoryReview
 import org.fossify.home.dikciz.showCategorySuggestionsDialog
 import org.fossify.home.dikciz.syncGraphWiring
 import org.fossify.home.dikciz.ui.UiButtonKind
@@ -1043,14 +1043,17 @@ internal class DrawerHost(
         val ownPackageName = activity.packageName
         activity.dockExecutor.execute {
             val value = runCatching {
-                categorySuggestions(
+                // D29-3: the entry point shows whenever
+                // ungrouped apps exist, not only when the
+                // classifier has a confident suggestion.
+                !categoryReview(
                     configuration = configuration,
                     apps = apps,
                     ownPackageName = ownPackageName,
                     evidence = activity.categoryEvidence(
                         configuration, apps,
                     ),
-                ).isNotEmpty()
+                ).isEmpty
             }.getOrNull()
             activity.mainHandler.post {
                 if (categoryPillInFlight == key) {

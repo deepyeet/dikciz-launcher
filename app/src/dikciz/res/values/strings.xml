@@ -519,6 +519,9 @@
     <string name="dikciz_category_review_applied">Added %1$d apps to categories</string>
     <string name="dikciz_category_review_loading">Looking at your ungrouped apps…</string>
     <string name="dikciz_category_review_failed">Your apps could not be read. Nothing changed.</string>
+    <string name="dikciz_category_review_no_suggestion">No confident suggestion</string>
+    <string name="dikciz_category_review_maybe">Maybe %1$s?</string>
+    <string name="dikciz_category_review_choose">Tap to choose a category</string>
     <string name="dikciz_category_badge_popular">Popular</string>
     <string name="dikciz_category_badge_manifest">Manifest</string>
     <string name="dikciz_category_badge_co_used">Co-used</string>

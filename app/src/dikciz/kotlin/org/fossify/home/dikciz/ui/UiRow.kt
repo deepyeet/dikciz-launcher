@@ -117,6 +117,13 @@ internal class UiRow(context: Context) : LinearLayout(context) {
         opens: Boolean = true,
         readOnly: Boolean = false,
     ): UiRow {
+        // A switch row flips itself and reports through
+        // onSwitchChanged; an onClick as well flips the
+        // caller's state back (D29-3, the Review
+        // suggestions sheet could not be unticked).
+        require(
+            trailing != UiRowTrailing.Switch || onClick == null,
+        ) { "Switch rows report through onSwitchChanged" }
         // Reconfiguring a recycled row: the reusable views
         // sit inside last time's text column, which
         // removeAllViews does not reach.

@@ -77,6 +77,7 @@ class CategorySuggestionsDialogPictureTest : UiStageTest() {
     private fun content(
         dark: Boolean = false,
         safeMode: Boolean = false,
+        abstained: List<DikcizAbstainedApp> = emptyList(),
     ): CategorySuggestionsDialog {
         UiKitScenes.installPalette(dark = dark)
         return buildCategorySuggestionsDialog(
@@ -90,6 +91,14 @@ class CategorySuggestionsDialogPictureTest : UiStageTest() {
             },
             onApply = { _, _ -> },
             onDismiss = {},
+            abstained = abstained,
+            abstainedIconFor = { app ->
+                val index = app.component
+                    .removePrefix("example.invented.app")
+                    .substringBefore('/').toInt()
+                UiFixtures.icon(index)
+            },
+            onPickCategory = {},
         )
     }
 
@@ -155,6 +164,25 @@ class CategorySuggestionsDialogPictureTest : UiStageTest() {
             "225-category-review-landscape-light", content(),
             widthDp = 640, heightDp = 320,
         )
+    }
+
+    @Test
+    fun abstainedSection() {
+        val abstained = listOf(
+            DikcizAbstainedApp(
+                component = UiFixtures.app(3).serializedTargetKey,
+                label = UiFixtures.app(3).label,
+                weakGuess = "Travel & Transit",
+            ),
+            DikcizAbstainedApp(
+                component = UiFixtures.app(9).serializedTargetKey,
+                label = UiFixtures.app(9).label,
+                weakGuess = null,
+            ),
+        )
+        val content = content(abstained = abstained)
+        assertEquals(2, content.abstainedShown())
+        picture("251-category-review-abstained-light", content)
     }
 
     @Test
