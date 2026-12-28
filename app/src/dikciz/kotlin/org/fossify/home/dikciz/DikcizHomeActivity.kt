@@ -12052,6 +12052,7 @@ class DikcizHomeActivity : Activity() {
         const val SEMANTIC_DRAWER_SEARCH = "drawer:search"
         const val SEMANTIC_DRAWER_SECTION_PREFIX = "drawer:section:"
         const val SEMANTIC_DRAWER_MENU = "drawer:menu"
+        const val SEMANTIC_DRAWER_FILTER = "drawer:filter"
         const val SEMANTIC_DRAWER_CATEGORY_CARD_PREFIX =
             "drawer:category-card:"
         const val SEMANTIC_APP_GROUP_MEMBER_SEPARATOR = ":member:"

@@ -30,6 +30,7 @@ import org.fossify.home.dikciz.DikcizBridges
 import org.fossify.home.dikciz.DikcizCategories
 import org.fossify.home.dikciz.DikcizCategoriesConfiguration
 import org.fossify.home.dikciz.DikcizCategoryOrganization
+import org.fossify.home.dikciz.DikcizCategoryPreview
 import org.fossify.home.dikciz.DikcizDrawerOrganization
 import org.fossify.home.dikciz.DrawerAppSortMode
 import org.fossify.home.dikciz.DrawerBrowseMode
@@ -58,6 +59,7 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_APP_
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_APP_PREFIX
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_CATEGORY_CARD_PREFIX
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_CHIP_PREFIX
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_FILTER
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_MENU
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_CLOSE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_EMPTY
@@ -110,6 +112,8 @@ import org.fossify.home.dikciz.ui.overlay.UiDialog
 import org.fossify.home.dikciz.ui.overlay.UiDialogAction
 import org.fossify.home.dikciz.ui.overlay.UiMenu
 import org.fossify.home.dikciz.ui.overlay.UiMenuItem
+import org.fossify.home.dikciz.ui.overlay.UiOverlayHost
+import org.fossify.home.dikciz.ui.overlay.UiSheet
 import org.json.JSONObject
 
 /**
@@ -203,6 +207,7 @@ internal class DrawerHost(
             view.post(::registerFilterPillAutomationViews)
         }
         view.onOverflowRequested = ::showDrawerOverflow
+        view.onGestureFilterSheetRequested = ::showGestureFilterSheet
         view.onCategoryCardBound = { sectionKey, card ->
             activity.registerAutomationView(
                 SEMANTIC_DRAWER_CATEGORY_CARD_PREFIX + sectionKey, card,
@@ -383,6 +388,16 @@ internal class DrawerHost(
         activity.overlayHostOrNull()?.cover(COVER_NAME, activity.launcherContent)
 
         museAvailable = resolveMuseAvailable()
+        // DW-11 I-11: hidden, archived and dont-learn apps
+        // never reach gesture-filter counts or previews.
+        view.gestureExcludedKeys = if (frecency == null) {
+            emptySet()
+        } else {
+            browseApps.filter { application ->
+                frecency.isHidden(application.targetKey()) ||
+                    frecency.isDontLearn(application.targetKey())
+            }.mapTo(mutableSetOf()) { it.serializedTargetKey }
+        }
         view.setCategorySources(drawerCategories(), contactsAvailable())
         view.workState = workState()
         watchProfiles()
@@ -1049,6 +1064,70 @@ internal class DrawerHost(
             activity.getString(R.string.dikciz_drawer_chip_ungrouped)
         DrawerChip.Contacts ->
             activity.getString(R.string.dikciz_drawer_chip_contacts)
+        DrawerChip.Recent ->
+            activity.getString(R.string.dikciz_drawer_chip_recent)
+        is DrawerChip.More ->
+            activity.getString(R.string.dikciz_drawer_chip_more)
+    }
+
+    /**
+     * DW-11 plain-tap picker: the accessible twin of the
+     * hold-and-swipe scrub. One 48dp row per sector with
+     * its count and preview names spoken; picking applies
+     * exactly what releasing the scrub on that row keeps.
+     */
+    private fun showGestureFilterSheet(sectors: List<FilterSector>) {
+        val host = activity.overlayHostOrNull() ?: return
+        val column = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        var entry: UiOverlayHost.Entry? = null
+        fun row(
+            title: String,
+            count: Int,
+            spoken: String,
+            current: Boolean,
+            pick: () -> Unit,
+        ) {
+            val row = UiRow(activity).configure(
+                title = title,
+                icon = if (current) UiIcon.Check else null,
+                trailing = UiRowTrailing.Value,
+                value = count.toString(),
+                onClick = {
+                    entry?.let { host.dismiss(it) }
+                    pick()
+                },
+            )
+            row.contentDescription = spoken
+            column.addView(row)
+        }
+        row(
+            title = activity.getString(R.string.dikciz_drawer_chip_all),
+            count = view.displayedApplications.size,
+            spoken = DikcizCategoryPreview.talkBackLabel(
+                activity.getString(R.string.dikciz_drawer_chip_all),
+                view.displayedApplications.size,
+                emptyList(),
+            ),
+            current = view.activeFilter == DrawerChip.All,
+        ) { view.applyGestureSectorChoice(null) }
+        sectors.forEach { sector ->
+            row(
+                title = sector.title,
+                count = sector.memberCount,
+                spoken = DikcizCategoryPreview.talkBackLabel(
+                    sector.title, sector.memberCount,
+                    sector.previewApps.map { it.label },
+                ),
+                current = view.activeFilter.key == sector.key,
+            ) { view.applyGestureSectorChoice(sector) }
+        }
+        entry = UiSheet.show(
+            host = host,
+            title = activity.getString(R.string.dikciz_drawer_filter),
+            content = column,
+        )
     }
 
     /**
@@ -1164,6 +1243,7 @@ internal class DrawerHost(
         activity.registerAutomationView(SEMANTIC_DRAWER_EMPTY, view.emptyStateView)
         activity.registerAutomationView(SEMANTIC_DRAWER_CLOSE, view.closeButton)
         activity.registerAutomationView(SEMANTIC_DRAWER_MENU, view.overflowButton)
+        activity.registerAutomationView(SEMANTIC_DRAWER_FILTER, view.filterHandle)
     }
 
     fun registerSuggestionAutomationViews() {

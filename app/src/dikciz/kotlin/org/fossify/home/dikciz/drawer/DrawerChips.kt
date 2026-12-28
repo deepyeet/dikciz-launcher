@@ -26,6 +26,21 @@ internal sealed interface DrawerChip {
     data object Ungrouped : DrawerChip
     data object Contacts : DrawerChip
 
+    /** DW-11 gesture sector: apps used at least once, newest first. */
+    data object Recent : DrawerChip
+
+    /**
+     * DW-11 merged tail sector: several categories (and, at
+     * the cap, Work/Recent/Ungrouped) behind one swipe row.
+     * The union filters exactly like its parts would.
+     */
+    data class More(
+        val categories: List<DrawerCategory>,
+        val includeWork: Boolean = false,
+        val includeRecent: Boolean = false,
+        val includeUngrouped: Boolean = false,
+    ) : DrawerChip
+
     /** Stable identity across category renames. */
     val key: String
         get() = when (this) {
@@ -34,6 +49,8 @@ internal sealed interface DrawerChip {
             is Category -> "category.${category.id}"
             Ungrouped -> "ungrouped"
             Contacts -> "contacts"
+            Recent -> "recent"
+            is More -> "more"
         }
 }
 
@@ -59,6 +76,7 @@ internal object DrawerChips {
         applications: List<DikcizLaunchableApp>,
         chip: DrawerChip,
         categories: List<DrawerCategory>,
+        lastUsedMsByPackage: Map<String, Long> = emptyMap(),
     ): List<DikcizLaunchableApp> = when (chip) {
         DrawerChip.All -> applications
         DrawerChip.Work -> applications.filter(::isWork)
@@ -71,6 +89,28 @@ internal object DrawerChips {
         }
         // Contacts are not apps.
         DrawerChip.Contacts -> emptyList()
+        DrawerChip.Recent -> applications
+            .filter { (lastUsedMsByPackage[it.packageName] ?: 0L) > 0L }
+            .sortedWith(
+                compareByDescending<DikcizLaunchableApp> {
+                    lastUsedMsByPackage[it.packageName] ?: 0L
+                }.thenBy { it.label.lowercase() }
+                    .thenBy { it.serializedTargetKey },
+            )
+        is DrawerChip.More -> {
+            val memberKeys = chip.categories
+                .flatMapTo(mutableSetOf()) { it.memberKeys }
+            val grouped = categories
+                .flatMapTo(mutableSetOf()) { it.memberKeys }
+            applications.filter { app ->
+                app.serializedTargetKey in memberKeys ||
+                    (chip.includeWork && isWork(app)) ||
+                    (chip.includeRecent &&
+                        (lastUsedMsByPackage[app.packageName] ?: 0L) > 0L) ||
+                    (chip.includeUngrouped &&
+                        app.serializedTargetKey !in grouped)
+            }
+        }
     }
 
     /**
