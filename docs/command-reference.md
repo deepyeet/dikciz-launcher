@@ -759,7 +759,7 @@ WebView invocation: `await frecency.command("activityRead", fields)`. `fields` m
 
 ## frecency_add_widget
 
-Place one new item in the first fitting free cells of pageId, or the selected page when omitted. For appGroup, pass components from frecency_app_catalogue and an optional title. For categories, the native full-page category widget renders every app category from frecency_categories_list (top-frecency row, category sections, Ungrouped, search; drag tiles between sections to edit membership) with an optional title; place it on its own page and resize with widgetManage size/options/topCount/showSearch. For html, packageId optionally instantiates a widget-library template from frecency_launcher_catalogue (source, height mode and default span come from the template; title overrides its title). Returns the saved address and cell. Rejects locked or full pages without writing.
+Place one new item in the first fitting free cells of pageId, or the selected page when omitted. For appGroup, pass components from frecency_app_catalogue and an optional title. The categories widget was removed: use the app drawer grouped browsing and frecency_categories_list / frecency_category_manage. For html, packageId optionally instantiates a widget-library template from frecency_launcher_catalogue (source, height mode and default span come from the template; title overrides its title). Returns the saved address and cell. Rejects locked or full pages without writing.
 
 Ordinary command: `addWidget`. [Token scope definitions](token-permissions.md#addwidget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -773,8 +773,8 @@ WebView invocation: `await frecency.command("addWidget", fields)`. `fields` must
 | `components` | No | `array` | `Not declared` | Required for appGroup. Unique Android component strings from frecency_app_catalogue, in display order. {"maxItems": 32, "minItems": 1} |
 | `packageId` | No | `string` | `Not declared` | Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
 | `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from frecency_snapshot. {"maxLength": 256} |
-| `title` | No | `string` | `Not declared` | Optional appGroup/categories label. Omit it to use the default label. {"maxLength": 8192} |
-| `widgetType` | Yes | `string` | `Not declared` | Item type to create: html, appGroup, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list; grandfathered — existing placed widgets keep working and this command can still place one, but it is no longer offered in the on-phone widget picker). {"enum": ["html", "appGroup", "suggestions", "categories"], "maxLength": 256} |
+| `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
+| `widgetType` | Yes | `string` | `Not declared` | Item type to create: html, appGroup, or suggestions (next-app suggestions widget, span-aware). The categories widget was removed; placed legacy copies migrate on load to grouped drawer browsing. {"enum": ["html", "appGroup", "suggestions"], "maxLength": 256} |
 
 
 
@@ -822,17 +822,16 @@ WebView invocation: `await frecency.command("addWidget", fields)`. `fields` must
       "type": "string"
     },
     "title": {
-      "description": "Optional appGroup/categories label. Omit it to use the default label.",
+      "description": "Optional appGroup label. Omit it to use the default label.",
       "maxLength": 8192,
       "type": "string"
     },
     "widgetType": {
-      "description": "Item type to create: html, appGroup, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list; grandfathered — existing placed widgets keep working and this command can still place one, but it is no longer offered in the on-phone widget picker).",
+      "description": "Item type to create: html, appGroup, or suggestions (next-app suggestions widget, span-aware). The categories widget was removed; placed legacy copies migrate on load to grouped drawer browsing.",
       "enum": [
         "html",
         "appGroup",
-        "suggestions",
-        "categories"
+        "suggestions"
       ],
       "maxLength": 256,
       "type": "string"
@@ -2063,7 +2062,7 @@ WebView invocation: `await frecency.command("backupCreate", fields)`. `fields` m
 
 ## frecency_backup_preview
 
-Decrypt and validate an archive into protected staging without replacing current state. Returns counts, previewId and sha256 for explicit restore confirmation. Preview expires after 15 minutes. Requires the matching explicit operation grant for scoped remote clients.
+Decrypt and validate an archive into protected staging without replacing current state. Returns counts, previewId and sha256 for explicit restore confirmation. A legacy categories widget in the archive is counted in migratedCategoriesWidgets and will be migrated on restore; preview writes no migration archive and does not touch the live home. Preview expires after 15 minutes. Requires the matching explicit operation grant for scoped remote clients.
 
 Ordinary command: `backupPreview`. [Token scope definitions](token-permissions.md#backuppreview). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2123,7 +2122,7 @@ WebView invocation: `await frecency.command("backupPreview", fields)`. `fields` 
 
 ## frecency_backup_restore
 
-Replace home from a validated preview, with rollback recovery and an undo-journal entry for the previous configuration document (partial scope: assets and custom-app runtime are not in the undo pre-image; owner allowWithoutUndo proceeds when the pre-image exceeds the journal cap). A legacy chat section in an older archive is ignored. Requires previewId, exact sha256 and confirm=true. Restored widgets remain inactive unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain.
+Replace home from a validated preview, with rollback recovery and an undo-journal entry for the previous configuration document (partial scope: assets and custom-app runtime are not in the undo pre-image; owner allowWithoutUndo proceeds when the pre-image exceeds the journal cap). A legacy chat section in an older archive is ignored. Requires previewId, exact sha256 and confirm=true. Restored widgets remain inactive unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain. A legacy categories widget in the archive is dropped and archived to private storage before applying, launcher.categories is preserved, grouped drawer browsing is enabled when an enabled widget migrated and no browse mode was chosen, and the count is reported as migratedCategoriesWidgets.
 
 Ordinary command: `backupRestore`. [Token scope definitions](token-permissions.md#backuprestore). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2472,7 +2471,7 @@ WebView invocation: `await frecency.command("capabilities", fields)`. `fields` m
 
 ## frecency_categories_list
 
-List app categories (first-class named membership lists, independent of placed widgets): id, title, member components and counts, whether categories are materialized (absent namespace means implicit categories derived from enabled app-group widgets, id = group widget id; the first categoryManage write materializes them), plus ungrouped launchable apps (label, component, packageName; hidden apps excluded without hidden authority) up to limit. An app may belong to several categories. The native categories widget and the Frequent widget category sections render from this list. Needs explicit command.categoriesList, launcher.read.v6 or launcher.edit.v7.
+List app categories (first-class named membership lists, independent of placed widgets): id, title, member components and counts, whether categories are materialized (absent namespace means implicit categories derived from enabled app-group widgets, id = group widget id; the first categoryManage write materializes them), plus ungrouped launchable apps (label, component, packageName; hidden apps excluded without hidden authority) up to limit. An app may belong to several categories. The app drawer grouped browsing and the Frequent widget category sections render from this list. Needs explicit command.categoriesList, launcher.read.v6 or launcher.edit.v7.
 
 Ordinary command: `categoriesList`. [Token scope definitions](token-permissions.md#categorieslist). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2960,7 +2959,7 @@ WebView invocation: `await frecency.command("configGet", fields)`. `fields` must
 
 ## frecency_config_replace
 
-Validate, journal, atomically save, and reload a complete Frecency configuration document. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision is a CAS guard against concurrent edits; allowWithoutUndo (owner only) proceeds when the undo pre-image exceeds the journal cap. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first.
+Validate, journal, atomically save, and reload a complete Frecency configuration document. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision is a CAS guard against concurrent edits; allowWithoutUndo (owner only) proceeds when the undo pre-image exceeds the journal cap. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first. A legacy categories widget in the document is dropped and archived to private storage, launcher.categories is preserved, grouped drawer browsing is enabled when an enabled widget migrated and no browse mode was chosen, and the count is reported as migratedCategoriesWidgets.
 
 Ordinary command: `configReplace`. [Token scope definitions](token-permissions.md#configreplace). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -3088,7 +3087,7 @@ WebView invocation: `await frecency.command("reset", fields)`. `fields` must con
 
 ## frecency_config_seed
 
-Validate, journal, atomically save, and reload a complete Frecency configuration document before launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first.
+Validate, journal, atomically save, and reload a complete Frecency configuration document before launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first. A legacy categories widget in the document is dropped and archived to private storage, launcher.categories is preserved, grouped drawer browsing is enabled when an enabled widget migrated and no browse mode was chosen, and the count is reported as migratedCategoriesWidgets.
 
 Ordinary command: `configSeed`. [Token scope definitions](token-permissions.md#configseed). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -6312,7 +6311,7 @@ WebView invocation: `await frecency.command("launcherLogsTail", fields)`. `field
 
 ## frecency_layout_apply
 
-Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/suggestions/categories, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3. Refused with configuration_quarantined while any saved item is quarantined (broken and set aside); fix or remove them on Home first.
+Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/suggestions, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3. Refused with configuration_quarantined while any saved item is quarantined (broken and set aside); fix or remove them on Home first.
 
 Ordinary command: `layoutApply`. [Token scope definitions](token-permissions.md#layoutapply). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -7421,7 +7420,7 @@ WebView invocation: `await frecency.command("pageManage", fields)`. `fields` mus
 | `locked` | No | `boolean` | `Not declared` | New lock state. Required for pageManage lock; optional patch field for widgetManage. |
 | `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from frecency_snapshot. {"maxLength": 256} |
 | `side` | No | `string` | `Not declared` | pageManage create side: before or after the rail extremity. Defaults to after. {"maxLength": 32} |
-| `title` | No | `string` | `Not declared` | Optional appGroup/categories label. Omit it to use the default label. {"maxLength": 8192} |
+| `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
 
 
 
@@ -7494,7 +7493,7 @@ WebView invocation: `await frecency.command("pageManage", fields)`. `fields` mus
       "type": "string"
     },
     "title": {
-      "description": "Optional appGroup/categories label. Omit it to use the default label.",
+      "description": "Optional appGroup label. Omit it to use the default label.",
       "maxLength": 8192,
       "type": "string"
     }
@@ -8174,7 +8173,7 @@ WebView invocation: `await frecency.command("providerManage", fields)`. `fields`
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from frecency_snapshot. {"maxLength": 256} |
 | `provider` | No | `string` | `Not declared` | Provider component from frecency_provider_catalogue, such as com.example/com.example.WidgetProvider. {"maxLength": 512} |
-| `title` | No | `string` | `Not declared` | Optional appGroup/categories label. Omit it to use the default label. {"maxLength": 8192} |
+| `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
 | `widgetAddress` | No | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
 
@@ -8222,7 +8221,7 @@ WebView invocation: `await frecency.command("providerManage", fields)`. `fields`
       "type": "string"
     },
     "title": {
-      "description": "Optional appGroup/categories label. Omit it to use the default label.",
+      "description": "Optional appGroup label. Omit it to use the default label.",
       "maxLength": 8192,
       "type": "string"
     },
@@ -12257,7 +12256,7 @@ WebView invocation: `await frecency.command("widgetGet", fields)`. `fields` must
 
 ## frecency_widget_manage
 
-Widget structure management by widgetAddress from frecency_home_get or frecency_widget_get. action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. action patch: at least one of title, enabled, locked, style (object, or null to clear the override), size {columnSpan?, rowSpan?} (every type: resize anchored at the current cell, either span may be omitted, validated against the grid and collisions like frecency_widget_resize), options {columns?, iconSizeDp?, showLabels?} (unified icon-grid density: columns 2 to 8 or null for auto, iconSizeDp 24 to 96 or null for auto, showLabels boolean or null for the default; html stores it in state.options, suggestions/appGroup/categories render it natively, app takes iconSizeDp/showLabels only, provider widgets reject options as they have no icon grid; size and options are reported by frecency_widget_get and frecency_home_get for every widget), component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), components (appGroup only: 1 to 32 unique components in configured order), autoSort (appGroup only: true frecency+prediction member order, false configured order, null global chrome groupAutoSort default; reported by frecency_widget_get), showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get), showWhyLabels and maxCount (suggestions widgets only: why-label visibility, default true, and a 1 to 8 cap or null for span-derived Auto; both reported by frecency_widget_get), topCount and showSearch (categories widgets only: top-frecency row size 0 to 16 or null for one row of the column count, and search-field visibility, default true; both reported by frecency_widget_get). Title patch also renames provider widgets. Fields invalid for the widget type are rejected. action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.
+Widget structure management by widgetAddress from frecency_home_get or frecency_widget_get. action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. action patch: at least one of title, enabled, locked, style (object, or null to clear the override), size {columnSpan?, rowSpan?} (every type: resize anchored at the current cell, either span may be omitted, validated against the grid and collisions like frecency_widget_resize), options {columns?, iconSizeDp?, showLabels?} (unified icon-grid density: columns 2 to 8 or null for auto, iconSizeDp 24 to 96 or null for auto, showLabels boolean or null for the default; html stores it in state.options, suggestions/appGroup render it natively, app takes iconSizeDp/showLabels only, provider widgets reject options as they have no icon grid; size and options are reported by frecency_widget_get and frecency_home_get for every widget), component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), components (appGroup only: 1 to 32 unique components in configured order), autoSort (appGroup only: true frecency+prediction member order, false configured order, null global chrome groupAutoSort default; reported by frecency_widget_get), showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get), showWhyLabels and maxCount (suggestions widgets only: why-label visibility, default true, and a 1 to 8 cap or null for span-derived Auto; both reported by frecency_widget_get). Title patch also renames provider widgets. Fields invalid for the widget type are rejected. action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.
 
 Ordinary command: `widgetManage`. [Token scope definitions](token-permissions.md#widgetmanage). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -12277,15 +12276,13 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. `fields` m
 | `enabled` | No | `boolean` | `Not declared` | New enabled state for widgetManage patch. |
 | `locked` | No | `boolean` | `Not declared` | New lock state. Required for pageManage lock; optional patch field for widgetManage. |
 | `maxCount` | No | `integer` | `Not declared` | Suggestions widget maximum shown count for widgetManage patch: 1 to 8, or null for Auto (span-derived capacity). {"maximum": 8, "minimum": 1} |
-| `options` | No | `object` | `Not declared` | Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions, appGroup and categories render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider widgets reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag. |
+| `options` | No | `object` | `Not declared` | Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions and appGroup render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider widgets reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag. |
 | `packageId` | No | `string` | `Not declared` | Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
-| `showSearch` | No | `boolean` | `Not declared` | Categories widget search-field visibility for widgetManage patch (default true). |
 | `showTitle` | No | `boolean` | `Not declared` | HTML widget native title label visibility for widgetManage patch (default false). |
 | `showWhyLabels` | No | `boolean` | `Not declared` | Suggestions widget why-label visibility for widgetManage patch (default true). |
 | `size` | No | `object` | `Not declared` | Unified widget size for widgetManage patch, every type: {columnSpan?, rowSpan?} grid spans, either may be omitted to keep it. Resizes anchored at the current cell; grid_bounds/grid_collision reject and write nothing, like frecency_widget_resize. |
 | `style` | No | `object` | `Not declared` | Widget style override object in configuration style shape, or null to clear it. See frecency_widget_get style output. |
-| `title` | No | `string` | `Not declared` | Optional appGroup/categories label. Omit it to use the default label. {"maxLength": 8192} |
-| `topCount` | No | `integer` | `Not declared` | Categories widget top-frecency row size for widgetManage patch: 0 to 16, or null for one row of the effective column count. {"maximum": 16, "minimum": 0} |
+| `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
 
@@ -12367,7 +12364,7 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. `fields` m
     },
     "options": {
       "additionalProperties": false,
-      "description": "Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions, appGroup and categories render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider widgets reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag.",
+      "description": "Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions and appGroup render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider widgets reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag.",
       "properties": {
         "columns": {
           "description": "Icon-grid columns 2 to 8, or null for auto.",
@@ -12392,10 +12389,6 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. `fields` m
       "description": "Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package.",
       "maxLength": 80,
       "type": "string"
-    },
-    "showSearch": {
-      "description": "Categories widget search-field visibility for widgetManage patch (default true).",
-      "type": "boolean"
     },
     "showTitle": {
       "description": "HTML widget native title label visibility for widgetManage patch (default false).",
@@ -12429,15 +12422,9 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. `fields` m
       "type": "object"
     },
     "title": {
-      "description": "Optional appGroup/categories label. Omit it to use the default label.",
+      "description": "Optional appGroup label. Omit it to use the default label.",
       "maxLength": 8192,
       "type": "string"
-    },
-    "topCount": {
-      "description": "Categories widget top-frecency row size for widgetManage patch: 0 to 16, or null for one row of the effective column count.",
-      "maximum": 16,
-      "minimum": 0,
-      "type": "integer"
     },
     "widgetAddress": {
       "description": "Stable Frecency widget address in 1H2V-widget-id form.",

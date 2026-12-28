@@ -206,7 +206,12 @@ internal class HomeConfigStore(
                 "${CONFIGURATION_FILE_NAME} exceeds its configured maxConfigBytes limit",
             )
         }
-        if (configuration.quarantineReport.isEmpty &&
+        // DW-1 review B1: load-time saves never run on a staged
+        // (override-root) tree. A backup preview load that saved
+        // here would prune the staged legacy categories widget
+        // before restore could archive it.
+        if (!environment.isOverrideRoot &&
+            configuration.quarantineReport.isEmpty &&
             configuration.pages.any { page -> page.widgets.filterIsInstance<HtmlHomeWidget>().any { widget ->
                 htmlWidgetStates.needsMigration(page.id, widget.id)
             } }
@@ -239,6 +244,12 @@ internal class HomeConfigStore(
     private fun refreshBundledPlacedWidgets(
         configuration: HomeConfiguration,
     ): HomeConfiguration {
+        // DW-1 review B1: staged (override-root) loads are
+        // read-only for migration (backup preview); refreshing
+        // here would save and prune the staged legacy
+        // categories widget before restore archives it. The
+        // live load after restore refreshes as usual.
+        if (environment.isOverrideRoot) return configuration
         val result = DikcizBundledWidgetRefresh.refreshPlaced(
             configuration,
             DikcizBundledWidgetRefresh.currentAssetSources(environment.openAsset),
@@ -1611,6 +1622,7 @@ internal class HomeConfigStore(
      * this launcher does not own.
      */
     private fun pruneRemovedPageDocuments(configuration: HomeConfiguration) {
+        archivePrunedCategoriesWidgets(configuration)
         val pageIDs = configuration.pages.mapTo(mutableSetOf(), HomePage::id)
         // Quarantined page dirs and widget/state dirs are exempt
         // from prune until explicit removal (B3/B4).
@@ -1642,6 +1654,106 @@ internal class HomeConfigStore(
             File(directory, PAGE_FILE_NAME).delete()
             directory.takeIf(::isEmptyDirectory)?.delete()
         }
+    }
+
+    /**
+     * DW-1 review B1: the save/prune choke point. Any on-disk
+     * categories widget file the saved model no longer names
+     * is archived to private storage before prune deletes it,
+     * on the live tree only. This closes the paths the load
+     * migration cannot: a quarantined load drops the widget
+     * in memory without auto-saving, and the owner's later
+     * save (or an external-edit save) would otherwise prune
+     * the raw file unarchived. Staged (override-root) trees
+     * never archive here: preview stays zero-write and
+     * restore archives explicitly into live storage.
+     * Archiving is content-deduped, so the explicit load /
+     * configReplace archives do not double up with this one.
+     */
+    private fun archivePrunedCategoriesWidgets(
+        configuration: HomeConfiguration,
+    ) {
+        if (environment.isOverrideRoot) return
+        val keptByPage = configuration.pages.associate { page ->
+            page.id to (
+                page.widgets.map { "${it.id}.$JSON_FILE_EXTENSION" } +
+                    page.quarantinedUnplacedWidgets.map {
+                        "${it.id}.$JSON_FILE_EXTENSION"
+                    }
+                ).toSet()
+        }
+        val exemptPages = keptByPage.keys +
+            configuration.quarantinedPages.map { it.pageId }
+        val dropped = mutableListOf<DroppedLegacyWidget>()
+        pagesDirectory.listFiles().orEmpty()
+            .filter { it.isDirectory }
+            .forEach { pageDirectory ->
+                val pageId = pageDirectory.name
+                val kept = keptByPage[pageId]
+                if (kept == null && pageId in exemptPages) {
+                    return@forEach
+                }
+                File(pageDirectory, WIDGETS_DIRECTORY_NAME)
+                    .listFiles().orEmpty()
+                    .filter {
+                        it.isFile &&
+                            it.name.endsWith(".$JSON_FILE_EXTENSION") &&
+                            (kept == null || it.name !in kept)
+                    }
+                    .forEach { file ->
+                        droppedCategoriesWidget(pageId, file)
+                            ?.let(dropped::add)
+                    }
+            }
+        if (dropped.isNotEmpty()) {
+            DikcizCategoriesWidgetMigration.archiveDroppedWidgets(
+                environment.appPrivateFilesDir,
+                LegacyWidgetMigration(dropped),
+            )
+        }
+    }
+
+    /** One pruned widget file as a dropped legacy record, if it is a categories widget. */
+    private fun droppedCategoriesWidget(
+        pageId: String,
+        file: File,
+    ): DroppedLegacyWidget? {
+        if (file.length() > MAXIMUM_CONFIGURATION_DOCUMENT_BYTES) {
+            return null
+        }
+        val text = runCatching {
+            file.readText(StandardCharsets.UTF_8)
+        }.getOrNull() ?: return null
+        val document = runCatching { JSONObject(text) }.getOrNull()
+        if (document == null) {
+            // Damaged JSON: still archive a file that declares
+            // itself a categories widget rather than pruning
+            // the only copy.
+            if (!CATEGORIES_TYPE_PATTERN.containsMatchIn(text)) {
+                return null
+            }
+            return DroppedLegacyWidget(
+                type = CATEGORIES_WIDGET_TYPE,
+                widgetId = file.name.removeSuffix(
+                    ".$JSON_FILE_EXTENSION",
+                ),
+                pageId = pageId,
+                enabled = false,
+                rawJson = text,
+            )
+        }
+        if (document.optString(TYPE_KEY) != CATEGORIES_WIDGET_TYPE) {
+            return null
+        }
+        return DroppedLegacyWidget(
+            type = CATEGORIES_WIDGET_TYPE,
+            widgetId = document.optString(ID_KEY).ifEmpty {
+                file.name.removeSuffix(".$JSON_FILE_EXTENSION")
+            },
+            pageId = pageId,
+            enabled = document.optBoolean(ENABLED_KEY, false),
+            rawJson = document.toString(),
+        )
     }
 
     private fun deleteOwnedJsonFiles(directory: File, keptFileNames: Set<String>) {
@@ -5469,6 +5581,9 @@ internal class HomeConfigStore(
         private const val SUGGESTIONS_WIDGET_TYPE = "suggestions"
         private const val CATEGORIES_WIDGET_TYPE =
             DikcizCategoriesWidgetMigration.CATEGORIES_WIDGET_TYPE
+        private val CATEGORIES_TYPE_PATTERN = Regex(
+            "\"type\"\\s*:\\s*\"categories\"",
+        )
         private const val ONE_STATE_LEVEL = 1
         private const val ROOT_STATE_DEPTH = 0
 

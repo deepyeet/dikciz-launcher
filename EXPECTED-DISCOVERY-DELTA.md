@@ -82,6 +82,7 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_backup_preview` | DW-1 | discovery change: description of frecency_backup_preview reports migratedCategoriesWidgets |
 | `frecency_backup_restore` | DW-1 | discovery change: description of frecency_backup_restore reports migratedCategoriesWidgets and the private archive |
 | `frecency_config_replace` | DW-1 | discovery change: description of frecency_config_replace migrates a legacy categories widget and reports migratedCategoriesWidgets |
+| `frecency_config_seed` | DW-1 | discovery change: description of frecency_config_seed migrates a legacy categories widget and reports migratedCategoriesWidgets |
 | `frecency_category_suggest` | NS-4 | discovery change: description of frecency_category_suggest (evidenceTier, ordinal score/confidence, suggest-only, pinned/dismissed suppression) |
 | `frecency_frecency_explain` | NS-5 | discovery change: description of frecency_frecency_explain (shadowEval pairedCandidates, flip-gate labelling) |
 
@@ -135,5 +136,7 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_backup_preview result migratedCategoriesWidgets` | DW-1 |
 | `frecency_backup_restore result migratedCategoriesWidgets` | DW-1 |
 | `frecency_config_replace result migratedCategoriesWidgets` | DW-1 |
+| `frecency_config_seed result migratedCategoriesWidgets` | DW-1 |
+| `frecency_launcher_catalogue result widgetTypes` | DW-1 |
 
 At capture: review the live diff against List A only. Any List A difference not listed here, and any listed List A difference absent from the capture, is a finding. List B appearing in answers is expected and must not be treated as a capture deviation.

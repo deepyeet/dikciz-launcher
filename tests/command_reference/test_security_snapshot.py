@@ -107,6 +107,9 @@ def test_registry_covers_every_documented_command_type():
             "SettingsRegistry.kt", "DikcizDragController.kt",
             "DikcizTaskerProxy.kt",
             "DikcizSettingsCommands.kt",
+            # DW-1: launcherCatalogue answer (widgetTypes) is
+            # built in the home command handlers.
+            "DikcizHomeCommandHandlers.kt",
         )
     )
     for tool in delta["tools"] + delta["descriptions"]:

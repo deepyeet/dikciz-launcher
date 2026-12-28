@@ -2,6 +2,7 @@ package org.fossify.home.dikciz
 
 import java.io.File
 import java.nio.charset.StandardCharsets
+import org.json.JSONObject
 
 /**
  * DW-1 (drawer overhaul): pure, reversible migration of the
@@ -132,8 +133,11 @@ internal object DikcizCategoriesWidgetMigration {
      * cell, style, topCount and showSearch are never
      * irreversibly destroyed. Best-effort and fail-safe: a
      * failed archive never blocks loading the home, matching
-     * the quarantine archive's disposition. Returns the
-     * files actually written.
+     * the quarantine archive's disposition. Content-deduped:
+     * a widget whose canonical JSON is already archived is
+     * not written again, so the explicit load/configReplace
+     * archive and the save/prune choke point (review B1)
+     * cannot double up. Returns the files actually written.
      */
     fun archiveDroppedWidgets(
         appPrivateFilesDir: File,
@@ -145,10 +149,21 @@ internal object DikcizCategoriesWidgetMigration {
             File(appPrivateFilesDir, MIGRATIONS_DIRECTORY_NAME),
             REMOVED_DIRECTORY_NAME,
         )
+        val alreadyArchived = directory.listFiles().orEmpty()
+            .filter { it.isFile }
+            .mapNotNull { file ->
+                runCatching {
+                    archiveKey(file.readText(StandardCharsets.UTF_8))
+                }.getOrNull()
+            }
+            .toMutableSet()
         return migration.droppedCategories.mapNotNull { dropped ->
             // detekt: boundary - archive is best-effort; a failed
             // write must never block the migration load
             runCatching {
+                if (!alreadyArchived.add(archiveKey(dropped.rawJson))) {
+                    return@runCatching null
+                }
                 if (!directory.isDirectory && !directory.mkdirs()) {
                     return@runCatching null
                 }
@@ -168,6 +183,12 @@ internal object DikcizCategoriesWidgetMigration {
             }.getOrNull()
         }
     }
+
+    /** Canonical dedupe key; damaged JSON keys on its raw text. */
+    private fun archiveKey(rawJson: String): String =
+        runCatching {
+            DikcizCanonicalJson.canonicalize(JSONObject(rawJson))
+        }.getOrDefault(rawJson)
 
     private fun safeNamePart(value: String): String =
         value.replace(Regex("[^A-Za-z0-9_.-]"), "-")

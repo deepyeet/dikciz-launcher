@@ -76,7 +76,8 @@
     "frecency_frecency_explain",
     "frecency_layout_apply",
     "frecency_categories_list",
-    "frecency_backup_preview"
+    "frecency_backup_preview",
+    "frecency_config_seed"
   ],
   "answerOnly": [
     "compact answer compact",
@@ -123,7 +124,9 @@
     "frecency_frecency_explain shadowEval pairedCandidates",
     "frecency_backup_preview result migratedCategoriesWidgets",
     "frecency_backup_restore result migratedCategoriesWidgets",
-    "frecency_config_replace result migratedCategoriesWidgets"
+    "frecency_config_replace result migratedCategoriesWidgets",
+    "frecency_config_seed result migratedCategoriesWidgets",
+    "frecency_launcher_catalogue result widgetTypes"
   ],
   "units": {
     "description:frecency_appearance_set": {
@@ -292,7 +295,7 @@
     },
     "description:frecency_widget_manage": {
       "unit": "DW-1",
-      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace name the migration)"
+      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace, frecency_config_seed name the migration; frecency_launcher_catalogue widgetTypes drops categories)"
     },
     "description:frecency_chrome_get": {
       "unit": "SURF-CFG/P4",
@@ -316,7 +319,7 @@
     },
     "description:frecency_backup_restore": {
       "unit": "DW-1",
-      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace name the migration)"
+      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace, frecency_config_seed name the migration; frecency_launcher_catalogue widgetTypes drops categories)"
     },
     "description:frecency_app_shortcuts": {
       "unit": "P2.2",
@@ -492,11 +495,11 @@
     },
     "description:frecency_config_replace": {
       "unit": "DW-1",
-      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace name the migration)"
+      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace, frecency_config_seed name the migration; frecency_launcher_catalogue widgetTypes drops categories)"
     },
     "description:frecency_add_widget": {
       "unit": "DW-1",
-      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace name the migration)"
+      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace, frecency_config_seed name the migration; frecency_launcher_catalogue widgetTypes drops categories)"
     },
     "description:frecency_category_suggest": {
       "unit": "NS-4",
@@ -516,23 +519,23 @@
     },
     "description:frecency_layout_apply": {
       "unit": "DW-1",
-      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace name the migration)"
+      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace, frecency_config_seed name the migration; frecency_launcher_catalogue widgetTypes drops categories)"
     },
     "description:frecency_categories_list": {
       "unit": "DW-1",
-      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace name the migration)"
+      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace, frecency_config_seed name the migration; frecency_launcher_catalogue widgetTypes drops categories)"
     },
     "description:frecency_backup_preview": {
       "unit": "DW-1",
-      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace name the migration)"
+      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace, frecency_config_seed name the migration; frecency_launcher_catalogue widgetTypes drops categories)"
     },
     "frecency_widget_manage.topCount": {
       "unit": "DW-1",
-      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace name the migration)"
+      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace, frecency_config_seed name the migration; frecency_launcher_catalogue widgetTypes drops categories)"
     },
     "frecency_widget_manage.showSearch": {
       "unit": "DW-1",
-      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace name the migration)"
+      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace, frecency_config_seed name the migration; frecency_launcher_catalogue widgetTypes drops categories)"
     },
     "frecency_backup_preview result migratedCategoriesWidgets": {
       "unit": "DW-1",
@@ -543,6 +546,18 @@
       "discoveryChange": "answer-only; not a capture deviation"
     },
     "frecency_config_replace result migratedCategoriesWidgets": {
+      "unit": "DW-1",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "description:frecency_config_seed": {
+      "unit": "DW-1",
+      "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace, frecency_config_seed name the migration; frecency_launcher_catalogue widgetTypes drops categories)"
+    },
+    "frecency_config_seed result migratedCategoriesWidgets": {
+      "unit": "DW-1",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "frecency_launcher_catalogue result widgetTypes": {
       "unit": "DW-1",
       "discoveryChange": "answer-only; not a capture deviation"
     }

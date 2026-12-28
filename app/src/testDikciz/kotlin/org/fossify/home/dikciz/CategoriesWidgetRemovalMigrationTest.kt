@@ -198,6 +198,152 @@ class CategoriesWidgetRemovalMigrationTest {
     }
 
     @Test
+    fun quarantineLoadThenSaveArchivesBeforePrune() {
+        // Review B1: the quarantined load drops the widget in
+        // memory without auto-saving; the owner's next save
+        // prunes the raw file, so the save/prune choke point
+        // must archive it first.
+        val environment = environment()
+        val (store, placed) = seedPlaced(environment, mode = null)
+        val starterPage = placed.pages
+            .first { it.id != "categories-page" }
+        val victim = starterPage.widgets.first()
+        val victimFile = File(
+            store.configurationDirectory,
+            "pages/${starterPage.id}/widgets/${victim.id}.json",
+        )
+        val corrupt = JSONObject(victimFile.readText())
+        corrupt.put("type", "bogusType")
+        victimFile.writeText(corrupt.toString(2))
+        val widgetFile = File(
+            store.configurationDirectory,
+            "pages/categories-page/widgets/categories.json",
+        )
+
+        val loaded = HomeConfigStore(environment)
+            .loadOrCreateWithMigration(ConfigParseMode.QUARANTINE)
+        assertFalse(loaded.configuration.quarantineReport.isEmpty)
+        assertTrue(widgetFile.isFile)
+        assertTrue(archiveFiles(environment).isEmpty())
+
+        store.save(
+            loaded.configuration,
+            DikcizUndoContext.system(
+                "testQuarantineSave",
+                skipJournalReason = "test",
+            ),
+        )
+
+        assertFalse(widgetFile.exists())
+        val archived = archiveFiles(environment)
+        assertEquals(1, archived.size)
+        val raw = JSONObject(archived.single().readText())
+        assertEquals("categories", raw.getString("type"))
+        assertEquals(3, raw.getInt("topCount"))
+        // The quarantined raw file is still kept, not pruned.
+        assertTrue(victimFile.isFile)
+
+        // A repeat save archives nothing new (content dedupe).
+        store.save(
+            loaded.configuration,
+            DikcizUndoContext.system(
+                "testQuarantineSaveAgain",
+                skipJournalReason = "test",
+            ),
+        )
+        assertEquals(1, archiveFiles(environment).size)
+    }
+
+    @Test
+    fun previewWithHtmlStateMigrationStillRestoresArchive() {
+        // Review B1: a staged preview load whose HTML widgets
+        // need state migration must not save (and prune the
+        // staged categories widget) before restore archives
+        // it. Bundled-refresh load saves are suppressed on
+        // the staged root the same way.
+        val sourceEnv = environment()
+        val (sourceStore, seeded) = seedPlaced(sourceEnv, mode = null)
+        val htmlWidget = HtmlHomeWidget(
+            id = "html-widget",
+            title = "HTML",
+            html = "<p>hi</p>",
+            enabled = true,
+            cell = DikcizGridRectangle(
+                column = 0,
+                row = 0,
+                columnSpan = seeded.nativeGrid.columns,
+                rowSpan = seeded.nativeGrid.rows,
+            ),
+        )
+        val placed = seeded.copy(
+            pages = seeded.pages + HomePage(
+                id = "html-page",
+                title = "HTML",
+                position = PagePosition(column = 6, row = 0),
+                widgets = listOf(htmlWidget),
+            ),
+        )
+        sourceStore.save(
+            placed,
+            DikcizUndoContext.system(
+                "testSeedHtml",
+                skipJournalReason = "test",
+            ),
+        )
+        val stateDirectory = File(
+            sourceStore.configurationDirectory,
+            "pages/html-page/widgets/${htmlWidget.id}",
+        )
+        assertTrue(File(stateDirectory, "state.json").delete())
+        assertTrue(File(stateDirectory, ".dikciz-widget").delete())
+        val archiveBytes = legacyBackup(3, sourceStore, placed)
+
+        val targetEnv = environment()
+        val targetStore = HomeConfigStore(targetEnv)
+        targetStore.loadOrCreate()
+        val archiveFile = File(
+            targetStore.configurationDirectory,
+            "backups/${UUID.randomUUID()}.dikciz-backup",
+        )
+        archiveFile.parentFile?.mkdirs()
+        archiveFile.writeBytes(archiveBytes)
+
+        val preview = DikcizBackups.execute(
+            targetEnv,
+            DikcizBackups.TYPE_PREVIEW,
+            JSONObject()
+                .put("path", archiveFile.absolutePath)
+                .put("passphrase", PASSPHRASE),
+        )
+        assertEquals(1, preview.getInt("migratedCategoriesWidgets"))
+        assertTrue(archiveFiles(targetEnv).isEmpty())
+
+        val restored = DikcizBackups.execute(
+            targetEnv,
+            DikcizBackups.TYPE_RESTORE,
+            JSONObject()
+                .put("previewId", preview.getString("previewId"))
+                .put("sha256", preview.getString("sha256"))
+                .put("confirm", true),
+        )
+        assertEquals("restored", restored.getString("state"))
+        assertEquals(1, restored.getInt("migratedCategoriesWidgets"))
+        val archived = archiveFiles(targetEnv)
+        assertEquals(1, archived.size)
+        assertEquals(
+            3,
+            JSONObject(archived.single().readText()).getInt("topCount"),
+        )
+        val loaded = HomeConfigStore(targetEnv)
+            .loadOrCreate(ConfigParseMode.STRICT)
+        assertTrue(
+            loaded.pages.flatMap { it.widgets }
+                .none { it is CategoriesHomeWidget },
+        )
+        assertEquals(1, archiveFiles(targetEnv).size)
+    }
+
+    @Test
     fun backupPreviewCountsWithoutWritingAndRestoreMigrates() {
         for (version in listOf(1, 2, 3)) {
             val sourceEnv = environment()
