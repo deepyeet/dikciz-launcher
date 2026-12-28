@@ -153,9 +153,14 @@ internal object DikcizPrivileged {
      * and cannot be recognised; the changelog advises
      * turning such a gate off and on once.
      */
+    // detekt: fail-closed - a repair that cannot persist
+    // must not crash attach() (Application.onCreate calls
+    // it); the stored dock epoch stays, effectiveEpoch
+    // keeps suspending every non-reaffirmed holder, and
+    // the next attach retries.
+    @Suppress("TooGenericExceptionCaught")
     fun repairDockEpochs(now: Long) {
         if (isCorrupt()) return
-        val current = state()
         fun repaired(feature: String, gate: GateState) =
             if (gate.enabled &&
                 DikcizDormancy.isDockEpoch(gate.epoch) &&
@@ -167,15 +172,24 @@ internal object DikcizPrivileged {
             } else {
                 gate
             }
-        val next = current.copy(
-            accessibility = repaired(
-                FEATURE_ACCESSIBILITY, current.accessibility,
-            ),
-            notification = repaired(
-                FEATURE_NOTIFICATION, current.notification,
-            ),
-        )
-        if (next != current) update { next }
+        try {
+            // Computed inside update's lock from the live
+            // state: a captured snapshot could clobber a
+            // concurrent disable or reaffirmation.
+            update { current ->
+                current.copy(
+                    accessibility = repaired(
+                        FEATURE_ACCESSIBILITY,
+                        current.accessibility,
+                    ),
+                    notification = repaired(
+                        FEATURE_NOTIFICATION, current.notification,
+                    ),
+                )
+            }
+        } catch (_: Exception) {
+            // Fail closed via effectiveEpoch; see above.
+        }
     }
 
     fun context(): Context? = attachedContext
