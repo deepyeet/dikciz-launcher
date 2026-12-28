@@ -39,6 +39,8 @@ import org.fossify.home.dikciz.drawer.DrawerAdapterCallbacks
 import org.fossify.home.dikciz.drawer.DrawerBackAction
 import org.fossify.home.dikciz.drawer.DrawerBackPolicy
 import org.fossify.home.dikciz.drawer.DrawerBackState
+import org.fossify.home.dikciz.drawer.DrawerBrowseInputs
+import org.fossify.home.dikciz.drawer.DrawerBrowsePlanBuilder
 import org.fossify.home.dikciz.drawer.DrawerBrowsePlanner
 import org.fossify.home.dikciz.drawer.DrawerCategory
 import org.fossify.home.dikciz.drawer.DrawerChip
@@ -56,11 +58,15 @@ import org.fossify.home.dikciz.drawer.DrawerLayoutSpec
 import org.fossify.home.dikciz.drawer.DrawerLetterBar
 import org.fossify.home.dikciz.drawer.DrawerLetterBubble
 import org.fossify.home.dikciz.drawer.DrawerMarkNavigation
+import org.fossify.home.dikciz.drawer.DrawerPlanKey
+import org.fossify.home.dikciz.drawer.DrawerPreparedPlan
 import org.fossify.home.dikciz.drawer.DrawerQuerySession
 import org.fossify.home.dikciz.drawer.DrawerSearchInputs
 import org.fossify.home.dikciz.drawer.DrawerSectionTitles
 import org.fossify.home.dikciz.drawer.DrawerSortInputs
 import org.fossify.home.dikciz.drawer.DrawerSlide
+import org.fossify.home.dikciz.drawer.DrawerWarmCache
+import org.fossify.home.dikciz.drawer.DrawerWarmKeyInputs
 import org.fossify.home.dikciz.drawer.FilterSector
 import org.fossify.home.dikciz.ui.UiChip
 import org.fossify.home.dikciz.ui.UiHaptic
@@ -145,8 +151,19 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     /** NS-4: Ungrouped Suggest pill tapped. */
     var onSuggestCategoriesRequested: (() -> Unit)? = null
 
-    /** NS-4: host sets this when suggestions exist. */
+    /**
+     * NS-4: host sets this when suggestions exist. The
+     * classifier lands off-main after open; painting the
+     * pill must not wait for an incidental render.
+     */
     var hasCategorySuggestions: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (isOpen && currentQuery.isBlank()) {
+                renderCurrentState(scrollToTop = false)
+            }
+        }
 
     /** NS-3: the saved browse choice; A–Z until the configuration says otherwise. */
     var browseMode: DrawerBrowseMode = DrawerBrowseMode.Alphabetical
@@ -345,6 +362,34 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private var frozenSortInputs: DrawerSortInputs =
         DrawerSortInputs.EMPTY
 
+    /**
+     * DW-12 warm browse plan. The host precomputes the
+     * next opening's zero-query plan off-main into
+     * [warmCache]; [renderCurrentState] reuses it only
+     * on a whole-key match, and a repeat unchanged
+     * opening neither replans nor notifies the adapter
+     * because the bound items are retained while GONE.
+     */
+    internal val warmCache = DrawerWarmCache()
+
+    /** Host-owned plan-key inputs; see [DrawerWarmKeyInputs]. */
+    var warmKeyInputs: DrawerWarmKeyInputs = DrawerWarmKeyInputs()
+
+    /** Saved category organisation, for the plan key. */
+    var categoryOrganization: DikcizCategoryOrganization =
+        DikcizCategoryOrganization()
+
+    /** Last browse catalogue, retained for host prewarm. */
+    internal var warmApplications: List<DikcizLaunchableApp> =
+        emptyList()
+        private set
+
+    private var lastSubmittedPlanKey: DrawerPlanKey? = null
+    private var lastSubmittedItems: List<DrawerItem>? = null
+    private var lastSubmittedSuggestions: Triple<
+        Boolean, Boolean, Int,
+        >? = null
+
     /** The organisation the open list is actually showing. */
     internal val shownOrganization: DikcizDrawerOrganization
         get() = frozenOrganization
@@ -374,6 +419,256 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             lastUsedMsByPackage = lastUsedMsByPackage,
             firstInstallMsByPackage = firstInstallMsByPackage,
         )
+
+    /**
+     * DW-12: the whole-input key for a browse plan in
+     * the given state. Defaults describe the list on
+     * screen now; the host prewarm overrides filter,
+     * opened category and expansions to describe the
+     * next opening instead.
+     */
+    internal fun planKey(
+        activeFilterKey: String = activeFilter.key,
+        openedCategoryId: String? = openedCategoryKey,
+        expanded: Set<String> = expandedSections,
+        organization: DikcizDrawerOrganization = frozenOrganization,
+    ): DrawerPlanKey {
+        val layout = effectiveLayout(isSearching = false)
+        return DrawerPlanKey(
+            appCatalogueGeneration =
+                warmKeyInputs.appCatalogueGeneration,
+            categories = categories,
+            // The mode on screen, not only the saved
+            // organisation: an overflow mode switch must
+            // invalidate the grouped/flat plan.
+            categoryOrganization = categoryOrganization.copy(
+                drawerBrowseMode = browseMode,
+            ),
+            drawerOrganization = organization,
+            drawerConfig = drawerConfig,
+            collapsedSections = collapsedSections +
+                expanded.map { "expanded:$it" },
+            workState = workState,
+            hiddenPackagesHash = warmKeyInputs.hiddenPackagesHash,
+            frecencyEpoch = warmKeyInputs.frecencyEpoch,
+            newAppPackages = newAppPackages,
+            hasCategorySuggestions = hasCategorySuggestions,
+            activeFilterKey = activeFilterKey,
+            openedCategoryId = openedCategoryId,
+            widthPx = width.takeIf { it > 0 }
+                ?: resources.displayMetrics.widthPixels,
+            fontScale = resources.configuration.fontScale,
+            layoutDirection = layoutDirection,
+            locale = Locale.getDefault(),
+            labelLines = LauncherDesignTokens.labelLines,
+            iconSize = if (layout.isGrid) {
+                LauncherDesignTokens
+                    .metrics(LauncherSurface.HomeTile).iconDp
+            } else {
+                UiSize.ICON_LIST_DP
+            },
+            paletteId = appliedPalette.hashCode(),
+        )
+    }
+
+    private fun browseInputs(
+        key: DrawerPlanKey,
+        sourceApplications: List<DikcizLaunchableApp>,
+        filter: DrawerChip,
+        opened: String?,
+        expanded: Set<String>,
+        organization: DikcizDrawerOrganization,
+        sortInputs: DrawerSortInputs,
+    ): DrawerBrowseInputs = DrawerBrowseInputs(
+        key = key,
+        applications = sourceApplications,
+        filteredApplications = DrawerChips.filter(
+            sourceApplications, filter, categories,
+            sortInputs.lastUsedMsByPackage,
+        ),
+        categories = categories,
+        browseMode = browseMode,
+        activeFilter = filter,
+        openedCategoryKey = opened,
+        collapsedSections = collapsedSections,
+        expandedSections = expanded,
+        workState = workState,
+        hasCategorySuggestions = hasCategorySuggestions,
+        organization = organization,
+        sortInputs = sortInputs,
+        searchInputs = currentInputs(),
+        copy = drawerCopy(),
+        titles = DrawerSectionTitles(
+            work = context.getString(R.string.dikciz_drawer_chip_work),
+            ungrouped = context.getString(
+                R.string.dikciz_drawer_chip_ungrouped,
+            ),
+        ),
+        emptyMessage = when (filter) {
+            DrawerChip.Contacts ->
+                context.getString(R.string.dikciz_drawer_contacts_hint)
+            is DrawerChip.Category,
+            DrawerChip.Recent,
+            is DrawerChip.More,
+            -> filterNameFor(filter)?.let {
+                context.getString(
+                    R.string.dikciz_drawer_category_empty, it,
+                )
+            }
+            else -> null
+        },
+        layout = effectiveLayout(isSearching = false),
+        cardColumns = cardColumns(),
+        locale = Locale.getDefault(),
+    )
+
+    /**
+     * DW-12 host prewarm snapshot: the next opening's
+     * zero-query plan inputs (All filter, no opened
+     * category, no session expansions, organisation and
+     * sort as they will freeze at open), captured on
+     * main so the build can run off-main. Null until a
+     * catalogue has been shown once.
+     */
+    internal fun snapshotNextOpenPlanInputs(): DrawerBrowseInputs? {
+        if (warmApplications.isEmpty()) return null
+        val organization = drawerOrganization
+        return browseInputs(
+            key = planKey(
+                activeFilterKey = DrawerChip.All.key,
+                openedCategoryId = null,
+                expanded = emptySet(),
+                organization = organization,
+            ),
+            sourceApplications = warmApplications,
+            filter = DrawerChip.All,
+            opened = null,
+            expanded = emptySet(),
+            organization = organization,
+            sortInputs = currentSortInputs(),
+        )
+    }
+
+    /**
+     * DW-12: paint a prepared browse plan. When the
+     * adapter already holds exactly these items (the
+     * retained list from the previous opening, same
+     * suggestions signature), nothing is submitted and
+     * no notify fires; the caller still refreshes
+     * pills, count and automation around it.
+     */
+    internal fun applyPreparedPlan(
+        plan: DrawerPreparedPlan,
+        scrollToTop: Boolean,
+    ) {
+        if (plan.isGrouped) {
+            browseSectionPositions = emptyMap()
+            letterBar.setLetters(emptyList())
+            letterBubble.hideBubble()
+            recyclerView.setPaddingRelative(
+                0, 0, uiDp(CONTENT_PADDING_DP), 0,
+            )
+        } else {
+            browseSectionPositions = plan.browseSectionPositions
+            letterBar.setLetters(plan.letters)
+            val lane = if (plan.letters.size >= 2) {
+                LETTER_BAR_LANE_DP
+            } else {
+                0
+            }
+            recyclerView.setPaddingRelative(
+                0, 0, uiDp(CONTENT_PADDING_DP + lane), 0,
+            )
+        }
+        alignSuggestions()
+        if (layoutManager.spanCount != plan.spanCount) {
+            layoutManager.spanCount = plan.spanCount
+        }
+        var items = plan.items
+        var sectionPositions = plan.sectionPositions
+        var browsePositions = plan.browseSectionPositions
+        val row = suggestionsRowItem()
+        val signature = Triple(
+            row != null,
+            row?.hasEntries == true,
+            row?.reservedHeightPx ?: 0,
+        )
+        if (row != null) {
+            items = listOf(row) + items
+            sectionPositions =
+                sectionPositions.mapValues { it.value + 1 }
+            browsePositions =
+                browsePositions.mapValues { it.value + 1 }
+        }
+        val retained = lastSubmittedPlanKey == plan.key &&
+            lastSubmittedSuggestions == signature &&
+            adapter.items === lastSubmittedItems &&
+            adapter.items === items
+        if (!retained) {
+            val marked = if (scrollToTop) {
+                RecyclerView.NO_POSITION
+            } else if (sectionPositions.isNotEmpty()) {
+                val markedID = adapter.items
+                    .getOrNull(adapter.markedPosition)?.stableId
+                items.indexOfFirst {
+                    it.actionable && it.stableId == markedID
+                }
+            } else {
+                adapter.markedPosition.takeIf {
+                    it in items.indices && items[it].actionable
+                } ?: RecyclerView.NO_POSITION
+            }
+            adapter.submitItems(items, marked)
+            lastSubmittedPlanKey = plan.key
+            lastSubmittedItems = items
+            lastSubmittedSuggestions = signature
+        }
+        if (scrollToTop) {
+            layoutManager.scrollToPositionWithOffset(0, 0)
+        }
+        groupedSectionPositions = sectionPositions
+        browseSectionPositions = browsePositions
+        if (openedCategoryKey != null &&
+            plan.key.openedCategoryId == null
+        ) {
+            // The builder fell back from a vanished
+            // opened category to the card grid.
+            openedCategoryKey = null
+        }
+    }
+
+    /**
+     * DW-12 trim: drop the prepared plan, the retained
+     * bound items and the recycled pool. The next
+     * opening replans from scratch.
+     */
+    internal fun evictWarmPlan() {
+        warmCache.evict()
+        lastSubmittedPlanKey = null
+        lastSubmittedItems = null
+        lastSubmittedSuggestions = null
+        if (!isOpen) {
+            adapter.submitItems(emptyList())
+            recyclerView.recycledViewPool.clear()
+        }
+    }
+
+    /**
+     * DW-12 cold catalogue landing while the drawer is
+     * already open on a snapshot (or empty): swap the
+     * catalogue in place, preserving query and filter,
+     * instead of leaving the first opening blank.
+     */
+    internal fun replaceApplications(
+        loaded: List<DikcizLaunchableApp>,
+    ) {
+        applications = loaded
+        warmApplications = loaded
+        if (!isOpen) return
+        querySession.reset()
+        providerQuery = null
+        applyQuery(currentQuery)
+    }
 
     private val paletteStyles = mutableListOf<(UiPalette) -> Unit>()
     private var appliedPalette: UiPalette = UiTheme.current
@@ -891,6 +1186,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         frozenOrganization = drawerOrganization
         frozenSortInputs = currentSortInputs()
         applications = loadedApplications
+        warmApplications = loadedApplications
         querySession.reset()
         providerQuery = null
         providersLoading = false
@@ -1641,15 +1937,16 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         expandedSections = emptySet()
         scopeChipState = null
         querySession.reset()
-        browseSectionPositions = emptyMap()
-        groupedSectionPositions = emptyMap()
         providerGeneration += 1
         providerQuery = null
         providersLoading = false
-        frecencyScores = emptyMap()
-        frecencyPins = emptyMap()
-        catalogAliasesByPackage = emptyMap()
-        newInstallDecayByPackage = emptyMap()
+        // DW-12: the bound browse items, section
+        // positions, recycled pool and sort/search
+        // inputs stay resident while GONE, so a repeat
+        // unchanged opening repaints the retained plan
+        // with no replan and no adapter notify. Trim
+        // evicts them; the host clears automation views
+        // and a GONE drawer exposes nothing to TalkBack.
         suggestionsLockedForOpen = false
         pendingSuggestionEntries = null
         suppressSuggestionRender = true
@@ -1660,7 +1957,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         }
         focusSearchOnOpen = false
         letterBubble.hideBubble()
-        adapter.submitItems(emptyList())
     }
 
     // ---- Swipe down to close: the open movement, reversed ----
@@ -1999,19 +2295,16 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         val isSearching = query.isNotBlank()
         val layout = effectiveLayout(isSearching)
         lastEffectiveLayout = layout
-        val inputs = currentInputs()
-        val copy = drawerCopy()
-        var items: List<DrawerItem>
-        var sectionPositions: Map<String, Int> = emptyMap()
-        var spanCount = layout.columns
+        val appCount: Int
+        val providerCount: Int
         if (isSearching) {
             browseSectionPositions = emptyMap()
             letterBar.setLetters(emptyList())
             letterBubble.hideBubble()
             recyclerView.setPaddingRelative(0, 0, uiDp(CONTENT_PADDING_DP), 0)
-            items = querySession.buildSearchItems(
-                inputs = inputs,
-                copy = copy,
+            val items = querySession.buildSearchItems(
+                inputs = currentInputs(),
+                copy = drawerCopy(),
                 providersLoading = providersLoading,
                 noAppMessage = filterName()?.let {
                     context.getString(
@@ -2021,155 +2314,56 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                     )
                 },
             )
-        } else if (isGroupedNow()) {
-            val titles = DrawerSectionTitles(
-                work = context.getString(R.string.dikciz_drawer_chip_work),
-                ungrouped = context.getString(
-                    R.string.dikciz_drawer_chip_ungrouped,
-                ),
-            )
-            val pauseRow = workState
-                ?.let { DrawerItem.WorkPauseRow(it.paused, it.hasHomeRole) }
-            val organization = frozenOrganization
-            val plan = if (
-                organization.effectiveCategoryPresentation ==
-                DrawerCategoryPresentation.Items
-            ) {
-                DrawerBrowsePlanner.buildCategoryItems(
-                    applications = applications,
-                    categories = categories,
-                    isGrid = layout.isGrid,
-                    locale = Locale.getDefault(),
-                    inputs = inputs,
-                    copy = copy,
-                    titles = titles,
-                    workPauseRow = pauseRow,
-                    hasCategorySuggestions = hasCategorySuggestions,
-                    appSort = organization.effectiveWithinCategorySort,
-                    categoryOrder = organization.effectiveCategoryOrder,
-                    sortInputs = frozenSortInputs,
-                    openedSectionKey = openedCategoryKey,
-                )
+            if (layoutManager.spanCount != layout.columns) {
+                layoutManager.spanCount = layout.columns
+            }
+            val firstActionable = items.indexOfFirst { it.actionable }
+            val marked = if (scrollToTop) {
+                firstActionable
             } else {
-                DrawerBrowsePlanner.build(
-                    applications = applications,
-                    categories = categories,
-                    isGrid = layout.isGrid,
-                    locale = Locale.getDefault(),
-                    inputs = inputs,
-                    copy = copy,
-                    titles = titles,
-                    collapsed = collapsedSections,
-                    workPauseRow = pauseRow,
-                    hasCategorySuggestions = hasCategorySuggestions,
-                    appSort = organization.effectiveWithinCategorySort,
-                    categoryOrder = organization.effectiveCategoryOrder,
-                    sortInputs = frozenSortInputs,
-                    collapseMode = organization.effectiveSectionCollapseMode,
-                    expanded = expandedSections,
-                    columns = layout.columns,
+                adapter.markedPosition.takeIf {
+                    it in items.indices && items[it].actionable
+                } ?: firstActionable
+            }
+            adapter.submitItems(items, marked)
+            // Search items are not the retained browse
+            // plan; returning to browse resubmits it.
+            lastSubmittedPlanKey = null
+            lastSubmittedItems = null
+            lastSubmittedSuggestions = null
+            if (scrollToTop) {
+                layoutManager.scrollToPositionWithOffset(0, 0)
+            }
+            groupedSectionPositions = emptyMap()
+            appCount = querySession.visibleApps.size
+            providerCount = querySession.displayedProviders.size
+        } else {
+            // DW-12: zero-query browse paints a prepared
+            // plan. A whole-key cache hit skips planning
+            // and collation; a miss builds synchronously
+            // (correctness first) and warms the cache for
+            // the next opening.
+            val key = planKey()
+            val plan = warmCache.get(key) ?: DrawerBrowsePlanBuilder
+                .build(
+                    browseInputs(
+                        key = key,
+                        sourceApplications = applications,
+                        filter = activeFilter,
+                        opened = openedCategoryKey,
+                        expanded = expandedSections,
+                        organization = frozenOrganization,
+                        sortInputs = frozenSortInputs,
+                    ),
                 )
-            }
-            // A vanished opened category falls back to cards.
-            if (openedCategoryKey != null &&
-                plan.items.none { it is DrawerItem.CategoryDetailHeader }
-            ) {
-                openedCategoryKey = null
-            }
-            if (
-                organization.effectiveCategoryPresentation ==
-                DrawerCategoryPresentation.Items &&
-                openedCategoryKey == null
-            ) {
-                spanCount = cardColumns()
-            }
-            // Sections/cards replace the letters and their lane.
-            browseSectionPositions = emptyMap()
-            letterBar.setLetters(emptyList())
-            letterBubble.hideBubble()
-            recyclerView.setPaddingRelative(0, 0, uiDp(CONTENT_PADDING_DP), 0)
-            alignSuggestions()
-            sectionPositions = plan.sectionPositions
-            items = plan.items
-        } else {
-            val (browseItems, sections) = DrawerQuerySession.buildBrowseItems(
-                applications = filterApplications(applications),
-                isGrid = layout.isGrid,
-                locale = Locale.getDefault(),
-                inputs = inputs,
-                copy = copy,
-                workPauseRow = workState
-                    ?.takeIf { activeFilter == DrawerChip.Work }
-                    ?.let { DrawerItem.WorkPauseRow(it.paused, it.hasHomeRole) },
-                // DW-11 Recent reads newest-first, never A-Z.
-                appSort = if (activeFilter == DrawerChip.Recent) {
-                    DrawerAppSortMode.Recent
-                } else {
-                    frozenOrganization.effectiveWithinCategorySort
-                },
-                sortInputs = frozenSortInputs,
-                emptyMessage = when (activeFilter) {
-                    DrawerChip.Contacts ->
-                        context.getString(R.string.dikciz_drawer_contacts_hint)
-                    is DrawerChip.Category,
-                    DrawerChip.Recent,
-                    is DrawerChip.More,
-                    -> filterName()?.let {
-                        context.getString(
-                            R.string.dikciz_drawer_category_empty, it,
-                        )
-                    }
-                    else -> null
-                },
-            )
-            browseSectionPositions = sections
-            val letters = sections.keys.toList()
-            letterBar.setLetters(letters)
-            val lane = if (letters.size >= 2) LETTER_BAR_LANE_DP else 0
-            recyclerView.setPaddingRelative(
-                0, 0, uiDp(CONTENT_PADDING_DP + lane), 0,
-            )
-            alignSuggestions()
-            items = browseItems
+                .also { warmCache.store(it) }
+            applyPreparedPlan(plan, scrollToTop)
+            appCount = plan.appCount
+            providerCount = 0
         }
-        if (layoutManager.spanCount != spanCount) {
-            layoutManager.spanCount = spanCount
-        }
-
-        // DW-3: opted-in Suggested scrolls as the first browse row;
-        // section/letter positions shift by that one row.
-        suggestionsRowItem()?.let { row ->
-            items = listOf(row) + items
-            sectionPositions = sectionPositions.mapValues { it.value + 1 }
-            browseSectionPositions =
-                browseSectionPositions.mapValues { it.value + 1 }
-        }
-
-        val firstActionable = if (isSearching) {
-            items.indexOfFirst { it.actionable }
-        } else {
-            RecyclerView.NO_POSITION
-        }
-        val marked = if (scrollToTop) {
-            firstActionable
-        } else if (sectionPositions.isNotEmpty()) {
-            // Folding moves positions: the mark follows its row.
-            val markedID = adapter.items.getOrNull(adapter.markedPosition)?.stableId
-            items.indexOfFirst { it.actionable && it.stableId == markedID }
-        } else {
-            adapter.markedPosition.takeIf { it in items.indices && items[it].actionable }
-                ?: firstActionable
-        }
-        adapter.submitItems(items, marked)
-        if (scrollToTop) {
-            layoutManager.scrollToPositionWithOffset(0, 0)
-        }
-        groupedSectionPositions = sectionPositions
         updateFilterPills()
         rebuildScopeChips(DikcizSearchGrammar.parse(query).scope)
 
-        val appCount = querySession.visibleApps.size
-        val providerCount = querySession.displayedProviders.size
         // Automation keeps the full total; people see apps (N1).
         val resultCount = appCount + providerCount
         countView.text = resources.getQuantityString(
@@ -2233,7 +2427,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             suggestionStrip.cellHeightPx()
     }
 
-    private fun filterName(): String? = when (val filter = activeFilter) {
+    private fun filterName(): String? = filterNameFor(activeFilter)
+
+    private fun filterNameFor(filter: DrawerChip): String? = when (filter) {
         DrawerChip.All -> null
         DrawerChip.Work -> context.getString(R.string.dikciz_drawer_chip_work)
         is DrawerChip.Category -> filter.category.title

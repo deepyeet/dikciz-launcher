@@ -248,7 +248,10 @@ class DrawerBrowsePlannerTest {
 
         context.getSharedPreferences(DrawerCollapseStore.PREFERENCES, 0).edit()
             .putString("collapsedSections", "{not json").commit()
-        assertEquals(emptySet<String>(), store.load())
+        // DW-12: a live store reads RAM; junk in the file
+        // is what the next process (fresh store) survives.
+        assertEquals(kept, store.load())
+        assertEquals(emptySet<String>(), DrawerCollapseStore(context).load())
     }
 
     @Test

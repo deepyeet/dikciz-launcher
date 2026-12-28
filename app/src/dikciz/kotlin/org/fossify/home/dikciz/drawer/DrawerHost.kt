@@ -83,6 +83,7 @@ import org.fossify.home.dikciz.DikcizUserErrors
 import org.fossify.home.dikciz.InteractionSurface
 import org.fossify.home.dikciz.SearchPriorSnapshot
 import org.fossify.home.dikciz.catalogueForDisplay
+import org.fossify.home.dikciz.prewarmCatalogue
 import org.fossify.home.dikciz.overlayHostOrNull
 import org.fossify.home.dikciz.dikcizScanLanding
 import org.fossify.home.dikciz.installDynamicExternalDragSource
@@ -186,8 +187,155 @@ internal class DrawerHost(
 
     private val collapseStore = DrawerCollapseStore(activity.applicationContext)
 
+    /**
+     * DW-12 environment caches: work-profile state,
+     * contacts availability and Muse availability are
+     * binder/permission reads, so they refresh off-main
+     * (init, resume, profile broadcasts) and opening
+     * reads only these fields. Zero main-thread IPC on
+     * the open path.
+     */
+    @Volatile
+    private var cachedWorkState: DrawerWorkState? = null
+
+    @Volatile
+    private var cachedContactsAvailable: Boolean = false
+
+    /**
+     * DW-12 frecency epoch: bumped only when a sort or
+     * search input actually changes value, so the warm
+     * plan key stays stable across unchanged openings.
+     */
+    private var frecencyEpoch: Long = 0L
+
+    /** Opening token: deferred wiring drops if superseded. */
+    private var openGeneration: Long = 0L
+
+    /** DW-12: one post-frame automation publish per open. */
+    private var coalescePublish: Boolean = false
+    private var publishPending: Boolean = false
+
     init {
         bindView()
+        // Warm the fold cache and environment caches
+        // off-main; the first opening then reads RAM.
+        activity.dockExecutor.execute { collapseStore.load() }
+        refreshEnvironmentCache()
+    }
+
+    /** Resume/package/profile refresh of the DW-12 caches. */
+    fun onActivityResumed() {
+        refreshEnvironmentCache()
+        schedulePrewarm()
+    }
+
+    /** TRIM_MEMORY_UI_HIDDEN and worse drops the warm plan. */
+    fun onTrimMemory(level: Int) {
+        if (level >=
+            android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
+        ) {
+            view.evictWarmPlan()
+        }
+    }
+
+    private fun refreshEnvironmentCache() {
+        activity.dockExecutor.execute {
+            val work = runCatching { workState() }.getOrNull()
+            val contacts = runCatching { contactsAvailable() }
+                .getOrDefault(false)
+            val muse = runCatching { resolveMuseAvailable() }
+                .getOrDefault(false)
+            activity.mainHandler.post {
+                if (activity.isDestroyed || activity.isFinishing) {
+                    return@post
+                }
+                val changed = work != cachedWorkState ||
+                    contacts != cachedContactsAvailable ||
+                    muse != museAvailable
+                cachedWorkState = work
+                cachedContactsAvailable = contacts
+                museAvailable = muse
+                if (changed && view.isOpen) {
+                    view.workState = work
+                    view.setCategorySources(
+                        drawerCategories(), contacts,
+                    )
+                }
+                if (changed) schedulePrewarm()
+            }
+        }
+    }
+
+    private fun publishWarmKeyInputs() {
+        val frecency = activity.homeConfiguration?.frecency
+        view.warmKeyInputs = DrawerWarmKeyInputs(
+            appCatalogueGeneration = activity.appCatalogueGeneration,
+            // Copy-level entries, not packages: hiding
+            // one work copy must invalidate the plan.
+            hiddenPackagesHash = frecency?.let {
+                (it.hidden.toSet() +
+                    it.archived.map { app -> app.packageName }
+                        .toSet()).hashCode()
+            } ?: 0,
+            frecencyEpoch = frecencyEpoch,
+        )
+    }
+
+    /** A sort/search input changed value: new epoch, new plan. */
+    private fun noteFrecencyInputsChanged() {
+        frecencyEpoch += 1
+        publishWarmKeyInputs()
+        schedulePrewarm()
+    }
+
+    /**
+     * DW-12 prewarm: snapshot the next opening's plan
+     * inputs on main, build on the catalogue executor,
+     * store under its whole-input key and pre-decode
+     * the first viewport's icons. A snapshot whose key
+     * no longer matches at open is simply never read.
+     */
+    private fun schedulePrewarm() {
+        if (activity.isDestroyed || activity.isFinishing) return
+        publishWarmKeyInputs()
+        val inputs = view.snapshotNextOpenPlanInputs() ?: return
+        if (view.warmCache.get(inputs.key) != null) return
+        val density = view.resources.displayMetrics.density
+        activity.catalogueExecutor.execute {
+            val plan = DrawerBrowsePlanBuilder.build(inputs)
+            view.warmCache.store(plan)
+            val iconPx = (inputs.key.iconSize * density).toInt()
+                .coerceAtLeast(1)
+            plan.items.asSequence()
+                .filterIsInstance<DrawerItem.AppEntry>()
+                .take(PREWARM_ICON_COUNT)
+                .forEach { entry ->
+                    runCatching {
+                        activity.appIconCache.icon(
+                            entry.app.targetKey(), iconPx,
+                        )
+                    }
+                }
+        }
+    }
+
+    /**
+     * Automation publish, coalesced to one post-frame
+     * dispatch while an opening is in flight; direct
+     * at every other time (typing, close, dialogs).
+     */
+    private fun publishRendered() {
+        if (!coalescePublish) {
+            activity.publishAutomationUIRendered()
+            return
+        }
+        if (publishPending) return
+        publishPending = true
+        view.post {
+            publishPending = false
+            coalescePublish = false
+            activity.publishAutomationUIRendered()
+        }
     }
 
     private fun bindView() {
@@ -217,7 +365,10 @@ internal class DrawerHost(
         view.onSuggestCategoriesRequested = {
             activity.showCategorySuggestionsDialog()
         }
-        view.onCollapsedSectionsChanged = collapseStore::save
+        view.onCollapsedSectionsChanged = { sections ->
+            collapseStore.save(sections)
+            schedulePrewarm()
+        }
         view.onSectionBound = { sectionKey, header ->
             activity.registerAutomationView(SEMANTIC_DRAWER_SECTION_PREFIX + sectionKey, header)
         }
@@ -284,7 +435,7 @@ internal class DrawerHost(
                 EVENT_APP_DRAWER_FILTERED,
                 mapOf(FIELD_RESULT_COUNT to resultCount),
             )
-            activity.publishAutomationUIRendered()
+            publishRendered()
         }
     }
 
@@ -302,10 +453,32 @@ internal class DrawerHost(
             if (focusSearch) view.focusSearchField()
             return
         }
+        val generation = ++openGeneration
+        coalescePublish = true
         val configuration = activity.homeConfiguration
         val frecency = configuration?.frecency
         val drawerConfig = configuration?.drawer ?: DikcizDrawerConfiguration()
-        val allApps = activity.launchableApps()
+        // DW-12: opening never loads the catalogue on the
+        // main thread. The warm cache or last displayed
+        // snapshot paints now; a cold catalogue prewarms
+        // off-main and swaps in when it lands.
+        val allApps = activity.catalogueForDisplay()
+        if (allApps.isEmpty()) {
+            activity.prewarmCatalogue { loaded ->
+                if (!view.isOpen || generation != openGeneration) {
+                    schedulePrewarm()
+                    return@prewarmCatalogue
+                }
+                val current = activity.homeConfiguration?.frecency
+                val browse = loaded.filter { application ->
+                    current == null ||
+                        !current.isHidden(application.targetKey())
+                }
+                publishWarmKeyInputs()
+                view.replaceApplications(browse)
+                refreshMetadata(browse)
+            }
+        }
         val browseApps = allApps.filter { application ->
             frecency == null || !frecency.isHidden(application.targetKey())
         }
@@ -337,8 +510,6 @@ internal class DrawerHost(
         view.frecencyScores = activity.lastFrecencyScores
         view.frecencyPins = activity.lastFrecencyPins
         view.contextByPackage = activity.lastContextByPackage
-        view.searchAliases = frecency?.aliases ?: emptyMap()
-        view.providerNamesById = providerNamesById()
         view.newAppPackages = cachedNewAppPackages
         view.lastUsedMsByPackage = cachedLastUsedMsByPackage
         view.firstInstallMsByPackage = cachedFirstInstallMsByPackage
@@ -346,7 +517,14 @@ internal class DrawerHost(
             configuration?.drawerOrganization
                 ?: DikcizDrawerOrganization()
         view.hiddenApplications = hiddenApps
-        pushSearchInputs()
+        publishWarmKeyInputs()
+        // DW-12: search-only wiring (aliases, extra text,
+        // group members, provider names, graph prepare)
+        // defers past the first frame for a plain browse
+        // opening; explicit search wires synchronously.
+        val deferSearchWiring = initialQuery.isNullOrBlank() &&
+            !focusSearch && !drawerConfig.openKeyboard
+        pushSearchInputs(deferSearchOnly = deferSearchWiring)
 
         activity.syncGraphWiring()
         // DW-9: with graph consent still on, the previous
@@ -358,36 +536,61 @@ internal class DrawerHost(
         ) {
             view.searchPriorSnapshot = SearchPriorSnapshot.EMPTY
         }
-        val builtGraphSearch = frecency?.graphSearchEnabled == true
-        val builtQueryPrior = frecency?.queryPriorEnabled == true
-        val builtGeneration = priorGeneration
-        activity.graphWiring.prepareSearch(System.currentTimeMillis()) { snapshot ->
-            activity.mainHandler.post {
-                val current = activity.homeConfiguration?.frecency
-                val accept = current != null &&
-                    builtGeneration == priorGeneration &&
-                    DikcizDrawerPriorPolicy.acceptPrepared(
-                        builtGraphSearch = builtGraphSearch,
-                        builtQueryPrior = builtQueryPrior,
-                        graphSearch = current.graphSearchEnabled,
-                        queryPrior = current.queryPriorEnabled,
-                    )
-                if (view.isOpen && accept) {
-                    view.searchPriorSnapshot = snapshot
+        val wireSearch = {
+            val aliases = frecency?.aliases ?: emptyMap()
+            val aliasesChanged = aliases != view.searchAliases
+            view.searchAliases = aliases
+            view.providerNamesById = providerNamesById()
+            val builtGraphSearch = frecency?.graphSearchEnabled == true
+            val builtQueryPrior = frecency?.queryPriorEnabled == true
+            val builtGeneration = priorGeneration
+            activity.graphWiring.prepareSearch(
+                System.currentTimeMillis(),
+            ) { snapshot ->
+                activity.mainHandler.post {
+                    val current = activity.homeConfiguration?.frecency
+                    val accept = current != null &&
+                        builtGeneration == priorGeneration &&
+                        DikcizDrawerPriorPolicy.acceptPrepared(
+                            builtGraphSearch = builtGraphSearch,
+                            builtQueryPrior = builtQueryPrior,
+                            graphSearch = current.graphSearchEnabled,
+                            queryPrior = current.queryPriorEnabled,
+                        )
+                    if (view.isOpen && accept) {
+                        view.searchPriorSnapshot = snapshot
+                    }
                 }
             }
+            val extraText = frecency?.let { config ->
+                activity.searchExtraTextByPackage(config)
+            } ?: emptyMap()
+            val groupMembers = activity.groupMembersByPackage()
+            val changed = aliasesChanged ||
+                extraText != view.extraTextByPackage ||
+                groupMembers != view.groupMembersByPackage
+            view.extraTextByPackage = extraText
+            view.groupMembersByPackage = groupMembers
+            if (changed) {
+                noteFrecencyInputsChanged()
+            }
         }
-        view.extraTextByPackage = frecency?.let { config ->
-            activity.searchExtraTextByPackage(config)
-        } ?: emptyMap()
-        view.groupMembersByPackage = activity.groupMembersByPackage()
+        if (deferSearchWiring) {
+            view.post {
+                if (view.isOpen && generation == openGeneration) {
+                    wireSearch()
+                    pushDeferredSearchInputs()
+                }
+            }
+        } else {
+            wireSearch()
+        }
         refreshMetadata(browseApps)
 
         previousFocus = activity.overlayHostOrNull()?.returnTarget()
             ?: UiFocusReturn.current(activity.launcherContent)
         activity.overlayHostOrNull()?.cover(COVER_NAME, activity.launcherContent)
 
-        museAvailable = resolveMuseAvailable()
         // DW-11 I-11: hidden, archived and dont-learn apps
         // never reach gesture-filter counts or previews.
         view.gestureExcludedKeys = if (frecency == null) {
@@ -398,8 +601,9 @@ internal class DrawerHost(
                     frecency.isDontLearn(application.targetKey())
             }.mapTo(mutableSetOf()) { it.serializedTargetKey }
         }
-        view.setCategorySources(drawerCategories(), contactsAvailable())
-        view.workState = workState()
+        // DW-12: cached environment only; no binder IPC.
+        view.setCategorySources(drawerCategories(), cachedContactsAvailable)
+        view.workState = cachedWorkState
         watchProfiles()
         view.open(
             browseApps,
@@ -417,7 +621,7 @@ internal class DrawerHost(
                 FIELD_SOURCE to source,
             ),
         )
-        activity.publishAutomationUIRendered()
+        publishRendered()
     }
 
     // ---- Finger-following open and animated close (PL-4.3) ----
@@ -456,6 +660,8 @@ internal class DrawerHost(
 
     fun close() {
         if (!view.isOpen) return
+        openGeneration += 1
+        coalescePublish = false
         unwatchProfiles()
         DikcizAutomationUiSuppression.clearTypedQuery()
         view.close()
@@ -472,6 +678,8 @@ internal class DrawerHost(
         clearAutomationViews()
         activity.dikcizLogger.info(EVENT_APP_DRAWER_CLOSED)
         activity.publishAutomationUIRendered()
+        // Warm the next opening while this one is fresh.
+        schedulePrewarm()
     }
 
     fun clearSearch() {
@@ -480,19 +688,28 @@ internal class DrawerHost(
 
     fun applyPalette() {
         view.applyPalette()
+        schedulePrewarm()
     }
 
     fun applyDrawerConfiguration(configuration: DikcizDrawerConfiguration) {
         view.applyDrawerConfiguration(configuration)
+        schedulePrewarm()
     }
 
     fun onFrecencyUpdated() {
-        if (!view.isOpen) return
         val frecency = activity.homeConfiguration?.frecency
-        view.searchAliases = frecency?.aliases ?: emptyMap()
+        val aliases = frecency?.aliases ?: emptyMap()
+        val changed = aliases != view.searchAliases
+        if (view.isOpen) {
+            view.searchAliases = aliases
+        }
+        if (changed) {
+            noteFrecencyInputsChanged()
+        }
     }
 
     fun onPackageRemoved(packageName: String, userSerialNumber: Long) {
+        noteFrecencyInputsChanged()
         if (!view.isOpen) return
         view.removePackage(packageName, userSerialNumber)
         registerAutomationViews()
@@ -501,6 +718,7 @@ internal class DrawerHost(
     fun clearSearchPrior() {
         view.searchPriorSnapshot = SearchPriorSnapshot.EMPTY
         priorGeneration += 1
+        noteFrecencyInputsChanged()
     }
 
     // ---- Chips, categories and the work profile (PL-4.5) ----
@@ -652,7 +870,7 @@ internal class DrawerHost(
         if (profileReceiver != null || otherProfiles().isEmpty()) return
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                view.workState = workState()
+                refreshEnvironmentCache()
             }
         }
         ContextCompat.registerReceiver(
@@ -685,13 +903,37 @@ internal class DrawerHost(
                 SEMANTIC_DRAWER_CHIP_PREFIX + key, pill,
             )
         }
-        activity.publishAutomationUIRendered()
+        publishRendered()
     }
 
-    fun pushSearchInputs() {
+    fun pushSearchInputs(deferSearchOnly: Boolean = false) {
         if (view.isOpen) {
-            view.setCategorySources(drawerCategories(), contactsAvailable())
+            view.setCategorySources(
+                drawerCategories(), cachedContactsAvailable,
+            )
         }
+        activity.homeConfiguration?.categoryOrganization?.let {
+            view.categoryOrganization = it
+        }
+        activity.homeConfiguration?.drawerOrganization?.let {
+            view.drawerOrganization = it
+        }
+        activity.homeConfiguration?.drawer?.let(view::applyDrawerConfiguration)
+        refreshCategoryPill()
+        applySavedBrowseMode()
+        if (!deferSearchOnly) {
+            pushDeferredSearchInputs()
+        }
+    }
+
+    /**
+     * The search-only half of [pushSearchInputs]: catalog
+     * aliases, new-install decay and provider names. On a
+     * plain browse opening the host defers this past the
+     * first frame (DW-12); a value change bumps the
+     * frecency epoch so the warm plan rebuilds off-main.
+     */
+    private fun pushDeferredSearchInputs() {
         val (catalog, newInstall) = activity.searchWiring.inputs(
             catalogAliasesEnabled = activity.homeConfiguration
                 ?.frecency?.catalogAliasesEnabled ?: true,
@@ -699,15 +941,16 @@ internal class DrawerHost(
                 ?.frecency?.newInstallBoostEnabled ?: true,
             nowMs = System.currentTimeMillis(),
         )
+        val providers = providerNamesById()
+        val changed = catalog != view.catalogAliasesByPackage ||
+            newInstall != view.newInstallDecayByPackage ||
+            providers != view.providerNamesById
         view.catalogAliasesByPackage = catalog
         view.newInstallDecayByPackage = newInstall
-        activity.homeConfiguration?.drawerOrganization?.let {
-            view.drawerOrganization = it
+        view.providerNamesById = providers
+        if (changed) {
+            noteFrecencyInputsChanged()
         }
-        view.providerNamesById = providerNamesById()
-        activity.homeConfiguration?.drawer?.let(view::applyDrawerConfiguration)
-        refreshCategoryPill()
-        applySavedBrowseMode()
     }
 
     /**
@@ -752,8 +995,14 @@ internal class DrawerHost(
         }
         view.hasCategorySuggestions = false
         if (categoryPillInFlight == key) return
+        val apps = activity.catalogueForDisplay()
+        if (apps.isEmpty()) {
+            // DW-12: a cold catalogue must not cache a
+            // false pill; the catalogue landing pushes
+            // search inputs again and recomputes.
+            return
+        }
         categoryPillInFlight = key
-        val apps = activity.launchableApps()
         val ownPackageName = activity.packageName
         activity.dockExecutor.execute {
             val value = runCatching {
@@ -789,6 +1038,7 @@ internal class DrawerHost(
                         key.appGeneration
                     ) {
                         view.hasCategorySuggestions = value
+                        schedulePrewarm()
                     }
                 }
             }
@@ -797,6 +1047,7 @@ internal class DrawerHost(
 
     private fun applySavedBrowseMode() {
         val organization = activity.homeConfiguration?.categoryOrganization ?: return
+        view.categoryOrganization = organization
         view.applyBrowseMode(organization.effectiveDrawerBrowseMode)
     }
 
@@ -1202,6 +1453,19 @@ internal class DrawerHost(
                     )
                     return@post
                 }
+                // DW-12: the frecency epoch moves only
+                // when an input value actually changed,
+                // so unchanged openings keep their warm
+                // plan key.
+                val inputsChanged =
+                    scores != activity.lastFrecencyScores ||
+                        pins != activity.lastFrecencyPins ||
+                        context != activity.lastContextByPackage ||
+                        freshBadges != cachedNewAppPackages ||
+                        sortMetadata.first !=
+                        cachedLastUsedMsByPackage ||
+                        sortMetadata.second !=
+                        cachedFirstInstallMsByPackage
                 activity.lastFrecencyScores = scores
                 activity.lastFrecencyPins = pins
                 activity.lastContextByPackage = context
@@ -1209,7 +1473,22 @@ internal class DrawerHost(
                 cachedLastUsedMsByPackage = sortMetadata.first
                 cachedFirstInstallMsByPackage = sortMetadata.second
                 cachedDrawerSuggestions = drawerSuggestions
+                if (!view.isOpen) {
+                    // Keep the view's next-opening inputs
+                    // current for the prewarm snapshot.
+                    view.frecencyScores = scores
+                    view.frecencyPins = pins
+                    view.contextByPackage = context
+                    view.newAppPackages = freshBadges
+                    view.lastUsedMsByPackage = sortMetadata.first
+                    view.firstInstallMsByPackage = sortMetadata.second
+                }
                 pushSearchInputs()
+                if (inputsChanged) {
+                    noteFrecencyInputsChanged()
+                } else {
+                    schedulePrewarm()
+                }
                 if (activity.searchWiring.snapshot.generation !=
                     activity.appCatalogueGeneration
                 ) {
@@ -1734,6 +2013,9 @@ internal class DrawerHost(
 
     companion object {
         private const val COVER_NAME = "appList"
+
+        /** DW-12: first-viewport icons pre-decoded off-main. */
+        private const val PREWARM_ICON_COUNT = 20
         const val NEW_BADGE_WINDOW_MS: Long = 3L * 24L * 60L * 60L * 1000L
 
         fun drawerAppSemanticID(application: DikcizLaunchableApp): String =

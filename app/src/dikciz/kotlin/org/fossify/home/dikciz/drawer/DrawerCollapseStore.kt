@@ -7,23 +7,43 @@ import org.json.JSONArray
  * Which grouped drawer sections are folded (NS-3). View state on
  * this phone only: never part of the configuration, never in a
  * backup (fate OUT). Bounded; the oldest fold is forgotten first.
+ *
+ * DW-12: the folds live in RAM after the first read. The host
+ * warms the cache off-main at init, [save] writes through, and
+ * a warm drawer opening performs zero SharedPreferences reads.
+ * This process is the only writer, so the RAM copy cannot go
+ * stale behind another writer's back.
  */
 internal class DrawerCollapseStore(private val context: Context) {
     private val preferences
         get() = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
+    @Volatile
+    private var cached: Set<String>? = null
+
     fun load(): Set<String> {
-        val stored = preferences.getString(COLLAPSED_KEY, null) ?: return emptySet()
-        val array = runCatching { JSONArray(stored) }.getOrNull() ?: return emptySet()
-        return bounded(
-            (0 until array.length()).mapNotNull { array.opt(it) as? String },
-        )
+        cached?.let { return it }
+        return synchronized(this) {
+            cached ?: readFromPreferences().also { cached = it }
+        }
     }
 
     fun save(sectionKeys: Set<String>) {
+        val bounded = bounded(sectionKeys)
+        cached = bounded
         preferences.edit()
-            .putString(COLLAPSED_KEY, JSONArray(bounded(sectionKeys).toList()).toString())
+            .putString(COLLAPSED_KEY, JSONArray(bounded.toList()).toString())
             .apply()
+    }
+
+    private fun readFromPreferences(): Set<String> {
+        val stored = preferences.getString(COLLAPSED_KEY, null)
+            ?: return emptySet()
+        val array = runCatching { JSONArray(stored) }.getOrNull()
+            ?: return emptySet()
+        return bounded(
+            (0 until array.length()).mapNotNull { array.opt(it) as? String },
+        )
     }
 
     private fun bounded(sectionKeys: Iterable<String>): Set<String> =

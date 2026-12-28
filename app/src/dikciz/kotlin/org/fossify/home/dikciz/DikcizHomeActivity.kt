@@ -1264,6 +1264,11 @@ class DikcizHomeActivity : Activity() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         DikcizHomeProcessCache.process.recordTrim(level)
+        // DW-12: UI hidden drops the drawer's warm plan
+        // and retained bound items.
+        if (::drawerHost.isInitialized) {
+            drawerHost.onTrimMemory(level)
+        }
         val action = dikcizTrimAction(level)
         val fields = mapOf(
             FIELD_TRIM_LEVEL to level,
@@ -1298,6 +1303,12 @@ class DikcizHomeActivity : Activity() {
         super.onResume()
         isActivityResumed = true
         refreshCalendarChip()
+        // DW-12: refresh the drawer's cached environment
+        // (work/contacts/Muse) off-main and re-warm its
+        // browse plan before the next opening.
+        if (::drawerHost.isInitialized) {
+            drawerHost.onActivityResumed()
+        }
         onHomeResumed()
         mainHandler.post { showPendingPermissionRequest() }
         mainHandler.post { if (!isFinishing && !isDestroyed && !isSafeMode) showPendingPinUndo() }
@@ -6460,7 +6471,10 @@ class DikcizHomeActivity : Activity() {
                 .addAll(tags)
         }
         if (frecency.smartGroups.isNotEmpty()) {
-            val candidates = launchableApps().map { application ->
+            // DW-12: never load the catalogue for search
+            // wiring; the display snapshot is enough and
+            // the next push refreshes it.
+            val candidates = catalogueForDisplay().map { application ->
                 DikcizSearchProviders.AppCandidate(
                     application.label,
                     application.component.flattenToString(),

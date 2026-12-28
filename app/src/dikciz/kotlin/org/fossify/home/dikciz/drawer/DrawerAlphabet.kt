@@ -24,6 +24,15 @@ internal data class DrawerSection(
 
 internal object DrawerAlphabet {
     const val SYMBOLS_SECTION = "#"
+
+    /**
+     * DW-12 proof seam: how many times letter sections
+     * (and their Collators) were built. A warm repeat
+     * opening must not move this counter.
+     */
+    @Volatile
+    internal var sectionsBuildCount: Int = 0
+        private set
     private val COMBINING_MARKS = Regex("\\p{M}+")
 
     fun sectionLetter(
@@ -54,6 +63,7 @@ internal object DrawerAlphabet {
         locale: Locale = Locale.getDefault(),
     ): List<DrawerSection> {
         if (applications.isEmpty()) return emptyList()
+        sectionsBuildCount += 1
         val primary = primaryCollator(locale)
         val full = Collator.getInstance(locale).apply {
             strength = Collator.TERTIARY
