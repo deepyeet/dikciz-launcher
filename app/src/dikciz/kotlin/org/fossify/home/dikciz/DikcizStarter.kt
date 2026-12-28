@@ -25,6 +25,8 @@ import org.fossify.home.R
  * Frequent stays off for new users until the owner says
  * otherwise), why-labels shown; top search bar on;
  * everyday-word search off; no Shizuku/Termux tiles.
+ * D29-4: the keyboard opens with the drawer by default
+ * (owner override); existing installs change in D29-8.
  */
 internal object DikcizStarter {
     const val FREQUENT_WIDGET_ID = "frequent"
@@ -74,6 +76,7 @@ internal object DikcizStarter {
             frecency = base.frecency.copy(
                 catalogAliasesEnabled = false,
             ),
+            drawer = base.drawer.copy(openKeyboard = true),
         )
         return applyTaxonomy(starter, DEFAULT_TAXONOMY)
     }

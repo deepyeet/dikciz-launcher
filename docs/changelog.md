@@ -9,6 +9,24 @@ nav_order: 10
 
 ## Unreleased
 
+### Changed
+
+- **The keyboard opens with the app drawer.** New installs
+  and Reset Home now write `openKeyboard` on; existing
+  installs are switched once by the smart-defaults change
+  below, with a notice and Undo. One Settings switch
+  (Search and predictions) turns it off, and turning it
+  off sticks. Swipe down, the new hide button in the
+  search field, or Back each put only the keyboard away;
+  a second swipe down closes the drawer. In landscape or
+  split screen, and with TalkBack touch exploration on,
+  the field is focused without raising the keyboard; a
+  hardware keyboard types straight into it. An opening
+  from MCP, a job or a script never raises the keyboard
+  unless that call asked for search. The Filter handle
+  stays visible above the keyboard, and using it puts
+  the keyboard away without bringing it back.
+
 ### Fixed
 
 - **Dormant-holder suspension cannot be sidestepped.**

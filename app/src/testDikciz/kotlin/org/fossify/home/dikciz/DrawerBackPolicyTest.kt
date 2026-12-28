@@ -180,6 +180,23 @@ class DrawerBackPolicyTest {
     }
 
     @Test
+    fun hideKeyboardButtonShowsWhileImeIsUpAndHidesIt() {
+        val view = drawer()
+        view.open(UiFixtures.apps(12), focusSearch = true)
+        idle()
+        // D29-4: the button is in the search field while the
+        // keyboard is up, and tapping it puts only the
+        // keyboard away.
+        assertEquals(
+            android.view.View.VISIBLE,
+            view.hideKeyboardButton.visibility,
+        )
+        assertTrue(view.hideKeyboardButton.performClick())
+        assertFalse(view.searchInput.isFocused)
+        assertTrue(view.isOpen)
+    }
+
+    @Test
     fun imeRequestLagWindowCountsAsVisibleThenExpires() {
         val view = drawer()
         // Insets have not landed yet; the request itself counts.

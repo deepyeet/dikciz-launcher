@@ -23,6 +23,7 @@ import org.fossify.home.dikciz.AppSurface
 import org.fossify.home.dikciz.AppTargetKey
 import org.fossify.home.dikciz.DikcizActor
 import org.fossify.home.dikciz.DikcizActorContext
+import org.fossify.home.dikciz.DikcizActorKind
 import org.fossify.home.dikciz.DikcizActorPipeline
 import org.fossify.home.dikciz.DikcizAppCategory
 import org.fossify.home.dikciz.DikcizBridgeCommands
@@ -550,12 +551,13 @@ internal class DrawerHost(
                 ?: DikcizDrawerOrganization()
         view.hiddenApplications = hiddenApps
         publishWarmKeyInputs()
-        // DW-12: search-only wiring (aliases, extra text,
-        // group members, provider names, graph prepare)
-        // defers past the first frame for a plain browse
-        // opening; explicit search wires synchronously.
-        val deferSearchWiring = initialQuery.isNullOrBlank() &&
-            !focusSearch && !drawerConfig.openKeyboard
+        // DW-12 + D29-4: search-only wiring (aliases, extra
+        // text, group members, provider names, graph prepare)
+        // always defers past the first frame on a blank query,
+        // keyboard or not, so the new default does not slow the
+        // first frame. The post below is queued before the
+        // view's keyboard post, so wiring finishes first.
+        val deferSearchWiring = initialQuery.isNullOrBlank()
         pushSearchInputs(deferSearchOnly = deferSearchWiring)
 
         activity.syncGraphWiring()
@@ -631,11 +633,19 @@ internal class DrawerHost(
         view.setCategorySources(drawerCategories(), cachedContactsAvailable)
         view.workState = cachedWorkState
         watchProfiles()
+        // D29-4: only the owner's own opening (touch, gesture,
+        // button) may raise the keyboard from the setting. An
+        // MCP, job or script opening carries its actor here.
+        val actorKind = DikcizActorContext.current()?.effective?.kind
+        val openedByOwner = actorKind == null ||
+            actorKind == DikcizActorKind.OwnerUi ||
+            actorKind == DikcizActorKind.Gesture
         view.open(
             browseApps,
             initialQuery = initialQuery,
             entrance = entrance,
             focusSearch = focusSearch,
+            openedByOwner = openedByOwner,
         )
         activity.syncSystemBarAppearance()
         activity.refreshSystemBackCallback()

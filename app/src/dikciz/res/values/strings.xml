@@ -568,6 +568,7 @@
     <string name="dikciz_drawer_chip_recent">Recent</string>
     <string name="dikciz_drawer_chip_more">More</string>
     <string name="dikciz_drawer_filter_handle">Filter</string>
+    <string name="dikciz_drawer_hide_keyboard">Hide keyboard</string>
     <string name="dikciz_drawer_filter_handle_description">Filter apps. Hold and slide up to filter by category, or tap to choose a filter.</string>
     <string name="dikciz_drawer_gesture_slide">Slide up to filter \u00b7 Centre clears</string>
     <string name="dikciz_drawer_gesture_slide_jump">Slide up to jump \u00b7 Centre clears</string>

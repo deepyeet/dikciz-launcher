@@ -1,0 +1,167 @@
+package org.fossify.home.dikciz
+
+import org.fossify.home.dikciz.drawer.DrawerDragOwner
+import org.fossify.home.dikciz.drawer.DrawerDragPolicy
+import org.fossify.home.dikciz.drawer.DrawerKeyboardAction
+import org.fossify.home.dikciz.drawer.DrawerKeyboardPolicy
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.json.JSONObject
+
+/** D29-4: keyboard-on-open table (plan 4.5) and drag ownership. */
+class DrawerKeyboardPolicyTest {
+    private fun action(
+        openKeyboard: Boolean = true,
+        explicitSearch: Boolean = false,
+        openedByOwner: Boolean = true,
+        windowHeightDp: Int = 800,
+        touchExploration: Boolean = false,
+        hardwareKeyboard: Boolean = false,
+    ) = DrawerKeyboardPolicy.onArrived(
+        openKeyboard = openKeyboard,
+        explicitSearch = explicitSearch,
+        openedByOwner = openedByOwner,
+        windowHeightDp = windowHeightDp,
+        touchExploration = touchExploration,
+        hardwareKeyboard = hardwareKeyboard,
+    )
+
+    @Test
+    fun `owner opening in portrait raises when the setting is on`() {
+        assertEquals(DrawerKeyboardAction.Raise, action())
+        assertEquals(
+            DrawerKeyboardAction.None,
+            action(openKeyboard = false),
+        )
+    }
+
+    @Test
+    fun `automation opening never raises unless search was asked for`() {
+        assertEquals(
+            DrawerKeyboardAction.None,
+            action(openedByOwner = false),
+        )
+        assertEquals(
+            DrawerKeyboardAction.Raise,
+            action(openedByOwner = false, explicitSearch = true),
+        )
+        // Explicit search raises even with the setting off.
+        assertEquals(
+            DrawerKeyboardAction.Raise,
+            action(openKeyboard = false, explicitSearch = true),
+        )
+    }
+
+    @Test
+    fun `short window and touch exploration focus without raising`() {
+        assertEquals(
+            DrawerKeyboardAction.FocusOnly,
+            action(windowHeightDp = 479),
+        )
+        assertEquals(
+            DrawerKeyboardAction.Raise,
+            action(windowHeightDp = 480),
+        )
+        assertEquals(
+            DrawerKeyboardAction.FocusOnly,
+            action(touchExploration = true),
+        )
+        // An explicit search request still raises in both rows.
+        assertEquals(
+            DrawerKeyboardAction.Raise,
+            action(windowHeightDp = 400, explicitSearch = true),
+        )
+        assertEquals(
+            DrawerKeyboardAction.Raise,
+            action(touchExploration = true, explicitSearch = true),
+        )
+    }
+
+    @Test
+    fun `hardware keyboard focuses and never raises the soft keyboard`() {
+        assertEquals(
+            DrawerKeyboardAction.FocusOnly,
+            action(hardwareKeyboard = true),
+        )
+        assertEquals(
+            DrawerKeyboardAction.FocusOnly,
+            action(hardwareKeyboard = true, explicitSearch = true),
+        )
+        assertEquals(
+            DrawerKeyboardAction.None,
+            action(hardwareKeyboard = true, openKeyboard = false),
+        )
+    }
+
+    @Test
+    fun `drag starting with the keyboard up belongs to the keyboard`() {
+        // Even at the list top, where it used to dismiss the drawer.
+        assertEquals(
+            DrawerDragOwner.Keyboard,
+            DrawerDragPolicy.owner(
+                imeVisibleAtDown = true,
+                listAtTopAtDown = true,
+                deltaY = 40f,
+                touchSlop = 16,
+            ),
+        )
+        assertEquals(
+            DrawerDragOwner.Keyboard,
+            DrawerDragPolicy.owner(
+                imeVisibleAtDown = true,
+                listAtTopAtDown = false,
+                deltaY = 40f,
+                touchSlop = 16,
+            ),
+        )
+    }
+
+    @Test
+    fun `drag without the keyboard dismisses at the top and scrolls elsewhere`() {
+        assertEquals(
+            DrawerDragOwner.Dismiss,
+            DrawerDragPolicy.owner(false, true, 40f, 16),
+        )
+        assertEquals(
+            DrawerDragOwner.List,
+            DrawerDragPolicy.owner(false, false, 40f, 16),
+        )
+        assertNull(DrawerDragPolicy.owner(true, true, 16f, 16))
+        assertNull(DrawerDragPolicy.owner(false, true, -40f, 16))
+    }
+
+    @Test
+    fun `fresh starter opens the keyboard by default`() {
+        val starter = DikcizStarter.applyFreshStarter(
+            HomeConfiguration(
+                version = 1,
+                limits = DikcizLimits(
+                    maxConfigBytes = 1_000_000,
+                    maxComponentCharacters = 512,
+                    maxHtmlWidgetDocumentBytes = 262_144,
+                    maxHtmlWidgetsPerPage = 8,
+                    maxIdentifierCharacters = 64,
+                    maxPages = 16,
+                    maxTextCharacters = 4096,
+                    maxTitleCharacters = 128,
+                    maxWidgetsPerPage = 64,
+                ),
+                logging = DikcizLoggingConfiguration(
+                    DikcizLogLevel.Info, 7, 16 * 1024 * 1024,
+                ),
+                rootNamespaces = JSONObject(),
+                launcherNamespaces = JSONObject(),
+                pages = listOf(
+                    HomePage(
+                        "home", "Home", PagePosition(0, 0), emptyList(),
+                    ),
+                ),
+                homePageID = "home",
+                selectedPageID = "home",
+            ),
+        )
+        assertTrue(starter.drawer.openKeyboard)
+    }
+}

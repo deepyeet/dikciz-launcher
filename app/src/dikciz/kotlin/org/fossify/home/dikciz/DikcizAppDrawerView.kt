@@ -9,12 +9,16 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.VelocityTracker
+import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.ViewTreeObserver
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -46,6 +50,8 @@ import org.fossify.home.dikciz.drawer.DrawerCategory
 import org.fossify.home.dikciz.drawer.DrawerChip
 import org.fossify.home.dikciz.drawer.DrawerChips
 import org.fossify.home.dikciz.drawer.DrawerCopy
+import org.fossify.home.dikciz.drawer.DrawerDragOwner
+import org.fossify.home.dikciz.drawer.DrawerDragPolicy
 import org.fossify.home.dikciz.drawer.DrawerDragRules
 import org.fossify.home.dikciz.drawer.DrawerEffectiveLayout
 import org.fossify.home.dikciz.drawer.DrawerGestureFilterModel
@@ -54,6 +60,8 @@ import org.fossify.home.dikciz.drawer.DrawerGestureScrub
 import org.fossify.home.dikciz.drawer.DrawerGestureTitles
 import org.fossify.home.dikciz.drawer.DrawerItem
 import org.fossify.home.dikciz.drawer.DrawerLayoutMode
+import org.fossify.home.dikciz.drawer.DrawerKeyboardAction
+import org.fossify.home.dikciz.drawer.DrawerKeyboardPolicy
 import org.fossify.home.dikciz.drawer.DrawerLayoutSpec
 import org.fossify.home.dikciz.drawer.DrawerLetterBar
 import org.fossify.home.dikciz.drawer.DrawerLetterBubble
@@ -232,6 +240,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private val letterBar: DrawerLetterBar
     private val letterBubble: DrawerLetterBubble
     private val clearSearchButton: ImageButton
+    internal val hideKeyboardButton: ImageButton
+    private var hideKeyboardButtonReady = false
     private val countView: TextView
 
     /** DW-10 overflow button beside the search pill. */
@@ -287,7 +297,12 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private var dismissStartedAtListTop = false
     private var dismissDragging = false
     private var dismissVelocity: VelocityTracker? = null
-    private var keyboardHiddenByDrag = false
+    /** D29-4: the keyboard was up when this gesture started. */
+    private var imeVisibleAtDown = false
+    /** D29-4: this gesture put the keyboard away; it owns the rest. */
+    private var keyboardDragClaimed = false
+    /** D29-4: the owner opened this drawer (not MCP, a job, a script). */
+    private var openedByOwner = true
 
     private val slide = DrawerSlide(this)
     private var pastCommitPoint = false
@@ -308,6 +323,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private var suppressFilterHandleClick = false
     private var gestureScrollBefore: Pair<Int, Int>? = null
     private var navigationBarBottomPx: Int = 0
+    private var imeBottomPx: Int = 0
 
     /** Leaving the screen: still drawn, no longer interactive. */
     var isClosing: Boolean = false
@@ -768,10 +784,14 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
             imeShownByInsets =
                 insets.isVisible(WindowInsetsCompat.Type.ime())
+            imeBottomPx = insets.getInsets(
+                WindowInsetsCompat.Type.ime(),
+            ).bottom
             navigationBarBottomPx = insets.getInsets(
                 WindowInsetsCompat.Type.navigationBars(),
             ).bottom
             updateFilterHandleVisibility()
+            updateHideKeyboardButton()
             ViewCompat.onApplyWindowInsets(view, insets)
         }
         styled { setBackgroundColor(it.background) }
@@ -862,6 +882,20 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             setOnClickListener { clearSearch() }
         }
 
+        // D29-4: put the keyboard away without closing the drawer.
+        hideKeyboardButton = iconButton(UiIcon.ExpandMore.drawableRes).styled {
+            applyIconRoles(it)
+        }.apply {
+            contentDescription =
+                context.getString(R.string.dikciz_drawer_hide_keyboard)
+            visibility = View.GONE
+            setOnClickListener {
+                hideKeyboard()
+                searchInput.clearFocus()
+            }
+        }
+        hideKeyboardButtonReady = true
+
         val searchField = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             orientation = LinearLayout.HORIZONTAL
@@ -893,6 +927,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             addView(countView)
             val touchPx = uiDp(UiSize.TOUCH_TARGET_DP)
             addView(clearSearchButton, LinearLayout.LayoutParams(touchPx, touchPx))
+            addView(hideKeyboardButton, LinearLayout.LayoutParams(touchPx, touchPx))
         }.styled { background = uiSearchFieldDrawable() }
 
         val topBar = LinearLayout(context).apply {
@@ -1191,6 +1226,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        // The IME resizing the window is also how a keyboard
+        // the system raised on focus (not via showKeyboard)
+        // announces itself; keep the hide button in step.
+        updateHideKeyboardButton()
         if (w > 0 && w != oldw && isOpen) {
             renderCurrentState(scrollToTop = false)
         }
@@ -1204,8 +1243,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         initialQuery: String? = null,
         entrance: DrawerEntrance = DrawerEntrance.Instant,
         focusSearch: Boolean = false,
+        openedByOwner: Boolean = true,
     ) {
         focusSearchOnOpen = focusSearch
+        this.openedByOwner = openedByOwner
         // DW-9: freeze sort + organisation for this opening.
         frozenOrganization = drawerOrganization
         frozenSortInputs = currentSortInputs()
@@ -1221,7 +1262,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         scopeChipState = null
         isClosing = false
         dismissDragging = false
-        keyboardHiddenByDrag = false
+        keyboardDragClaimed = false
         pastCommitPoint = false
         slide.reset()
         // Apply any suggestions stashed during the previous opening before visible.
@@ -1243,7 +1284,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         updateFilterHandleVisibility()
         // Focus now so hardware typing lands in the field; the
         // soft keyboard comes once the list has arrived.
-        if (entrance != DrawerEntrance.Finger && wantsKeyboard()) {
+        if (entrance != DrawerEntrance.Finger &&
+            keyboardAction() != DrawerKeyboardAction.None
+        ) {
             searchInput.requestFocus()
         }
         when (entrance) {
@@ -1256,22 +1299,125 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         }
     }
 
-    private fun wantsKeyboard(): Boolean =
-        focusSearchOnOpen || drawerConfig.openKeyboard ||
-            currentQuery.isNotEmpty()
+    /**
+     * D29-4 (plan 4.5): the pure policy decides from the setting,
+     * who opened the drawer, the window height, touch exploration
+     * and a hardware keyboard. A typed query counts as explicit
+     * search, as before.
+     */
+    private fun keyboardAction(
+        explicitSearch: Boolean = focusSearchOnOpen ||
+            currentQuery.isNotEmpty(),
+    ): DrawerKeyboardAction {
+        val heightDp = ((height.takeIf { it > 0 }
+            ?: resources.displayMetrics.heightPixels) / density()).toInt()
+        val accessibility = context.getSystemService(
+            AccessibilityManager::class.java,
+        )
+        // A real alphabetic input device, not the configuration's
+        // keyboard type: emulators and test runtimes report a
+        // QWERTY configuration with no keyboard attached.
+        val inputManager = context.getSystemService(
+            android.hardware.input.InputManager::class.java,
+        )
+        val hardwareKeyboard = inputManager?.inputDeviceIds?.any { id ->
+            val device = inputManager.getInputDevice(id)
+            device != null && !device.isVirtual &&
+                device.keyboardType ==
+                InputDevice.KEYBOARD_TYPE_ALPHABETIC &&
+                device.sources and InputDevice.SOURCE_KEYBOARD != 0
+        } == true &&
+            // The owner can ask Android to show the soft
+            // keyboard even with a hardware one attached;
+            // that explicit choice wins over focus-only.
+            android.provider.Settings.Secure.getInt(
+                context.contentResolver,
+                "show_ime_with_hard_keyboard",
+                0,
+            ) != 1
+        // A short window keeps the drawer visible beside the IME.
+        searchInput.imeOptions = EditorInfo.IME_ACTION_GO or
+            if (heightDp < DrawerKeyboardPolicy.SHORT_WINDOW_DP) {
+                EditorInfo.IME_FLAG_NO_FULLSCREEN or
+                    EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            } else {
+                0
+            }
+        return DrawerKeyboardPolicy.onArrived(
+            openKeyboard = drawerConfig.openKeyboard,
+            explicitSearch = explicitSearch,
+            openedByOwner = openedByOwner,
+            windowHeightDp = heightDp,
+            touchExploration =
+                accessibility?.isTouchExplorationEnabled == true,
+            hardwareKeyboard = hardwareKeyboard,
+        )
+    }
 
     /** Explicit search asked again while already open. */
     fun focusSearchField() {
         if (!isOpen || isClosing) return
         focusSearchOnOpen = true
-        showKeyboard()
+        if (keyboardAction() == DrawerKeyboardAction.Raise) {
+            showKeyboard()
+        } else {
+            searchInput.requestFocus()
+        }
     }
 
-    private fun arrived() {
-        if (!wantsKeyboard()) return
-        searchInput.requestFocus()
-        searchInput.post {
-            if (isOpen && !isClosing && wantsKeyboard()) showKeyboard()
+    private fun arrived(
+        fromLayout: Boolean = false,
+        // Snapshot at arrival: a query typed while the first
+        // layout is pending must not turn this opening into an
+        // explicit-search opening after the fact.
+        explicitSearch: Boolean = focusSearchOnOpen ||
+            currentQuery.isNotEmpty(),
+    ) {
+        // The drawer is GONE until open(), so its height (the
+        // short-window test, split screen included) is only
+        // known after the first layout. Decide then.
+        if (height == 0 && !fromLayout) {
+            viewTreeObserver.addOnGlobalLayoutListener(
+                object : ViewTreeObserver.OnGlobalLayoutListener {
+                    override fun onGlobalLayout() {
+                        viewTreeObserver.removeOnGlobalLayoutListener(this)
+                        if (isOpen && !isClosing) {
+                            arrived(
+                                fromLayout = true,
+                                explicitSearch = explicitSearch,
+                            )
+                        }
+                    }
+                },
+            )
+            return
+        }
+        when (keyboardAction(explicitSearch)) {
+            DrawerKeyboardAction.None -> Unit
+            DrawerKeyboardAction.FocusOnly -> {
+                searchInput.requestFocus()
+                // TalkBack: land accessibility focus on the field
+                // without raising the keyboard over the reader.
+                searchInput.performAccessibilityAction(
+                    AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS,
+                    null,
+                )
+            }
+            DrawerKeyboardAction.Raise -> {
+                searchInput.requestFocus()
+                if (fromLayout) {
+                    showKeyboard()
+                } else {
+                    searchInput.post {
+                        if (isOpen && !isClosing &&
+                            keyboardAction(explicitSearch) ==
+                            DrawerKeyboardAction.Raise
+                        ) {
+                            showKeyboard()
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -1280,12 +1426,21 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         imeRequestedAtMs = SystemClock.elapsedRealtime()
         context.getSystemService(InputMethodManager::class.java)
             ?.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT)
+        updateHideKeyboardButton()
     }
 
     fun hideKeyboard() {
         imeRequestedAtMs = 0L
         context.getSystemService(InputMethodManager::class.java)
             ?.hideSoftInputFromWindow(windowToken, 0)
+        updateHideKeyboardButton()
+    }
+
+    /** The hide button shows only while the keyboard is up. */
+    private fun updateHideKeyboardButton() {
+        if (!hideKeyboardButtonReady) return
+        hideKeyboardButton.visibility =
+            if (isOpen && isImeActive()) View.VISIBLE else View.GONE
     }
 
     /** Live IME, or the request-lag window right after asking. */
@@ -1641,12 +1796,18 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
     /**
      * The handle shows only while it can do something: the
-     * drawer is open, the keyboard is down, and some sector
-     * exists. It also clears the navigation bar inset.
+     * drawer is open and some sector exists. D29-4: it stays
+     * visible above the keyboard, clearing the IME and
+     * navigation bar insets; using it puts the keyboard away.
      */
     internal fun updateFilterHandleVisibility() {
         val params = filterHandle.layoutParams as? LayoutParams
-        val bottom = uiDp(CONTENT_PADDING_DP) + navigationBarBottomPx
+        // The host already pads this view for the IME, so
+        // the handle clears the keyboard with its usual
+        // margin; adding the IME inset here would
+        // double-count and push it to the top.
+        val bottom = uiDp(CONTENT_PADDING_DP) +
+            navigationBarBottomPx
         if (params != null && params.bottomMargin != bottom) {
             params.bottomMargin = bottom
             filterHandle.layoutParams = params
@@ -1659,7 +1820,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 } ||
                 frozenSortInputs.lastUsedMsByPackage.values.any { it > 0L })
         filterHandle.visibility = if (
-            isOpen && !isClosing && !isImeActive() && hasSectors
+            isOpen && !isClosing && hasSectors
         ) {
             View.VISIBLE
         } else {
@@ -1672,7 +1833,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             ),
         )
         val bottomPadding = if (filterHandle.visibility == View.VISIBLE) {
-            uiDp(FILTER_HANDLE_CLEARANCE_DP) + navigationBarBottomPx
+            uiDp(FILTER_HANDLE_CLEARANCE_DP) +
+                navigationBarBottomPx
         } else {
             0
         }
@@ -1686,6 +1848,11 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
     private fun requestGestureFilterSheet() {
         if (!isOpen || isClosing) return
+        // D29-4: the keyboard goes first and does not come back.
+        if (isImeActive()) {
+            hideKeyboard()
+            searchInput.clearFocus()
+        }
         val sectors = buildGestureSectors()
         if (sectors.isEmpty()) return
         onGestureFilterSheetRequested?.invoke(sectors)
@@ -1720,6 +1887,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             MotionEvent.ACTION_DOWN -> {
                 filterHandle.parent
                     ?.requestDisallowInterceptTouchEvent(true)
+                if (isImeActive()) {
+                    hideKeyboard()
+                    searchInput.clearFocus()
+                }
                 beginGestureFilter(event)
             }
             MotionEvent.ACTION_MOVE -> moveGestureFilter(event)
@@ -1952,7 +2123,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         slide.reset()
         isClosing = false
         dismissDragging = false
-        keyboardHiddenByDrag = false
+        keyboardDragClaimed = false
         hideKeyboard()
         visibility = View.GONE
         applications = emptyList()
@@ -1993,37 +2164,69 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 dismissDownX = event.rawX
                 dismissDownY = event.rawY
                 dismissDragging = false
+                keyboardDragClaimed = false
+                imeVisibleAtDown = isImeActive()
                 dismissStartedAtListTop = isListAtTop() ||
                     event.y < listTopInDrawer()
                 dismissVelocity?.recycle()
                 dismissVelocity = VelocityTracker.obtain()
                 trackDismiss(event)
             }
-            MotionEvent.ACTION_MOVE -> if (claimDismissDrag(event)) return true
+            MotionEvent.ACTION_MOVE -> if (claimDrag(event)) return true
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 dismissStartedAtListTop = false
             }
         }
-        return dismissDragging
+        return dismissDragging || keyboardDragClaimed
     }
 
-    private fun claimDismissDrag(event: MotionEvent): Boolean {
+    /**
+     * D29-4: a downward drag that started with the keyboard up
+     * hides it once and consumes the rest of the gesture; it can
+     * never dismiss the drawer or bring the keyboard back. With
+     * the keyboard down, the old dismiss claim applies.
+     */
+    private fun claimDrag(event: MotionEvent): Boolean {
         trackDismiss(event)
-        val claimed = !dismissDragging && DikcizDrawerDismiss.shouldIntercept(
-            dismissStartedAtListTop,
-            event.rawX - dismissDownX,
-            event.rawY - dismissDownY,
-            ViewConfiguration.get(context).scaledTouchSlop,
-        )
-        if (claimed) beginDismissDrag()
-        return claimed
+        if (dismissDragging || keyboardDragClaimed) return false
+        val dx = event.rawX - dismissDownX
+        val dy = event.rawY - dismissDownY
+        val slop = ViewConfiguration.get(context).scaledTouchSlop
+        if (dy <= kotlin.math.abs(dx)) return false
+        return when (
+            DrawerDragPolicy.owner(
+                imeVisibleAtDown = imeVisibleAtDown,
+                listAtTopAtDown = dismissStartedAtListTop,
+                deltaY = dy,
+                touchSlop = slop,
+            )
+        ) {
+            DrawerDragOwner.Keyboard -> {
+                keyboardDragClaimed = true
+                parent?.requestDisallowInterceptTouchEvent(true)
+                hideKeyboard()
+                searchInput.clearFocus()
+                true
+            }
+            DrawerDragOwner.Dismiss -> {
+                if (DikcizDrawerDismiss.shouldIntercept(
+                        dismissStartedAtListTop, dx, dy, slop,
+                    )
+                ) {
+                    beginDismissDrag()
+                    true
+                } else {
+                    false
+                }
+            }
+            DrawerDragOwner.List, null -> false
+        }
     }
 
     private fun beginDismissDrag() {
         dismissDragging = true
         pastCommitPoint = false
         parent?.requestDisallowInterceptTouchEvent(true)
-        keyboardHiddenByDrag = keyboardVisible()
         hideKeyboard()
     }
 
@@ -2038,11 +2241,22 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     override fun performClick(): Boolean = super.performClick()
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (keyboardDragClaimed) {
+            // The keyboard is away; swallow the rest so this
+            // gesture cannot turn into a dismiss.
+            if (event.actionMasked == MotionEvent.ACTION_UP ||
+                event.actionMasked == MotionEvent.ACTION_CANCEL
+            ) {
+                keyboardDragClaimed = false
+                performClick()
+            }
+            return true
+        }
         if (!dismissDragging) {
             // No child took the finger (the header): intercept
             // is not asked again, so the claim happens here.
             if (event.actionMasked == MotionEvent.ACTION_MOVE) {
-                claimDismissDrag(event)
+                claimDrag(event)
             }
             return super.onTouchEvent(event)
         }
@@ -2076,14 +2290,11 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private fun finishDismissDrag(closes: Boolean, upwardVelocity: Float) {
         dismissDragging = false
         isClosing = closes
-        val restoreKeyboard = keyboardHiddenByDrag
-        keyboardHiddenByDrag = false
+        // D29-4: an abandoned drag never brings the keyboard back.
         slide.settle(!closes, upwardVelocity) {
             isClosing = false
             if (closes) {
                 onDismissedByGesture?.invoke()
-            } else if (restoreKeyboard) {
-                showKeyboard()
             }
         }
     }
