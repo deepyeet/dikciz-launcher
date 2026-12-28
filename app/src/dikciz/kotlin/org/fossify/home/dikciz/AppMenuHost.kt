@@ -976,7 +976,7 @@ private fun DikcizHomeActivity.showAddToCategory(
     val organization = configuration.categoryOrganization
     categories.forEach { category ->
         val member = category.components.any {
-            membershipEntryMatches(it, request.target)
+            dikcizCopyKey(it) == dikcizCopyKey(component)
         }
         val pinned = organization.isPinned(category.id, component)
         column.addView(
@@ -1074,12 +1074,8 @@ private fun DikcizHomeActivity.addToCategory(
     val updated = updateConfiguration { configuration ->
         val categories = DikcizCategories.effective(configuration)
             .map { category ->
-                if (category.id == categoryId &&
-                    component !in category.components
-                ) {
-                    category.copy(
-                        components = category.components + component,
-                    )
+                if (category.id == categoryId) {
+                    DikcizCategories.withMember(category, component)
                 } else {
                     category
                 }

@@ -192,11 +192,11 @@ internal fun categorySuggestions(
     catalogHintsByPackage: Map<String, String>,
 ): List<DikcizCategorySuggestion> {
     val categories = DikcizCategories.effective(configuration)
-    val grouped = DikcizCategories.groupedKeys(categories)
+    val grouped = DikcizCategories.groupedCopyKeys(categories)
     val hidden = configuration.frecency.hiddenPackages
     val byKey = apps.associateBy { it.serializedTargetKey }
     val ungrouped = apps.filter {
-        it.serializedTargetKey !in grouped &&
+        dikcizCopyKey(it.serializedTargetKey) !in grouped &&
             it.packageName != ownPackageName &&
             it.packageName !in hidden
     }
@@ -304,7 +304,9 @@ internal fun applyCategorySuggestionsTo(
     unselected: List<DikcizCategorySuggestion>,
 ): DikcizCategorySuggestionApplyResult {
     val dismissed = dismissedSuggestionPairs(unselected, categories)
-    var nextCategories = categories
+    // Stale/legacy input may carry copy-level duplicates;
+    // never write them back (validation rejects the save).
+    var nextCategories = DikcizCategories.deduped(categories)
     var nextOrganization = organization
     var appliedCount = 0
     for (suggestion in selected) {
@@ -328,7 +330,23 @@ internal fun applyCategorySuggestionsTo(
             )
             nextCategories = nextCategories + category
         }
-        if (suggestion.component in category.components) {
+        if (category.components.any {
+                dikcizCopyKey(it) ==
+                    dikcizCopyKey(suggestion.component)
+            }
+        ) {
+            // Refresh a stale same-copy entry to the live
+            // component so the membership resolves again.
+            val targetId = category.id
+            nextCategories = nextCategories.map {
+                if (it.id == targetId) {
+                    DikcizCategories.withMember(
+                        it, suggestion.component,
+                    )
+                } else {
+                    it
+                }
+            }
             nextOrganization = nextOrganization.withPin(
                 category.id, suggestion.component,
             )

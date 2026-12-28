@@ -176,6 +176,54 @@ class DikcizCategorySuggestionApplyTest {
     }
 
     @Test
+    fun legacyDuplicateCopiesDoNotBlockClassify() {
+        // Owner 0.116.0: a legacy group carried the same copy
+        // under two activities; materialising it verbatim made
+        // classify fail with "components has duplicate
+        // members". Apply must dedupe copy-level and treat a
+        // suggestion for an already-member copy (different
+        // activity string) as already applied.
+        val existing = DikcizAppCategory(
+            id = "money",
+            title = "Money",
+            components = listOf(
+                "com.bank/com.bank.OldMain",
+                "com.bank/com.bank.NewMain",
+                "com.bank/com.bank.WorkMain#u10",
+            ),
+        )
+        val duplicate = suggestion(
+            "com.bank/com.bank.NewMain",
+            categoryId = "money",
+            categoryTitle = "Money",
+        )
+        val fresh = suggestion(
+            "com.shop/com.shop.Main",
+            categoryId = "money",
+            categoryTitle = "Money",
+        )
+        val result = applyCategorySuggestionsTo(
+            categories = listOf(existing),
+            organization = DikcizCategoryOrganization(),
+            selected = listOf(duplicate, fresh),
+            unselected = emptyList(),
+        )
+        assertEquals(1, result.applied)
+        assertEquals(
+            listOf(
+                "com.bank/com.bank.NewMain",
+                "com.bank/com.bank.WorkMain#u10",
+                "com.shop/com.shop.Main",
+            ),
+            result.categories.single().components,
+        )
+        // The written list passes copy-level validation.
+        DikcizCategoriesCodec.validateCategory(
+            result.categories.single(), "test",
+        )
+    }
+
+    @Test
     fun preparedCentroidProfilesMatchRawProfiles() {
         // B3: preparing once must not change results.
         val profiles = listOf(

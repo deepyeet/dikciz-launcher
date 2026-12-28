@@ -716,11 +716,11 @@ internal fun DikcizHomeActivity.showCategoryAddApps(
     category: DikcizAppCategory,
 ) {
     val host = overlayHostOrNull() ?: return
-    val members = category.components.toSet()
+    val members = category.components
+        .mapTo(mutableSetOf()) { dikcizCopyKey(it) }
     // E6 Check-2 P4: 60-app cap removed; full searchable list reaches every app.
     val apps = launchableApps().filter {
-        it.targetKey().serializedKey() !in members &&
-            it.componentString !in members
+        dikcizCopyKey(it.targetKey().serializedKey()) !in members
     }
     lateinit var entry: UiOverlayHost.Entry
     val iconPx = densityPixels(UiSize.LINE_ICON_DP)
@@ -749,10 +749,8 @@ private fun DikcizHomeActivity.addToCategoryPublic(
         DikcizCategories.withCategories(
             configuration,
             DikcizCategories.effective(configuration).map {
-                if (it.id == category.id &&
-                    component !in it.components
-                ) {
-                    it.copy(components = it.components + component)
+                if (it.id == category.id) {
+                    DikcizCategories.withMember(it, component)
                 } else {
                     it
                 }

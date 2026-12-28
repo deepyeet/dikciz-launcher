@@ -90,6 +90,57 @@ class DikcizCategoriesTest {
     }
 
     @Test
+    fun implicitCategoriesDedupeCopyLevelDuplicates() {
+        // Legacy groups were never validated copy-level; the
+        // same copy under two activities must collapse (work
+        // copy stays), or materialising on classify fails.
+        val config = configuration(
+            listOf(
+                group(
+                    "money", "Money",
+                    listOf(
+                        "com.bank/com.bank.OldMain",
+                        "com.bank/com.bank.NewMain",
+                        "com.bank/com.bank.WorkMain#u10",
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            listOf(
+                "com.bank/com.bank.NewMain",
+                "com.bank/com.bank.WorkMain#u10",
+            ),
+            DikcizCategories.effective(config)
+                .single().components,
+        )
+    }
+
+    @Test
+    fun movedReplacesStaleSameCopyAndUngroupsCopyLevel() {
+        val categories = listOf(
+            DikcizAppCategory(
+                "money", "Money",
+                listOf("com.bank/com.bank.OldMain"),
+            ),
+            DikcizAppCategory("fun", "Fun", emptyList()),
+        )
+        val moved = DikcizCategories.moved(
+            categories, "com.bank/com.bank.NewMain",
+            fromCategoryId = "fun", toCategoryId = "money",
+        )!!
+        assertEquals(
+            listOf("com.bank/com.bank.NewMain"),
+            moved[0].components,
+        )
+        val ungrouped = DikcizCategories.moved(
+            categories, "com.bank/com.bank.NewMain",
+            fromCategoryId = null, toCategoryId = null,
+        )!!
+        assertTrue(ungrouped[0].components.isEmpty())
+    }
+
+    @Test
     fun materialisedListWinsOverGroups() {
         val config = configuration(
             listOf(group("money", "Money", listOf("com.bank/com.bank.Main"))),

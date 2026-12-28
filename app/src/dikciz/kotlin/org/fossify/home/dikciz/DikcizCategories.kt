@@ -72,6 +72,65 @@ internal fun dikcizCopyKey(component: String): String =
 
 internal object DikcizCategories {
     /**
+     * Components with copy-level duplicates removed, first
+     * occurrence kept. Legacy app-group widgets (the implicit
+     * category source) were never validated copy-level, so a
+     * group can carry the same copy twice under different
+     * activities; materialising that verbatim made the first
+     * classify write fail validation with "duplicate members"
+     * (owner, 0.116.0).
+     */
+    fun dedupedComponents(
+        components: List<String>,
+    ): List<String> {
+        // Keep the last occurrence: a live activity appended
+        // after a stale twin is the entry that resolves.
+        val lastIndex = components.withIndex()
+            .associate { dikcizCopyKey(it.value) to it.index }
+        return components.filterIndexed { index, component ->
+            lastIndex[dikcizCopyKey(component)] == index
+        }
+    }
+
+    /**
+     * [category] with [component] as a member: a same-copy
+     * stale entry is replaced by the live component, never
+     * duplicated beside it.
+     */
+    fun withMember(
+        category: DikcizAppCategory,
+        component: String,
+    ): DikcizAppCategory {
+        val copy = dikcizCopyKey(component)
+        val existing = category.components.indexOfFirst {
+            dikcizCopyKey(it) == copy
+        }
+        return when {
+            existing < 0 -> category.copy(
+                components = category.components + component,
+            )
+            category.components[existing] == component -> category
+            else -> category.copy(
+                components = category.components.mapIndexed {
+                        index, entry ->
+                    if (index == existing) component else entry
+                },
+            )
+        }
+    }
+
+    fun deduped(
+        categories: List<DikcizAppCategory>,
+    ): List<DikcizAppCategory> = categories.map { category ->
+        val components = dedupedComponents(category.components)
+        if (components == category.components) {
+            category
+        } else {
+            category.copy(components = components)
+        }
+    }
+
+    /**
      * The categories in effect: the materialised list, or the
      * implicit derivation from enabled app-group widgets (page
      * order, then widget order; the group widget id becomes
@@ -81,7 +140,7 @@ internal object DikcizCategories {
         configuration: HomeConfiguration,
     ): List<DikcizAppCategory> {
         if (configuration.categories.materialized) {
-            return configuration.categories.categories
+            return deduped(configuration.categories.categories)
         }
         return configuration.pages.flatMap { page ->
             page.widgets.filterIsInstance<AppGroupHomeWidget>()
@@ -90,7 +149,8 @@ internal object DikcizCategories {
                     DikcizAppCategory(
                         id = widget.id,
                         title = widget.title,
-                        components = widget.components,
+                        components =
+                            dedupedComponents(widget.components),
                     )
                 }
         }
@@ -112,6 +172,18 @@ internal object DikcizCategories {
         categories.flatMapTo(mutableSetOf()) { it.memberKeys }
 
     /**
+     * Copy identities in at least one category. Membership is
+     * copy-level (package + serial, any activity), so grouped
+     * checks must compare copies, not exact component strings:
+     * an app whose launcher activity changed is still grouped.
+     */
+    fun groupedCopyKeys(
+        categories: List<DikcizAppCategory>,
+    ): Set<String> = categories.flatMapTo(mutableSetOf()) {
+        category -> category.components.map { dikcizCopyKey(it) }
+    }
+
+    /**
      * The configuration with [categories] as the materialised
      * list. Every write goes through here so the first write
      * materialises the implicit derivation it started from.
@@ -121,7 +193,7 @@ internal object DikcizCategories {
         categories: List<DikcizAppCategory>,
     ): HomeConfiguration = configuration.copy(
         categories = DikcizCategoriesConfiguration(
-            categories = categories,
+            categories = deduped(categories),
             materialized = true,
         ),
     )
@@ -167,15 +239,20 @@ internal object DikcizCategories {
             var components = category.components
             val isSource = category.id == fromCategoryId ||
                 (fromCategoryId == null && toCategoryId == null)
-            if (isSource && component in components) {
-                components = components.filterNot { it == component }
-                changed = true
+            if (isSource) {
+                val kept = components.filterNot {
+                    dikcizCopyKey(it) == dikcizCopyKey(component)
+                }
+                if (kept != components) changed = true
+                components = kept
             }
-            if (category.id == toCategoryId &&
-                component !in components
-            ) {
-                components = components + component
-                changed = true
+            if (category.id == toCategoryId) {
+                val updated = withMember(
+                    category.copy(components = components),
+                    component,
+                ).components
+                if (updated != components) changed = true
+                components = updated
             }
             if (components == category.components) {
                 category
