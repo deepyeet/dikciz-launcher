@@ -23,7 +23,6 @@ internal object SettingsKeywords {
         "settings:item:page-dots" to "dots indicator always while moving off",
         "settings:item:notification-dots" to "badge badges unread dot notifications",
         "settings:item:lock-layout" to "lock unlock layout page widget freeze",
-        "settings:top-search-bar" to "search bar top",
         "settings:item:drawer-layout" to "app list drawer grid list layout",
         "settings:item:drawer-category-presentation" to "category sections items cards presentation drawer",
         "settings:item:drawer-section-collapse" to "collapse expand sections one row quick look drawer",

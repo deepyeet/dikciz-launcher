@@ -2432,7 +2432,7 @@ internal class DikcizAutomationControlPlane(
         val fields = listOf(
             KEY_DOCK_MODE, KEY_DOCK_COUNT, KEY_DOCK_HEIGHT_DP,
             KEY_DOCK_SHOW_LABELS, KEY_DOCK_SHOW_REASONS,
-            KEY_NOTIFICATION_DOTS, KEY_TOP_SEARCH_BAR, KEY_REMEMBER_LAST_PAGE,
+            KEY_NOTIFICATION_DOTS, KEY_REMEMBER_LAST_PAGE,
             KEY_GROUP_AUTO_SORT, KEY_PAGE_INDICATOR_MODE,
             KEY_CHROME_SHORTCUTS,
         )
@@ -2441,7 +2441,7 @@ internal class DikcizAutomationControlPlane(
                 ERROR_VALIDATION_FAILED,
                 "chromeSet requires at least one of dockMode, dockCount, " +
                     "dockHeightDp, dockShowLabels, dockShowReasons, notificationDots, " +
-                    "topSearchBar, rememberLastPage, groupAutoSort, " +
+                    "rememberLastPage, groupAutoSort, " +
                     "pageIndicatorMode, chromeShortcuts",
             )
         }
@@ -2477,7 +2477,7 @@ internal class DikcizAutomationControlPlane(
             )
         }
         for (booleanKey in listOf(
-            KEY_DOCK_SHOW_REASONS, KEY_NOTIFICATION_DOTS, KEY_TOP_SEARCH_BAR,
+            KEY_DOCK_SHOW_REASONS, KEY_NOTIFICATION_DOTS,
             KEY_REMEMBER_LAST_PAGE, KEY_GROUP_AUTO_SORT,
         )) {
             if (request.has(booleanKey) && request.opt(booleanKey) !is Boolean) {
@@ -3207,8 +3207,6 @@ internal class DikcizAutomationControlPlane(
         const val KEY_DOCK_SHOW_REASONS =
             DikcizChromeCodec.DOCK_SHOW_REASONS_KEY
         const val KEY_NOTIFICATION_DOTS = DikcizChromeCodec.NOTIFICATION_DOTS_KEY
-        const val KEY_TOP_SEARCH_BAR =
-            DikcizChromeCodec.TOP_SEARCH_BAR_KEY
         const val KEY_REMEMBER_LAST_PAGE = DikcizChromeCodec.REMEMBER_LAST_PAGE_KEY
         const val KEY_GROUP_AUTO_SORT = DikcizChromeCodec.GROUP_AUTO_SORT_KEY
         const val KEY_PAGE_INDICATOR_MODE = DikcizChromeCodec.PAGE_INDICATOR_MODE_KEY
@@ -3559,7 +3557,6 @@ internal class DikcizAutomationControlPlane(
                 KEY_DOCK_SHOW_LABELS,
                 KEY_DOCK_SHOW_REASONS,
                 KEY_NOTIFICATION_DOTS,
-                KEY_TOP_SEARCH_BAR,
                 KEY_REMEMBER_LAST_PAGE,
                 KEY_GROUP_AUTO_SORT,
                 KEY_PAGE_INDICATOR_MODE,

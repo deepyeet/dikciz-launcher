@@ -107,7 +107,6 @@ class Pl10SmallWidePictureTest : UiStageTest() {
                 mode = mode,
                 wallpaper = wallpaper,
                 widgets = listOf(frequent),
-                configure = { it.copy(chrome = it.chrome.copy(topSearchBar = true)) },
                 after = { activity ->
                     activity.renderConfiguration()
                     idle()
@@ -306,22 +305,22 @@ class Pl10SmallWidePictureTest : UiStageTest() {
     // --- 206-211: NS-1 Frequent cutoff, real Home ----------------------
 
     @Test
-    fun frequent12TopSearchFont10() = frequent12(
-        "206-home-topsearch-frequent12-f10",
+    fun frequent12Font10() = frequent12(
+        "206-home-frequent12-f10",
         widthDp = 412, heightDp = 915, fontScale = 1.0f,
         mode = UiMode.Dark, exactVisible = 12,
     )
 
     @Test
-    fun frequent12TopSearchFont13() = frequent12(
-        "207-home-topsearch-frequent12-f13",
+    fun frequent12Font13() = frequent12(
+        "207-home-frequent12-f13",
         widthDp = 412, heightDp = 915, fontScale = 1.3f,
         mode = UiMode.Dark, exactVisible = null, minVisible = 8,
     )
 
     @Test
-    fun frequent12TopSearchFont20() = frequent12(
-        "208-home-topsearch-frequent12-f20",
+    fun frequent12Font20() = frequent12(
+        "208-home-frequent12-f20",
         widthDp = 412, heightDp = 915, fontScale = 2.0f,
         mode = UiMode.Dark, exactVisible = null, minVisible = 4,
     )
@@ -329,7 +328,7 @@ class Pl10SmallWidePictureTest : UiStageTest() {
     @Test
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun frequent12ShortFont10() = frequent12(
-        "209-home-topsearch-frequent12-short-f10",
+        "209-home-frequent12-short-f10",
         widthDp = 360, heightDp = 640, fontScale = 1.0f,
         mode = UiMode.Light, exactVisible = null, minVisible = 8,
     )
@@ -337,7 +336,7 @@ class Pl10SmallWidePictureTest : UiStageTest() {
     @Test
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun frequent12ShortFont20() = frequent12(
-        "210-home-topsearch-frequent12-short-f20",
+        "210-home-frequent12-short-f20",
         widthDp = 360, heightDp = 640, fontScale = 2.0f,
         mode = UiMode.Dark, exactVisible = null, minVisible = 4,
     )
@@ -345,7 +344,7 @@ class Pl10SmallWidePictureTest : UiStageTest() {
     @Test
     @Config(qualifiers = "w640dp-h320dp-xhdpi")
     fun frequent12LandscapeFont10() = frequent12(
-        "211-home-topsearch-frequent12-landscape-f10",
+        "211-home-frequent12-landscape-f10",
         widthDp = 640, heightDp = 320, fontScale = 1.0f,
         // Icon-only regime: exactly one row of 4 columns.
         mode = UiMode.Light, exactVisible = 4, minVisible = 4,
@@ -427,9 +426,6 @@ class Pl10SmallWidePictureTest : UiStageTest() {
                     UiHomeWallpaper.Night
                 },
                 widgets = listOf(UiHomeScenes.frequent(row = 3, rowSpan = 3)),
-                configure = {
-                    it.copy(chrome = it.chrome.copy(topSearchBar = true))
-                },
                 after = { activity ->
                     homeActivity = activity
                     val entries = (0 until 12).map { index ->
@@ -549,7 +545,6 @@ class Pl10SmallWidePictureTest : UiStageTest() {
         activity: DikcizHomeActivity,
     ) {
         val rects = listOf(
-            org.fossify.home.R.id.dikciz_top_search_bar,
             org.fossify.home.R.id.dikciz_page_area_row,
             org.fossify.home.R.id.dikciz_dock,
         ).mapNotNull { id ->

@@ -13,6 +13,7 @@ import org.fossify.home.dikciz.ui.UiTypeRole
 import org.fossify.home.dikciz.ui.applyUiType
 import org.fossify.home.dikciz.ui.uiDp
 import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -46,6 +47,11 @@ class Pl5TaskbarChromeWidgetsPictureTest : UiStageTest() {
                 },
             )
         }
+
+    @Before
+    fun resetFontScale() {
+        LauncherDesignTokens.fontScale = 1f
+    }
 
     /** The palette is a global: leave it dark for other tests. */
     @After

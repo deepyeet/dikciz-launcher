@@ -27,6 +27,17 @@ nav_order: 10
   stays visible above the keyboard, and using it puts
   the keyboard away without bringing it back.
 
+- **No search bar at the top of Home.** The bar above
+  the pages is retired, with its Settings switch; Home
+  content reclaims the space. Swipe up, the Search
+  shortcut, typing on a hardware keyboard, or the
+  `openSearch` gesture open drawer search, which now
+  opens with the keyboard. A configuration written by
+  an older build still loads (the old `topSearchBar`
+  key is ignored and never written back), and a backup
+  containing it restores. MCP `chromeSet` with
+  `topSearchBar` now fails validation as an unknown
+  property, and `chromeGet` no longer returns it.
 - **Frequent widget: no search bar, labels never cut.**
   The bundled Frequent apps widget loses its search row;
   search lives in the drawer, which now opens with the

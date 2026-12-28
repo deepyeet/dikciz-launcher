@@ -2542,11 +2542,6 @@ internal fun DikcizHomeActivity.chromeSetAutomation(command: DikcizAutomationCom
                 } else {
                     current.notificationDots
                 },
-                topSearchBar = if (request.has(DikcizAutomationControlPlane.KEY_TOP_SEARCH_BAR)) {
-                    request.getBoolean(DikcizAutomationControlPlane.KEY_TOP_SEARCH_BAR)
-                } else {
-                    current.topSearchBar
-                },
                 rememberLastPage = if (request.has(DikcizAutomationControlPlane.KEY_REMEMBER_LAST_PAGE)) {
                     request.getBoolean(DikcizAutomationControlPlane.KEY_REMEMBER_LAST_PAGE)
                 } else {

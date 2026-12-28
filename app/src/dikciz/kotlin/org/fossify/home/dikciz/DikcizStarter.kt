@@ -63,7 +63,6 @@ internal object DikcizStarter {
                 }
             },
             chrome = base.chrome.copy(
-                topSearchBar = true,
                 chromeShortcuts =
                     base.chrome.chromeShortcuts.filterNot {
                         it.toggle ==

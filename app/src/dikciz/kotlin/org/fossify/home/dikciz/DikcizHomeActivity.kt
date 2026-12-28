@@ -221,7 +221,6 @@ class DikcizHomeActivity : Activity() {
     }
     internal lateinit var bottomChromeRow: LinearLayout
     internal lateinit var dockView: DikcizDockView
-    internal var topSearchBarView: android.widget.TextView? = null
     /** Live placed suggestions widgets by widget id (0.68.0). */
     internal val suggestionsWidgetViews =
         mutableMapOf<String, DikcizSuggestionsWidgetView>()
@@ -2028,7 +2027,6 @@ class DikcizHomeActivity : Activity() {
                 insets
             }
         bottomChromeRow = findViewById(R.id.dikciz_bottom_chrome_row)
-        bindTopSearchBar()
         dockView = findViewById(R.id.dikciz_dock)
         // Keep the accessibility layer's dock bounds current for
         // screenshot masking and dock long-press gesture gating.
@@ -8638,7 +8636,7 @@ class DikcizHomeActivity : Activity() {
         dockView.showReasons = chrome.dockShowReasons
         dockView.configuredDockCount = chrome.dockCount
         dockView.reserveEmptyPlace = !isSafeMode && chrome.dockMode != DikcizDockMode.Static
-        refreshChromeColours(chrome, configuration)
+        refreshChromeColours(configuration)
         val suggestionsEnabled =
             configuration.frecency.suggestionsEnabled
         if (isSafeMode ||

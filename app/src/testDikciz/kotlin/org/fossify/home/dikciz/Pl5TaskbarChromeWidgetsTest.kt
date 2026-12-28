@@ -18,6 +18,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -30,6 +31,15 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-xhdpi")
 class Pl5TaskbarChromeWidgetsTest {
+
+    @Before
+    fun resetFontScale() {
+        // LauncherDesignTokens.fontScale is a global the
+        // home activity sets from configuration; a prior
+        // font-2.0 picture test must not drop reason lines
+        // here (D29-6 method renames exposed the leak).
+        LauncherDesignTokens.fontScale = 1f
+    }
 
     // --- 5.5 Taskbar ---
 

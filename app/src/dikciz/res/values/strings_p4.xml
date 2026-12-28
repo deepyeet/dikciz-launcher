@@ -4,8 +4,6 @@
          restricted-settings help (NEXT-QUEUE-V3 section 9). -->
     <string name="dikciz_p4_grid_layout">Grid layout (up to 4 × 3)</string>
     <string name="dikciz_p4_grid_layout_hint">Twelve cells with 48dp icons and one-line labels. Saved as layoutMode "grid"; older builds will not accept a configuration that uses it until this is switched off.</string>
-    <string name="dikciz_p4_top_search_bar">Search bar at the top</string>
-    <string name="dikciz_p4_top_search_bar_subtitle">A search field above your pages; tapping it opens app search. Saved only while on, and older builds will not accept that configuration until it is switched off.</string>
     <string name="dikciz_p4_top_search_hint">Search apps</string>
     <string name="dikciz_p4_suggested">Suggested</string>
     <string name="dikciz_p4_walkthrough_welcome_title">Welcome to Frecency</string>

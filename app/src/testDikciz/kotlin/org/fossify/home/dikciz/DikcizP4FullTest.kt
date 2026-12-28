@@ -121,32 +121,36 @@ class DikcizP4FullTest {
     }
 
     @Test
-    fun topSearchBarDefaultOffNeverWrittenOnRoundTrips() {
-        val defaults = DikcizChromeCodec.parseOptional(
-            JSONObject(), "launcher",
-        )
-        assertFalse(defaults.topSearchBar)
-        val json = with(DikcizChromeCodec) { defaults.toJson() }
-        assertFalse(json.has("topSearchBar"))
-        val result = with(DikcizChromeCodec) {
-            defaults.toResultJson(usageAccessAvailable = false)
-        }
-        assertFalse(result.getBoolean("topSearchBar"))
-        val on = DikcizChromeConfiguration(topSearchBar = true)
-        val onJson = with(DikcizChromeCodec) { on.toJson() }
-        assertTrue(onJson.getBoolean("topSearchBar"))
-        val parsed = DikcizChromeCodec.parseOptional(
-            JSONObject().put("chrome", onJson), "launcher",
-        )
-        assertTrue(parsed.topSearchBar)
-        assertRejected {
-            DikcizChromeCodec.parseOptional(
+    fun topSearchBarKeyToleratedNeverWritten() {
+        // D29-6: the top search bar is retired. A config
+        // written by an older build (true or false) still
+        // loads, the key is never written back, and the
+        // chrome result no longer carries it. A document
+        // without the key loads in 0.117 (its codec knows
+        // the key as optional).
+        for (value in listOf(true, false)) {
+            val parsed = DikcizChromeCodec.parseOptional(
                 JSONObject(
-                    """{"chrome":{"topSearchBar":"yes"}}""",
+                    "{\"chrome\":{\"topSearchBar\":" + value + "}}",
                 ),
                 "launcher",
             )
+            val json = with(DikcizChromeCodec) { parsed.toJson() }
+            assertFalse(json.has("topSearchBar"))
+            val result = with(DikcizChromeCodec) {
+                parsed.toResultJson(usageAccessAvailable = false)
+            }
+            assertFalse(result.has("topSearchBar"))
         }
+        // Even a malformed legacy value is ignored, not a
+        // quarantine: the bar is gone, its old setting
+        // cannot break the home.
+        DikcizChromeCodec.parseOptional(
+            JSONObject(
+                "{\"chrome\":{\"topSearchBar\":\"yes\"}}",
+            ),
+            "launcher",
+        )
     }
 
     @Test
@@ -160,7 +164,6 @@ class DikcizP4FullTest {
         )
         assertEquals(8, starter.chrome.dockCount)
         assertTrue(starter.chrome.dockShowReasons)
-        assertTrue(starter.chrome.topSearchBar)
         assertFalse(starter.frecency.catalogAliasesEnabled)
         assertTrue(starter.frecency.newInstallBoostEnabled)
         // No Shizuku/Termux tiles.
@@ -325,9 +328,16 @@ class DikcizP4FullTest {
             assertFalse(source(name).contains("Color.WHITE"))
             assertTrue(source(name).contains("textColorArgb"))
         }
-        val topBar = source("DikcizTopSearchBar.kt")
-        assertTrue(topBar.contains("setHintTextColor"))
-        assertTrue(topBar.contains("uiSearchFieldDrawable(fill = surface)"))
+        // D29-6: no top search bar file remains.
+        assertFalse(
+            java.io.File(
+                "src/dikciz/kotlin/org/fossify/home/dikciz/" +
+                    "DikcizTopSearchBar.kt",
+            ).exists() || java.io.File(
+                "app/src/dikciz/kotlin/org/fossify/home/dikciz/" +
+                    "DikcizTopSearchBar.kt",
+            ).exists(),
+        )
     }
 
     @Test

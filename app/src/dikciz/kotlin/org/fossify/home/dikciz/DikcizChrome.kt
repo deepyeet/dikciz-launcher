@@ -151,13 +151,6 @@ internal data class DikcizChromeConfiguration(
      */
     val notificationDots: Boolean = false,
     /**
-     * Search bar above the pages (P4-T2, default off so
-     * existing homes do not change; the fresh-install
-     * starter turns it on). Persisted only when on; on is
-     * a non-default value older strict codecs refuse.
-     */
-    val topSearchBar: Boolean = false,
-    /**
      * Returning Home keeps the last selected page instead of
      * reselecting the home page (0.71.0, default on). The
      * selected page already persists in the manifest, so this
@@ -339,6 +332,9 @@ internal object DikcizChromeCodec {
     const val DOCK_SHOW_LABELS_KEY = "dockShowLabels"
     const val DOCK_SHOW_REASONS_KEY = "dockShowReasons"
     const val NOTIFICATION_DOTS_KEY = "notificationDots"
+    // D29-6: retired top search bar. The key stays in
+    // the allowed set so configs written by older builds
+    // load; its value is ignored and never written.
     const val TOP_SEARCH_BAR_KEY = "topSearchBar"
     const val REMEMBER_LAST_PAGE_KEY = "rememberLastPage"
     const val GROUP_AUTO_SORT_KEY = "groupAutoSort"
@@ -402,10 +398,6 @@ internal object DikcizChromeCodec {
             notificationDots = document.optionalBoolean(
                 NOTIFICATION_DOTS_KEY, chromeContext,
                 defaults.notificationDots,
-            ),
-            topSearchBar = document.optionalBoolean(
-                TOP_SEARCH_BAR_KEY, chromeContext,
-                defaults.topSearchBar,
             ),
             rememberLastPage = document.optionalBoolean(
                 REMEMBER_LAST_PAGE_KEY, chromeContext,
@@ -514,9 +506,6 @@ internal object DikcizChromeCodec {
             if (!dockShowReasons) {
                 put(DOCK_SHOW_REASONS_KEY, false)
             }
-            if (topSearchBar) {
-                put(TOP_SEARCH_BAR_KEY, true)
-            }
             if (notificationDots) {
                 put(NOTIFICATION_DOTS_KEY, true)
             }
@@ -544,7 +533,6 @@ internal object DikcizChromeCodec {
             .put(DOCK_SHOW_LABELS_KEY, dockShowLabels)
             .put(DOCK_SHOW_REASONS_KEY, dockShowReasons)
             .put(NOTIFICATION_DOTS_KEY, notificationDots)
-            .put(TOP_SEARCH_BAR_KEY, topSearchBar)
             .put(REMEMBER_LAST_PAGE_KEY, rememberLastPage)
             .put(GROUP_AUTO_SORT_KEY, groupAutoSort)
             .put("usageAccessAvailable", usageAccessAvailable)
@@ -1166,4 +1154,23 @@ internal object DikcizDockRanking {
             .coerceAtLeast(0) / MILLISECONDS_PER_HOUR
         return frequency * exp(-ageHours / RECENCY_HALF_LIFE_HOURS * ln(2.0))
     }
+}
+
+/**
+ * B1 chrome colours: dock reason from the effective
+ * style (theme merged with style defaults). Extracted
+ * from the activity for its line ceiling; moved here
+ * when the top search bar was retired (D29-6).
+ */
+internal fun DikcizHomeActivity.refreshChromeColours(
+    configuration: HomeConfiguration,
+) {
+    val chromeStyle = (activeTheme?.widgetStyle
+        ?: DikcizStyle())
+        .mergedWith(configuration.styleDefaults.widget)
+    dockView.textColorArgb = DikcizRenderedText.dockArgb(
+        chromeStyle.text?.color,
+        configuration.launcherBackground
+            ?.takeIf { it.wallpaper == null }?.color,
+    )
 }

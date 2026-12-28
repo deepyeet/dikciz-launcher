@@ -328,14 +328,6 @@ internal object SettingsRegistry {
         ),
 
         // Search and predictions (grouped cleanly: Search, Ranking, Learning).
-        switchRow(
-            "settings:top-search-bar",
-            SettingsScreenId.SEARCH_PREDICTIONS,
-            R.string.dikciz_settings_section_search,
-            R.string.dikciz_p4_top_search_bar,
-            R.string.dikciz_p4_top_search_bar_subtitle,
-            "chrome.topSearchBar",
-        ),
         SettingsRow(
             id = "settings:item:drawer-layout",
             screen = SettingsScreenId.SEARCH_PREDICTIONS,

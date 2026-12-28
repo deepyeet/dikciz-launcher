@@ -1490,7 +1490,6 @@ internal class FrecencySettingsHost(
         row: SettingsRow,
         configuration: HomeConfiguration,
     ): Boolean = when (row.configKey) {
-        "chrome.topSearchBar" -> configuration.chrome.topSearchBar
         "chrome.notificationDots" -> configuration.chrome.notificationDots
         "chrome.dockShowReasons" ->
             configuration.chrome.dockShowReasons
@@ -1543,11 +1542,6 @@ internal class FrecencySettingsHost(
     private fun setSwitch(row: SettingsRow, enabled: Boolean): Boolean {
         val saved = activity.updateConfiguration { current ->
             when (row.configKey) {
-                "chrome.topSearchBar" -> current.copy(
-                    chrome = current.chrome.copy(
-                        topSearchBar = enabled,
-                    ),
-                )
                 "chrome.dockShowReasons" -> current.copy(
                     chrome = current.chrome.copy(
                         dockShowReasons = enabled,
@@ -1683,7 +1677,7 @@ internal class FrecencySettingsHost(
         }
         if (saved) {
             when (row.configKey) {
-                "chrome.topSearchBar", "chrome.dockShowReasons",
+                "chrome.dockShowReasons",
                 "chrome.dockShowLabels",
                 "frecency.dockVariableSlotEnabled",
                 -> activity.refreshDock(userInitiated = true)
