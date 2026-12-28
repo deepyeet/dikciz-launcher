@@ -5,6 +5,7 @@ import java.io.File
 import java.util.concurrent.Executor
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -152,9 +153,19 @@ class DikcizCategoryClassifierV2EvalTest {
         }
         println("DW7 MODEL_FEATURE_HIT all: $all")
         bySource.forEach { println("DW7 MODEL_FEATURE_HIT ${it.key}: ${it.value}") }
-        // Measured 2026-12-28: coverage 0.531, leaf 0.933,
-        // bucket 0.978; alias 0.620 / 0.960; fdroid
-        // 0.374 / 0.853. v1 covered 0.281.
+        // Measured 2026-12-28 before the D29-2 guards:
+        // coverage 0.531 (135/254), leaf 0.933 (126/135),
+        // bucket 0.978 (132/135); alias 0.620 / 0.960;
+        // fdroid 0.374 / 0.853. v1 covered 0.281.
+        // With the guards (text must agree, encryption
+        // lexicon): coverage unchanged 135/254, leaf
+        // 125/135, bucket 131/135. The one loss is
+        // "Encrypted Email" (truth email), which the
+        // lexicon now suggests as password_auth. The
+        // threshold was not tuned on these rows; floors
+        // below are unchanged. Phone regime (package and
+        // label only) is reported by
+        // phoneRegimeGuardCostIsReported.
         assertTrue("$all", all.coverage >= COVERAGE_FLOOR)
         assertTrue("$all", all.coverage > V1_COVERAGE)
         assertTrue("$all", all.leafPrecision >= LEAF_FLOOR)
@@ -165,6 +176,65 @@ class DikcizCategoryClassifierV2EvalTest {
         val fdroid = bySource.getValue("fdroid")
         assertTrue("$fdroid", fdroid.coverage >= FDROID_COVERAGE_FLOOR)
         assertTrue("$fdroid", fdroid.leafPrecision >= FDROID_LEAF_FLOOR)
+    }
+
+    /**
+     * D29-2 guard cost in the phone regime (package and
+     * label only, no description or permissions) and the
+     * Wilson 95% intervals for both regimes. Reporting
+     * only: no floor is claimed on the phone regime, and
+     * the margin threshold is not tuned here.
+     */
+    @Test
+    fun phoneRegimeGuardCostIsReported() {
+        val rows = heldOut()
+        val masked = masked()
+        fun wilson(correct: Int, covered: Int): String {
+            if (covered == 0) return "n/a"
+            val z = 1.959964
+            val p = correct.toDouble() / covered
+            val denom = 1 + z * z / covered
+            val centre = (p + z * z / (2 * covered)) / denom
+            val half = z * kotlin.math.sqrt(
+                p * (1 - p) / covered +
+                    z * z / (4.0 * covered * covered),
+            ) / denom
+            return "%.3f-%.3f".format(centre - half, centre + half)
+        }
+        fun report(name: String, part: List<Row>) {
+            val all = score(part) {
+                masked.appVerdict(it.signals).domain
+            }
+            val phone = score(part) {
+                masked.appVerdict(
+                    it.signals.copy(
+                        descriptionText = null,
+                        manifestFlags = DikcizManifestFlags(),
+                    ),
+                ).domain
+            }
+            println(
+                "D29-2 $name all-features: $all " +
+                    "leafWilson=" +
+                    wilson(all.leafCorrect, all.covered) +
+                    " bucketWilson=" +
+                    wilson(all.bucketCorrect, all.covered),
+            )
+            println(
+                "D29-2 $name phone: $phone " +
+                    "leafWilson=" +
+                    wilson(phone.leafCorrect, phone.covered) +
+                    " bucketWilson=" +
+                    wilson(phone.bucketCorrect, phone.covered),
+            )
+        }
+        report("held-out", rows)
+        // Text rule alone must not cost coverage: every
+        // row the guarded model covers, the text winner
+        // agrees with by construction; the measured cost
+        // of both guards together is in the comment on
+        // heldOutModelTierHoldsItsFloors.
+        assertTrue(rows.size == 254)
     }
 
     @Test
@@ -279,11 +349,24 @@ class DikcizCategoryClassifierV2EvalTest {
 
     @Test
     fun emptyModelAbstainsWithoutFailing() {
+        // The encryption lexicon is a name rule, not the
+        // model: with an empty model it still suggests
+        // Security & Privacy (never auto-assigns), and
+        // everything else abstains.
         val empty = DikcizCategoryClassifierV2(DikcizCategoryModel.EMPTY)
         heldOut().forEach {
-            assertEquals(
-                DikcizCategoryVerdict.NONE, empty.appVerdict(it.signals),
-            )
+            val verdict = empty.appVerdict(it.signals)
+            if (DikcizClassifierLexicon.matchesEncryption(
+                    it.signals.label, it.signals.packageName,
+                )
+            ) {
+                assertEquals(
+                    DikcizAppDomain.PasswordAuth, verdict.domain,
+                )
+                assertFalse(verdict.tier.autoAssignEligible)
+            } else {
+                assertEquals(DikcizCategoryVerdict.NONE, verdict)
+            }
         }
     }
 

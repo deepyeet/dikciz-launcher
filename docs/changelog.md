@@ -27,6 +27,17 @@ nav_order: 10
   cannot be recognised: a gate that first had a proper
   epoch and was later toggled from the dock. If that
   might be you, turn the gate off and on once.
+- **Category suggestions: permissions no longer choose
+  the category.** A PGP app holding NFC, camera and
+  biometric permissions was suggested for Finance,
+  because the permissions outweighed its name. The
+  keyword model now only counts a hit when the app's
+  text already points at the same category, and an app
+  whose name says encryption (PGP, GPG, OpenKeychain,
+  KeePass, authenticator and the like) is suggested
+  for Security & Privacy, never Finance, unless the
+  bundled known-app table or an explicit Android role
+  says otherwise.
 
 ## [0.117.0] - 2026-12-28
 

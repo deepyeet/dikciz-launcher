@@ -23,7 +23,13 @@ section 4.2 / invariant I-9:
 - the audited label tables still line up with the alias
   catalog (every unhinted package labelled, every
   override naming a hinted package) and the Python hint
-  map matches the Kotlin one, so the two cannot drift.
+  map matches the Kotlin one, so the two cannot drift;
+- no popular-app row whose package name matches the
+  encryption lexicon (D29-2) is labelled Finance,
+  unless it is on the audited allow list below (empty
+  today): the popular table is the one route allowed
+  to say Finance for an encryption name, so each such
+  row needs a deliberate audit entry.
 """
 import json
 import pathlib
@@ -57,6 +63,40 @@ PACKAGE_RE = re.compile(
     r"^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$"
 )
 FEATURE_RE = re.compile(r"^(pkg|label|char|desc|perm):\S+$")
+
+# D29-2 encryption lexicon, mirroring
+# DikcizClassifierLexicon (package segments only here:
+# the popular table carries no labels). Ambiguous words
+# (crypto, wallet, key, token, coin, vault, otp) are
+# excluded on purpose.
+ENCRYPTION_PREFIXES = (
+    "pgp", "gpg", "openpgp", "gnupg", "encrypt", "decrypt",
+)
+ENCRYPTION_WHOLE = {
+    "keyring", "openkeychain", "keychain", "kleopatra",
+    "keepass", "yubikey", "authenticator", "totp", "2fa",
+    "veracrypt", "cryptomator",
+}
+FINANCE_DOMAINS = {"banking", "payments_wallet", "investing_crypto"}
+# Audited popular Finance rows whose package matches the
+# lexicon. Empty today; adding one is a deliberate audit
+# decision, recorded here with its reason.
+AUDITED_ENCRYPTION_FINANCE = {}
+
+
+def matches_encryption_package(package):
+    segments = set()
+    for part in package.split("."):
+        camel = re.sub(r"([a-z])([A-Z])", r"\1 \2", part)
+        segments.update(
+            s for s in re.split(r"[^a-z0-9]+", camel.lower()) if s
+        )
+        segments.add(part.lower())
+    return any(
+        segment in ENCRYPTION_WHOLE
+        or segment.startswith(ENCRYPTION_PREFIXES)
+        for segment in segments
+    )
 
 
 def kotlin_domains():
@@ -287,6 +327,27 @@ def main():
         "Kotlin LEGACY_HINT_TO_DOMAIN drifted from Python "
         "HINT_TO_DOMAIN",
     )
+
+    # D29-2: popular Finance rows matching the encryption
+    # lexicon must be audited individually.
+    for package, domain_index in sorted(apps.items()):
+        if not isinstance(domain_index, int):
+            continue
+        if not (0 <= domain_index < len(DOMAINS)):
+            continue
+        domain = DOMAINS[domain_index]
+        if domain in FINANCE_DOMAINS and \
+                matches_encryption_package(package):
+            print(
+                f"popular Finance lexicon match: {package} "
+                f"-> {domain}"
+            )
+            check(
+                package in AUDITED_ENCRYPTION_FINANCE,
+                f"{package}: popular Finance row matches the "
+                "encryption lexicon and is not on the "
+                "audited allow list",
+            )
 
     if errors:
         for error in errors[:50]:

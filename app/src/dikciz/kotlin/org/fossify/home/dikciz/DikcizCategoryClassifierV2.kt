@@ -117,6 +117,15 @@ internal data class DikcizModelPrediction(
     val domain: DikcizAppDomain,
     val margin: Double,
     val clearsMargin: Boolean,
+    /**
+     * Winner on text alone (package, label, character and
+     * description features plus bias; no permissions, no
+     * icon), or null when no text feature matched. A hit
+     * only clears when this is in the same bucket as
+     * [domain]: permissions may strengthen a guess, never
+     * choose it (D29-2).
+     */
+    val textDomain: DikcizAppDomain? = null,
 )
 
 /**
@@ -290,12 +299,20 @@ internal class DikcizCategoryClassifierV2(
         signals: DikcizAppClassifierSignals,
     ): DikcizModelPrediction? {
         val scores = model.bias.copyOf()
+        val textScores = model.bias.copyOf()
         var matched = false
+        var textMatched = false
         for (feature in DikcizClassifierTokens.features(signals)) {
             val entry = model.features[feature] ?: continue
             matched = true
+            val text = !feature.startsWith("perm:")
+            if (text) textMatched = true
             for (index in entry.domains.indices) {
                 scores[entry.domains[index]] += entry.weights[index]
+                if (text) {
+                    textScores[entry.domains[index]] +=
+                        entry.weights[index]
+                }
             }
         }
         if (!matched) return null
@@ -311,10 +328,25 @@ internal class DikcizCategoryClassifierV2(
             }
         }
         val margin = scores[best] - runnerUp
+        val domain = DikcizAppDomain.entries[best]
+        val textDomain = if (!textMatched) {
+            null
+        } else {
+            var textBest = 0
+            for (index in 1 until textScores.size) {
+                if (textScores[index] > textScores[textBest]) {
+                    textBest = index
+                }
+            }
+            DikcizAppDomain.entries[textBest]
+        }
         return DikcizModelPrediction(
-            domain = DikcizAppDomain.entries[best],
+            domain = domain,
             margin = margin,
-            clearsMargin = margin >= model.marginThreshold,
+            clearsMargin = margin >= model.marginThreshold &&
+                textDomain != null &&
+                bucket(textDomain) == bucket(domain),
+            textDomain = textDomain,
         )
     }
 
@@ -343,6 +375,11 @@ internal class DikcizCategoryClassifierV2(
     fun appVerdict(
         signals: DikcizAppClassifierSignals,
     ): DikcizCategoryVerdict {
+        // Audited table, keyed by package name with no
+        // certificate check: a spoofed package could
+        // inherit this answer. Accepted (D29-2): the harm
+        // is a wrong folder, and a category is never a
+        // trust signal.
         model.popular[signals.packageName]?.let { domain ->
             return verdict(
                 DikcizCategoryTierV2.EXACT_POPULAR_APP,
@@ -355,8 +392,19 @@ internal class DikcizCategoryClassifierV2(
         val role = explicit.firstOrNull()?.takeIf { first ->
             explicit.all { bucket(it.second) == bucket(first.second) }
         }
+        val encryption = DikcizClassifierLexicon.matchesEncryption(
+            signals.label, signals.packageName,
+        )
         val hit = predict(signals)?.takeIf { it.clearsMargin }
-        if (hit != null && agrees(signals, role?.second, hit.domain)) {
+        // An encryption name vetoes a Finance answer before
+        // manifest agreement is even considered: the soft
+        // NFC host-card capability is the one manifest
+        // route into Finance, and it must not confirm one.
+        val vetoed = encryption && hit != null &&
+            bucket(hit.domain) == FINANCE_BUCKET
+        if (hit != null && !vetoed &&
+            agrees(signals, role?.second, hit.domain)
+        ) {
             return verdict(
                 DikcizCategoryTierV2.MANIFEST_AND_MODEL,
                 hit.domain,
@@ -368,6 +416,13 @@ internal class DikcizCategoryClassifierV2(
                 DikcizCategoryTierV2.EXPLICIT_MANIFEST_ROLE,
                 role.second,
                 "Android ${role.first}",
+            )
+        }
+        if (encryption) {
+            return verdict(
+                DikcizCategoryTierV2.MODEL_FEATURE_HIT,
+                DikcizAppDomain.PasswordAuth,
+                "Name says encryption",
             )
         }
         if (hit != null) {
@@ -399,7 +454,23 @@ internal class DikcizCategoryClassifierV2(
                 ?.let { return it }
             graphLink(key, axis, context)?.let { return it }
         }
-        context.centroids.match(signals)?.let { (category, cosine) ->
+        val centroid = context.centroids.match(signals)
+        // With no taxonomy axis the app-only verdict above
+        // is skipped, so the centroid is the one remaining
+        // route: an encryption name must not be claimed by
+        // a Finance-titled existing category either.
+        if (centroid != null &&
+            DikcizClassifierLexicon.matchesEncryption(
+                signals.label, signals.packageName,
+            ) &&
+            (centroid.first.title == FINANCE_BUCKET ||
+                DikcizTaxonomy.legacyTitleEquivalent(
+                    centroid.first.title,
+                ) == FINANCE_BUCKET)
+        ) {
+            return DikcizCategoryVerdict.NONE
+        }
+        centroid?.let { (category, cosine) ->
             return DikcizCategoryVerdict(
                 tier = DikcizCategoryTierV2.MEMBER_CENTROID,
                 categoryId = category.id,
@@ -523,6 +594,7 @@ internal class DikcizCategoryClassifierV2(
 
         /** Utility apps are opened beside everything. */
         private const val HUB_BUCKET = "Utilities & Control"
+        private const val FINANCE_BUCKET = "Finance"
         private const val MINIMUM_NEIGHBORS = 2
         private const val MINIMUM_VOTE_SHARE = 0.6
     }
