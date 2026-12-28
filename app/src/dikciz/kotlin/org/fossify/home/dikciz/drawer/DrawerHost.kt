@@ -382,11 +382,18 @@ internal class DrawerHost(
         view.slideClosed(::close)
     }
 
-    /** Back: the keyboard goes first, the list on the next one. */
+    /**
+     * DW-4 hierarchical Back: the view peels one layer
+     * (IME, query, scopes, filter); only CloseDrawer closes.
+     */
     fun handleBack() {
-        if (view.hideKeyboardIfShown()) return
-        closeAnimated()
+        if (view.handleBackStep() == DrawerBackAction.CloseDrawer) {
+            closeAnimated()
+        }
     }
+
+    /** Predictive Back peek only when Back will close. */
+    fun willCloseOnBack(): Boolean = view.willCloseOnBack()
 
     fun close() {
         if (!view.isOpen) return

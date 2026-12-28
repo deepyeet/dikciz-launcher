@@ -1886,9 +1886,14 @@ class DikcizHomeActivity : Activity() {
         super.onBackPressed()
     }
 
-    /** Predictive Back follows the list only when it is on top. */
+    /**
+     * Predictive Back follows the list only when it is on top
+     * and Back will actually close it (DW-4): peeling the IME,
+     * query, scopes or a filter never leans the drawer out.
+     */
     private fun drawerOwnsBackProgress(): Boolean =
         ::drawerHost.isInitialized && drawerHost.isOpen &&
+            drawerHost.willCloseOnBack() &&
             !(::overlayHost.isInitialized && overlayHost.hasModal) &&
             settingsHostHolder?.isOpen != true
 
@@ -1950,7 +1955,8 @@ class DikcizHomeActivity : Activity() {
                         when {
                             ::overlayHost.isInitialized && overlayHost.hasModal -> overlayHost.cancelBackProgress()
                             settingsHostHolder?.isOpen == true -> settingsHostHolder?.cancelBackProgress()
-                            drawerOwnsBackProgress() -> appDrawer.cancelBackProgress()
+                            // Settle even if the layer changed mid-peek.
+                            appDrawer.isOpen -> appDrawer.cancelBackProgress()
                         }
                     }
 

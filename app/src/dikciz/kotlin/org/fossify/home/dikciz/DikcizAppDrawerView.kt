@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.VelocityTracker
 import android.view.MotionEvent
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
@@ -35,6 +36,9 @@ import org.fossify.home.R
 import org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration
 import org.fossify.home.dikciz.drawer.DrawerAdapter
 import org.fossify.home.dikciz.drawer.DrawerAdapterCallbacks
+import org.fossify.home.dikciz.drawer.DrawerBackAction
+import org.fossify.home.dikciz.drawer.DrawerBackPolicy
+import org.fossify.home.dikciz.drawer.DrawerBackState
 import org.fossify.home.dikciz.drawer.DrawerBrowsePlanner
 import org.fossify.home.dikciz.drawer.DrawerCategory
 import org.fossify.home.dikciz.drawer.DrawerChip
@@ -222,6 +226,19 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     var isClosing: Boolean = false
         private set
 
+    /** DW-4: TextWatcher gate while close() clears the query. */
+    private var suppressQueryUpdates: Boolean = false
+
+    /**
+     * DW-4 IME race state: live insets lag a frame behind
+     * showSoftInput on API 33-36 PRIORITY_OVERLAY, so a focused
+     * field within [IME_REQUEST_LAG_MS] of the request also
+     * counts as IME-visible for Back. An empty-query field that
+     * merely holds focus past the window never traps Back.
+     */
+    private var imeShownByInsets: Boolean = false
+    private var imeRequestedAtMs: Long = 0L
+
     val openProgress: Float
         get() = slide.progress
 
@@ -328,6 +345,11 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             this,
             context.getString(R.string.dikciz_app_drawer_title),
         )
+        ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
+            imeShownByInsets =
+                insets.isVisible(WindowInsetsCompat.Type.ime())
+            ViewCompat.onApplyWindowInsets(view, insets)
+        }
         styled { setBackgroundColor(it.background) }
         visibility = View.GONE
 
@@ -403,7 +425,11 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                     before: Int,
                     count: Int,
                 ) {
-                    applyQuery(value?.toString().orEmpty())
+                    // DW-4: close() clearing the field must not
+                    // rebuild browse under the closing drawer.
+                    if (!suppressQueryUpdates) {
+                        applyQuery(value?.toString().orEmpty())
+                    }
                 }
 
                 override fun afterTextChanged(value: Editable?) = Unit
@@ -726,20 +752,78 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
     private fun showKeyboard() {
         searchInput.requestFocus()
+        imeRequestedAtMs = SystemClock.elapsedRealtime()
         context.getSystemService(InputMethodManager::class.java)
             ?.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT)
     }
 
     fun hideKeyboard() {
+        imeRequestedAtMs = 0L
         context.getSystemService(InputMethodManager::class.java)
             ?.hideSoftInputFromWindow(windowToken, 0)
     }
 
+    /** Live IME, or the request-lag window right after asking. */
+    internal fun isImeActive(): Boolean =
+        keyboardVisible() || imeShownByInsets ||
+            (searchInput.isFocused && imeRequestedAtMs != 0L &&
+                SystemClock.elapsedRealtime() - imeRequestedAtMs <
+                IME_REQUEST_LAG_MS)
+
     /** First Back (4.3): put the keyboard away, keep the list. */
     fun hideKeyboardIfShown(): Boolean {
-        if (!isOpen || isClosing || !keyboardVisible()) return false
+        if (!isOpen || isClosing || !isImeActive()) return false
         hideKeyboard()
+        searchInput.clearFocus()
         return true
+    }
+
+    private fun currentBackState(): DrawerBackState = DrawerBackState(
+        isClosing = isClosing,
+        // DW-11 wires the gesture filter; DW-10 the category item.
+        gestureFilterOpen = false,
+        imeVisible = isImeActive(),
+        hasQuery = currentQuery.isNotEmpty(),
+        scopesExpanded = scopesExpanded,
+        hasOpenedCategoryItem = false,
+        hasActiveFilter = selectedChip != DrawerChip.All,
+    )
+
+    /** Predictive Back peek only when Back will close the drawer. */
+    fun willCloseOnBack(): Boolean =
+        isOpen && DrawerBackPolicy.willCloseDrawer(currentBackState())
+
+    /**
+     * DW-4: execute one hierarchical Back step. Every layer
+     * except [DrawerBackAction.CloseDrawer] is handled here;
+     * closing is the host's (animated), so it is only reported.
+     */
+    fun handleBackStep(): DrawerBackAction {
+        if (!isOpen) return DrawerBackAction.Ignore
+        val action = DrawerBackPolicy.resolve(currentBackState())
+        when (action) {
+            DrawerBackAction.Ignore,
+            DrawerBackAction.CloseDrawer,
+            // Not reachable until DW-11/DW-10 raise their layers.
+            DrawerBackAction.DismissGestureFilter,
+            DrawerBackAction.CloseCategoryItem,
+            -> Unit
+            DrawerBackAction.HideKeyboard -> {
+                hideKeyboard()
+                searchInput.clearFocus()
+            }
+            DrawerBackAction.ClearQuery -> clearSearch()
+            DrawerBackAction.CollapseScopes -> {
+                scopesExpanded = false
+                scopeChipState = null
+                updateChipSelection()
+            }
+            DrawerBackAction.ClearFilter -> {
+                selectChip(DrawerChip.All)
+                clearScope()
+            }
+        }
+        return action
     }
 
     // ---- Finger-following open (4.3) ----
@@ -788,9 +872,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
     /** Predictive Back: the list leans out with the gesture. */
     fun setBackProgress(progress: Float) {
-        if (!isOpen || isClosing || keyboardVisible() ||
-            UiMotion.reducedMotion(context)
-        ) {
+        if (!willCloseOnBack() || UiMotion.reducedMotion(context)) {
             return
         }
         slide.dragTo(1f - BACK_PEEK_FRACTION * progress.coerceIn(0f, 1f))
@@ -981,7 +1063,12 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     }
 
     fun close() {
-        clearSearch()
+        suppressQueryUpdates = true
+        try {
+            clearSearch()
+        } finally {
+            suppressQueryUpdates = false
+        }
         slide.reset()
         isClosing = false
         dismissDragging = false
@@ -1141,20 +1228,22 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         return super.dispatchKeyEvent(event)
     }
 
-    /** Escape: clear the search first, then close. */
+    /**
+     * Escape walks the same hierarchy as Back (DW-4); while
+     * closing it is a consumed no-op, never a fall-through.
+     */
     fun handleEscape(): Boolean {
-        if (!isOpen || isClosing) return false
-        if (currentQuery.isNotEmpty()) {
-            clearSearch()
-        } else {
+        if (!isOpen) return false
+        if (handleBackStep() == DrawerBackAction.CloseDrawer) {
             onCloseRequested?.invoke()
         }
         return true
     }
 
     private fun handleKey(keyCode: Int): Boolean {
-        if (!isOpen || isClosing) return false
+        if (!isOpen) return false
         if (keyCode == KeyEvent.KEYCODE_ESCAPE) return handleEscape()
+        if (isClosing) return false
         if (!searchInput.isFocused) return false
         val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
         // Left and right belong to the text cursor once there is text.
@@ -1933,5 +2022,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         const val SEARCH_ICON_GAP_DP = 10
         const val SEARCH_ICON_SIZE_DP = 20
         const val SUGGESTED_STRIP_TOP_MARGIN_DP = 4
+        const val IME_REQUEST_LAG_MS = 350L
     }
 }

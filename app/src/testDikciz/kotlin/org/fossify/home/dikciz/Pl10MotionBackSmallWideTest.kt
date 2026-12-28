@@ -156,6 +156,26 @@ class Pl10MotionBackSmallWideTest {
     }
 
     @Test
+    fun drawerPeekOnlyWhenBackWillCloseIt() {
+        // DW-4: a query layer means Back clears text, so the
+        // predictive peek must not lean the drawer out.
+        val (activity, _) = hostActivity()
+        val view = DikcizAppDrawerView(activity)
+        layout(view, activity, 412, 915)
+        view.open(UiFixtures.apps(12))
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(view.willCloseOnBack())
+        view.searchInput.setText("aur")
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(view.willCloseOnBack())
+        view.setBackProgress(1f)
+        assertEquals(1f, view.openProgress, 0.001f)
+        view.clearSearch()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(view.willCloseOnBack())
+    }
+
+    @Test
     fun predictiveBackNeverShrinksSheetBehindNonCancellableDialog() {
         val (activity, host) = hostActivity()
         val sheet = UiSheet.show(host, "Sheet", TextView(activity).apply { text = "Body" })
