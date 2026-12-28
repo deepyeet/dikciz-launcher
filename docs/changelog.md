@@ -7,6 +7,97 @@ nav_order: 10
 
 # Changelog
 
+## [0.117.0] - 2026-12-28
+
+### Added
+
+- **Grouped app list, rebuilt**: the top category
+  chip bar is gone. Categories show as collapsible
+  sections with a four-icon quick look when folded
+  (remembered, one-row peek, or fully collapsed),
+  or as category items you tap into, with Back
+  returning to the cards. The overflow menu switches
+  view style, app sort and category order, and
+  collapses or expands every section. A **Filter**
+  handle in the bottom thumb corner filters by
+  category when you hold it and slide up, jumps to
+  a section instead if you choose that in Settings,
+  and opens a tap-to-choose list on a plain tap.
+  The active filter stays as a pill until Back or
+  the pill clears it.
+- **Choose how apps are grouped**: a new home asks
+  **Group your apps** — **Purpose**, **Life
+  context**, **Activity mode**, or **No
+  categories** — and files the apps it is sure
+  about once, in the background. The rest stay
+  **Ungrouped**. Settings, Apps, Categories can
+  preview and switch the grouping later, with Undo.
+  **Group new apps** files a newly installed app
+  only when Frecency is sure; it is on for a new
+  home and off for a home you already had.
+- **Sorting that stays put**: within a category,
+  apps sort A–Z, by your order, recently used,
+  recently installed, or **Smart** (your launch
+  habits and predictions). Categories order by your
+  order, most apps, or Smart. The order is frozen
+  while the list is open. A home you already had
+  keeps A–Z apps and your category order until you
+  switch; a new home starts Smart.
+- Automation: `frecency_category_suggest` reports
+  the on-device classifier v2 evidence tiers;
+  hidden, archived and don't-learn apps are left
+  out unless the caller may see hidden apps.
+  Adding, moving or removing an app yourself — in
+  the list or through `frecency_category_manage` —
+  pins that choice, so automatic grouping and
+  suggestions never undo it.
+
+### Changed
+
+- The app list now opens with **no keyboard and no
+  suggested strip** unless you turned them on. Tap
+  the search field, or open search directly, for
+  the keyboard; the suggested strip, when on,
+  scrolls at the top of the list instead of pinning
+  above it. Explicit `openKeyboard` and
+  `showSuggestions` settings keep working.
+- Back now steps out one layer at a time: filter
+  overlay, keyboard, search text, search scopes,
+  an opened category or active filter, then the
+  list itself. Escape does the same. Closing the
+  list no longer rebuilds it first, and the next
+  opening is prepared in the background, so a warm
+  open does no sorting or system queries on the
+  main thread.
+- **The Categories widget is removed**, not just
+  hidden from the picker. A placed widget is
+  dropped cleanly on load or restore, its raw
+  configuration is archived inside the app for
+  recovery, your categories are kept exactly, and
+  a home that had the widget on opens the grouped
+  app list. Automation can no longer place one;
+  `frecency_add_widget` with `categories` fails
+  with a pointer to the app list, and backup
+  preview, restore, config replace and config seed
+  report how many widgets they migrated.
+- New grouping settings live in
+  `launcher.drawerOrganization`, which 0.115.0 and
+  0.116.0 keep verbatim and ignore, so going back
+  does not lose them. An update never regroups,
+  re-sorts or re-orders a home you already have.
+
+### Known limits
+
+- Automatic grouping only files apps on the
+  high-confidence evidence tiers; everything else
+  stays Ungrouped or is offered as a suggestion to
+  review. Scores are ordinal evidence tiers, not
+  probabilities, and classification runs entirely
+  on the phone.
+- No new permissions, tools or grants in this
+  release. The automation surface narrows by the
+  removed Categories widget.
+
 ## [0.116.0] - 2026-12-28
 
 ### Added

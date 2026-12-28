@@ -17,7 +17,7 @@ Scenes are the PL-0.3 goldens in `app/src/testDikciz/goldens/`.
 | Kit (colours, type, sizes, motion, parts, overlay) | `DikcizDialogs.kt`, `DikcizUiStyle.kt`, `DikcizTheme.kt`, `LauncherDesignTokens.kt`, `res/values/colors.xml` | 43–59 (see below) | PL-1 |
 | Hold menu | `AppActionMenuModel.kt`, `AppAnchoredPopupView.kt`, `AppMenuHost.kt`, `AppFrecencyMoreSheet.kt`, `DikcizDragController.kt` | 10–16 | PL-2 |
 | Icons and labels | `DikcizAppIcon.kt`, `DikcizAppIconCache.kt`, `DikcizTheme.kt` | 01–08, 17–23 | PL-3 |
-| App list and search | `DikcizAppDrawerView.kt`, `DikcizSearchProviders.kt`, `DikcizGestures.kt` | 17–23, 40, 60 | PL-4 |
+| App list and search | `DikcizAppDrawerView.kt`, `drawer/` (sections, category items, gesture filter, warm cache), `DikcizSearchProviders.kt`, `DikcizGestures.kt` | 17–23, 40, 60, 226, 235–250 | PL-4, DW-10–DW-12 |
 | Home pages | `DikcizHomeActivity.kt` (14,790 lines at 0.114.0; only shrinks) | 01–09 | PL-5 |
 | Taskbar and shortcut row | `DikcizDockView.kt`, `DikcizChrome.kt`, `AppsDockScreens.kt` | 07, 08 | PL-5 |
 | Frequent and suggestions | `DikcizFrequentSurface.kt`, `DikcizFrequentRanker.kt` | 24, 26 | PL-5 |
@@ -26,7 +26,7 @@ Scenes are the PL-0.3 goldens in `app/src/testDikciz/goldens/`.
 | First start and backup | `DikcizWalkthroughUi.kt`, `DikcizWalkthroughMachine.kt`, `DikcizHomeRole.kt`, `DikcizTrySearch.kt`, `ui/UiIntro.kt`, `DikcizBackups.kt`, `DikcizBackupRestore.kt`, `DikcizBackupScreens.kt`, `DikcizBackupContents.kt`, `DikcizBackupIndex.kt` | 39–42, 111–142 | PL-8 |
 | Notification dots, pinning, wallpaper, gestures | `DikcizDots.kt`, `DikcizDotStore.kt`, `NotificationDotsScreens.kt`, `DikcizPinRequestActivity.kt`, `DikcizPinPlacement.kt`, `DikcizGestures.kt`, `DikcizGestureActions.kt`, `DikcizSystemActions.kt`, `DikcizHomeGestureDetector.kt`, `DikcizHomeBackground.kt`, `DikcizOpeningOrigin.kt`, `DikcizAppState.kt`, `ui/UiInsets.kt` | 01, 33, 35, 38, 85, 146–173 | PL-9 |
 | Picture tests and checker | `app/src/testDikciz/kotlin/.../ui/UiStage.kt`, `UiAudit.kt`, `ui/scenes/` | all | PL-0 |
-| Emulator flows | `scripts/ui-emulator.sh` | — | PL-0.5 |
+| Emulator flows | `scripts/ui-emulator.sh` (flows 17–23: drawer) | — | PL-0.5, DW-13 |
 
 ## Kit scenes
 

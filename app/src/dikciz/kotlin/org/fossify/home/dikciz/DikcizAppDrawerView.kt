@@ -305,6 +305,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private var gestureJumpMode: Boolean = false
     private var gestureDownY: Float = 0f
     private var gestureDownAtMs: Long = 0L
+    private var suppressFilterHandleClick = false
     private var gestureScrollBefore: Pair<Int, Int>? = null
     private var navigationBarBottomPx: Int = 0
 
@@ -1120,8 +1121,24 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 },
             )
             addView(filterHandleLabel)
-            setOnClickListener { requestGestureFilterSheet() }
-            setOnTouchListener { _, event -> onFilterHandleTouch(event) }
+            setOnClickListener {
+                // A scrub or hold ends with performClick for
+                // accessibility; only a plain tap (and the
+                // TalkBack/automation click, which has no
+                // touch) opens the picker sheet.
+                if (suppressFilterHandleClick) {
+                    suppressFilterHandleClick = false
+                } else {
+                    requestGestureFilterSheet()
+                }
+            }
+            setOnTouchListener { view, event ->
+                val handled = onFilterHandleTouch(event)
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    view.performClick()
+                }
+                handled
+            }
         }
         paletteStyles.add { palette ->
             filterHandle.background = uiSurfaceDrawable(
@@ -1788,11 +1805,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         }
         val tapped = !scrub.moved &&
             event.eventTime - gestureDownAtMs < GESTURE_TAP_MS
-        if (tapped) {
-            // Plain tap: the accessible picker. A plain
-            // hold changes nothing and opens nothing.
-            requestGestureFilterSheet()
-        }
+        // Plain tap: performClick opens the accessible
+        // picker. A scrub or plain hold suppresses it and
+        // changes nothing beyond the live filter.
+        suppressFilterHandleClick = !tapped
     }
 
     /** Back, focus loss or close mid-scrub: restore and hide. */

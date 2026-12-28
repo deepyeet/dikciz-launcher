@@ -63,7 +63,7 @@ grant_storage
 adb shell am start -n "$PKG/$ACTIVITY" >/dev/null
 sleep 3
 
-size="$(adb shell wm size | tr -d '\r' | awk '{print $3}')"
+size="$(adb shell wm size | tr -d '\r' | awk 'NR==1{print $3}')"
 W="${size%x*}"; H="${size#*x}"
 cx=$((W / 2)); cy=$((H / 2))
 
@@ -686,6 +686,232 @@ flow_pl7_settings() {
   adb shell input keyevent HOME || true
 }
 
+# DW-13 drawer flows (17-23). Best-effort input sequences like
+# the flows above: stills + expect_drawer are the evidence, a
+# missing element is reported, not fatal.
+open_drawer() {
+  home
+  tap_text "All Android apps"
+  sleep 2
+  expect_drawer "open_drawer" open
+}
+
+# 17: fresh install -> Group your apps (Purpose) -> grouped
+# drawer with no keyboard and no pinned suggested strip.
+flow_drawer_fresh_taxonomy() {
+  # A home in shared storage survives pm clear and skips the
+  # introduction; park it aside (flow 22 restores it).
+  adb shell rm -rf /sdcard/Frecency-dw13-backup
+  adb shell mv /sdcard/Frecency /sdcard/Frecency-dw13-backup || true
+  adb shell pm clear "$PKG" >/dev/null
+  grant_storage
+  rm -f "$OUT/.onboarding-dismissed"
+  adb shell am start -n "$PKG/$ACTIVITY" >/dev/null
+  sleep 3
+  still 17a-welcome
+  tap_text "Start"
+  sleep 2
+  tap_text "Later"
+  sleep 1
+  tap_text "Next"
+  sleep 1
+  tap_text "Next"
+  sleep 1
+  still 17b-group-your-apps
+  tap_text "Purpose"
+  sleep 1
+  tap_text "Next"
+  sleep 1
+  tap_text "Done"
+  sleep 1
+  tap_text "Skip"
+  sleep 2
+  touch "$OUT/.onboarding-dismissed"
+  # Fresh filing runs in the background; give it a moment.
+  sleep 5
+  open_drawer
+  still 17c-grouped-no-keyboard
+  if adb shell dumpsys input_method | grep -q "mInputShown=true"; then
+    echo "flow 17: KEYBOARD SHOWN on fresh grouped open" >&2
+  else
+    echo "flow 17: no keyboard on fresh grouped open"
+  fi
+  adb shell input keyevent BACK
+  sleep 1
+  expect_drawer "flow 17 Back" closed
+}
+
+# 18: section collapse/expand quick-look + Collapse/Expand all.
+flow_drawer_collapse() {
+  open_drawer
+  still 18a-sections
+  tap_text "App list options"
+  sleep 1
+  still 18b-overflow
+  tap_text "View style"
+  sleep 1
+  tap_text "Sections"
+  sleep 1
+  tap_text "App list options"
+  sleep 1
+  tap_text "Collapse all"
+  sleep 1
+  still 18c-collapsed-quick-look
+  tap_text "App list options"
+  sleep 1
+  tap_text "Expand all"
+  sleep 1
+  still 18d-expanded
+  adb shell input keyevent BACK
+  sleep 1
+  expect_drawer "flow 18 Back" closed
+}
+
+# 19: Category items card grid -> tap card -> Back to cards
+# -> Back closes. Restores Sections afterwards.
+flow_drawer_category_items() {
+  open_drawer
+  tap_text "App list options"
+  sleep 1
+  tap_text "View style"
+  sleep 1
+  tap_text "Category items"
+  sleep 1
+  still 19a-items-grid
+  adb shell input tap "$cx" $((H * 35 / 100))
+  sleep 1
+  still 19b-items-detail
+  adb shell input keyevent BACK
+  sleep 1
+  still 19c-back-to-cards
+  expect_drawer "flow 19 first Back" open
+  tap_text "App list options"
+  sleep 1
+  tap_text "View style"
+  sleep 1
+  tap_text "Sections"
+  sleep 1
+  adb shell input keyevent BACK
+  sleep 1
+  expect_drawer "flow 19 final Back" closed
+}
+
+# 20: bottom-end Filter handle hold-and-slide scrub -> live
+# filter pill -> Back clears pill -> Back closes. A plain tap
+# opens the picker sheet first (TalkBack path).
+flow_drawer_gesture_filter() {
+  open_drawer
+  # Handle sits bottom-end above the nav bar; locate it by
+  # its content description, not fixed pixels.
+  coords="$(find_text "Filter apps. Hold and slide up")"
+  if [ -n "$coords" ]; then
+    hx="${coords% *}"; hy="${coords#* }"
+  else
+    echo "flow 20: Filter handle not found" >&2
+    hx=$((W - 160)); hy=$((H - 160))
+  fi
+  echo "flow 20: handle at $hx $hy (screen $W x $H)"
+  adb shell input tap "$hx" "$hy"
+  sleep 1
+  still 20a-filter-sheet
+  adb shell input keyevent BACK
+  sleep 1
+  expect_drawer "flow 20 sheet Back" open
+  adb shell input motionevent DOWN "$hx" "$hy"
+  sleep 1
+  adb shell input motionevent MOVE "$hx" $((hy - H * 18 / 100))
+  sleep 1
+  still 20b-gesture-overlay
+  adb shell input motionevent MOVE "$hx" $((hy - H * 30 / 100))
+  sleep 1
+  adb shell input motionevent UP "$hx" $((hy - H * 30 / 100))
+  sleep 1
+  still 20c-filter-pill
+  expect_drawer "flow 20 after scrub" open
+  adb shell input keyevent BACK
+  sleep 1
+  still 20d-pill-cleared
+  expect_drawer "flow 20 pill Back" open
+  adb shell input keyevent BACK
+  sleep 1
+  expect_drawer "flow 20 final Back" closed
+}
+
+# 21: search query -> Back clears query (drawer stays open)
+# -> Back closes.
+flow_drawer_search_back() {
+  open_drawer
+  tap_text "Search apps by name or package"
+  sleep 1
+  adb shell input text "cal"
+  sleep 1
+  still 21a-query
+  adb shell input keyevent BACK
+  sleep 1
+  still 21b-after-first-back
+  adb shell input keyevent BACK
+  sleep 1
+  still 21c-after-second-back
+  expect_drawer "flow 21 query Back" open
+  adb shell input keyevent BACK
+  sleep 1
+  expect_drawer "flow 21 final Back" closed
+}
+
+# 22: legacy home still loads clean after the Categories
+# widget removal (migration itself is unit-tested; here the
+# drawer must open grouped with categories preserved).
+flow_drawer_legacy_home() {
+  # Restore the pre-DW-13 home parked by flow 17; it must
+  # load clean (any placed Categories widget migrates).
+  adb shell am force-stop "$PKG" || true
+  adb shell rm -rf /sdcard/Frecency
+  adb shell mv /sdcard/Frecency-dw13-backup /sdcard/Frecency || true
+  adb shell pm clear "$PKG" >/dev/null
+  grant_storage
+  adb shell am start -n "$PKG/$ACTIVITY" >/dev/null
+  sleep 3
+  open_drawer
+  still 22a-legacy-grouped
+  if [ -n "$(find_text "Ungrouped")" ]; then
+    echo "flow 22: Ungrouped section present"
+  else
+    echo "flow 22: no Ungrouped section (flat or all filed)"
+  fi
+  adb shell input keyevent BACK
+  sleep 1
+  expect_drawer "flow 22 Back" closed
+}
+
+# 23: landscape + 2.0x font + RTL stills, then restore.
+flow_drawer_landscape_font_rtl() {
+  adb shell settings put system font_scale 2.0
+  adb shell settings put system accelerometer_rotation 0
+  adb shell settings put system user_rotation 1
+  sleep 2
+  open_drawer
+  still 23a-landscape-2x
+  adb shell input keyevent BACK
+  sleep 1
+  adb shell settings put system user_rotation 0
+  adb shell settings put global development_settings_enabled 1
+  adb shell setprop debug.force_rtl 1
+  adb shell am force-stop "$PKG" || true
+  sleep 1
+  adb shell am start -n "$PKG/$ACTIVITY" >/dev/null
+  sleep 3
+  open_drawer
+  still 23b-rtl-2x
+  adb shell input keyevent BACK
+  sleep 1
+  adb shell setprop debug.force_rtl 0
+  adb shell settings put system font_scale 1.0
+  adb shell settings put system accelerometer_rotation 1
+  adb shell am force-stop "$PKG" || true
+  sleep 1
+  home
+}
+
 flow 01-hold-drag flow_hold_drag
 flow 02-drawer-open-close flow_drawer_open_close
 flow 03-type-start flow_type_start
@@ -702,6 +928,13 @@ flow 13-finger-drag flow_finger_drag
 flow 14-keys-chips flow_keys_chips
 flow 15-pl6-picker-folder-resize flow_pl6_picker_folder_resize
 flow 16-pl7-settings flow_pl7_settings
+flow 17-drawer-fresh-taxonomy flow_drawer_fresh_taxonomy
+flow 18-drawer-collapse flow_drawer_collapse
+flow 19-drawer-category-items flow_drawer_category_items
+flow 20-drawer-gesture-filter flow_drawer_gesture_filter
+flow 21-drawer-search-back flow_drawer_search_back
+flow 22-drawer-legacy-home flow_drawer_legacy_home
+flow 23-drawer-landscape-font-rtl flow_drawer_landscape_font_rtl
 
 adb logcat -d -b crash >"$OUT/crash.log" || true
 echo "crash log lines: $(grep -c . "$OUT/crash.log" || true)"
