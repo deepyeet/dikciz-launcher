@@ -1054,11 +1054,18 @@ internal fun DikcizHomeActivity.showCategoryPicker(
                             ),
                         )
                     } else {
-                        addToCategory(
-                            category.id, category.title,
-                            component, application,
-                        )
-                        onAssigned()
+                        // Only a filing that actually landed
+                        // removes the abstained row: in safe
+                        // mode (or read-only fallback) the
+                        // update is refused and the app is
+                        // still ungrouped.
+                        if (addToCategory(
+                                category.id, category.title,
+                                component, application,
+                            )
+                        ) {
+                            onAssigned()
+                        }
                     }
                 },
             ),
@@ -1107,12 +1114,13 @@ internal fun DikcizHomeActivity.showCategoryPicker(
     )
 }
 
+/** True when the filing landed (false in safe mode). */
 private fun DikcizHomeActivity.addToCategory(
     categoryId: String,
     categoryTitle: String,
     component: String,
     application: DikcizLaunchableApp,
-) {
+): Boolean {
     val wasPinned = homeConfiguration?.categoryOrganization
         ?.isPinned(categoryId, component) ?: false
     val wasExcluded = homeConfiguration?.drawerOrganization
@@ -1136,7 +1144,7 @@ private fun DikcizHomeActivity.addToCategory(
                     .withoutExcluded(categoryId, component),
             )
     }
-    if (!updated) return
+    if (!updated) return false
     refreshDock(userInitiated = true)
     DikcizMessages.showUndo(
         this,
@@ -1183,6 +1191,7 @@ private fun DikcizHomeActivity.addToCategory(
         }
         refreshDock(userInitiated = true)
     }
+    return true
 }
 
 private fun DikcizHomeActivity.removeFromCategory(

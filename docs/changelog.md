@@ -48,7 +48,7 @@ nav_order: 10
   lean shown as a question where there is one, and each
   opens the category picker for manual filing. The
   **Suggest** pill and the overflow entry show while
-  ungrouped apps remain, not only when a suggestion
+  ungrouped apps still need a decision, not only when a suggestion
   does. **Dismiss** still dismisses only unticked
   suggestions.
 

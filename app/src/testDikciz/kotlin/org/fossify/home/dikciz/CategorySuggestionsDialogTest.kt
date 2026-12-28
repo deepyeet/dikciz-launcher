@@ -222,6 +222,7 @@ class CategorySuggestionsDialogTest : UiStageTest() {
     private fun configuration(
         hidden: List<String> = emptyList(),
         dontLearn: List<String> = emptyList(),
+        dismissed: List<DikcizCategoryMembership> = emptyList(),
     ) = HomeConfiguration(
         version = 1,
         limits = DikcizLimits(
@@ -256,6 +257,9 @@ class CategorySuggestionsDialogTest : UiStageTest() {
                 DikcizAppCategory("travel", "Travel"),
             ),
             materialized = true,
+        ),
+        categoryOrganization = DikcizCategoryOrganization(
+            dismissedSuggestions = dismissed,
         ),
     )
 
@@ -308,5 +312,33 @@ class CategorySuggestionsDialogTest : UiStageTest() {
         )
         assertTrue(review.abstained.any { it.label == "Zzqxv" })
         assertFalse(review.isEmpty)
+    }
+
+    @Test
+    fun producerNeverListsADismissedSuggestionAsAbstained() {
+        // The owner already unchecked PGP -> Security &
+        // Privacy once. That is a decided membership, not
+        // an abstention: the app must not reappear under
+        // "No confident suggestion", and with nothing else
+        // ungrouped the review is empty (pill stays down).
+        val apps = listOf(app("PGP", "org.example.pgp"))
+        val review = categoryReview(
+            configuration = configuration(
+                dismissed = listOf(
+                    DikcizCategoryMembership(
+                        "security-privacy",
+                        "org.example.pgp/org.example.pgp.Main",
+                    ),
+                ),
+            ),
+            apps = apps,
+            ownPackageName = "eu.psyb0t.dikciz.launcher",
+            evidence = DikcizShippedCategoryModel.evidence(
+                installed = apps,
+            ),
+        )
+        assertTrue(review.suggestions.isEmpty())
+        assertTrue(review.abstained.isEmpty())
+        assertTrue(review.isEmpty)
     }
 }

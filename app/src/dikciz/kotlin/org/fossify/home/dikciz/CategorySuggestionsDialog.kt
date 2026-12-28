@@ -366,7 +366,18 @@ internal fun categoryReview(
     }
     return DikcizCategoryReview(
         suggestions = all.filter { it.targetTitle != null },
-        abstained = all.filter { it.targetTitle == null }
+        // A suppressed row is not an abstention: the
+        // classifier was confident and the owner already
+        // decided that membership (pin, dismissal or
+        // exclusion). Listing it under "No confident
+        // suggestion" would be untrue and would keep the
+        // Suggest pill up forever for a dismissed app.
+        abstained = all.filter {
+            it.targetTitle == null &&
+                it.reasons.none { reason ->
+                    reason.startsWith("Suppressed")
+                }
+        }
             .map { row ->
                 DikcizAbstainedApp(
                     component = row.component,
