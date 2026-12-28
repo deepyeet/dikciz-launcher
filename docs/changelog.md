@@ -30,8 +30,9 @@ nav_order: 10
   context**, **Activity mode**, or **No
   categories** — and files the apps it is sure
   about once, in the background. The rest stay
-  **Ungrouped**. Settings, Apps, Categories can
-  preview and switch the grouping later, with Undo.
+  **Ungrouped**. **Category grouping** under
+  Settings, Apps can preview and switch the
+  grouping later, with Undo.
   **Group new apps** files a newly installed app
   only when Frecency is sure; it is on for a new
   home and off for a home you already had.
@@ -67,8 +68,7 @@ nav_order: 10
   list itself. Escape does the same. Closing the
   list no longer rebuilds it first, and the next
   opening is prepared in the background, so a warm
-  open does no sorting or system queries on the
-  main thread.
+  open does no sorting on the main thread.
 - **The Categories widget is removed**, not just
   hidden from the picker. A placed widget is
   dropped cleanly on load or restore, its raw
@@ -131,7 +131,9 @@ nav_order: 10
   membership, so suggestions never propose
   undoing it; **Unpin / Allow suggestions** in
   the app's **Add to category** sheet releases
-  it, and Settings, Apps, Categories can reset
+  it; **Remove from** a category in the same
+  sheet takes the app out and records that
+  choice, and Settings, Apps can reset
   dismissed suggestions. A shared layout leaves
   pins and dismissals out; a full backup keeps
   them.
