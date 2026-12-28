@@ -484,55 +484,22 @@ internal object DikcizLifecycle {
         ancestors: List<Pair<String, Long>>,
         epoch: Long,
         reaffirmedHolders: Set<String>,
-    ): Boolean {
-        if (epoch == 0L) return false
-        if ("token:$tokenId" in reaffirmedHolders) return false
-        return (listOf(tokenId to createdAt) + ancestors).any {
-            (id, created) ->
-            created < epoch && "token:$id" !in reaffirmedHolders
-        }
-    }
+    ): Boolean = DikcizDormancy.tokenSuspended(
+        tokenId, createdAt, ancestors, epoch, reaffirmedHolders,
+    )
 
     fun requireNotDormant(actor: DikcizActor?) {
         val current = state()
         if (current.epoch == 0L) return
         for (member in actor?.lineage.orEmpty()) {
-            if (member.isOwner) continue
-            val holder = DikcizBridges.holderId(member) ?: continue
-            if (holder in current.reaffirmedHolders) continue
-            val suspended = when (member.kind) {
-                DikcizActorKind.ScopedToken -> {
-                    val tokenId = member.access?.id ?: member.id
-                    val context = attachedContext
-                    // Production entry points attach a context
-                    // before this gate; ancestry then decides. A
-                    // lineage store that cannot be read cannot
-                    // prove the token is not a dormant descendant,
-                    // so egress fails closed. With no context
-                    // (unit tests) only the member itself is known.
-                    val ancestors = if (context == null) {
-                        emptyList()
-                    } else {
-                        DikcizRemoteAccessAuth.tokenAncestry(
-                            context, tokenId,
-                        )?.map { it.id to it.createdAt }
-                            ?: throw DikcizAutomationRequestException(
-                                ERROR_SUSPENDED,
-                                "Token lineage is unavailable; " +
-                                    "lifecycle grants fail closed " +
-                                    "until it recovers",
-                            )
-                    }
-                    tokenDormantSuspended(
-                        tokenId,
-                        member.access?.createdAt ?: 0,
-                        ancestors,
-                        current.epoch,
-                        current.reaffirmedHolders,
-                    )
-                }
-                else -> false
-            }
+            // Ancestry decides for post-epoch descendants;
+            // unreadable lineage fails closed. With no
+            // context (unit tests) only the member itself
+            // is known: see DikcizDormancy.ancestorsOf.
+            val suspended = DikcizDormancy.memberSuspended(
+                member, current.epoch,
+                current.reaffirmedHolders, attachedContext,
+            )
             if (suspended) {
                 throw DikcizAutomationRequestException(
                     ERROR_SUSPENDED,
@@ -549,24 +516,19 @@ internal object DikcizLifecycle {
     fun suspendedHolders(context: Context): List<String> {
         val current = state()
         if (current.epoch == 0L) return emptyList()
-        val suspended = sortedSetOf<String>()
-        DikcizRemoteAccessAuth.holdersOf(context, DORMANT_GRANTS)
-            .forEach { holder ->
-                // Post-epoch descendants of a pre-epoch holder are
-                // suspended by lineage and must be enumerable so
-                // the owner can reaffirm (or revoke) them.
-                if (tokenDormantSuspended(
-                        holder.id,
-                        holder.createdAt,
-                        holder.ancestors.map { it.id to it.createdAt },
-                        current.epoch,
-                        current.reaffirmedHolders,
-                    )
-                ) {
-                    suspended += "token:" + holder.id
-                }
-            }
-        return suspended.toList()
+        return DikcizDormancy.suspendedHolderIds(
+            DikcizRemoteAccessAuth.holdersOf(
+                context, DORMANT_GRANTS,
+            ).map { holder ->
+                DikcizDormancy.HolderRef(
+                    holder.id, holder.createdAt,
+                    holder.ancestors.map {
+                        it.id to it.createdAt
+                    },
+                )
+            },
+            current.epoch, current.reaffirmedHolders,
+        )
     }
 
     fun recordTokenRotation(tokenId: String) {

@@ -72,7 +72,7 @@ class DikcizT7ReviewTest {
         DikcizPrivileged.resetForTest(
             DikcizPrivileged.State(
                 accessibility = DikcizPrivileged.GateState(
-                    enabled = true, epoch = 5_000,
+                    enabled = true, epoch = 1_700_000_000_000,
                 ),
             ),
         )
@@ -85,7 +85,7 @@ class DikcizT7ReviewTest {
         DikcizPrivileged.resetForTest(
             DikcizPrivileged.State(
                 accessibility = DikcizPrivileged.GateState(
-                    enabled = true, epoch = 5_000,
+                    enabled = true, epoch = 1_700_000_000_000,
                     reaffirmedHolders =
                         setOf("token:aaaaaaaaaaaaaaaa"),
                 ),
@@ -105,7 +105,7 @@ class DikcizT7ReviewTest {
         assertTrue(
             DikcizAutomationEventAccess.mayDeliver(
                 scoped(
-                    setOf("events.read"), createdAt = 5_000,
+                    setOf("events.read"), createdAt = 1_700_000_000_000,
                     id = "bbbbbbbbbbbbbbbb",
                 ),
                 window, emptySet(),
@@ -114,7 +114,7 @@ class DikcizT7ReviewTest {
         assertFalse(
             DikcizAutomationEventAccess.mayDeliver(
                 scoped(
-                    setOf("events.read"), createdAt = 4_999,
+                    setOf("events.read"), createdAt = 1_699_999_999_999,
                     id = "cccccccccccccccc",
                 ),
                 window, emptySet(),
@@ -172,10 +172,10 @@ class DikcizT7ReviewTest {
         DikcizPrivileged.resetForTest(
             DikcizPrivileged.State(
                 accessibility = DikcizPrivileged.GateState(
-                    enabled = true, epoch = 5_000,
+                    enabled = true, epoch = 1_700_000_000_000,
                 ),
                 notification = DikcizPrivileged.GateState(
-                    enabled = true, epoch = 5_000,
+                    enabled = true, epoch = 1_700_000_000_000,
                 ),
             ),
         )

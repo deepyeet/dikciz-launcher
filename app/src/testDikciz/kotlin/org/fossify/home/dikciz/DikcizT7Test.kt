@@ -156,22 +156,28 @@ class DikcizT7Test {
     @Test
     fun memberSuspendedMatrix() {
         val gate = DikcizPrivileged.GateState(
-            enabled = true, epoch = 1_000,
+            enabled = true, epoch = 1_700_000_000_000,
             reaffirmedHolders = setOf("token:keptkeptkeptkept"),
         )
         assertFalse(
             DikcizPrivileged.memberSuspended(
-                DikcizActor.ownerUi("privileged"), gate,
+                DikcizActor.ownerUi("privileged"),
+                DikcizPrivileged.FEATURE_ACCESSIBILITY, gate,
+                emptyList(),
             ),
         )
         assertTrue(
             DikcizPrivileged.memberSuspended(
-                scoped(setOf("command.accessibilityGesture"), createdAt = 999), gate,
+                scoped(setOf("command.accessibilityGesture"), createdAt = 1_699_999_999_999),
+                DikcizPrivileged.FEATURE_ACCESSIBILITY, gate,
+                emptyList(),
             ),
         )
         assertFalse(
             DikcizPrivileged.memberSuspended(
-                scoped(setOf("command.accessibilityGesture"), createdAt = 1_000), gate,
+                scoped(setOf("command.accessibilityGesture"), createdAt = 1_700_000_000_000),
+                DikcizPrivileged.FEATURE_ACCESSIBILITY, gate,
+                emptyList(),
             ),
         )
         // Reaffirmed pre-epoch token passes; placed content is
@@ -180,14 +186,17 @@ class DikcizT7Test {
             DikcizPrivileged.memberSuspended(
                 scoped(
                     setOf("command.accessibilityGesture"),
-                    createdAt = 999, id = "keptkeptkeptkept",
+                    createdAt = 1_699_999_999_999, id = "keptkeptkeptkept",
                 ),
-                gate,
+                DikcizPrivileged.FEATURE_ACCESSIBILITY, gate,
+                emptyList(),
             ),
         )
         assertFalse(
             DikcizPrivileged.memberSuspended(
-                DikcizActor.htmlWidget("w"), gate,
+                DikcizActor.htmlWidget("w"),
+                DikcizPrivileged.FEATURE_ACCESSIBILITY, gate,
+                emptyList(),
             ),
         )
     }
@@ -217,7 +226,7 @@ class DikcizT7Test {
         DikcizPrivileged.resetForTest(
             DikcizPrivileged.State(
                 accessibility = DikcizPrivileged.GateState(
-                    enabled = true, epoch = 5_000,
+                    enabled = true, epoch = 1_700_000_000_000,
                 ),
             ),
         )
@@ -234,7 +243,7 @@ class DikcizT7Test {
         DikcizPrivileged.requireAccessibility(
             scoped(
                 setOf("command.accessibilityGesture"),
-                createdAt = 5_000,
+                createdAt = 1_700_000_000_000,
             ),
         )
     }

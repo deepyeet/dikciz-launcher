@@ -133,6 +133,49 @@ internal object DikcizPrivileged {
     fun attach(context: Context) {
         attachedContext = context.applicationContext
         synchronized(lock) { if (cached == null) loadLocked() }
+        // Before any component can dispatch a command
+        // (DikcizApplication attaches first): a dock-tile
+        // epoch from before 0.118 is repaired to now, so
+        // the gate suspends pre-existing holders from
+        // this process start (D29-1, V-19).
+        repairDockEpochs(System.currentTimeMillis())
+    }
+
+    /**
+     * One-time repair of dock-tile epochs (V-19): an
+     * enabled accessibility/notification gate whose epoch
+     * is a small counter instead of milliseconds gets
+     * [now] as its epoch. Reaffirmations are kept: they
+     * were owner decisions about named holders. Idempotent
+     * because the repaired epoch is no longer a dock
+     * epoch. A gate that first had a proper epoch and was
+     * later toggled from the dock differs by milliseconds
+     * and cannot be recognised; the changelog advises
+     * turning such a gate off and on once.
+     */
+    fun repairDockEpochs(now: Long) {
+        if (isCorrupt()) return
+        val current = state()
+        fun repaired(feature: String, gate: GateState) =
+            if (gate.enabled &&
+                DikcizDormancy.isDockEpoch(gate.epoch) &&
+                feature in setOf(
+                    FEATURE_ACCESSIBILITY, FEATURE_NOTIFICATION,
+                )
+            ) {
+                gate.copy(epoch = now)
+            } else {
+                gate
+            }
+        val next = current.copy(
+            accessibility = repaired(
+                FEATURE_ACCESSIBILITY, current.accessibility,
+            ),
+            notification = repaired(
+                FEATURE_NOTIFICATION, current.notification,
+            ),
+        )
+        if (next != current) update { next }
     }
 
     fun context(): Context? = attachedContext
@@ -356,28 +399,45 @@ internal object DikcizPrivileged {
     // ---- gates -----------------------------------------------------
 
     /**
-     * Dormant-holder suspension for one lineage member (R4), pure
-     * for unit tests. Owner members never suspend; scoped tokens
-     * created before the epoch do, until reaffirmed.
+     * Dormant-holder suspension for one lineage member
+     * (R4), following token ancestry (D29-1, V-9): a
+     * post-epoch child of a pre-epoch parent suspends
+     * until reaffirmed. [ancestors] is the explicit
+     * unit-test seam; null fetches through the attached
+     * context, and unreadable lineage fails closed.
+     * Owner members never suspend.
      */
     internal fun memberSuspended(
         member: DikcizActor,
+        feature: String,
         gate: GateState,
+        ancestors: List<Pair<String, Long>>? = null,
     ): Boolean {
-        if (member.isOwner) return false
-        val holder = DikcizBridges.holderId(member) ?: return false
-        if (holder in gate.reaffirmedHolders) return false
-        return when (member.kind) {
-            DikcizActorKind.ScopedToken ->
-                (member.access?.createdAt ?: 0) < gate.epoch
-            else -> false
+        val epoch = DikcizDormancy.effectiveEpoch(
+            feature, gate.enabled, gate.epoch,
+        )
+        if (ancestors != null) {
+            if (member.isOwner ||
+                member.kind != DikcizActorKind.ScopedToken
+            ) {
+                return false
+            }
+            return DikcizDormancy.tokenSuspended(
+                member.access?.id ?: member.id,
+                member.access?.createdAt ?: 0,
+                ancestors, epoch, gate.reaffirmedHolders,
+            )
         }
+        return DikcizDormancy.memberSuspended(
+            member, epoch, gate.reaffirmedHolders,
+            attachedContext,
+        )
     }
 
     private fun requireNotSuspended(actor: DikcizActor?, feature: String) {
         val gate = state().gate(feature)
         for (member in actor?.lineage.orEmpty()) {
-            if (memberSuspended(member, gate)) {
+            if (memberSuspended(member, feature, gate)) {
                 throw DikcizAutomationRequestException(
                     ERROR_SUSPENDED,
                     "This grant predates the $feature enablement and " +

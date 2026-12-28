@@ -257,3 +257,104 @@ class DikcizDockToggleTest {
         }
     }
 }
+
+/**
+ * D29-1 (V-19): the dock Accessibility and Notifications
+ * tiles enable their gates through the privilegedUpdate
+ * owner-UI path, so the dormant epoch is the present
+ * time in milliseconds and pre-existing tokens suspend.
+ * The old private write stored epoch + 1 and suspended
+ * nobody.
+ */
+@org.junit.runner.RunWith(
+    org.robolectric.RobolectricTestRunner::class,
+)
+@org.robolectric.annotation.Config(
+    sdk = [35], application = android.app.Application::class,
+)
+class DikcizDockGateEpochTest {
+
+    private val context: android.app.Application =
+        androidx.test.core.app.ApplicationProvider
+            .getApplicationContext()
+
+    @org.junit.Before
+    fun setUp() {
+        DikcizPrivileged.attach(context)
+        DikcizPrivileged.resetForTest()
+    }
+
+    @org.junit.After
+    fun tearDown() {
+        DikcizPrivileged.resetForTest()
+    }
+
+    private fun controller() = DikcizDockToggleController(
+        context = context,
+        remoteAuthStatus = {
+            DikcizRemoteAccessAuthStatus(
+                configured = false, enabled = false,
+                valid = false, state = "unconfigured",
+                file = "",
+            )
+        },
+        setRemoteAuthEnabled = {},
+        safeMode = { false },
+        restartTsnet = {},
+    )
+
+    @Test
+    fun dockEnableStampsMillisecondEpochAndSuspendsOlderToken() {
+        val before = System.currentTimeMillis()
+        controller().toggle(DikcizDockToggle.AccessibilityGate)
+        val gate = DikcizPrivileged.state().accessibility
+        assertTrue(gate.enabled)
+        assertTrue(
+            "epoch is milliseconds",
+            gate.epoch >= before &&
+                gate.epoch <= System.currentTimeMillis(),
+        )
+        val older = DikcizActor.token(
+            DikcizRemoteAccess(
+                "olderolderolder1", "scoped",
+                setOf("command.accessibilityGesture"),
+                createdAt = before - 1_000,
+            ) { true },
+        )
+        try {
+            DikcizPrivileged.requireAccessibility(older)
+            fail("older token must suspend after dock enable")
+        } catch (expected: DikcizAutomationRequestException) {
+            assertEquals(
+                DikcizPrivileged.ERROR_SUSPENDED, expected.code,
+            )
+        }
+    }
+
+    @Test
+    fun dockDisableDoesNotRaiseEpoch() {
+        controller().toggle(DikcizDockToggle.AccessibilityGate)
+        val epoch = DikcizPrivileged.state().accessibility.epoch
+        // Android access on, so the tile reads on and the
+        // next tap turns the gate off.
+        android.provider.Settings.Secure.putString(
+            context.contentResolver,
+            android.provider.Settings.Secure
+                .ENABLED_ACCESSIBILITY_SERVICES,
+            context.packageName + "/.Service",
+        )
+        controller().toggle(DikcizDockToggle.AccessibilityGate)
+        val gate = DikcizPrivileged.state().accessibility
+        assertFalse(gate.enabled)
+        assertEquals(epoch, gate.epoch)
+    }
+
+    @Test
+    fun dockNotificationEnableStampsMillisecondEpoch() {
+        val before = System.currentTimeMillis()
+        controller().toggle(DikcizDockToggle.NotificationGate)
+        val gate = DikcizPrivileged.state().notification
+        assertTrue(gate.enabled)
+        assertTrue(gate.epoch >= before)
+    }
+}

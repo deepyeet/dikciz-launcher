@@ -40,7 +40,10 @@ plainly.
 Enabling a bridge bumps its dormant-grant epoch: scoped tokens
 created before enablement and script/rule holders are suspended
 (`bridge_grant_suspended`) until the owner reaffirms each holder
-on the phone. Suspension checks the whole delegation lineage:
+on the phone. A token minted after enablement by a pre-enablement
+parent is suspended by lineage too, until the owner reaffirms
+the token itself or every pre-enablement ancestor; unreadable
+lineage fails closed. Suspension checks the whole delegation lineage:
 wrapping a suspended holder in a job or owner-tap surface
 or pre-posted agent card does not launder it. Script/rule holders
 are enumerated by exact runtime id in `bridgesGet` (rules run

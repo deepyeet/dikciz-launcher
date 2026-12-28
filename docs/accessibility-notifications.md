@@ -51,9 +51,15 @@ closed: all gates disabled, no policy; reset is phone-only.
 Enabling any gate bumps its dormant-grant epoch: scoped tokens
 created before enablement and script/rule holders are suspended
 (`privileged_grant_suspended`) until the owner reaffirms each
-holder on the phone. Suspension checks the whole delegation
-lineage, so wrapping a suspended holder in a job
-does not launder it. Grants issued after enablement are active.
+holder on the phone. A token minted after enablement by a
+pre-enablement parent is suspended by lineage too, until the
+owner reaffirms the token itself or every pre-enablement
+ancestor; unreadable lineage fails closed. The dock
+Accessibility and Notifications tiles enable through the same
+phone-only path, so their epoch is the present time. Suspension
+checks the whole delegation lineage, so wrapping a suspended
+holder in a job does not launder it. Grants the owner issues
+after enablement are active.
 `privilegedGet` (owner-only) lists suspended holders per feature;
 reaffirmation is phone-only.
 

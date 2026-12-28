@@ -217,17 +217,21 @@ internal object DikcizPrivilegedCommands {
         val grants = DikcizRemoteCapabilities.entries
             .filter { it.command in commands }.map { it.id }.toSet() +
             FEATURE_BUNDLES.getValue(feature)
-        val suspended = sortedSetOf<String>()
-        DikcizRemoteAccessAuth.holdersOf(context, grants)
-            .forEach { holder ->
-                val id = "token:" + holder.id
-                if (holder.createdAt < gate.epoch &&
-                    id !in gate.reaffirmedHolders
-                ) {
-                    suspended += id
-                }
-            }
-        return suspended.toList()
+        return DikcizDormancy.suspendedHolderIds(
+            DikcizRemoteAccessAuth.holdersOf(context, grants)
+                .map { holder ->
+                    DikcizDormancy.HolderRef(
+                        holder.id, holder.createdAt,
+                        holder.ancestors.map {
+                            it.id to it.createdAt
+                        },
+                    )
+                },
+            DikcizDormancy.effectiveEpoch(
+                feature, gate.enabled, gate.epoch,
+            ),
+            gate.reaffirmedHolders,
+        )
     }
 
     // ---- get ----------------------------------------------------------

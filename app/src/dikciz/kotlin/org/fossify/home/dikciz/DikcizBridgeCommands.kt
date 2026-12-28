@@ -962,16 +962,18 @@ internal object DikcizBridgeCommands {
             DikcizBridges.BRIDGE_MUSE -> setOf("command.museOpen")
             else -> setOf("command.shareSend")
         }
-        val suspended = sortedSetOf<String>()
-        DikcizRemoteAccessAuth.holdersOf(context, grants).forEach { holder ->
-            val id = "token:" + holder.id
-            if (holder.createdAt < bridgeState.epoch &&
-                id !in bridgeState.reaffirmedHolders
-            ) {
-                suspended += id
-            }
-        }
-        return suspended.toList()
+        return DikcizDormancy.suspendedHolderIds(
+            DikcizRemoteAccessAuth.holdersOf(context, grants)
+                .map { holder ->
+                    DikcizDormancy.HolderRef(
+                        holder.id, holder.createdAt,
+                        holder.ancestors.map {
+                            it.id to it.createdAt
+                        },
+                    )
+                },
+            bridgeState.epoch, bridgeState.reaffirmedHolders,
+        )
     }
 
     private fun bridgesGet(context: Context): JSONObject {

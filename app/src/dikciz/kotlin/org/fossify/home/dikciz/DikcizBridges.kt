@@ -722,14 +722,13 @@ internal object DikcizBridges {
         // launder it; a direct owner actor (no suspended member in
         // its lineage) is never suspended.
         for (member in actor?.lineage.orEmpty()) {
-            if (member.isOwner) continue
-            val holder = holderId(member) ?: continue
-            if (holder in bridgeState.reaffirmedHolders) continue
-            val suspended = when (member.kind) {
-                DikcizActorKind.ScopedToken ->
-                    (member.access?.createdAt ?: 0) < bridgeState.epoch
-                else -> false
-            }
+            // Token ancestry decides for post-epoch
+            // descendants (D29-1, V-9); unreadable lineage
+            // fails closed.
+            val suspended = DikcizDormancy.memberSuspended(
+                member, bridgeState.epoch,
+                bridgeState.reaffirmedHolders, attachedContext,
+            )
             if (suspended) {
                 throw DikcizAutomationRequestException(
                     ERROR_SUSPENDED,

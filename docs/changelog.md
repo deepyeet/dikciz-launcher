@@ -7,6 +7,27 @@ nav_order: 10
 
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Dormant-holder suspension cannot be sidestepped.**
+  A token minted after a gate or bridge was enabled, by a
+  token that predates it, is now suspended for that
+  feature in every family (lifecycle, accessibility,
+  notifications, Shizuku and the bridges) until you
+  reaffirm it or its pre-enablement ancestors on the
+  phone. The dock Accessibility and Notifications tiles
+  previously recorded a counter instead of the time, so
+  turning a gate on from the dock suspended nobody; they
+  now enable through the same phone-only path as
+  Settings, and a stored counter epoch is repaired to
+  the present time at process start, suspending
+  pre-existing holders until reaffirmed. One remainder
+  cannot be recognised: a gate that first had a proper
+  epoch and was later toggled from the dock. If that
+  might be you, turn the gate off and on once.
+
 ## [0.117.0] - 2026-12-28
 
 ### Added

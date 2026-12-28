@@ -663,11 +663,17 @@ internal class DikcizDockToggleController private constructor(
                     if (target) "Tailscale node starting" else "Tailscale node stopping"
                 }
                 DikcizDockToggle.AccessibilityGate -> {
-                    setGate(DikcizPrivileged.FEATURE_ACCESSIBILITY, target)
+                    toggleGate(
+                        DikcizPrivileged.FEATURE_ACCESSIBILITY,
+                        target, "dock-accessibility",
+                    )
                     gateOutcome("Accessibility", target, androidAccessibilityEnabled())
                 }
                 DikcizDockToggle.NotificationGate -> {
-                    setGate(DikcizPrivileged.FEATURE_NOTIFICATION, target)
+                    toggleGate(
+                        DikcizPrivileged.FEATURE_NOTIFICATION,
+                        target, "dock-notification",
+                    )
                     gateOutcome(
                         "Notifications", target,
                         androidNotificationListenerEnabled(),
@@ -953,14 +959,32 @@ internal class DikcizDockToggleController private constructor(
             else -> "$name gate off"
         }
 
-    private fun setGate(feature: String, enabled: Boolean) {
-        DikcizPrivileged.update { state ->
-            val gate = state.gate(feature)
-            state.withGate(
-                feature,
-                gate.copy(enabled = enabled, epoch = gate.epoch + 1),
-            )
-        }
+    /**
+     * Accessibility/notification tap: flip the phone-only
+     * gate through the privilegedUpdate owner-UI path, as
+     * the Shizuku tile already does, so enabling bumps the
+     * dormant epoch to the present time and clears
+     * reaffirmations (D29-1, V-19: the old private write
+     * stored `epoch + 1`, suspending nobody). Disabling
+     * keeps the epoch.
+     */
+    private fun toggleGate(
+        feature: String,
+        enabled: Boolean,
+        surface: String,
+    ) {
+        DikcizPrivilegedCommands.execute(
+            requireContext(),
+            DikcizPrivileged.TYPE_UPDATE,
+            JSONObject().put(
+                "patch",
+                JSONObject().put(
+                    feature,
+                    JSONObject().put("enabled", enabled),
+                ),
+            ),
+            DikcizActor.ownerUi(surface),
+        )
     }
 
     private fun androidAccessibilityEnabled(): Boolean {
