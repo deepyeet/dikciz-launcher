@@ -50,6 +50,8 @@ internal object SettingsKeywords {
         "settings:item:shortcut-row" to
             "shortcuts buttons chrome toggles row bottom dock",
         "settings:item:categories" to "categories groups filter organize",
+        "settings:item:category-taxonomy" to "taxonomy grouping categories purpose life activity regroup",
+        "settings:item:auto-categorize-new" to "auto categorize new installs sort into category",
         "settings:item:app-names" to "rename custom app names labels",
         "settings:item:profiles" to "layout profiles switch pages",
         "settings:item:limits" to "limits max pages widgets bytes size",

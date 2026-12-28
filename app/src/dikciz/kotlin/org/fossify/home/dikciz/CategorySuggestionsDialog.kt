@@ -119,8 +119,8 @@ internal fun buildCategorySuggestionsDialog(
             lateinit var uiRow: UiRow
             uiRow = UiRow(context).configure(
                 title = row.label,
-                subtitle = row.reasons.joinToString(" · ")
-                    .ifEmpty { row.tier.name },
+                subtitle = (listOfNotNull(categoryTierBadge(row)?.let(context::getString)) + row.reasons)
+                    .joinToString(" · "),
                 iconDrawable = iconFor(row),
                 trailing = UiRowTrailing.Switch,
                 switchChecked = true,
@@ -165,6 +165,25 @@ internal fun buildCategorySuggestionsDialog(
         unselected = { shown.filter { checked[it] != true } },
     )
 }
+
+/** Where a suggestion came from, in one word. Null when there is no tier to name. */
+internal fun categoryTierBadge(suggestion: DikcizCategorySuggestion): Int? =
+    when (suggestion.tier) {
+        DikcizCategoryTierV2.EXACT_POPULAR_APP -> R.string.dikciz_category_badge_popular
+        DikcizCategoryTierV2.MANIFEST_AND_MODEL,
+        DikcizCategoryTierV2.EXPLICIT_MANIFEST_ROLE,
+        -> R.string.dikciz_category_badge_manifest
+        DikcizCategoryTierV2.DEVELOPER_OR_GRAPH_LINK ->
+            if (suggestion.coUsed) {
+                R.string.dikciz_category_badge_co_used
+            } else {
+                R.string.dikciz_category_badge_similar
+            }
+        DikcizCategoryTierV2.MODEL_FEATURE_HIT,
+        DikcizCategoryTierV2.MEMBER_CENTROID,
+        -> R.string.dikciz_category_badge_similar
+        DikcizCategoryTierV2.NONE -> null
+    }
 
 /**
  * Classifier inputs for [apps] as the installed apps stand.
@@ -255,12 +274,31 @@ internal fun categorySuggestions(
     }.filter { it.targetTitle != null }
 }
 
-/** Computes off the main thread, then opens the sheet. */
+/** Opens the sheet waiting, computes off the main thread, then fills it. */
 internal fun DikcizHomeActivity.showCategorySuggestionsDialog() {
     val configuration = homeConfiguration ?: return
     if (categoryReviewLoading) return
+    val host = overlayHostOrNull() ?: return
     val apps = launchableApps()
     val ownPackageName = packageName
+    // The drawer search keyboard would cover the sheet's
+    // Apply row (emulator, NS-4).
+    getSystemService(InputMethodManager::class.java)
+        ?.hideSoftInputFromWindow(host.windowToken, 0)
+    val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    container.addView(
+        categoryReviewState(R.string.dikciz_category_review_loading, loading = true),
+    )
+    var closed = false
+    val entry = UiSheet.show(
+        host = host,
+        title = getString(R.string.dikciz_category_review_title),
+        content = container,
+        onDismiss = {
+            closed = true
+            categoryReviewLoading = false
+        },
+    )
     categoryReviewLoading = true
     dockExecutor.execute {
         val suggestions = runCatching {
@@ -278,25 +316,34 @@ internal fun DikcizHomeActivity.showCategorySuggestionsDialog() {
         }.getOrNull()
         mainHandler.post {
             categoryReviewLoading = false
-            if (suggestions != null && !isDestroyed && !isFinishing) {
-                presentCategorySuggestions(suggestions)
+            if (closed || isDestroyed || isFinishing) return@post
+            container.removeAllViews()
+            if (suggestions == null) {
+                container.addView(
+                    categoryReviewState(R.string.dikciz_category_review_failed, loading = false),
+                )
+            } else {
+                presentCategorySuggestions(suggestions, container, entry)
             }
         }
     }
 }
 
+private fun DikcizHomeActivity.categoryReviewState(sentence: Int, loading: Boolean): View =
+    UiState(this).configure(
+        icon = org.fossify.home.dikciz.ui.UiIcon.Category,
+        sentence = getString(sentence),
+        loading = loading,
+    )
+
 private fun DikcizHomeActivity.presentCategorySuggestions(
     suggestions: List<DikcizCategorySuggestion>,
+    container: LinearLayout,
+    entry: UiOverlayHost.Entry,
 ) {
-    val host = overlayHostOrNull() ?: return
-    // The drawer search keyboard would cover the sheet's
-    // Apply row (emulator, NS-4).
-    getSystemService(InputMethodManager::class.java)
-        ?.hideSoftInputFromWindow(host.windowToken, 0)
     val iconPx = densityPixels(UiSize.LINE_ICON_DP)
     val byComponent = launchableApps()
         .associateBy { it.serializedTargetKey }
-    lateinit var entry: UiOverlayHost.Entry
     val content = buildCategorySuggestionsDialog(
         context = this,
         suggestions = suggestions,
@@ -318,11 +365,7 @@ private fun DikcizHomeActivity.presentCategorySuggestions(
             dismissCategorySuggestions(unselected)
         },
     )
-    entry = UiSheet.show(
-        host = host,
-        title = getString(R.string.dikciz_category_review_title),
-        content = content.view,
-    )
+    container.addView(content.view)
 }
 
 private const val CATEGORY_GRAPH_NEIGHBORS = 8

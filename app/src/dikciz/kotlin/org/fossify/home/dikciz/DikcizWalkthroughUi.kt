@@ -27,6 +27,7 @@ import java.util.concurrent.Executors
 import org.fossify.home.R
 import org.fossify.home.dikciz.ui.UiButton
 import org.fossify.home.dikciz.ui.UiButtonKind
+import org.fossify.home.dikciz.ui.UiChoice
 import org.fossify.home.dikciz.ui.UiField
 import org.fossify.home.dikciz.ui.UiMode
 import org.fossify.home.dikciz.ui.UiModeTiles
@@ -64,6 +65,8 @@ internal object DikcizWalkthroughStore {
     private const val KEY_ADOPT_REQUESTED = "adoptRequested"
     private const val KEY_LOOK_MODE = "lookMode"
     private const val KEY_LOOK_THEME = "lookTheme"
+    private const val KEY_TAXONOMY = "taxonomy"
+    private const val KEY_ORGANIZE_PENDING = "organizePending"
 
     fun progress(context: Context): String? =
         prefs(context).getString(KEY_PROGRESS, null)
@@ -95,7 +98,7 @@ internal object DikcizWalkthroughStore {
             .remove(KEY_INTENT)
             .remove(KEY_ADOPT_REQUESTED)
         if (state == WalkthroughState.Done) {
-            editor.remove(KEY_LOOK_MODE).remove(KEY_LOOK_THEME)
+            editor.remove(KEY_LOOK_MODE).remove(KEY_LOOK_THEME).remove(KEY_TAXONOMY)
             // Only an introduction that was really shown: an existing install records Done with nothing before it.
             if (previous != null && previous != WalkthroughState.Done.persistedValue) {
                 DikcizHomeReminder.startClock(editor, DikcizHomeRole.isHeld(context))
@@ -118,6 +121,39 @@ internal object DikcizWalkthroughStore {
     @SuppressLint("ApplySharedPref")
     fun persistLookTheme(context: Context, themeID: String) {
         prefs(context).edit().putString(KEY_LOOK_THEME, themeID).commit()
+    }
+
+    /** The grouping step's choice, held like the look until the Home is written. */
+    fun taxonomy(context: Context): DikcizTaxonomyAxis? =
+        prefs(context).getString(KEY_TAXONOMY, null)?.let(DikcizTaxonomyAxis::fromPersistedValue)
+
+    @SuppressLint("ApplySharedPref")
+    fun persistTaxonomy(context: Context, axis: DikcizTaxonomyAxis) {
+        prefs(context).edit().putString(KEY_TAXONOMY, axis.persistedValue).commit()
+    }
+
+    /** Skip takes the default grouping, whatever was tapped before it. */
+    @SuppressLint("ApplySharedPref")
+    fun clearTaxonomy(context: Context) {
+        prefs(context).edit().remove(KEY_TAXONOMY).commit()
+    }
+
+    /**
+     * Set when a Home is written from the fresh starter, cleared
+     * once its installed apps were filed. Survives a killed
+     * process; never part of the configuration or a backup.
+     */
+    fun freshOrganizeRequested(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ORGANIZE_PENDING, false)
+
+    @SuppressLint("ApplySharedPref")
+    fun requestFreshOrganize(context: Context) {
+        prefs(context).edit().putBoolean(KEY_ORGANIZE_PENDING, true).commit()
+    }
+
+    @SuppressLint("ApplySharedPref")
+    fun clearFreshOrganize(context: Context) {
+        prefs(context).edit().remove(KEY_ORGANIZE_PENDING).commit()
     }
 
     /** Set while the owner is in Android's file access screen for adopting a folder. */
@@ -319,6 +355,7 @@ internal fun DikcizHomeActivity.walkthroughEvent(
     state: WalkthroughState,
     event: WalkthroughEvent,
 ) {
+    if (event == WalkthroughEvent.Skip) DikcizWalkthroughStore.clearTaxonomy(this)
     val transition = DikcizWalkthroughMachine.transition(
         state, event, walkthroughContext(),
     )
@@ -353,7 +390,7 @@ private fun DikcizHomeActivity.applyWalkthroughTransition(
         // swallowing it; Done -> recreate -> load-or-create
         // still seeds, so progress may advance.
         runCatching {
-            homeConfigStore.writeFreshStarterIfAbsent { withChosenLook(it) }
+            homeConfigStore.writeFreshStarterIfAbsent { withChosenTaxonomy(withChosenLook(it)) }
         }.onFailure {
             DikcizMessages.show(this, R.string.dikciz_p4_walkthrough_starter_failed, long = true)
         }
@@ -378,7 +415,13 @@ private fun DikcizHomeActivity.replayEvent(state: WalkthroughState, event: Walkt
     val next = DikcizWalkthroughMachine.transition(
         state, event, walkthroughContext().copy(existingConfig = true),
     ).next
-    if (next == WalkthroughState.Done) closeIntroductionAgain() else renderWalkthrough(next, replay = true)
+    // Grouping belongs to a new Home only: regrouping an existing one goes through Settings → Apps, which shows
+    // what would move before anything does.
+    if (next == WalkthroughState.Done || next == WalkthroughState.Taxonomy) {
+        closeIntroductionAgain()
+    } else {
+        renderWalkthrough(next, replay = true)
+    }
 }
 
 private fun DikcizHomeActivity.closeIntroductionAgain() {
@@ -488,7 +531,7 @@ internal fun DikcizHomeActivity.showIntroScreen(
 }
 
 /** Position among the main steps; the restore and adopt side screens have no dots. */
-private fun DikcizHomeActivity.introStep(state: WalkthroughState): Pair<Int, Int>? {
+private fun DikcizHomeActivity.introStep(state: WalkthroughState, replay: Boolean = false): Pair<Int, Int>? {
     val steps = listOfNotNull(
         WalkthroughState.Welcome,
         WalkthroughState.HomeApp,
@@ -496,6 +539,7 @@ private fun DikcizHomeActivity.introStep(state: WalkthroughState): Pair<Int, Int
             launchableApps().size >= DikcizWalkthroughMachine.MINIMUM_APPS_FOR_DEMO
         },
         WalkthroughState.Style,
+        WalkthroughState.Taxonomy.takeIf { !replay },
     )
     val index = steps.indexOf(state)
     return if (index < 0) null else index to steps.size
@@ -516,6 +560,13 @@ private fun DikcizHomeActivity.withChosenLook(configuration: HomeConfiguration):
     val mode = DikcizWalkthroughStore.lookMode(this) ?: return themed
     return themed.copy(appearance = themed.appearance.copy(mode = mode))
 }
+
+/** The grouping step's choice, for a Home that is about to be written for the first time. */
+private fun DikcizHomeActivity.withChosenTaxonomy(configuration: HomeConfiguration): HomeConfiguration =
+    DikcizStarter.applyTaxonomy(
+        configuration,
+        DikcizWalkthroughStore.taxonomy(this) ?: DikcizStarter.DEFAULT_TAXONOMY,
+    )
 
 /** Screens shown before any Home exists draw with the look chosen so far, System until then. */
 private fun DikcizHomeActivity.installIntroTheme() {
@@ -539,9 +590,10 @@ internal fun DikcizHomeActivity.renderWalkthrough(
         WalkthroughState.Restore -> renderWalkthroughRestore(state)
         WalkthroughState.Checklist -> renderWalkthroughChecklist(go)
         WalkthroughState.Adopt -> renderWalkthroughAdopt(state)
-        WalkthroughState.HomeApp -> renderWalkthroughHomeApp(go)
-        WalkthroughState.Demo -> renderWalkthroughSearch(go)
+        WalkthroughState.HomeApp -> renderWalkthroughHomeApp(replay, go)
+        WalkthroughState.Demo -> renderWalkthroughSearch(replay, go)
         WalkthroughState.Style -> renderWalkthroughLook(replay, go)
+        WalkthroughState.Taxonomy -> renderWalkthroughTaxonomy(go)
         WalkthroughState.Done -> null
     }
     if (replay && page != null) DikcizIntroduction.replayPage = WeakReference(page)
@@ -554,7 +606,7 @@ private fun DikcizHomeActivity.renderWalkthroughWelcome(
     title = getString(R.string.dikciz_p4_walkthrough_welcome_title),
     onSkip = { go(WalkthroughEvent.Skip) },
     onBack = if (replay) ({ closeIntroductionAgain() }) else null,
-    step = introStep(WalkthroughState.Welcome),
+    step = introStep(WalkthroughState.Welcome, replay),
 ) {
     sentence(getString(R.string.dikciz_p4_walkthrough_welcome_body))
     verb(R.string.dikciz_p4_walkthrough_start_fresh, UiButtonKind.Filled) {
@@ -572,14 +624,17 @@ private fun DikcizHomeActivity.renderWalkthroughWelcome(
     }
 }
 
-private fun DikcizHomeActivity.renderWalkthroughHomeApp(go: (WalkthroughEvent) -> Unit): UiPage {
+private fun DikcizHomeActivity.renderWalkthroughHomeApp(
+    replay: Boolean,
+    go: (WalkthroughEvent) -> Unit,
+): UiPage {
     val held = DikcizHomeRole.isHeld(this)
     val noSetting = { DikcizMessages.show(this, R.string.dikciz_intro_home_no_setting, long = true) }
     return showIntroScreen(
         title = getString(R.string.dikciz_intro_home_title),
         onSkip = { go(WalkthroughEvent.Skip) },
         onBack = { go(WalkthroughEvent.Back) },
-        step = introStep(WalkthroughState.HomeApp),
+        step = introStep(WalkthroughState.HomeApp, replay),
     ) {
         if (held) {
             sentence(getString(R.string.dikciz_intro_home_held))
@@ -600,7 +655,10 @@ private fun DikcizHomeActivity.renderWalkthroughHomeApp(go: (WalkthroughEvent) -
     }
 }
 
-private fun DikcizHomeActivity.renderWalkthroughSearch(go: (WalkthroughEvent) -> Unit): UiPage? {
+private fun DikcizHomeActivity.renderWalkthroughSearch(
+    replay: Boolean,
+    go: (WalkthroughEvent) -> Unit,
+): UiPage? {
     val apps = launchableApps()
     val demo = DikcizTrySearch.pick(apps)
         ?.takeIf { apps.size >= DikcizWalkthroughMachine.MINIMUM_APPS_FOR_DEMO }
@@ -613,7 +671,7 @@ private fun DikcizHomeActivity.renderWalkthroughSearch(go: (WalkthroughEvent) ->
         title = getString(R.string.dikciz_p4_walkthrough_demo_title),
         onSkip = { go(WalkthroughEvent.Skip) },
         onBack = { go(WalkthroughEvent.Back) },
-        step = introStep(WalkthroughState.Demo),
+        step = introStep(WalkthroughState.Demo, replay),
         pinVerbs = true,
     ) {
         sentence(getString(R.string.dikciz_p4_walkthrough_demo_body, demo.typed))
@@ -676,7 +734,7 @@ private fun DikcizHomeActivity.renderWalkthroughLook(
         title = getString(R.string.dikciz_p4_walkthrough_style_title),
         onSkip = { go(WalkthroughEvent.Skip) },
         onBack = { go(WalkthroughEvent.Back) },
-        step = introStep(WalkthroughState.Style),
+        step = introStep(WalkthroughState.Style, replay),
     ) {
         sentence(getString(R.string.dikciz_p4_walkthrough_style_body))
         add(
@@ -693,7 +751,32 @@ private fun DikcizHomeActivity.renderWalkthroughLook(
             },
         )
         verb(R.string.dikciz_intro_more_themes, UiButtonKind.Quiet) { renderIntroThemes(replay, go) }
-        verb(R.string.dikciz_p4_walkthrough_done, UiButtonKind.Filled) { go(WalkthroughEvent.StyleDone) }
+        // Look is the last page of a replay; a new install still chooses how apps are grouped.
+        val label = if (replay) R.string.dikciz_p4_walkthrough_done else R.string.dikciz_intro_next
+        verb(label, UiButtonKind.Filled) { go(WalkthroughEvent.StyleDone) }
+    }
+}
+
+/** DW-8: how the app list is grouped. The choice is held privately until the introduction writes the Home. */
+private fun DikcizHomeActivity.renderWalkthroughTaxonomy(go: (WalkthroughEvent) -> Unit): UiPage {
+    val axes = DikcizTaxonomyAxis.entries
+    val chosen = DikcizWalkthroughStore.taxonomy(this) ?: DikcizStarter.DEFAULT_TAXONOMY
+    return showIntroScreen(
+        title = getString(R.string.dikciz_taxonomy_intro_title),
+        onSkip = { go(WalkthroughEvent.Skip) },
+        onBack = { go(WalkthroughEvent.Back) },
+        step = introStep(WalkthroughState.Taxonomy),
+    ) {
+        sentence(getString(R.string.dikciz_taxonomy_intro_body))
+        val choice = UiChoice(this@renderWalkthroughTaxonomy)
+        val options = axes.map { DikcizTaxonomyChoices.option(this@renderWalkthroughTaxonomy, it) }
+        choice.configure(options, selected = setOf(axes.indexOf(chosen)), multiple = false) { index ->
+            DikcizWalkthroughStore.persistTaxonomy(this@renderWalkthroughTaxonomy, axes[index])
+            // Marks change in place: the page keeps its scroll position and TalkBack focus.
+            choice.select(setOf(index))
+        }
+        add(choice, inset = false)
+        verb(R.string.dikciz_p4_walkthrough_done, UiButtonKind.Filled) { go(WalkthroughEvent.TaxonomyDone) }
     }
 }
 

@@ -1224,6 +1224,10 @@ internal class FrecencySettingsHost(
             R.string.dikciz_settings_categories_count,
             DikcizCategories.effective(configuration).size,
         )
+        "settings:item:category-taxonomy" ->
+            configuration.drawerOrganization.taxonomyAxis
+                ?.let { DikcizTaxonomyChoices.title(activity, it) }
+                ?: activity.getString(R.string.dikciz_settings_taxonomy_not_chosen)
         "settings:item:app-names" -> activity.getString(
             R.string.dikciz_settings_app_names_count,
             configuration.appNames.size,
@@ -1465,6 +1469,8 @@ internal class FrecencySettingsHost(
         "drawer.openKeyboard" -> configuration.drawer.openKeyboard
         "drawer.showSuggestions" -> configuration.drawer.showSuggestions
         "drawer.searchHidden" -> configuration.drawer.searchHidden
+        "drawerOrganization.autoCategorizeNewApps" ->
+            configuration.drawerOrganization.effectiveAutoCategorizeNewApps
         else -> false
     }
 
@@ -1601,6 +1607,11 @@ internal class FrecencySettingsHost(
                         searchHidden = enabled,
                     ),
                 )
+                "drawerOrganization.autoCategorizeNewApps" -> current.copy(
+                    drawerOrganization = current.drawerOrganization.copy(
+                        autoCategorizeNewApps = enabled,
+                    ),
+                )
                 else -> current
             }
         }
@@ -1713,6 +1724,8 @@ internal class FrecencySettingsHost(
                 activity.showArchivedAppsDialog(back)
             "settings:item:categories" ->
                 activity.showCategoriesSheet()
+            "settings:item:category-taxonomy" ->
+                activity.showTaxonomyPicker(back)
             "settings:item:app-names" ->
                 activity.showOwnNamesSheet()
             "settings:backups" -> activity.showBackupPage(back)
@@ -2745,6 +2758,7 @@ internal class FrecencySettingsHost(
             "settings:item:dock-height",
             "settings:item:shortcut-row",
             "settings:item:categories",
+            "settings:item:category-taxonomy",
             "settings:item:app-names",
             "settings:item:profiles",
         )

@@ -18,6 +18,7 @@ import java.time.Duration
 import org.fossify.home.R
 import org.fossify.home.dikciz.ui.UiMode
 import org.fossify.home.dikciz.ui.UiPage
+import org.fossify.home.dikciz.ui.UiChoice
 import org.fossify.home.dikciz.ui.UiRow
 import org.fossify.home.dikciz.ui.scenes.UiHomeScenes
 import org.json.JSONObject
@@ -68,22 +69,26 @@ class Pl8IntroductionTest {
     // --- the order and its one write ------------------------------
 
     @Test
-    fun theFourStepsWriteTheHomeOnceAtTheEnd() {
+    fun theStepsWriteTheHomeOnceAtTheEnd() {
         UiHomeScenes.registerInventedApps()
         val activity = device.relaunch()
-        assertStep(activity, "Welcome to Frecency", "Step 1 of 4")
+        assertStep(activity, "Welcome to Frecency", "Step 1 of 5")
         assertNull("Welcome asks for nothing", Shadows.shadowOf(activity).lastRequestedPermission)
         assertNull(Shadows.shadowOf(activity).nextStartedActivity)
 
         click(activity, R.string.dikciz_p4_walkthrough_start_fresh)
-        assertStep(activity, "Make Frecency your Home app", "Step 2 of 4")
+        assertStep(activity, "Make Frecency your Home app", "Step 2 of 5")
         click(activity, R.string.dikciz_intro_home_later)
-        assertStep(activity, "Search forgives typos", "Step 3 of 4")
+        assertStep(activity, "Search forgives typos", "Step 3 of 5")
         click(activity, R.string.dikciz_intro_next)
-        assertStep(activity, "Choose a look", "Step 4 of 4")
+        assertStep(activity, "Choose a look", "Step 4 of 5")
         assertFalse("nothing about usage data", texts(activity).contains("usage", ignoreCase = true))
         // The starter's own theme is dark, so Dark is what is marked until something else is chosen.
         clickTile(activity, R.string.dikciz_settings_appearance_mode_light)
+        assertFalse("no Home before the introduction ends", device.privateConfig.exists())
+
+        click(activity, R.string.dikciz_intro_next)
+        assertStep(activity, "Group your apps", "Step 5 of 5")
         assertFalse("no Home before the introduction ends", device.privateConfig.exists())
 
         click(activity, R.string.dikciz_p4_walkthrough_done)
@@ -91,6 +96,8 @@ class Pl8IntroductionTest {
         assertEquals("done", progress())
         val written = HomeConfigStore(context).loadOrCreate()
         assertEquals(UiMode.Light, written.appearance.mode)
+        assertEquals(DikcizTaxonomyAxis.Purpose, written.drawerOrganization.taxonomyAxis)
+        assertEquals(DrawerBrowseMode.Grouped, written.categoryOrganization.drawerBrowseMode)
         assertNull("choices are dropped once written", DikcizWalkthroughStore.lookMode(context))
     }
 
@@ -104,11 +111,57 @@ class Pl8IntroductionTest {
         }.performClick()
         device.idle()
         click(activity, R.string.dikciz_settings_theme_use)
-        assertStep(activity, "Choose a look", "Step 3 of 3")
+        assertStep(activity, "Choose a look", "Step 3 of 4")
         assertFalse(device.privateConfig.exists())
+        click(activity, R.string.dikciz_intro_next)
         click(activity, R.string.dikciz_p4_walkthrough_done)
 
         assertEquals("slate", HomeConfigStore(context).loadOrCreate().selectedThemeID)
+    }
+
+    @Test
+    fun noCategoriesWritesAFlatAlphabeticalHome() {
+        val activity = openStep(WalkthroughState.Taxonomy)
+
+        clickOption(activity, R.string.dikciz_taxonomy_none)
+        assertFalse("held, not written", device.privateConfig.exists())
+        click(activity, R.string.dikciz_p4_walkthrough_done)
+
+        val written = HomeConfigStore(context).loadOrCreate()
+        assertEquals(DikcizTaxonomyAxis.None, written.drawerOrganization.taxonomyAxis)
+        assertEquals(false, written.drawerOrganization.autoCategorizeNewApps)
+        assertEquals(DrawerBrowseMode.Alphabetical, written.categoryOrganization.drawerBrowseMode)
+        assertTrue(DikcizCategories.effective(written).isEmpty())
+        assertNull(DikcizWalkthroughStore.taxonomy(context))
+    }
+
+    @Test
+    fun aChosenGroupingSurvivesAKillAndGoesIntoTheOneWrite() {
+        val activity = openStep(WalkthroughState.Taxonomy)
+        clickOption(activity, R.string.dikciz_taxonomy_life_context)
+
+        val again = device.relaunch()
+        assertStep(again, "Group your apps", "Step 4 of 4")
+        assertTrue(chosenOption(again).startsWith("Life context\n"))
+        click(again, R.string.dikciz_p4_walkthrough_done)
+
+        assertEquals(
+            DikcizTaxonomyAxis.LifeContext,
+            HomeConfigStore(context).loadOrCreate().drawerOrganization.taxonomyAxis,
+        )
+    }
+
+    @Test
+    fun skipTakesThePurposeGroupingWhateverWasTapped() {
+        val activity = openStep(WalkthroughState.Taxonomy)
+        clickOption(activity, R.string.dikciz_taxonomy_none)
+
+        click(activity, R.string.dikciz_p4_walkthrough_skip)
+
+        val written = HomeConfigStore(context).loadOrCreate()
+        assertEquals(DikcizTaxonomyAxis.Purpose, written.drawerOrganization.taxonomyAxis)
+        assertEquals(true, written.drawerOrganization.autoCategorizeNewApps)
+        assertEquals(DrawerBrowseMode.Grouped, written.categoryOrganization.drawerBrowseMode)
     }
 
     @Test
@@ -184,14 +237,14 @@ class Pl8IntroductionTest {
     fun fewerThanFiveAppsLeavesTheSearchStepOut() {
         val activity = device.relaunch()
         assertTrue(activity.launchableApps().size < DikcizWalkthroughMachine.MINIMUM_APPS_FOR_DEMO)
-        assertStep(activity, "Welcome to Frecency", "Step 1 of 3")
+        assertStep(activity, "Welcome to Frecency", "Step 1 of 4")
 
         click(activity, R.string.dikciz_p4_walkthrough_start_fresh)
         click(activity, R.string.dikciz_intro_home_later)
 
-        assertStep(activity, "Choose a look", "Step 3 of 3")
+        assertStep(activity, "Choose a look", "Step 3 of 4")
         systemBack(activity)
-        assertStep(activity, "Make Frecency your Home app", "Step 2 of 3")
+        assertStep(activity, "Make Frecency your Home app", "Step 2 of 4")
     }
 
     @Test
@@ -403,6 +456,7 @@ class Pl8IntroductionTest {
 
         activity.automationViews.getValue("settings:item:introduction").performClick()
         device.idle()
+        // A replay has no grouping step: regrouping an existing Home goes through Settings.
         assertStep(activity, "Welcome to Frecency", "Step 1 of 4")
         val welcome = texts(activity)
         assertFalse(context.getString(R.string.dikciz_p4_walkthrough_restore) in welcome)
@@ -496,6 +550,22 @@ class Pl8IntroductionTest {
 
     private fun texts(activity: DikcizHomeActivity) =
         views(activity).filterIsInstance<TextView>().joinToString("\n") { it.text }
+
+    private fun optionRows(activity: DikcizHomeActivity) =
+        views(activity).filterIsInstance<UiChoice>().single().let { choice ->
+            (0 until choice.childCount).map { choice.getChildAt(it) }
+        }
+
+    private fun clickOption(activity: DikcizHomeActivity, title: Int) {
+        val name = context.getString(title)
+        optionRows(activity).single { row ->
+            row.contentDescription.toString().startsWith("$name\n")
+        }.performClick()
+        device.idle()
+    }
+
+    private fun chosenOption(activity: DikcizHomeActivity): String =
+        optionRows(activity).map { it.contentDescription.toString() }.single { it.endsWith(", selected") }
 
     private fun rows(activity: DikcizHomeActivity) = views(activity).filterIsInstance<UiRow>()
 

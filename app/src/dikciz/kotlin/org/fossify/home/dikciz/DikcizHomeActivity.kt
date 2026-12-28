@@ -543,6 +543,8 @@ class DikcizHomeActivity : Activity() {
         DikcizAppFeatureExtractor(applicationContext)
     }
     internal var categoryReviewLoading = false
+
+    internal var freshOrganizeRunning = false
     internal var lastSyncedGraphFrecency:
         DikcizFrecencyConfiguration? = null
     internal val graphSyncLock = Any()
@@ -1187,6 +1189,7 @@ class DikcizHomeActivity : Activity() {
                 return@postOnAnimation
             }
             startLauncherServicesIfReady()
+            organizeFreshHomeIfPending()
         }
     }
 
@@ -10110,6 +10113,8 @@ class DikcizHomeActivity : Activity() {
         // the automation service itself, as a configuration replace does.
         syncAutomationService(resetConfiguration)
         renderConfiguration()
+        // DW-8: Reset Home files the installed apps once, like a new install.
+        organizeFreshHomeIfPending()
         return resetConfiguration
     }
 

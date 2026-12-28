@@ -139,6 +139,20 @@ class Pl8PictureTest : UiStageTest() {
     fun lookDark() = look("129-first-run-look-dark", UiMode.Dark)
 
     @Test
+    fun groupingLight() = walkthrough("227-first-run-grouping-light", UiMode.Light, WalkthroughState.Taxonomy)
+
+    @Test
+    fun groupingDark() = walkthrough("228-first-run-grouping-dark", UiMode.Dark, WalkthroughState.Taxonomy)
+
+    @Test
+    fun groupingLightFont13() =
+        walkthrough("229-first-run-grouping-font-1-3", UiMode.Light, WalkthroughState.Taxonomy, 1.3f)
+
+    @Test
+    fun groupingDarkFont20() =
+        walkthrough("230-first-run-grouping-font-2-0", UiMode.Dark, WalkthroughState.Taxonomy, 2.0f)
+
+    @Test
     fun checklistDark() = walkthrough("130-first-run-checklist-dark", UiMode.Dark, WalkthroughState.Checklist)
 
     @Test

@@ -125,6 +125,9 @@ class Pl8KillPointTest {
         assertEquals(UiMode.Light, DikcizWalkthroughStore.lookMode(context))
         assertNothingWritten()
         activity.walkthroughEvent(WalkthroughState.Style, WalkthroughEvent.StyleDone)
+        assertEquals("taxonomy", progress())
+        assertNothingWritten()
+        activity.walkthroughEvent(WalkthroughState.Taxonomy, WalkthroughEvent.TaxonomyDone)
         assertEquals("done", progress())
         assertEquals(UiMode.Light, HomeConfigStore(context).loadOrCreate().appearance.mode)
     }

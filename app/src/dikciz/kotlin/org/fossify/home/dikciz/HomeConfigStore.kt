@@ -388,6 +388,19 @@ internal class HomeConfigStore(
         writeStarterIdentity(
             bundledStarterDigest(), isPristine = false,
         )
+        requestFreshOrganize()
+    }
+
+    /**
+     * DW-8: a Home just written from the fresh starter still
+     * has no categories; the activity files the installed apps
+     * once, off the main thread, after it first loads it.
+     * Staged and test trees are not the live Home.
+     */
+    private fun requestFreshOrganize() {
+        val live = context ?: return
+        if (environment.isOverrideRoot) return
+        DikcizWalkthroughStore.requestFreshOrganize(live)
     }
 
     private fun saveBundledStarter() {
@@ -504,6 +517,7 @@ internal class HomeConfigStore(
             quarantinedSelectionState = null,
         ) ?: bundledConfiguration
         save(configuration, undo, knownBefore = current)
+        requestFreshOrganize()
         htmlWidgetLibrary.installBundledPackages()
         return configuration
     }

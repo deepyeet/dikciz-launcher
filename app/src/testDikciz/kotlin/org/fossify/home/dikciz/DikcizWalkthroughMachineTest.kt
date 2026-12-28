@@ -157,12 +157,16 @@ class DikcizWalkthroughMachineTest {
         moves(WalkthroughState.Demo, WalkthroughEvent.DemoDone, WalkthroughState.Style)
         moves(WalkthroughState.Demo, WalkthroughEvent.Back, WalkthroughState.HomeApp)
         moves(WalkthroughState.Style, WalkthroughEvent.Back, WalkthroughState.Demo)
+        // DW-8: grouping is the last step, after Look; nothing is written on the way there.
+        moves(WalkthroughState.Style, WalkthroughEvent.StyleDone, WalkthroughState.Taxonomy)
+        moves(WalkthroughState.Taxonomy, WalkthroughEvent.Back, WalkthroughState.Style)
         // The introduction ends here: this is where the starter is written.
         for ((state, event) in listOf(
             WalkthroughState.HomeApp to WalkthroughEvent.Skip,
             WalkthroughState.Demo to WalkthroughEvent.Skip,
             WalkthroughState.Style to WalkthroughEvent.Skip,
-            WalkthroughState.Style to WalkthroughEvent.StyleDone,
+            WalkthroughState.Taxonomy to WalkthroughEvent.Skip,
+            WalkthroughState.Taxonomy to WalkthroughEvent.TaxonomyDone,
         )) {
             assertEquals(
                 "$state + $event",
@@ -217,6 +221,11 @@ class DikcizWalkthroughMachineTest {
                 WalkthroughEvent.Back,
                 WalkthroughEvent.Skip,
             ),
+            WalkthroughState.Taxonomy to setOf(
+                WalkthroughEvent.TaxonomyDone,
+                WalkthroughEvent.Back,
+                WalkthroughEvent.Skip,
+            ),
             WalkthroughState.Done to emptySet(),
         )
         assertEquals(
@@ -235,8 +244,8 @@ class DikcizWalkthroughMachineTest {
                 checked++
             }
         }
-        // 8 states × 14 events, minus the 22 table rows.
-        assertEquals(90, checked)
+        // 9 states × 15 events, minus the 25 table rows.
+        assertEquals(110, checked)
     }
 
     /**
@@ -428,8 +437,8 @@ class DikcizWalkthroughMachineTest {
         assertEquals(
             WalkthroughIntent(WalkthroughState.Done),
             transition(
-                WalkthroughState.Style,
-                WalkthroughEvent.StyleDone,
+                WalkthroughState.Taxonomy,
+                WalkthroughEvent.TaxonomyDone,
             ).intent,
         )
         assertEquals(
@@ -467,8 +476,8 @@ class DikcizWalkthroughMachineTest {
     @Test
     fun killReplayAroundStarterWrite() {
         val finish = transition(
-            WalkthroughState.Style,
-            WalkthroughEvent.StyleDone,
+            WalkthroughState.Taxonomy,
+            WalkthroughEvent.TaxonomyDone,
         )
         // Kill after intent persisted, before the write:
         // replay the conditional write, land in Done.
@@ -601,6 +610,7 @@ class DikcizWalkthroughMachineTest {
             WalkthroughState.HomeApp,
             WalkthroughState.Demo,
             WalkthroughState.Style,
+            WalkthroughState.Taxonomy,
         )) {
             assertEquals(
                 "$state",

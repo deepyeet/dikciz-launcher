@@ -32,6 +32,7 @@ class CategorySuggestionsDialogPictureTest : UiStageTest() {
         existing: Boolean,
         tier: DikcizCategoryTierV2,
         reason: String,
+        coUsed: Boolean = false,
     ): DikcizCategorySuggestion {
         val app = UiFixtures.app(index)
         return DikcizCategorySuggestion(
@@ -45,6 +46,7 @@ class CategorySuggestionsDialogPictureTest : UiStageTest() {
             confidence = tier.confidence,
             reasons = listOf(reason),
             tier = tier,
+            coUsed = coUsed,
         )
     }
 
@@ -66,8 +68,9 @@ class CategorySuggestionsDialogPictureTest : UiStageTest() {
         ),
         suggestion(
             20, "Security", false,
-            DikcizCategoryTierV2.MEMBER_CENTROID,
-            "Similar to Security apps (0.41)",
+            DikcizCategoryTierV2.DEVELOPER_OR_GRAPH_LINK,
+            "Often opened with your Security apps",
+            coUsed = true,
         ),
     )
 
@@ -152,6 +155,22 @@ class CategorySuggestionsDialogPictureTest : UiStageTest() {
             "225-category-review-landscape-light", content(),
             widthDp = 640, heightDp = 320,
         )
+    }
+
+    @Test
+    fun everyTierNamesItsSource() {
+        fun badge(tier: DikcizCategoryTierV2, coUsed: Boolean = false) = categoryTierBadge(
+            suggestion(1, "Travel", true, tier, "why", coUsed),
+        )?.let(context::getString)
+
+        assertEquals("Popular", badge(DikcizCategoryTierV2.EXACT_POPULAR_APP))
+        assertEquals("Manifest", badge(DikcizCategoryTierV2.MANIFEST_AND_MODEL))
+        assertEquals("Manifest", badge(DikcizCategoryTierV2.EXPLICIT_MANIFEST_ROLE))
+        assertEquals("Co-used", badge(DikcizCategoryTierV2.DEVELOPER_OR_GRAPH_LINK, coUsed = true))
+        assertEquals("Similar", badge(DikcizCategoryTierV2.DEVELOPER_OR_GRAPH_LINK))
+        assertEquals("Similar", badge(DikcizCategoryTierV2.MODEL_FEATURE_HIT))
+        assertEquals("Similar", badge(DikcizCategoryTierV2.MEMBER_CENTROID))
+        assertEquals(null, badge(DikcizCategoryTierV2.NONE))
     }
 
     @Test

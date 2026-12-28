@@ -21,7 +21,8 @@ package org.fossify.home.dikciz
  * 4. persist [WalkthroughTransition.next] as progress and
  *    clear the intent;
  * 5. render the next state.
- * The order is Welcome, Home app, Try the search, Look.
+ * The order is Welcome, Home app, Try the search, Look,
+ * Grouping (DW-8).
  * No configuration is written until the introduction ends,
  * so Back is free on every step and a step's choices are
  * held privately until that one write.
@@ -57,6 +58,7 @@ internal enum class WalkthroughState {
     HomeApp,
     Demo,
     Style,
+    Taxonomy,
     Done,
     ;
 
@@ -70,6 +72,7 @@ internal enum class WalkthroughState {
             HomeApp -> "home-app"
             Demo -> "demo"
             Style -> "style"
+            Taxonomy -> "taxonomy"
             Done -> "done"
         }
 
@@ -124,7 +127,10 @@ internal enum class WalkthroughEvent {
     DemoDone,
     StyleDone,
 
-    /** One step back on the Home app, search and Look steps. */
+    /** The app grouping step is answered. */
+    TaxonomyDone,
+
+    /** One step back on the Home app, search, Look and grouping steps. */
     Back,
 
     /** Skip the introduction from wherever it stands. */
@@ -320,9 +326,9 @@ internal object DikcizWalkthroughMachine {
                 else -> stay(state)
             }
             WalkthroughState.Style -> when (event) {
-                WalkthroughEvent.StyleDone,
-                WalkthroughEvent.Skip,
-                -> doneWithStarter()
+                WalkthroughEvent.StyleDone ->
+                    WalkthroughTransition(WalkthroughState.Taxonomy)
+                WalkthroughEvent.Skip -> doneWithStarter()
                 WalkthroughEvent.Back -> WalkthroughTransition(
                     if (searchOrLook(context) == WalkthroughState.Demo) {
                         WalkthroughState.Demo
@@ -330,6 +336,17 @@ internal object DikcizWalkthroughMachine {
                         WalkthroughState.HomeApp
                     },
                 )
+                else -> stay(state)
+            }
+            // Skip drops any grouping choice held so far:
+            // the caller clears it, and the starter falls
+            // back to the purpose grouping.
+            WalkthroughState.Taxonomy -> when (event) {
+                WalkthroughEvent.TaxonomyDone,
+                WalkthroughEvent.Skip,
+                -> doneWithStarter()
+                WalkthroughEvent.Back ->
+                    WalkthroughTransition(WalkthroughState.Style)
                 else -> stay(state)
             }
             WalkthroughState.Done -> stay(state)
@@ -379,8 +396,9 @@ internal object DikcizWalkthroughMachine {
      * Resuming in Restore/Adopt with no config means the
      * in-flight operation died with the process: the
      * screen re-prompts (picker / grant) rather than
-     * assuming work is still running. Home app, search and
-     * Look expect no config: it is written when they end.
+     * assuming work is still running. Home app, search, Look
+     * and grouping expect no config: it is written when they
+     * end.
      * Checklist with no config means the restored home is
      * gone; restart at Welcome instead of finishing over
      * nothing.

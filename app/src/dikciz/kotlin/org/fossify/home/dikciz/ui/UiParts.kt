@@ -10,6 +10,7 @@ import android.graphics.drawable.StateListDrawable
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -219,6 +220,9 @@ internal class UiState(context: Context) : LinearLayout(context) {
  * spinners and check marks typed into text.
  */
 internal class UiChoice(context: Context) : LinearLayout(context) {
+    private var options: List<CharSequence> = emptyList()
+    private var multiple = false
+
     init {
         orientation = VERTICAL
     }
@@ -230,6 +234,8 @@ internal class UiChoice(context: Context) : LinearLayout(context) {
         onChosen: (Int) -> Unit,
     ): UiChoice {
         removeAllViews()
+        this.options = options
+        this.multiple = multiple
         val palette = UiTheme.current
         options.forEachIndexed { index, option ->
             val isSelected = index in selected
@@ -238,7 +244,9 @@ internal class UiChoice(context: Context) : LinearLayout(context) {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = uiDp(UiSize.TOUCH_TARGET_DP)
                 val horizontal = uiDp(UiSize.SCREEN_MARGIN_DP)
-                setPadding(horizontal, 0, horizontal, 0)
+                // A two-part option needs air between it and its neighbours.
+                val vertical = if ('\n' in option) uiDp(UiSize.spacingDp[2]) else 0
+                setPadding(horizontal, vertical, horizontal, vertical)
                 isClickable = true
                 isFocusable = true
                 background = uiSurfaceDrawable(
@@ -246,11 +254,7 @@ internal class UiChoice(context: Context) : LinearLayout(context) {
                     cornerDp = UiSize.CORNER_CARD_DP,
                     ripple = uiRippleColor(palette.accent),
                 )
-                contentDescription = if (isSelected) {
-                    context.getString(R.string.dikciz_picker_option_selected, option)
-                } else {
-                    option
-                }
+                contentDescription = describe(option, isSelected)
                 setOnClickListener { onChosen(index) }
             }
             row.addView(UiMark(context).configure(isSelected, multiple))
@@ -269,6 +273,19 @@ internal class UiChoice(context: Context) : LinearLayout(context) {
         }
         return this
     }
+
+    /** Moves the marks without rebuilding the rows, so focus and scrolling stay put. */
+    fun select(selected: Set<Int>) {
+        options.forEachIndexed { index, option ->
+            val row = getChildAt(index) as ViewGroup
+            val isSelected = index in selected
+            (row.getChildAt(0) as UiMark).configure(isSelected, multiple)
+            row.contentDescription = describe(option, isSelected)
+        }
+    }
+
+    private fun describe(option: CharSequence, selected: Boolean): CharSequence =
+        if (selected) context.getString(R.string.dikciz_picker_option_selected, option) else option
 }
 
 /** Round (single) or square (multiple) choice mark. */

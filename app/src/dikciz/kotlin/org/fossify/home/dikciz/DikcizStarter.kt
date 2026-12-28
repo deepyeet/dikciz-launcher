@@ -29,6 +29,9 @@ import org.fossify.home.R
 internal object DikcizStarter {
     const val FREQUENT_WIDGET_ID = "frequent"
 
+    /** The grouping of a new Home unless the owner picked another. */
+    val DEFAULT_TAXONOMY = DikcizTaxonomyAxis.Purpose
+
     fun applyFreshStarter(
         base: HomeConfiguration,
     ): HomeConfiguration {
@@ -49,7 +52,7 @@ internal object DikcizStarter {
             columns = 4,
             layoutMode = DikcizSuggestionsLayoutMode.Grid,
         )
-        return base.copy(
+        val starter = base.copy(
             pages = base.pages.map { page ->
                 if (page.id == base.homePageID) {
                     page.copy(widgets = listOf(frequent))
@@ -71,10 +74,42 @@ internal object DikcizStarter {
             frecency = base.frecency.copy(
                 catalogAliasesEnabled = false,
             ),
-            // New installs group the app list once two categories
-            // hold apps; older configs have no key and stay A–Z.
+        )
+        return applyTaxonomy(starter, DEFAULT_TAXONOMY)
+    }
+
+    /**
+     * DW-8: how a new Home groups its app list. Only ever
+     * applied to a starter that is about to be written for
+     * the first time (or by Reset Home): existing configs
+     * have no `drawerOrganization` and keep their A–Z list
+     * and custom order.
+     *
+     * [DikcizTaxonomyAxis.None] is a flat A–Z list with no
+     * categories and no auto-categorising. Any other axis
+     * groups the list once two categories hold apps.
+     */
+    fun applyTaxonomy(
+        base: HomeConfiguration,
+        axis: DikcizTaxonomyAxis,
+    ): HomeConfiguration {
+        val grouped = axis != DikcizTaxonomyAxis.None
+        return base.copy(
             categoryOrganization = base.categoryOrganization.copy(
-                drawerBrowseMode = DrawerBrowseMode.Grouped,
+                drawerBrowseMode = if (grouped) {
+                    DrawerBrowseMode.Grouped
+                } else {
+                    DrawerBrowseMode.Alphabetical
+                },
+            ),
+            drawerOrganization = base.drawerOrganization.copy(
+                taxonomyAxis = axis,
+                autoCategorizeNewApps = grouped,
+                categoryPresentation = DrawerCategoryPresentation.Sections,
+                sectionCollapseMode = DrawerSectionCollapseMode.Remember,
+                withinCategorySort = DrawerAppSortMode.Smart,
+                categoryOrder = DrawerCategoryOrderMode.Smart,
+                gestureFilterMode = DrawerGestureFilterMode.Filter,
             ),
         )
     }

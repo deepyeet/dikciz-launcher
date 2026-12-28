@@ -790,6 +790,23 @@ internal object SettingsRegistry {
             configKey = "categories.categories",
         ),
         SettingsRow(
+            id = "settings:item:category-taxonomy",
+            screen = SettingsScreenId.APPS,
+            section = null,
+            title = R.string.dikciz_settings_taxonomy,
+            summary = R.string.dikciz_settings_taxonomy_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "drawerOrganization.taxonomyAxis",
+        ),
+        switchRow(
+            "settings:item:auto-categorize-new",
+            SettingsScreenId.APPS,
+            null,
+            R.string.dikciz_settings_auto_categorize,
+            R.string.dikciz_settings_auto_categorize_subtitle,
+            "drawerOrganization.autoCategorizeNewApps",
+        ),
+        SettingsRow(
             id = "settings:item:app-names",
             screen = SettingsScreenId.APPS,
             section = null,

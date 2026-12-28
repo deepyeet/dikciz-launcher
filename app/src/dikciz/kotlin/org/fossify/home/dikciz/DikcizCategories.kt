@@ -526,6 +526,8 @@ internal data class DikcizCategorySuggestion(
     val confidence: String,
     val reasons: List<String>,
     val tier: DikcizCategoryTierV2 = DikcizCategoryTierV2.NONE,
+    /** See [DikcizCategoryVerdict.coUsed]; for the review badge only. */
+    val coUsed: Boolean = false,
 ) {
     /** The category this suggestion would add the app to. */
     val targetTitle: String?
@@ -682,6 +684,7 @@ internal object DikcizCategorySuggester {
             confidence = verdict.tier.confidence,
             reasons = verdict.reasons,
             tier = verdict.tier,
+            coUsed = verdict.coUsed,
         )
     }
 }

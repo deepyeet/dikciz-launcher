@@ -1073,26 +1073,7 @@ private fun DikcizHomeActivity.newPackageClassifications(
     val copies = launchableApps().filter {
         it.packageName == newPackage
     }
-    if (copies.isEmpty()) return emptyList()
-    val model = categoryModel()
-    val classifier = DikcizCategoryClassifierV2(model)
-    val ownerText = categoryOwnerText(configuration)
-    val signals = appFeatureExtractor.extract(copies, ownerText) {
-        it !in model.popular
-    }
-    return copies.map { app ->
-        DikcizOrganizeApp(
-            component = app.serializedTargetKey,
-            packageName = app.packageName,
-            label = app.label,
-            verdict = classifier.appVerdict(
-                signals[app.serializedTargetKey]
-                    ?: DikcizAppFeatureExtractor.basicSignals(
-                        app, ownerText(app.packageName),
-                    ),
-            ),
-        )
-    }
+    return organizeApps(configuration, copies)
 }
 
 private fun DikcizHomeActivity.fileNewPackage(

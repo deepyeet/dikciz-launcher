@@ -333,6 +333,7 @@ class Pl10AccessibilityRouteTest : UiStageTest() {
             WalkthroughState.Restore,
             WalkthroughState.HomeApp,
             WalkthroughState.Style,
+            WalkthroughState.Taxonomy,
             WalkthroughState.Checklist,
         ).forEach { state -> window("intro-${state.name.lowercase()}") { renderWalkthrough(state) } }
         window("backup-list") { showBackupPage() }

@@ -48,6 +48,8 @@ internal data class DikcizCategoryVerdict(
     /** Existing category id, for a centroid hit only. */
     val categoryId: String? = null,
     val reasons: List<String> = emptyList(),
+    /** A [DikcizCategoryTierV2.DEVELOPER_OR_GRAPH_LINK] from launch habits, not from the developer. */
+    val coUsed: Boolean = false,
 ) {
     companion object {
         val NONE = DikcizCategoryVerdict(DikcizCategoryTierV2.NONE)
@@ -504,6 +506,7 @@ internal class DikcizCategoryClassifierV2(
             tier = DikcizCategoryTierV2.DEVELOPER_OR_GRAPH_LINK,
             domain = supporters.maxBy { it.second }.first,
             reasons = listOf("Often opened with your ${winner.key} apps"),
+            coUsed = true,
         )
     }
 

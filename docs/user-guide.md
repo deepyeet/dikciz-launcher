@@ -24,14 +24,15 @@ Use [Screens and guided workflows](screens.md) for complete app management, toke
 
 ### The introduction
 
-The first start has four short screens. Dots show where you are, **Back** returns one screen, and **Skip** ends the introduction from any of them.
+The first start has five short screens. Dots show where you are, **Back** returns one screen, and **Skip** ends the introduction from any of them.
 
 1. **Welcome.** **Start** continues. **Restore a backup** brings an earlier home back. **I already have a Frecency folder** is for a home saved on this phone.
 2. **Home app.** **Choose Home app** opens Android's own question. **Later** moves on; the card stays at the top of Settings. Frecency shows it on the home once more after three days, and again if another app takes the Home role.
 3. **Search.** Type the misspelled name it suggests and the app appears while you type. This screen is left out with fewer than five apps.
 4. **Look.** Choose **System**, **Light** or **Dark**, or open **More themes**.
+5. **Group your apps.** Choose **Purpose** (already selected), **Life context**, **Activity mode** or **No categories**. Each choice lists its groups. **Skip**, on this or any earlier screen, takes **Purpose**.
 
-Your home is written when the introduction ends. If Frecency is closed halfway, it opens on the same screen next time. It does not start in Safe Mode, and no backup records it. To see the screens again, open **Settings**, **About**, **Introduction again**. That changes nothing unless you pick another look there.
+Your home is written when the introduction ends, and the apps Frecency is sure about are then filed into their groups. If Frecency is closed halfway, it opens on the same screen next time. It does not start in Safe Mode, and no backup records it. To see the screens again, open **Settings**, **About**, **Introduction again**. That changes nothing unless you pick another look there. The grouping screen is not repeated; [change the grouping in Settings](#choose-what-apps-are-grouped-by).
 
 ### Use a saved Frecency folder
 
@@ -121,9 +122,17 @@ The chips under the search field filter the list: **All**, **Work** (with a work
 
 ### Browse the app list by category
 
-With at least two categories that hold installed apps, a **Grouped** chip appears first in the row. Tap it to show one section per category, in your category order, then **Work** for work apps without a category, then **Ungrouped** for the rest. An app in several categories appears in each. Tap a section header to collapse or expand it; the choice is remembered on this device. Tap a category chip to jump to its section, and the chip row follows you as you scroll. Hold a header or its chip for the category options. The A–Z letter rail is hidden while sections show. When ungrouped apps have a suggested category, the **Ungrouped** header carries a **Suggest** pill: it opens **Review suggestions**, where each suggested app shows why, and nothing changes until you tap **Apply selected**. Unchecked rows are remembered as dismissed. Adding or moving an app yourself pins that membership so suggestions never propose undoing it; hold the app, open **Add to category**, and tap a ticked category to unpin it.
+With at least two categories that hold installed apps, a **Grouped** chip appears first in the row. Tap it to show one section per category, in your category order, then **Work** for work apps without a category, then **Ungrouped** for the rest. An app in several categories appears in each. Tap a section header to collapse or expand it; the choice is remembered on this device. Tap a category chip to jump to its section, and the chip row follows you as you scroll. Hold a header or its chip for the category options. The A–Z letter rail is hidden while sections show. When ungrouped apps have a suggested category, the **Ungrouped** header carries a **Suggest** pill: it opens **Review suggestions**, where each suggested app shows why, and nothing changes until you tap **Apply selected**. Unchecked rows are remembered as dismissed. Each row also names its source: **Popular** (the bundled table of well-known apps), **Manifest** (what the app declares to Android), **Co-used** (opened together with apps already in that category) or **Similar** (its name, description, developer or likeness to the apps already there). Adding or moving an app yourself pins that membership so suggestions never propose undoing it; hold the app, open **Add to category**, and tap a ticked category to unpin it.
 
-Typing searches the whole list as usual, and clearing the search brings the sections back. **All** appears beside the chips only while another filter, such as **New** or **Contacts**, is on. Tap **Grouped** again for the A–Z list, or choose **App list grouping** under **Settings**, **Search and predictions**. An installation that already had a configuration stays A–Z until you switch; a new one starts grouped.
+Typing searches the whole list as usual, and clearing the search brings the sections back. **All** appears beside the chips only while another filter, such as **New** or **Contacts**, is on. Tap **Grouped** again for the A–Z list, or choose **App list grouping** under **Settings**, **Search and predictions**. An installation that already had a configuration stays A–Z until you switch; a new one starts grouped, unless you chose **No categories**.
+
+### Choose what apps are grouped by
+
+A new home is grouped by **Purpose** unless the introduction chose otherwise, and **Reset Frecency home** goes back to **Purpose**. Frecency files the installed apps once, in the background, after it first shows that home. Only apps it is sure about are filed; the rest stay **Ungrouped**. An update never regroups a home you already have.
+
+**Settings**, **Apps**, **Category grouping** changes the choice. Pick another one and a preview counts the apps that would be assigned, moved, kept because they are pinned, left ungrouped, or left out because a category is full. Nothing changes until you tap **Apply**, and **Undo** on the message that follows puts everything back. Pinned apps stay where they are and apps you removed are not put back. Other grouped apps are filed again, and a category left with no app is removed, including one you made. Apps you add yourself are pinned; memberships made before Frecency recorded pins may not be, so check the preview.
+
+**Group new apps**, in the same place, files a newly installed app when Frecency is sure. It is on for a new home unless you chose **No categories**, and off for a home you already had.
 
 Search by app label or package name. For example, `Settings` and `com.android.settings` find the same app.
 
