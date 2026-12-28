@@ -31,7 +31,11 @@ import org.fossify.home.dikciz.DikcizCategories
 import org.fossify.home.dikciz.DikcizCategoriesConfiguration
 import org.fossify.home.dikciz.DikcizCategoryOrganization
 import org.fossify.home.dikciz.DikcizDrawerOrganization
+import org.fossify.home.dikciz.DrawerAppSortMode
 import org.fossify.home.dikciz.DrawerBrowseMode
+import org.fossify.home.dikciz.DrawerCategoryOrderMode
+import org.fossify.home.dikciz.DrawerCategoryPresentation
+import org.fossify.home.dikciz.SettingsScreenId
 import org.fossify.home.dikciz.DikcizAppActionType
 import org.fossify.home.dikciz.DikcizAppDrawerView
 import org.fossify.home.dikciz.DrawerEntrance
@@ -52,7 +56,9 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PACKAGE_FLAGS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_APP_ACTIONS_PREFIX
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_APP_PREFIX
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_CATEGORY_CARD_PREFIX
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_CHIP_PREFIX
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_MENU
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_CLOSE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_EMPTY
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_SEARCH
@@ -81,6 +87,7 @@ import org.fossify.home.dikciz.installDynamicExternalDragSource
 import org.fossify.home.dikciz.installExternalDragSource
 import org.fossify.home.dikciz.launchExplicitComponent
 import org.fossify.home.dikciz.launchWorkAppFromUI
+import org.fossify.home.dikciz.openSettingsHost
 import org.fossify.home.dikciz.panelDialogBuilder
 import org.fossify.home.dikciz.publishAutomationUIRendered
 import org.fossify.home.dikciz.refreshSearchWiring
@@ -192,7 +199,15 @@ internal class DrawerHost(
         view.onCategoryHold = ::showCategoryHoldMenu
         view.onNewCategoryRequested = ::showNewCategory
         view.onWorkPauseRequested = ::toggleWorkPause
-        view.onChipsChanged = { view.post(::registerChipAutomationViews) }
+        view.onFilterPillsChanged = {
+            view.post(::registerFilterPillAutomationViews)
+        }
+        view.onOverflowRequested = ::showDrawerOverflow
+        view.onCategoryCardBound = { sectionKey, card ->
+            activity.registerAutomationView(
+                SEMANTIC_DRAWER_CATEGORY_CARD_PREFIX + sectionKey, card,
+            )
+        }
         view.onBrowseModeRequested = ::saveBrowseMode
         view.onSuggestCategoriesRequested = {
             activity.showCategorySuggestionsDialog()
@@ -368,7 +383,7 @@ internal class DrawerHost(
         activity.overlayHostOrNull()?.cover(COVER_NAME, activity.launcherContent)
 
         museAvailable = resolveMuseAvailable()
-        view.setChipSources(drawerCategories(), contactsAvailable())
+        view.setCategorySources(drawerCategories(), contactsAvailable())
         view.workState = workState()
         watchProfiles()
         view.open(
@@ -498,7 +513,15 @@ internal class DrawerHost(
         val stored = DikcizCategories.effective(configuration)
             .firstOrNull { it.id == category.id } ?: return
         activity.showCategoryMenu(stored, anchor) {
-            view.selectChip(DrawerChip.Category(category))
+            // Open: the detail in Items mode, else its filter.
+            if (view.shownOrganization.effectiveCategoryPresentation ==
+                DrawerCategoryPresentation.Items &&
+                view.browseMode == DrawerBrowseMode.Grouped
+            ) {
+                view.openCategoryItem(DrawerChip.Category(category).key)
+            } else {
+                view.selectFilter(DrawerChip.Category(category))
+            }
         }
     }
 
@@ -548,8 +571,8 @@ internal class DrawerHost(
         }
         val category = created ?: return
         if (!saved) return
-        view.setChipSources(drawerCategories(), contactsAvailable())
-        view.selectChip(
+        view.setCategorySources(drawerCategories(), contactsAvailable())
+        view.selectFilter(
             DrawerChip.Category(
                 DrawerCategory(category.id, category.title, category.memberKeys),
             ),
@@ -634,18 +657,25 @@ internal class DrawerHost(
         profileReceiver = null
     }
 
-    private fun registerChipAutomationViews() {
+    /**
+     * The active filter pill keeps the old chip semantic ID
+     * (`drawer:chip:<key>`), so automation that tapped a
+     * chip to clear a filter still finds its target.
+     */
+    private fun registerFilterPillAutomationViews() {
         if (!view.isOpen) return
         registerAutomationViews()
-        view.chipViews.forEach { (key, chip) ->
-            activity.registerAutomationView(SEMANTIC_DRAWER_CHIP_PREFIX + key, chip)
+        view.filterPillViews.forEach { (key, pill) ->
+            activity.registerAutomationView(
+                SEMANTIC_DRAWER_CHIP_PREFIX + key, pill,
+            )
         }
         activity.publishAutomationUIRendered()
     }
 
     fun pushSearchInputs() {
         if (view.isOpen) {
-            view.setChipSources(drawerCategories(), contactsAvailable())
+            view.setCategorySources(drawerCategories(), contactsAvailable())
         }
         val (catalog, newInstall) = activity.searchWiring.inputs(
             catalogAliasesEnabled = activity.homeConfiguration
@@ -755,7 +785,7 @@ internal class DrawerHost(
         view.applyBrowseMode(organization.effectiveDrawerBrowseMode)
     }
 
-    /** The Grouped chip. A refused save leaves the list as it was. */
+    /** Saved browse mode. A refused save leaves the list as it was. */
     private fun saveBrowseMode(mode: DrawerBrowseMode) {
         activity.updateConfiguration { current ->
             current.copy(
@@ -769,6 +799,299 @@ internal class DrawerHost(
         // clears the pill without classifying.
         refreshCategoryPill()
         applySavedBrowseMode()
+    }
+
+    /**
+     * DW-10 overflow menu: everything the deleted top
+     * category selector used to carry, plus view style,
+     * sorts and collapse. Choices open as a second menu
+     * at the same anchor with the current value named.
+     */
+    private fun showDrawerOverflow(anchor: View) {
+        val host = activity.overlayHostOrNull() ?: return
+        val organization = view.shownOrganization
+        val grouped = view.browseMode == DrawerBrowseMode.Grouped &&
+            DrawerBrowsePlanner.groupingAvailable(
+                view.displayedApplications, drawerCategories(),
+            )
+        val viewStyle = when {
+            view.browseMode != DrawerBrowseMode.Grouped ->
+                R.string.dikciz_drawer_view_alphabetical
+            organization.effectiveCategoryPresentation ==
+                DrawerCategoryPresentation.Items ->
+                R.string.dikciz_drawer_view_items
+            else -> R.string.dikciz_drawer_view_sections
+        }
+        val items = mutableListOf<UiMenuItem>()
+        items += UiMenuItem(
+            title = activity.getString(R.string.dikciz_drawer_view_style),
+            subtitle = activity.getString(viewStyle),
+            opensPage = true,
+        ) {
+            showDrawerChoice(
+                anchor,
+                R.string.dikciz_drawer_view_style,
+                listOf(
+                    "sections" to activity.getString(
+                        R.string.dikciz_drawer_view_sections,
+                    ),
+                    "items" to activity.getString(
+                        R.string.dikciz_drawer_view_items,
+                    ),
+                    "alphabetical" to activity.getString(
+                        R.string.dikciz_drawer_view_alphabetical,
+                    ),
+                ),
+                when {
+                    view.browseMode != DrawerBrowseMode.Grouped ->
+                        "alphabetical"
+                    organization.effectiveCategoryPresentation ==
+                        DrawerCategoryPresentation.Items -> "items"
+                    else -> "sections"
+                },
+            ) { style ->
+                when (style) {
+                    "sections" -> saveViewStyle(
+                        DrawerCategoryPresentation.Sections,
+                    )
+                    "items" -> saveViewStyle(
+                        DrawerCategoryPresentation.Items,
+                    )
+                    else -> saveBrowseMode(DrawerBrowseMode.Alphabetical)
+                }
+            }
+        }
+        items += UiMenuItem(
+            title = activity.getString(R.string.dikciz_drawer_sort_apps),
+            subtitle = activity.getString(
+                appSortLabel(organization.effectiveWithinCategorySort),
+            ),
+            opensPage = true,
+        ) {
+            showDrawerChoice(
+                anchor,
+                R.string.dikciz_drawer_sort_apps,
+                DrawerAppSortMode.entries.map { it to appSortLabel(it) },
+                organization.effectiveWithinCategorySort,
+            ) { mode ->
+                saveDrawerOrganization { it.copy(withinCategorySort = mode) }
+            }
+        }
+        items += UiMenuItem(
+            title = activity.getString(
+                R.string.dikciz_drawer_sort_categories,
+            ),
+            subtitle = activity.getString(
+                categoryOrderLabel(organization.effectiveCategoryOrder),
+            ),
+            opensPage = true,
+        ) {
+            showDrawerChoice(
+                anchor,
+                R.string.dikciz_drawer_sort_categories,
+                DrawerCategoryOrderMode.entries.map {
+                    it to categoryOrderLabel(it)
+                },
+                organization.effectiveCategoryOrder,
+            ) { mode ->
+                saveDrawerOrganization { it.copy(categoryOrder = mode) }
+            }
+        }
+        items += UiMenuItem(
+            title = activity.getString(R.string.dikciz_drawer_filter),
+            subtitle = filterLabel(view.activeFilter),
+            opensPage = true,
+        ) {
+            val filters = DrawerChips.chips(
+                view.displayedApplications,
+                drawerCategories(),
+                contactsAvailable(),
+            )
+            showDrawerChoice(
+                anchor,
+                R.string.dikciz_drawer_filter,
+                filters.map { it.key to filterLabel(it) },
+                view.activeFilter.key,
+            ) { key ->
+                filters.firstOrNull { it.key == key }
+                    ?.let(view::selectFilter)
+            }
+        }
+        if (grouped &&
+            organization.effectiveCategoryPresentation ==
+            DrawerCategoryPresentation.Sections
+        ) {
+            items += UiMenuItem(
+                title = activity.getString(
+                    R.string.dikciz_drawer_collapse_all,
+                ),
+            ) { view.collapseExpandAll(expand = false) }
+            items += UiMenuItem(
+                title = activity.getString(
+                    R.string.dikciz_drawer_expand_all,
+                ),
+            ) { view.collapseExpandAll(expand = true) }
+        }
+        items += UiMenuItem(
+            title = activity.getString(
+                R.string.dikciz_drawer_new_category_title,
+            ),
+            icon = UiIcon.Add,
+        ) { showNewCategory() }
+        if (view.hasCategorySuggestions) {
+            items += UiMenuItem(
+                title = activity.getString(
+                    R.string.dikciz_drawer_review_suggestions,
+                ),
+            ) { activity.showCategorySuggestionsDialog() }
+        }
+        items += UiMenuItem(
+            title = activity.getString(R.string.dikciz_drawer_chip_scopes),
+            subtitle = if (view.scopesShown) {
+                activity.getString(R.string.dikciz_drawer_current)
+            } else {
+                null
+            },
+        ) { view.toggleScopes() }
+        items += UiMenuItem(
+            title = activity.getString(R.string.dikciz_drawer_settings),
+        ) {
+            close()
+            activity.openSettingsHost(SettingsScreenId.SEARCH_PREDICTIONS)
+        }
+        UiMenu(activity).show(
+            host = host,
+            header = activity.getString(R.string.dikciz_app_drawer_title),
+            firstPage = items,
+            anchor = anchorRectInOverlay(anchor),
+        )
+    }
+
+    private fun <T> showDrawerChoice(
+        anchor: View,
+        titleRes: Int,
+        options: List<Pair<T, Int>>,
+        current: T?,
+        onPick: (T) -> Unit,
+    ) {
+        val host = activity.overlayHostOrNull() ?: return
+        UiMenu(activity).show(
+            host = host,
+            header = activity.getString(titleRes),
+            firstPage = options.map { (value, labelRes) ->
+                UiMenuItem(
+                    title = activity.getString(labelRes),
+                    subtitle = if (value == current) {
+                        activity.getString(R.string.dikciz_drawer_current)
+                    } else {
+                        null
+                    },
+                ) { onPick(value) }
+            },
+            anchor = anchorRectInOverlay(anchor),
+        )
+    }
+
+    // Filter labels are already text, not resources.
+    private fun showDrawerChoice(
+        anchor: View,
+        titleRes: Int,
+        options: List<Pair<String, String>>,
+        current: String?,
+        onPick: (String) -> Unit,
+    ) {
+        val host = activity.overlayHostOrNull() ?: return
+        UiMenu(activity).show(
+            host = host,
+            header = activity.getString(titleRes),
+            firstPage = options.map { (value, label) ->
+                UiMenuItem(
+                    title = label,
+                    subtitle = if (value == current) {
+                        activity.getString(R.string.dikciz_drawer_current)
+                    } else {
+                        null
+                    },
+                ) { onPick(value) }
+            },
+            anchor = anchorRectInOverlay(anchor),
+        )
+    }
+
+    private fun appSortLabel(mode: DrawerAppSortMode): Int = when (mode) {
+        DrawerAppSortMode.Smart -> R.string.dikciz_drawer_sort_smart
+        DrawerAppSortMode.Alphabetical ->
+            R.string.dikciz_drawer_sort_alphabetical
+        DrawerAppSortMode.Recent -> R.string.dikciz_drawer_sort_recent
+        DrawerAppSortMode.Installed ->
+            R.string.dikciz_drawer_sort_installed
+    }
+
+    private fun categoryOrderLabel(mode: DrawerCategoryOrderMode): Int =
+        when (mode) {
+            DrawerCategoryOrderMode.Smart ->
+                R.string.dikciz_drawer_sort_smart
+            DrawerCategoryOrderMode.Custom ->
+                R.string.dikciz_drawer_order_custom
+            DrawerCategoryOrderMode.Alphabetical ->
+                R.string.dikciz_drawer_sort_alphabetical
+            DrawerCategoryOrderMode.Count ->
+                R.string.dikciz_drawer_order_count
+        }
+
+    private fun filterLabel(filter: DrawerChip): String = when (filter) {
+        DrawerChip.All ->
+            activity.getString(R.string.dikciz_drawer_chip_all)
+        DrawerChip.Work ->
+            activity.getString(R.string.dikciz_drawer_chip_work)
+        is DrawerChip.Category -> filter.category.title
+        DrawerChip.Ungrouped ->
+            activity.getString(R.string.dikciz_drawer_chip_ungrouped)
+        DrawerChip.Contacts ->
+            activity.getString(R.string.dikciz_drawer_chip_contacts)
+    }
+
+    /**
+     * An explicit overflow choice saves and applies at
+     * once (re-freezing the sort); a refused save leaves
+     * the list as it was.
+     */
+    private fun saveDrawerOrganization(
+        transform: (DikcizDrawerOrganization) -> DikcizDrawerOrganization,
+    ) {
+        val saved = activity.updateConfiguration { current ->
+            current.copy(
+                drawerOrganization = transform(current.drawerOrganization),
+            )
+        }
+        if (!saved) return
+        activity.homeConfiguration?.drawerOrganization?.let {
+            view.applyDrawerOrganizationNow(it)
+        }
+        refreshCategoryPill()
+    }
+
+    /** Sections/Items from the overflow: grouped + presentation. */
+    private fun saveViewStyle(presentation: DrawerCategoryPresentation) {
+        val saved = activity.updateConfiguration { current ->
+            current.copy(
+                categoryOrganization = current.categoryOrganization.copy(
+                    drawerBrowseMode = DrawerBrowseMode.Grouped,
+                ),
+                drawerOrganization = current.drawerOrganization.copy(
+                    categoryPresentation = presentation,
+                ),
+            )
+        }
+        if (!saved) return
+        activity.homeConfiguration?.drawerOrganization?.let {
+            view.drawerOrganization = it
+        }
+        view.applyBrowseMode(DrawerBrowseMode.Grouped)
+        activity.homeConfiguration?.drawerOrganization?.let {
+            view.applyDrawerOrganizationNow(it)
+        }
+        refreshCategoryPill()
     }
 
     fun refreshMetadata(applications: List<DikcizLaunchableApp>) {
@@ -840,6 +1163,7 @@ internal class DrawerHost(
         activity.registerAutomationView(SEMANTIC_DRAWER_SEARCH, view.searchInput)
         activity.registerAutomationView(SEMANTIC_DRAWER_EMPTY, view.emptyStateView)
         activity.registerAutomationView(SEMANTIC_DRAWER_CLOSE, view.closeButton)
+        activity.registerAutomationView(SEMANTIC_DRAWER_MENU, view.overflowButton)
     }
 
     fun registerSuggestionAutomationViews() {
@@ -874,7 +1198,8 @@ internal class DrawerHost(
         activity.automationViews.keys.removeAll { key ->
             key.startsWith(SEMANTIC_DRAWER_APP_PREFIX) ||
                 key.startsWith(SEMANTIC_DRAWER_APP_ACTIONS_PREFIX) ||
-                key.startsWith(SEMANTIC_DRAWER_SECTION_PREFIX)
+                key.startsWith(SEMANTIC_DRAWER_SECTION_PREFIX) ||
+                key.startsWith(SEMANTIC_DRAWER_CATEGORY_CARD_PREFIX)
         }
     }
 

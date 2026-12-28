@@ -442,6 +442,159 @@ internal fun DikcizHomeActivity.showDrawerBrowseModePicker(
 }
 
 /**
+ * DW-10 drawer organisation pickers: each saves one
+ * `launcher.drawerOrganization` field; the drawer picks
+ * the change up on its next opening (an explicit overflow
+ * choice inside the drawer applies at once instead).
+ */
+internal fun DikcizHomeActivity.showDrawerPresentationPicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
+    showKitChoiceSheet(
+        title = getString(R.string.dikciz_settings_drawer_presentation),
+        options = listOf(
+            DrawerCategoryPresentation.Sections to getString(
+                R.string.dikciz_settings_drawer_presentation_sections,
+            ),
+            DrawerCategoryPresentation.Items to getString(
+                R.string.dikciz_settings_drawer_presentation_items,
+            ),
+        ),
+        current = homeConfiguration?.drawerOrganization
+            ?.effectiveCategoryPresentation
+            ?: DrawerCategoryPresentation.Sections,
+        settingsBack = settingsBack,
+    ) { choice ->
+        updateConfiguration {
+            it.copy(
+                drawerOrganization = it.drawerOrganization.copy(
+                    categoryPresentation = choice,
+                ),
+            )
+        }
+    }
+}
+
+internal fun DikcizHomeActivity.showDrawerCollapsePicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
+    showKitChoiceSheet(
+        title = getString(R.string.dikciz_settings_drawer_collapse),
+        options = listOf(
+            DrawerSectionCollapseMode.Remember to getString(
+                R.string.dikciz_settings_drawer_collapse_remember,
+            ),
+            DrawerSectionCollapseMode.OneRow to getString(
+                R.string.dikciz_settings_drawer_collapse_one_row,
+            ),
+            DrawerSectionCollapseMode.Collapsed to getString(
+                R.string.dikciz_settings_drawer_collapse_collapsed,
+            ),
+        ),
+        current = homeConfiguration?.drawerOrganization
+            ?.effectiveSectionCollapseMode
+            ?: DrawerSectionCollapseMode.Remember,
+        settingsBack = settingsBack,
+    ) { choice ->
+        updateConfiguration {
+            it.copy(
+                drawerOrganization = it.drawerOrganization.copy(
+                    sectionCollapseMode = choice,
+                ),
+            )
+        }
+    }
+}
+
+internal fun DikcizHomeActivity.showDrawerAppSortPicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
+    showKitChoiceSheet(
+        title = getString(R.string.dikciz_settings_drawer_app_sort),
+        options = listOf(
+            DrawerAppSortMode.Smart to
+                getString(R.string.dikciz_drawer_sort_smart),
+            DrawerAppSortMode.Alphabetical to
+                getString(R.string.dikciz_drawer_sort_alphabetical),
+            DrawerAppSortMode.Recent to
+                getString(R.string.dikciz_drawer_sort_recent),
+            DrawerAppSortMode.Installed to
+                getString(R.string.dikciz_drawer_sort_installed),
+        ),
+        current = homeConfiguration?.drawerOrganization
+            ?.effectiveWithinCategorySort
+            ?: DrawerAppSortMode.Alphabetical,
+        settingsBack = settingsBack,
+    ) { choice ->
+        updateConfiguration {
+            it.copy(
+                drawerOrganization = it.drawerOrganization.copy(
+                    withinCategorySort = choice,
+                ),
+            )
+        }
+    }
+}
+
+internal fun DikcizHomeActivity.showDrawerCategoryOrderPicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
+    showKitChoiceSheet(
+        title = getString(R.string.dikciz_settings_drawer_category_order),
+        options = listOf(
+            DrawerCategoryOrderMode.Smart to
+                getString(R.string.dikciz_drawer_sort_smart),
+            DrawerCategoryOrderMode.Custom to
+                getString(R.string.dikciz_drawer_order_custom),
+            DrawerCategoryOrderMode.Alphabetical to
+                getString(R.string.dikciz_drawer_sort_alphabetical),
+            DrawerCategoryOrderMode.Count to
+                getString(R.string.dikciz_drawer_order_count),
+        ),
+        current = homeConfiguration?.drawerOrganization
+            ?.effectiveCategoryOrder
+            ?: DrawerCategoryOrderMode.Custom,
+        settingsBack = settingsBack,
+    ) { choice ->
+        updateConfiguration {
+            it.copy(
+                drawerOrganization = it.drawerOrganization.copy(
+                    categoryOrder = choice,
+                ),
+            )
+        }
+    }
+}
+
+internal fun DikcizHomeActivity.showDrawerGestureFilterPicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
+    showKitChoiceSheet(
+        title = getString(R.string.dikciz_settings_drawer_gesture_filter),
+        options = listOf(
+            DrawerGestureFilterMode.Filter to getString(
+                R.string.dikciz_settings_drawer_gesture_filter_filter,
+            ),
+            DrawerGestureFilterMode.Jump to getString(
+                R.string.dikciz_settings_drawer_gesture_filter_jump,
+            ),
+        ),
+        current = homeConfiguration?.drawerOrganization
+            ?.effectiveGestureFilterMode
+            ?: DrawerGestureFilterMode.Filter,
+        settingsBack = settingsBack,
+    ) { choice ->
+        updateConfiguration {
+            it.copy(
+                drawerOrganization = it.drawerOrganization.copy(
+                    gestureFilterMode = choice,
+                ),
+            )
+        }
+    }
+}
+
+/**
  * PL-3.5: mixed pictures get a soft dark gradient
  * behind the lowest part and the labels; the tone
  * itself is installed into the palette by

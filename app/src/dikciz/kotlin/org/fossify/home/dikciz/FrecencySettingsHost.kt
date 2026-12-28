@@ -1264,6 +1264,72 @@ internal class FrecencySettingsHost(
                     R.string.dikciz_settings_drawer_browse_mode_grouped
             },
         )
+        "settings:item:drawer-category-presentation" ->
+            activity.getString(
+                when (
+                    configuration.drawerOrganization
+                        .effectiveCategoryPresentation
+                ) {
+                    DrawerCategoryPresentation.Sections ->
+                        R.string
+                            .dikciz_settings_drawer_presentation_sections
+                    DrawerCategoryPresentation.Items ->
+                        R.string.dikciz_settings_drawer_presentation_items
+                },
+            )
+        "settings:item:drawer-section-collapse" -> activity.getString(
+            when (
+                configuration.drawerOrganization
+                    .effectiveSectionCollapseMode
+            ) {
+                DrawerSectionCollapseMode.Remember ->
+                    R.string.dikciz_settings_drawer_collapse_remember
+                DrawerSectionCollapseMode.OneRow ->
+                    R.string.dikciz_settings_drawer_collapse_one_row
+                DrawerSectionCollapseMode.Collapsed ->
+                    R.string.dikciz_settings_drawer_collapse_collapsed
+            },
+        )
+        "settings:item:drawer-app-sort" -> activity.getString(
+            when (
+                configuration.drawerOrganization
+                    .effectiveWithinCategorySort
+            ) {
+                DrawerAppSortMode.Smart ->
+                    R.string.dikciz_drawer_sort_smart
+                DrawerAppSortMode.Alphabetical ->
+                    R.string.dikciz_drawer_sort_alphabetical
+                DrawerAppSortMode.Recent ->
+                    R.string.dikciz_drawer_sort_recent
+                DrawerAppSortMode.Installed ->
+                    R.string.dikciz_drawer_sort_installed
+            },
+        )
+        "settings:item:drawer-category-order" -> activity.getString(
+            when (
+                configuration.drawerOrganization.effectiveCategoryOrder
+            ) {
+                DrawerCategoryOrderMode.Smart ->
+                    R.string.dikciz_drawer_sort_smart
+                DrawerCategoryOrderMode.Custom ->
+                    R.string.dikciz_drawer_order_custom
+                DrawerCategoryOrderMode.Alphabetical ->
+                    R.string.dikciz_drawer_sort_alphabetical
+                DrawerCategoryOrderMode.Count ->
+                    R.string.dikciz_drawer_order_count
+            },
+        )
+        "settings:item:drawer-gesture-filter" -> activity.getString(
+            when (
+                configuration.drawerOrganization
+                    .effectiveGestureFilterMode
+            ) {
+                DrawerGestureFilterMode.Filter ->
+                    R.string.dikciz_settings_drawer_gesture_filter_filter
+                DrawerGestureFilterMode.Jump ->
+                    R.string.dikciz_settings_drawer_gesture_filter_jump
+            },
+        )
         else -> gestureFor(row.id)?.let { gesture ->
             gestureTargetLabel(
                 configuration.gestures.mapping(gesture).action,
@@ -1709,6 +1775,16 @@ internal class FrecencySettingsHost(
                 activity.showDrawerLayoutPicker(back)
             "settings:item:drawer-browse-mode" ->
                 activity.showDrawerBrowseModePicker(back)
+            "settings:item:drawer-category-presentation" ->
+                activity.showDrawerPresentationPicker(back)
+            "settings:item:drawer-section-collapse" ->
+                activity.showDrawerCollapsePicker(back)
+            "settings:item:drawer-app-sort" ->
+                activity.showDrawerAppSortPicker(back)
+            "settings:item:drawer-category-order" ->
+                activity.showDrawerCategoryOrderPicker(back)
+            "settings:item:drawer-gesture-filter" ->
+                activity.showDrawerGestureFilterPicker(back)
             "settings:item:search-providers" ->
                 activity.showSearchProvidersSheet()
             "settings:appearance:widget" ->
@@ -2745,6 +2821,11 @@ internal class FrecencySettingsHost(
             "settings:home-return",
             "settings:item:drawer-layout",
             "settings:item:drawer-browse-mode",
+            "settings:item:drawer-category-presentation",
+            "settings:item:drawer-section-collapse",
+            "settings:item:drawer-app-sort",
+            "settings:item:drawer-category-order",
+            "settings:item:drawer-gesture-filter",
             "settings:item:search-providers",
             "settings:themes",
             "settings:item:appearance-mode",

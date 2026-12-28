@@ -103,7 +103,7 @@ class DrawerGroupedPictureTest : UiStageTest() {
                 )
             },
         )
-        view.setChipSources(of, hasContacts = false)
+        view.setCategorySources(of, hasContacts = false)
         view.workState = DrawerWorkState(paused = false, hasHomeRole = true)
         view.applyBrowseMode(mode)
         view.collapsedSections = collapsed
@@ -141,14 +141,10 @@ class DrawerGroupedPictureTest : UiStageTest() {
     private fun headers(view: DikcizAppDrawerView) =
         items(view).filterIsInstance<DrawerItem.CategorySectionHeader>()
 
-    private fun chip(view: DikcizAppDrawerView, key: String) =
-        checkNotNull(view.chipViews[key]) { "no chip $key in ${view.chipViews.keys}" }
-
-    private fun selectedChips(view: DikcizAppDrawerView) =
-        view.chipViews.filterValues { it.isSelected }.keys
-
-    private fun chipKeys(view: DikcizAppDrawerView) = view.chipViews
-        .filterValues { it.visibility == View.VISIBLE }.keys.toList()
+    private fun pill(view: DikcizAppDrawerView, key: String) =
+        checkNotNull(view.filterPillViews[key]) {
+            "no pill $key in ${view.filterPillViews.keys}"
+        }
 
     private fun <T : View> find(root: View, type: Class<T>): T? {
         if (type.isInstance(root)) return type.cast(root)
@@ -173,40 +169,33 @@ class DrawerGroupedPictureTest : UiStageTest() {
     // ---- behaviour -------------------------------------------------
 
     @Test
-    fun groupedShowsSectionsJumpChipsAndNoLetters() {
+    fun groupedShowsSectionsOverflowAndNoLettersOrChips() {
         val view = drawer()
         assertEquals(
             listOf("Travel", "Media", "Finance", "Productivity", "Work", "Ungrouped"),
             headers(view).map { it.title },
         )
         assertFalse(letterBarShown(view))
-        assertEquals(
-            listOf(
-                "grouped", "work", "category.travel", "category.media", "category.finance",
-                "category.productivity", "ungrouped", "scopes", "new",
-            ),
-            chipKeys(view),
-        )
-        assertEquals(setOf("grouped", "category.travel"), selectedChips(view))
+        // DW-10: no top selector row; the overflow carries it,
+        // and no filter pill shows while unfiltered.
+        assertEquals(View.VISIBLE, view.overflowButton.visibility)
+        assertTrue(view.filterPillViews.isEmpty())
+        assertEquals(DrawerChip.All, view.activeFilter)
         assertEquals(4, (view.recyclerView.layoutManager as GridLayoutManager).spanCount)
     }
 
     @Test
-    fun aSectionChipJumpsAndStaysLitUntilTheListMoves() {
+    fun aFilterShowsItsPillAndThePillClearsIt() {
         val view = drawer()
-        chip(view, "ungrouped").performClick()
+        view.selectFilter(DrawerChip.Ungrouped)
         settle(view)
-        assertEquals("ungrouped", view.activeSection)
-        assertEquals(setOf("grouped", "ungrouped"), selectedChips(view))
-        assertTrue("jumping never filters", view.selectedChip == DrawerChip.All)
-        header(view, "ungrouped")
-
-        // The finger takes over: the light follows the top of the list.
-        view.recyclerView.scrollBy(0, -100_000)
+        assertEquals("ungrouped", view.activeFilter.key)
+        assertTrue(headers(view).isEmpty())
+        pill(view, "ungrouped").performClick()
         settle(view)
-        chip(view, "category.media").performClick()
-        settle(view)
-        assertEquals(setOf("grouped", "category.media"), selectedChips(view))
+        assertEquals(DrawerChip.All, view.activeFilter)
+        assertTrue(view.filterPillViews.isEmpty())
+        assertEquals(6, headers(view).size)
     }
 
     @Test
@@ -253,41 +242,37 @@ class DrawerGroupedPictureTest : UiStageTest() {
         settle(view)
         assertTrue(headers(view).isEmpty())
         assertTrue(view.groupedSectionPositions.isEmpty())
-        // While searching a category chip filters, as it does in A–Z.
-        chip(view, "category.travel").performClick()
+        // While searching a filter still narrows, as in A-Z.
+        view.selectFilter(DrawerChip.Category(categories[0]))
         settle(view)
-        assertEquals("category.travel", view.selectedChip.key)
+        assertEquals("category.travel", view.activeFilter.key)
+        assertEquals(setOf("category.travel"), view.filterPillViews.keys)
 
         view.clearSearch()
         settle(view)
-        assertTrue("a filter chip stays a filter", headers(view).isEmpty())
-        assertEquals(View.VISIBLE, chip(view, "all").visibility)
-        chip(view, "category.media").performClick()
+        assertTrue("a filter stays a filter", headers(view).isEmpty())
+        pill(view, "category.travel").performClick()
         settle(view)
-        assertEquals(DrawerChip.All, view.selectedChip)
-        assertEquals("category.media", view.activeSection)
+        assertEquals(DrawerChip.All, view.activeFilter)
         assertEquals(6, headers(view).size)
-        assertEquals(View.GONE, chip(view, "all").visibility)
+        assertTrue(view.filterPillViews.isEmpty())
     }
 
     @Test
-    fun theGroupedChipAsksForTheOtherModeAndAlphabeticalIsUnchanged() {
+    fun groupingLeavesTheFilterAndAlphabeticalIsUnchanged() {
         val view = drawer(mode = DrawerBrowseMode.Alphabetical)
         assertTrue(headers(view).isEmpty())
         assertTrue(letterBarShown(view))
-        assertEquals(listOf("grouped", "all", "scopes", "work"), chipKeys(view).take(4))
-        assertEquals(setOf("all"), selectedChips(view))
+        assertTrue(view.filterPillViews.isEmpty())
 
-        chip(view, "grouped").performClick()
-        assertEquals(listOf(DrawerBrowseMode.Grouped), requestedModes)
-        view.selectChip(DrawerChip.Category(categories[0]))
+        view.selectFilter(DrawerChip.Category(categories[0]))
+        settle(view)
+        assertEquals(setOf("category.travel"), view.filterPillViews.keys)
         view.applyBrowseMode(DrawerBrowseMode.Grouped)
         settle(view)
-        assertEquals("grouping leaves the filter", DrawerChip.All, view.selectedChip)
+        assertEquals("grouping leaves the filter", DrawerChip.All, view.activeFilter)
         assertEquals(6, headers(view).size)
 
-        chip(view, "grouped").performClick()
-        assertEquals(DrawerBrowseMode.Alphabetical, requestedModes.last())
         view.applyBrowseMode(DrawerBrowseMode.Alphabetical)
         settle(view)
         assertTrue(headers(view).isEmpty())
@@ -299,13 +284,13 @@ class DrawerGroupedPictureTest : UiStageTest() {
         val view = drawer(of = categories.take(1))
         assertTrue(headers(view).isEmpty())
         assertTrue(letterBarShown(view))
-        assertFalse("grouped" in view.chipViews)
+        assertTrue(view.filterPillViews.isEmpty())
 
         // A second category appears while the list is open, then goes again.
-        view.setChipSources(categories.take(2), hasContacts = false)
+        view.setCategorySources(categories.take(2), hasContacts = false)
         settle(view)
         assertEquals(4, headers(view).size)
-        view.setChipSources(categories.take(1), hasContacts = false)
+        view.setCategorySources(categories.take(1), hasContacts = false)
         settle(view)
         assertTrue(headers(view).isEmpty())
         assertTrue(letterBarShown(view))
@@ -314,7 +299,7 @@ class DrawerGroupedPictureTest : UiStageTest() {
     @Test
     fun aMembershipChangeRedrawsTheOpenSections() {
         val view = drawer()
-        view.setChipSources(categories.take(2) + category("Finance", 7, 8, 9, 10), false)
+        view.setCategorySources(categories.take(2) + category("Finance", 7, 8, 9, 10), false)
         settle(view)
         assertEquals(
             4,
@@ -325,7 +310,7 @@ class DrawerGroupedPictureTest : UiStageTest() {
     // ---- the real Home ---------------------------------------------
 
     @Test
-    fun theChipSavesTheChoiceAndAnOldConfigOpensAlphabetical() {
+    fun theOverflowSavesTheChoiceAndAnOldConfigOpensAlphabetical() {
         ShadowEnvironment.addExternalDir("shared")
         lateinit var activity: DikcizHomeActivity
         UiHomeScenes.build(context, UiHomeScene(after = { activity = it }))
@@ -334,6 +319,7 @@ class DrawerGroupedPictureTest : UiStageTest() {
             activity.updateConfiguration { configuration ->
                 configuration.copy(
                     categoryOrganization = DikcizCategoryOrganization(),
+                    drawerOrganization = DikcizDrawerOrganization(),
                     categories = DikcizCategoriesConfiguration(
                         categories = listOf(
                             DikcizAppCategory("travel", "Travel", (0 until 4).map(::full)),
@@ -352,7 +338,13 @@ class DrawerGroupedPictureTest : UiStageTest() {
         assertTrue(headers(drawer).isEmpty())
         val order = items(drawer).filterIsInstance<DrawerItem.AppEntry>().map { it.app.label }
 
-        chip(drawer, "grouped").performClick()
+        // Overflow > View style > Sections saves grouped mode;
+        // absent organisation keeps the owner's category order.
+        drawer.overflowButton.performClick()
+        idle()
+        clickMenuText(activity, "View style")
+        idle()
+        clickMenuText(activity, "Sections")
         idle()
         assertEquals(
             DrawerBrowseMode.Grouped,
@@ -361,7 +353,11 @@ class DrawerGroupedPictureTest : UiStageTest() {
         assertEquals(DrawerBrowseMode.Grouped, drawer.browseMode)
         assertEquals(listOf("Travel", "Media"), headers(drawer).map { it.title }.take(2))
 
-        chip(drawer, "grouped").performClick()
+        drawer.overflowButton.performClick()
+        idle()
+        clickMenuText(activity, "View style")
+        idle()
+        clickMenuText(activity, "A\u2013Z")
         idle()
         assertEquals(
             DrawerBrowseMode.Alphabetical,
@@ -375,7 +371,32 @@ class DrawerGroupedPictureTest : UiStageTest() {
 
     private fun full(index: Int) = UiHomeScenes.component(index)
 
-    // ---- pictures --------------------------------------------------
+    private fun clickMenuText(activity: DikcizHomeActivity, text: String) {
+        val found = mutableListOf<View>()
+        fun walk(view: View) {
+            if (view is TextView && view.text?.toString() == text &&
+                view.visibility == View.VISIBLE
+            ) {
+                found += view
+            }
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) walk(view.getChildAt(index))
+            }
+        }
+        walk(activity.overlayHost)
+        val target = found.lastOrNull()
+            ?: error(
+                "no menu text $text; texts=" + textViews(
+                    activity.overlayHost,
+                ).map { it.text },
+            )
+        var clickable: View? = target
+        while (clickable != null && !clickable.hasOnClickListeners()) {
+            clickable = clickable.parent as? View
+        }
+        checkNotNull(clickable) { "menu text $text is not clickable" }
+            .performClick()
+    }
 
     @Test
     fun defaultOffHasNoSuggestedRow() {
@@ -411,8 +432,10 @@ class DrawerGroupedPictureTest : UiStageTest() {
 
     @Test
     fun jumpedToWorkAndUngrouped() {
-        val view = drawer()
-        chip(view, "work").performClick()
+        val view = drawer(collapsed = categories.mapTo(mutableSetOf()) {
+            "category.${it.id}"
+        })
+        view.recyclerView.scrollToPosition(items(view).lastIndex)
         settle(view)
         picture("215-drawer-grouped-work-ungrouped-light", view)
     }
@@ -445,6 +468,7 @@ class DrawerGroupedPictureTest : UiStageTest() {
                 wallpaper = UiHomeWallpaper.Pale,
                 configure = { configuration ->
                     configuration.copy(
+                        drawerOrganization = DikcizDrawerOrganization(),
                         categories = DikcizCategoriesConfiguration(
                             categories = listOf(
                                 DikcizAppCategory("travel", "Travel", (0 until 4).map(::full)),

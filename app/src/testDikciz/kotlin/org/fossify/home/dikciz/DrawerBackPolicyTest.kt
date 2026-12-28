@@ -209,16 +209,16 @@ class DrawerBackPolicyTest {
         val view = drawer()
         view.open(UiFixtures.apps(12))
         idle()
-        view.chipViews.getValue("scopes").performClick()
+        view.toggleScopes()
         idle()
         assertEquals(DrawerBackAction.CollapseScopes, view.handleBackStep())
         assertTrue(view.willCloseOnBack())
 
-        view.selectChip(DrawerChip.Work)
+        view.selectFilter(DrawerChip.Work)
         idle()
         assertFalse(view.willCloseOnBack())
         assertEquals(DrawerBackAction.ClearFilter, view.handleBackStep())
-        assertEquals(DrawerChip.All, view.selectedChip)
+        assertEquals(DrawerChip.All, view.activeFilter)
         assertTrue(view.willCloseOnBack())
     }
 

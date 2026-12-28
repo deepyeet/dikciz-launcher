@@ -79,6 +79,9 @@ class DrawerBrowsePlannerTest {
             is DrawerItem.CategorySectionHeader -> "# ${item.sectionKey}"
             is DrawerItem.AppEntry -> item.app.label
             is DrawerItem.WorkPauseRow -> "pause"
+            is DrawerItem.SectionMoreRow -> "+${item.moreCount}"
+            is DrawerItem.CategoryCardEntry -> "card ${item.sectionKey}"
+            is DrawerItem.CategoryDetailHeader -> "< ${item.sectionKey}"
             else -> error("unexpected $item")
         }
     }
@@ -277,6 +280,96 @@ class DrawerBrowsePlannerTest {
         println("NS-3 plan 500 apps: grouped ${grouped}ms, A-Z collation alone ${alphabetical}ms")
         // Sections add little on top of the collation A–Z already pays.
         assertTrue("grouped ${grouped}ms", grouped < GROUPED_BUDGET_MS)
+    }
+
+    @Test
+    fun collapsedModeFoldsAllButTheExpandedAndPreviewsTheHead() {
+        val plan = DrawerBrowsePlanner.build(
+            apps, categories, true, Locale.US, DrawerSearchInputs(),
+            collapseMode = DrawerSectionCollapseMode.Collapsed,
+            expanded = setOf("category.media"),
+        )
+        assertEquals(
+            listOf(
+                "# category.travel",
+                "# category.media", "Atlas", "Ember",
+                "# work",
+                "# ungrouped",
+            ),
+            rows(plan),
+        )
+        val travel = plan.items.first() as DrawerItem.CategorySectionHeader
+        assertTrue(travel.collapsed)
+        // Quick-look preview: the section's sorted head, capped.
+        assertEquals(
+            listOf("Atlas", "Delta", "Mail"),
+            travel.previewApps.map { it.label },
+        )
+        val media = plan.items[1] as DrawerItem.CategorySectionHeader
+        assertTrue("expanded headers carry no preview", media.previewApps.isEmpty())
+    }
+
+    @Test
+    fun oneRowModePeeksOneRowAndCountsTheRest() {
+        val plan = DrawerBrowsePlanner.build(
+            apps, categories, true, Locale.US, DrawerSearchInputs(),
+            collapseMode = DrawerSectionCollapseMode.OneRow,
+            expanded = setOf("category.media"),
+            columns = 2,
+        )
+        assertEquals(
+            listOf(
+                "# category.travel", "Atlas", "Delta", "+1",
+                "# category.media", "Atlas", "Ember",
+                "# work", "Notes",
+                "# ungrouped", "Bistro", "Cobalt", "+1",
+            ),
+            rows(plan),
+        )
+        val travel = plan.items.first() as DrawerItem.CategorySectionHeader
+        assertEquals(1, travel.peekMoreCount)
+        assertEquals(
+            listOf("Atlas", "Delta", "Mail"),
+            travel.previewApps.map { it.label },
+        )
+    }
+
+    @Test
+    fun categoryItemsGridThenInlineDetail() {
+        val grid = DrawerBrowsePlanner.buildCategoryItems(
+            apps, categories, true, Locale.US, DrawerSearchInputs(),
+            workPauseRow = pause(),
+        )
+        assertEquals(
+            listOf(
+                "card category.travel", "card category.media",
+                "card work", "card ungrouped",
+            ),
+            rows(grid),
+        )
+        val travel = grid.items.first() as DrawerItem.CategoryCardEntry
+        assertEquals(3, travel.count)
+        assertEquals("travel", travel.categoryId)
+        assertEquals(
+            listOf("Atlas", "Delta", "Mail"),
+            travel.previewApps.map { it.label },
+        )
+        assertTrue(travel.contentDescription.contains("Travel"))
+        assertTrue(travel.actionable)
+
+        val detail = DrawerBrowsePlanner.buildCategoryItems(
+            apps, categories, true, Locale.US, DrawerSearchInputs(),
+            workPauseRow = pause(),
+            openedSectionKey = "work",
+        )
+        assertEquals(listOf("< work", "pause", "Notes"), rows(detail))
+
+        // A vanished opened category falls back to the grid.
+        val vanished = DrawerBrowsePlanner.buildCategoryItems(
+            apps, categories, true, Locale.US, DrawerSearchInputs(),
+            openedSectionKey = "category.gone",
+        )
+        assertTrue(vanished.items.all { it is DrawerItem.CategoryCardEntry })
     }
 
     private fun pause() = DrawerItem.WorkPauseRow(paused = false, hasHomeRole = true)

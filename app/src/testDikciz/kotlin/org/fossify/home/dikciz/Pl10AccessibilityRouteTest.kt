@@ -385,9 +385,12 @@ class Pl10AccessibilityRouteTest : UiStageTest() {
         const val WIDTH_DP = 412
         const val HEIGHT_DP = 915
         const val ROW = 4
+        // DW-10: the app list top bar is search + overflow +
+        // close with no visual title; the labelled search
+        // field is its first stop, so "drawer" is not titled.
         val TITLED = listOf(
             "settings-", "intro-", "backup-", "access", "pin-sheet", "page-overview", "folder-open",
-            "widget-picker", "menu-", "drawer", "power-",
+            "widget-picker", "menu-", "power-",
         )
         const val FRAMEWORK_ACTIONS = 0x01FF_FFFF
     }

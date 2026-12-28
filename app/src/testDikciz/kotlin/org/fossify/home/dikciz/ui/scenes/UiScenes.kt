@@ -491,7 +491,7 @@ internal object UiScenes {
                 )
             }
         }
-        drawer.setChipSources(drawerCategories(apps), hasContacts = false)
+        drawer.setCategorySources(drawerCategories(apps), hasContacts = false)
         if (work) {
             drawer.workState = org.fossify.home.dikciz.DrawerWorkState(
                 paused = false,
@@ -500,7 +500,7 @@ internal object UiScenes {
         }
         drawer.open(apps)
         if (work) {
-            drawer.selectChip(org.fossify.home.dikciz.drawer.DrawerChip.Work)
+            drawer.selectFilter(org.fossify.home.dikciz.drawer.DrawerChip.Work)
         }
         if (query.isNotEmpty()) {
             drawer.searchInput.setText(query)

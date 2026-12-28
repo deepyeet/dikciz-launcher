@@ -483,16 +483,12 @@ class Pl7SettingsFrameAndGeometryTest {
     // --- N6: Title 28/36 for app list + PL-7 screens; DialogTitle 22/28 for menus/sheets ---
 
     @Test
-    fun n6TypeRolesTitleOnAppListAndSettingsAndDialogTitleOnMenus() {
+    fun n6TypeRolesTitleOnSettingsAndDialogTitleOnMenus() {
         UiTheme.install(UiPalette.default(true), null, false, true)
         val context = RuntimeEnvironment.getApplication()
         val density = context.resources.displayMetrics.density
 
-        // App list title is UiTypeRole.Title (28sp).
-        val drawer = DikcizAppDrawerView(context)
-        val drawerTitle = findViews(drawer, TextView::class.java)
-            .first { it.text?.toString() == context.getString(R.string.dikciz_app_drawer_title) }
-        assertEquals(UiTypeRole.Title.sizeSp * density, drawerTitle.textSize, 0.5f)
+        // DW-10: the app list top bar carries no visual title.
 
         // Settings root and subscreen titles are UiTypeRole.Title (28sp).
         val activity = launchHome()

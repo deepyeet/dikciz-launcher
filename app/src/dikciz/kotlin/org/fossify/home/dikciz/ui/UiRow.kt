@@ -117,6 +117,14 @@ internal class UiRow(context: Context) : LinearLayout(context) {
         opens: Boolean = true,
         readOnly: Boolean = false,
     ): UiRow {
+        // Reconfiguring a recycled row: the reusable views
+        // sit inside last time's text column, which
+        // removeAllViews does not reach.
+        listOf(titleView, subtitleView, valueView, switchView)
+            .forEach { child ->
+                (child.parent as? android.view.ViewGroup)
+                    ?.removeView(child)
+            }
         removeAllViews()
         this.trailing = trailing
         val palette = UiTheme.current

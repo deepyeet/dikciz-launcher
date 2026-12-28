@@ -32,7 +32,7 @@ internal sealed interface DrawerItem {
 
     /** NS-3 grouped browse: one folding header per section. */
     data class CategorySectionHeader(
-        /** The matching chip key. */
+        /** The section key (`category.<id>`, `work`, `ungrouped`). */
         val sectionKey: String,
         val title: String,
         val count: Int,
@@ -41,9 +41,63 @@ internal sealed interface DrawerItem {
         val categoryId: String?,
         /** NS-4: Ungrouped header carries a Suggest pill. */
         val showSuggest: Boolean = false,
+        /**
+         * DW-10 quick-look: up to four top sorted members,
+         * shown as 18dp mini icons while the section is
+         * folded (or peeking one row). Empty when expanded:
+         * the apps themselves are the preview then.
+         */
+        val previewApps: List<DikcizLaunchableApp> = emptyList(),
+        /** DW-10 one-row peek: apps hidden below the peek row. */
+        val peekMoreCount: Int = 0,
         override val stableId: Long = stableHash("cat:$sectionKey"),
     ) : DrawerItem {
         // A fold switch, not a result: Enter never toggles it.
+        override val actionable: Boolean = false
+    }
+
+    /** DW-10 one-row peek: the `+N` expand affordance. */
+    data class SectionMoreRow(
+        val sectionKey: String,
+        val moreCount: Int,
+        override val stableId: Long = stableHash("cat-more:$sectionKey"),
+    ) : DrawerItem {
+        override val actionable: Boolean = false
+    }
+
+    /**
+     * DW-10 Category Items: one card per category (plus
+     * Work and Ungrouped), 2x2 mini-icon preview, title
+     * and count. Tap opens the category inline; hold opens
+     * the category menu for real categories.
+     */
+    data class CategoryCardEntry(
+        val sectionKey: String,
+        val title: String,
+        val count: Int,
+        val categoryId: String?,
+        val previewApps: List<DikcizLaunchableApp>,
+        /** TalkBack: title, count and first preview names. */
+        val contentDescription: String,
+        override val stableId: Long = stableHash("card:$sectionKey"),
+    ) : DrawerItem {
+        override val actionable: Boolean = true
+    }
+
+    /**
+     * DW-10 Category Items detail: `Back Title - N` over
+     * the opened category's apps. Back (system or the
+     * chevron) returns to the card grid.
+     */
+    data class CategoryDetailHeader(
+        val sectionKey: String,
+        val title: String,
+        val count: Int,
+        val categoryId: String?,
+        val showSuggest: Boolean = false,
+        override val stableId: Long =
+            stableHash("card-detail:$sectionKey"),
+    ) : DrawerItem {
         override val actionable: Boolean = false
     }
 

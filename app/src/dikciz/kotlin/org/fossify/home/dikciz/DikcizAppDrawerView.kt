@@ -104,15 +104,23 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     var onCategoryHold: ((DrawerCategory, View) -> Unit)? = null
     var onNewCategoryRequested: (() -> Unit)? = null
     var onWorkPauseRequested: (() -> Unit)? = null
-    var onChipsChanged: (() -> Unit)? = null
 
-    /** The owner tapped the Grouped chip; the host saves the choice. */
+    /** DW-10: the active-filter pill row changed; re-register it. */
+    var onFilterPillsChanged: (() -> Unit)? = null
+
+    /** DW-10: overflow button tapped; the host owns the menu. */
+    var onOverflowRequested: ((View) -> Unit)? = null
+
+    /** The owner picked a view style; the host saves the choice. */
     var onBrowseModeRequested: ((DrawerBrowseMode) -> Unit)? = null
     var onCollapsedSectionsChanged: ((Set<String>) -> Unit)? = null
 
     /** DW-3: the scrollable Suggested row bound or recycled. */
     var onSuggestionsRowChanged: (() -> Unit)? = null
     var onSectionBound: ((String, View) -> Unit)? = null
+
+    /** DW-10: a Category Items card bound; register its ID. */
+    var onCategoryCardBound: ((String, View) -> Unit)? = null
 
     /** NS-4: Ungrouped Suggest pill tapped. */
     var onSuggestCategoriesRequested: (() -> Unit)? = null
@@ -127,18 +135,24 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     /** Folded section keys, restored by the host before opening. */
     var collapsedSections: Set<String> = emptySet()
 
-    /** Header positions while grouped sections are on screen, else empty. */
+    /** Header/card positions while grouped browse is on screen. */
     var groupedSectionPositions: Map<String, Int> = emptyMap()
         private set
 
-    /** The section whose chip is lit. */
-    var activeSection: String? = null
+    /**
+     * DW-10 Category Items: the opened category's section
+     * key, or null on the card grid. Back returns here
+     * before it clears a filter or closes (DW-4 policy).
+     */
+    var openedCategoryKey: String? = null
         private set
 
-    /** A chip tap keeps its section lit until the list moves again. */
-    private var jumpedSection: String? = null
-    private var groupedChips = false
-    private var groupedSectionKeys: Set<String> = emptySet()
+    /**
+     * DW-10 session expansions for the Collapsed and
+     * OneRow collapse modes. Remember mode persists folds
+     * in [collapsedSections] instead; these never save.
+     */
+    private var expandedSections: Set<String> = emptySet()
 
     /** Null when there is no work profile or pausing is unsupported. */
     var workState: DrawerWorkState? = null
@@ -147,8 +161,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             field = value
             if (!isOpen) return
             // Grouped, the pause switch is part of the Work section.
-            if (groupedChips) rebuildChips()
-            if (groupedChips || selectedChip == DrawerChip.Work) {
+            if (isGroupedNow() || activeFilter == DrawerChip.Work) {
                 renderCurrentState(scrollToTop = false)
             }
         }
@@ -183,8 +196,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private val letterBubble: DrawerLetterBubble
     private val clearSearchButton: ImageButton
     private val countView: TextView
-    private val primaryChipsRow: LinearLayout
-    private val primaryChipsScroll: HorizontalScrollView
+
+    /** DW-10 overflow button beside the search pill. */
+    val overflowButton: ImageButton
+    private val filterPillRow: LinearLayout
     private val scopesChipsScroll: HorizontalScrollView
     private val scopesChipsRow: LinearLayout
 
@@ -192,10 +207,19 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private var scopesExpanded: Boolean = false
     private var categories: List<DrawerCategory> = emptyList()
     private var contactsAvailable = false
-    internal var selectedChip: DrawerChip = DrawerChip.All
+
+    /**
+     * The active filter (Work, a category, Ungrouped or
+     * Contacts), set from the overflow menu and cleared
+     * from its pill or Back. All is unfiltered browsing.
+     * The DW-11 thumb handle drives the same state.
+     */
+    internal var activeFilter: DrawerChip = DrawerChip.All
         private set
-    private var chips: List<DrawerChip> = emptyList()
-    internal val chipViews = linkedMapOf<String, UiChip>()
+
+    /** Active-filter pill views by filter key, for automation. */
+    internal val filterPillViews = linkedMapOf<String, View>()
+    private var filterPillSignature: String? = null
     private var scopeChipState: Triple<DikcizSearchScope?, Boolean, Set<String>>? = null
     private var providersLoading: Boolean = false
 
@@ -402,19 +426,21 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         styled { setBackgroundColor(it.background) }
         visibility = View.GONE
 
-        val title = TextView(context).apply {
-            text = context.getString(R.string.dikciz_app_drawer_title)
-        }.styled { applyUiType(UiTypeRole.Title, color = it.onSurface) }
-
+        // DW-10 slim top bar: one row, search pill plus
+        // overflow and close. The old title/count header
+        // and the category chip row are gone; the count
+        // lives at the end of the search pill.
         countView = TextView(context).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setSingleLine()
         }.styled { applyUiType(UiTypeRole.Body, color = it.onSurfaceMuted) }
 
-        val titleColumn = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(title)
-            addView(countView)
+        overflowButton = iconButton(UiIcon.MoreVert.drawableRes).styled {
+            applyIconRoles(it)
+        }.apply {
+            contentDescription =
+                context.getString(R.string.dikciz_drawer_overflow)
+            setOnClickListener { onOverflowRequested?.invoke(this) }
         }
 
         closeButton = iconButton(UiIcon.Close.drawableRes).styled {
@@ -422,17 +448,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         }.apply {
             contentDescription = context.getString(R.string.dikciz_app_drawer_close)
             setOnClickListener { onCloseRequested?.invoke() }
-        }
-
-        val header = LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            orientation = LinearLayout.HORIZONTAL
-            addView(
-                titleColumn,
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-            )
-            val touchPx = uiDp(UiSize.TOUCH_TARGET_DP)
-            addView(closeButton, LinearLayout.LayoutParams(touchPx, touchPx))
         }
 
         searchInput = EditText(context).apply {
@@ -524,13 +539,36 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                     marginEnd = uiDp(SEARCH_ICON_GAP_DP)
                 },
             )
+            addView(countView)
             val touchPx = uiDp(UiSize.TOUCH_TARGET_DP)
             addView(clearSearchButton, LinearLayout.LayoutParams(touchPx, touchPx))
         }.styled { background = uiSearchFieldDrawable() }
 
-        primaryChipsRow = LinearLayout(context).apply {
+        val topBar = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+            addView(
+                searchField,
+                LinearLayout.LayoutParams(
+                    0,
+                    uiDp(SEARCH_FIELD_HEIGHT_DP),
+                    1f,
+                ),
+            )
+            val touchPx = uiDp(UiSize.TOUCH_TARGET_DP)
+            addView(
+                overflowButton,
+                LinearLayout.LayoutParams(touchPx, touchPx).apply {
+                    marginStart = uiDp(TOP_BAR_GAP_DP)
+                },
+            )
+            addView(closeButton, LinearLayout.LayoutParams(touchPx, touchPx))
+        }
+
+        filterPillRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
         }
         scopesChipsRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -542,8 +580,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             addView(scopesChipsRow)
             bleedToScreenEdge()
         }
-        rebuildChips()
-        paletteStyles.add { rebuildChips() }
+        paletteStyles.add {
+            filterPillSignature = null
+            updateFilterPills()
+        }
 
         // Hidden semantic anchor keeping SEMANTIC_DRAWER_EMPTY & UiTintTest intact.
         emptyStateView = TextView(context).apply {
@@ -573,6 +613,12 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 onSuggestCategoriesClick = {
                     onSuggestCategoriesRequested?.invoke()
                 },
+                onCategoryCardClick = ::openCategoryItem,
+                onCategoryCardLongClick = ::holdSection,
+                onCategoryCardBound = { key, card ->
+                    onCategoryCardBound?.invoke(key, card)
+                },
+                onCategoryDetailBack = ::closeCategoryItem,
                 suggestionsStripProvider = { suggestionStrip },
                 onSuggestionsRowChanged = {
                     onSuggestionsRowChanged?.invoke()
@@ -595,17 +641,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             isVerticalScrollBarEnabled = true
             addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrollStateChanged(list: RecyclerView, newState: Int) {
-                    if (newState != RecyclerView.SCROLL_STATE_IDLE) {
-                        jumpedSection = null
-                    }
                     if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
                         hideKeyboard()
                     }
-                }
-
-                override fun onScrolled(list: RecyclerView, dx: Int, dy: Int) {
-                    // A jump reports no distance, from inside layout.
-                    if (dy == 0) list.post { followActiveSection() } else followActiveSection()
                 }
             })
         }
@@ -657,33 +695,17 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             )
         }
 
-        primaryChipsScroll = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(primaryChipsRow)
-            bleedToScreenEdge()
-        }
-
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             val pad = uiDp(CONTENT_PADDING_DP)
             setPadding(pad, pad, pad, 0)
-            addView(header)
+            addView(topBar)
             addView(
-                searchField,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    uiDp(SEARCH_FIELD_HEIGHT_DP),
-                ).apply { topMargin = uiDp(SEARCH_FIELD_TOP_MARGIN_DP) },
-            )
-            addView(
-                primaryChipsScroll,
+                filterPillRow,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply {
-                    topMargin = uiDp(CHIPS_TOP_MARGIN_DP)
-                    marginEnd = -uiDp(CONTENT_PADDING_DP)
-                },
+                ).apply { topMargin = uiDp(FILTER_PILL_TOP_MARGIN_DP) },
             )
             addView(
                 scopesChipsScroll,
@@ -744,14 +766,14 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         providerQuery = null
         providersLoading = false
         scopesExpanded = false
-        selectedChip = DrawerChip.All
+        activeFilter = DrawerChip.All
+        openedCategoryKey = null
+        expandedSections = emptySet()
         scopeChipState = null
         isClosing = false
         dismissDragging = false
         keyboardHiddenByDrag = false
         pastCommitPoint = false
-        jumpedSection = null
-        activeSection = null
         slide.reset()
         // Apply any suggestions stashed during the previous opening before visible.
         pendingSuggestionEntries?.let { stashed ->
@@ -766,7 +788,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         }
         visibility = View.VISIBLE
         bringToFront()
-        rebuildChips()
+        filterPillSignature = null
+        updateFilterPills()
         applyQuery(startQuery)
         // Focus now so hardware typing lands in the field; the
         // soft keyboard comes once the list has arrived.
@@ -832,13 +855,13 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
     private fun currentBackState(): DrawerBackState = DrawerBackState(
         isClosing = isClosing,
-        // DW-11 wires the gesture filter; DW-10 the category item.
+        // DW-11 wires the gesture filter layer.
         gestureFilterOpen = false,
         imeVisible = isImeActive(),
         hasQuery = currentQuery.isNotEmpty(),
         scopesExpanded = scopesExpanded,
-        hasOpenedCategoryItem = false,
-        hasActiveFilter = selectedChip != DrawerChip.All,
+        hasOpenedCategoryItem = openedCategoryKey != null,
+        hasActiveFilter = activeFilter != DrawerChip.All,
     )
 
     /** Predictive Back peek only when Back will close the drawer. */
@@ -856,10 +879,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         when (action) {
             DrawerBackAction.Ignore,
             DrawerBackAction.CloseDrawer,
-            // Not reachable until DW-11/DW-10 raise their layers.
+            // Not reachable until DW-11 raises its layer.
             DrawerBackAction.DismissGestureFilter,
-            DrawerBackAction.CloseCategoryItem,
             -> Unit
+            DrawerBackAction.CloseCategoryItem -> closeCategoryItem()
             DrawerBackAction.HideKeyboard -> {
                 hideKeyboard()
                 searchInput.clearFocus()
@@ -868,10 +891,12 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             DrawerBackAction.CollapseScopes -> {
                 scopesExpanded = false
                 scopeChipState = null
-                updateChipSelection()
+                rebuildScopeChips(
+                    DikcizSearchGrammar.parse(currentQuery).scope,
+                )
             }
             DrawerBackAction.ClearFilter -> {
-                selectChip(DrawerChip.All)
+                selectFilter(DrawerChip.All)
                 clearScope()
             }
         }
@@ -960,8 +985,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         searchInput.setSelection(searchInput.text.length)
     }
 
-    /** Category chip sources for the drawer (4.5). */
-    fun setChipSources(
+    /** Category and filter sources for the drawer. */
+    fun setCategorySources(
         newCategories: List<DrawerCategory>,
         hasContacts: Boolean,
     ) {
@@ -970,95 +995,133 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         contactsAvailable = hasContacts
         if (!isOpen) return
         val kept = DrawerChips.chips(applications, categories, contactsAvailable)
-            .firstOrNull { it.key == selectedChip.key }
-        val changed = kept != selectedChip
-        selectedChip = kept ?: DrawerChip.All
-        val wasGrouped = groupedSectionPositions.isNotEmpty()
-        rebuildChips()
+            .firstOrNull { it.key == activeFilter.key }
+        val changed = kept != activeFilter
+        activeFilter = kept ?: DrawerChip.All
+        // An opened category that vanished returns to the grid.
+        if (openedCategoryKey != null &&
+            openedCategoryKey !in DrawerBrowsePlanner.sectionKeys(
+                applications, categories, workState != null,
+            )
+        ) {
+            openedCategoryKey = null
+        }
         if (changed) {
             restartQuery()
-        } else if (groupedChips || wasGrouped) {
+        } else {
             renderCurrentState(scrollToTop = false)
         }
     }
 
-    /** Takes the saved choice; turning grouping on leaves any filter chip. */
+    /** Takes the saved choice; grouping leaves any filter. */
     fun applyBrowseMode(mode: DrawerBrowseMode) {
         if (browseMode == mode) return
         browseMode = mode
         if (!isOpen) return
-        val leavesFilter = mode == DrawerBrowseMode.Grouped && selectedChip != DrawerChip.All
-        if (leavesFilter) selectedChip = DrawerChip.All
-        rebuildChips()
-        if (leavesFilter) restartQuery() else renderCurrentState(scrollToTop = true)
+        val leavesFilter = mode == DrawerBrowseMode.Grouped &&
+            activeFilter != DrawerChip.All
+        if (leavesFilter) activeFilter = DrawerChip.All
+        if (mode != DrawerBrowseMode.Grouped) openedCategoryKey = null
+        if (leavesFilter) {
+            restartQuery()
+        } else {
+            renderCurrentState(scrollToTop = true)
+        }
     }
 
+    internal fun isGroupedNow(): Boolean = DrawerBrowsePlanner.isGrouped(
+        browseMode, applications, categories, activeFilter, currentQuery,
+    )
+
+    /** Section keys currently on screen, for Collapse/Expand all. */
+    internal fun shownSectionKeys(): Set<String> =
+        groupedSectionPositions.keys
+
+    /**
+     * Header or `+N` tap. Remember mode persists the fold;
+     * Collapsed and OneRow toggle this opening's expansion
+     * set and save nothing.
+     */
     private fun toggleSection(sectionKey: String) {
-        collapsedSections = if (sectionKey in collapsedSections) {
-            collapsedSections - sectionKey
-        } else {
-            collapsedSections + sectionKey
+        when (frozenOrganization.effectiveSectionCollapseMode) {
+            DrawerSectionCollapseMode.Remember -> {
+                collapsedSections = if (sectionKey in collapsedSections) {
+                    collapsedSections - sectionKey
+                } else {
+                    collapsedSections + sectionKey
+                }
+                onCollapsedSectionsChanged?.invoke(collapsedSections)
+            }
+            DrawerSectionCollapseMode.Collapsed,
+            DrawerSectionCollapseMode.OneRow,
+            -> {
+                expandedSections = if (sectionKey in expandedSections) {
+                    expandedSections - sectionKey
+                } else {
+                    expandedSections + sectionKey
+                }
+            }
         }
-        jumpedSection = null
-        onCollapsedSectionsChanged?.invoke(collapsedSections)
         renderCurrentState(scrollToTop = false)
     }
 
+    /** Overflow Collapse/Expand all, in the current mode's terms. */
+    fun collapseExpandAll(expand: Boolean) {
+        val keys = DrawerBrowsePlanner.sectionKeys(
+            applications, categories, workState != null,
+        )
+        when (frozenOrganization.effectiveSectionCollapseMode) {
+            DrawerSectionCollapseMode.Remember -> {
+                collapsedSections = if (expand) emptySet() else keys
+                onCollapsedSectionsChanged?.invoke(collapsedSections)
+            }
+            DrawerSectionCollapseMode.Collapsed,
+            DrawerSectionCollapseMode.OneRow,
+            -> expandedSections = if (expand) keys else emptySet()
+        }
+        if (isOpen) renderCurrentState(scrollToTop = false)
+    }
+
     private fun holdSection(sectionKey: String, header: View) {
-        val category = categories.firstOrNull { DrawerChip.Category(it).key == sectionKey }
-            ?: return
+        val category = categories.firstOrNull {
+            DrawerChip.Category(it).key == sectionKey
+        } ?: return
         onCategoryHold?.invoke(category, header)
     }
 
-    /**
-     * A section chip while grouped: go to its header. While
-     * searching, or for a category with no listed app, the chip
-     * filters the list as it does in A–Z.
-     */
-    private fun openSection(chip: DrawerChip) {
-        if (currentQuery.isNotBlank() || chip.key !in groupedSectionKeys) {
-            selectChip(chip)
-            return
-        }
-        if (selectedChip != DrawerChip.All) selectChip(DrawerChip.All)
-        val position = groupedSectionPositions[chip.key] ?: return
+    /** Category Items card tap: open the category inline. */
+    fun openCategoryItem(sectionKey: String) {
+        if (openedCategoryKey == sectionKey) return
+        openedCategoryKey = sectionKey
         hideKeyboard()
-        jumpedSection = chip.key
-        layoutManager.scrollToPositionWithOffset(position, 0)
-        activeSection = chip.key
-        updateChipSelection()
-        revealChip(chip.key)
+        renderCurrentState(scrollToTop = true)
     }
 
-    private fun followActiveSection() {
-        if (groupedSectionPositions.isEmpty()) return
-        val section = jumpedSection ?: DrawerBrowsePlanner.sectionAt(
-            groupedSectionPositions,
-            layoutManager.findFirstVisibleItemPosition(),
-        ) ?: return
-        if (section == activeSection) return
-        activeSection = section
-        updateChipSelection()
-        revealChip(section)
+    /** Back from an opened category to the card grid. */
+    fun closeCategoryItem() {
+        if (openedCategoryKey == null) return
+        openedCategoryKey = null
+        renderCurrentState(scrollToTop = true)
     }
 
-    /** Brings the lit chip into the chip row's visible part. */
-    private fun revealChip(key: String) {
-        val chip = chipViews[key] ?: return
-        val width = primaryChipsScroll.width
-        if (width <= 0 || chip.width <= 0) return
-        val start = primaryChipsRow.left + chip.left
-        val end = primaryChipsRow.left + chip.right
-        if (start < primaryChipsScroll.scrollX) {
-            primaryChipsScroll.scrollTo(start, 0)
-        } else if (end > primaryChipsScroll.scrollX + width) {
-            primaryChipsScroll.scrollTo(end - width, 0)
-        }
+    /** Overflow Search scopes toggle. */
+    fun toggleScopes() {
+        scopesExpanded = !scopesExpanded
+        scopeChipState = null
+        rebuildScopeChips(DikcizSearchGrammar.parse(currentQuery).scope)
     }
 
-    fun selectChip(chip: DrawerChip) {
-        selectedChip = chip
-        updateChipSelection()
+    internal val scopesShown: Boolean
+        get() = scopesExpanded
+
+    /**
+     * Set the active filter from the overflow menu (DW-11:
+     * the thumb handle). Filtering never writes the search
+     * field; typing searches inside the filter.
+     */
+    fun selectFilter(filter: DrawerChip) {
+        activeFilter = filter
+        openedCategoryKey = null
         restartQuery()
     }
 
@@ -1068,12 +1131,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         applyQuery(currentQuery)
     }
 
-    private fun chipApplications(
+    private fun filterApplications(
         source: List<DikcizLaunchableApp>,
-    ): List<DikcizLaunchableApp> {
-        // A typed group (g:, in:, tag:) chooses on its own.
-        return DrawerChips.filter(source, selectedChip, categories)
-    }
+    ): List<DikcizLaunchableApp> =
+        DrawerChips.filter(source, activeFilter, categories)
 
     fun removePackage(packageName: String, userSerialNumber: Long) {
         applications = applications.withoutPackageCopy(
@@ -1089,7 +1150,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             serialOf = { it.userSerialNumber },
         )
         querySession.removePackage(packageName, userSerialNumber)
-        if (isOpen) rebuildChips()
         if (userSerialNumber == AppTargetKey.PERSONAL_USER_SERIAL) {
             suppressSuggestionRender = true
             try {
@@ -1129,13 +1189,13 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         visibility = View.GONE
         applications = emptyList()
         hiddenApplications = emptyList()
-        selectedChip = DrawerChip.All
+        activeFilter = DrawerChip.All
+        openedCategoryKey = null
+        expandedSections = emptySet()
         scopeChipState = null
         querySession.reset()
         browseSectionPositions = emptyMap()
         groupedSectionPositions = emptyMap()
-        activeSection = null
-        jumpedSection = null
         providerGeneration += 1
         providerQuery = null
         providersLoading = false
@@ -1387,8 +1447,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     )
 
     private fun applyQuery(typed: String) {
-        updateChipSelection()
-        val query = DrawerChips.effectiveQuery(typed, selectedChip)
+        val query = DrawerChips.effectiveQuery(typed, activeFilter)
         val syncProviders = if (query.isBlank()) {
             emptyList()
         } else {
@@ -1396,8 +1455,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         }
         val queryChanged = querySession.onQuery(
             query = query,
-            applications = chipApplications(applications),
-            hiddenApplications = chipApplications(hiddenApplications),
+            applications = filterApplications(applications),
+            hiddenApplications = filterApplications(hiddenApplications),
             inputs = currentInputs(),
             initialProviders = syncProviders,
         )
@@ -1472,6 +1531,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             expandShowAll()
             true
         }
+        is DrawerItem.CategoryCardEntry -> {
+            openCategoryItem(item.sectionKey)
+            true
+        }
         else -> false
     }
 
@@ -1489,13 +1552,11 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         val isSearching = query.isNotBlank()
         val layout = effectiveLayout(isSearching)
         lastEffectiveLayout = layout
-        if (layoutManager.spanCount != layout.columns) {
-            layoutManager.spanCount = layout.columns
-        }
         val inputs = currentInputs()
         val copy = drawerCopy()
         var items: List<DrawerItem>
         var sectionPositions: Map<String, Int> = emptyMap()
+        var spanCount = layout.columns
         if (isSearching) {
             browseSectionPositions = emptyMap()
             letterBar.setLetters(emptyList())
@@ -1505,7 +1566,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 inputs = inputs,
                 copy = copy,
                 providersLoading = providersLoading,
-                noAppMessage = chipName()?.let {
+                noAppMessage = filterName()?.let {
                     context.getString(
                         R.string.dikciz_drawer_chip_empty,
                         it,
@@ -1513,29 +1574,69 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                     )
                 },
             )
-        } else if (
-            DrawerBrowsePlanner.isGrouped(browseMode, applications, categories, selectedChip, query)
-        ) {
-            val plan = DrawerBrowsePlanner.build(
-                applications = applications,
-                categories = categories,
-                isGrid = layout.isGrid,
-                locale = Locale.getDefault(),
-                inputs = inputs,
-                copy = copy,
-                titles = DrawerSectionTitles(
-                    work = context.getString(R.string.dikciz_drawer_chip_work),
-                    ungrouped = context.getString(R.string.dikciz_drawer_chip_ungrouped),
+        } else if (isGroupedNow()) {
+            val titles = DrawerSectionTitles(
+                work = context.getString(R.string.dikciz_drawer_chip_work),
+                ungrouped = context.getString(
+                    R.string.dikciz_drawer_chip_ungrouped,
                 ),
-                collapsed = collapsedSections,
-                workPauseRow = workState
-                    ?.let { DrawerItem.WorkPauseRow(it.paused, it.hasHomeRole) },
-                hasCategorySuggestions = hasCategorySuggestions,
-                appSort = frozenOrganization.effectiveWithinCategorySort,
-                categoryOrder = frozenOrganization.effectiveCategoryOrder,
-                sortInputs = frozenSortInputs,
             )
-            // Sections replace the letters, and take back their lane.
+            val pauseRow = workState
+                ?.let { DrawerItem.WorkPauseRow(it.paused, it.hasHomeRole) }
+            val organization = frozenOrganization
+            val plan = if (
+                organization.effectiveCategoryPresentation ==
+                DrawerCategoryPresentation.Items
+            ) {
+                DrawerBrowsePlanner.buildCategoryItems(
+                    applications = applications,
+                    categories = categories,
+                    isGrid = layout.isGrid,
+                    locale = Locale.getDefault(),
+                    inputs = inputs,
+                    copy = copy,
+                    titles = titles,
+                    workPauseRow = pauseRow,
+                    hasCategorySuggestions = hasCategorySuggestions,
+                    appSort = organization.effectiveWithinCategorySort,
+                    categoryOrder = organization.effectiveCategoryOrder,
+                    sortInputs = frozenSortInputs,
+                    openedSectionKey = openedCategoryKey,
+                )
+            } else {
+                DrawerBrowsePlanner.build(
+                    applications = applications,
+                    categories = categories,
+                    isGrid = layout.isGrid,
+                    locale = Locale.getDefault(),
+                    inputs = inputs,
+                    copy = copy,
+                    titles = titles,
+                    collapsed = collapsedSections,
+                    workPauseRow = pauseRow,
+                    hasCategorySuggestions = hasCategorySuggestions,
+                    appSort = organization.effectiveWithinCategorySort,
+                    categoryOrder = organization.effectiveCategoryOrder,
+                    sortInputs = frozenSortInputs,
+                    collapseMode = organization.effectiveSectionCollapseMode,
+                    expanded = expandedSections,
+                    columns = layout.columns,
+                )
+            }
+            // A vanished opened category falls back to cards.
+            if (openedCategoryKey != null &&
+                plan.items.none { it is DrawerItem.CategoryDetailHeader }
+            ) {
+                openedCategoryKey = null
+            }
+            if (
+                organization.effectiveCategoryPresentation ==
+                DrawerCategoryPresentation.Items &&
+                openedCategoryKey == null
+            ) {
+                spanCount = cardColumns()
+            }
+            // Sections/cards replace the letters and their lane.
             browseSectionPositions = emptyMap()
             letterBar.setLetters(emptyList())
             letterBubble.hideBubble()
@@ -1545,21 +1646,23 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             items = plan.items
         } else {
             val (browseItems, sections) = DrawerQuerySession.buildBrowseItems(
-                applications = chipApplications(applications),
+                applications = filterApplications(applications),
                 isGrid = layout.isGrid,
                 locale = Locale.getDefault(),
                 inputs = inputs,
                 copy = copy,
                 workPauseRow = workState
-                    ?.takeIf { selectedChip == DrawerChip.Work }
+                    ?.takeIf { activeFilter == DrawerChip.Work }
                     ?.let { DrawerItem.WorkPauseRow(it.paused, it.hasHomeRole) },
                 appSort = frozenOrganization.effectiveWithinCategorySort,
                 sortInputs = frozenSortInputs,
-                emptyMessage = when (selectedChip) {
+                emptyMessage = when (activeFilter) {
                     DrawerChip.Contacts ->
                         context.getString(R.string.dikciz_drawer_contacts_hint)
-                    is DrawerChip.Category -> chipName()?.let {
-                        context.getString(R.string.dikciz_drawer_category_empty, it)
+                    is DrawerChip.Category -> filterName()?.let {
+                        context.getString(
+                            R.string.dikciz_drawer_category_empty, it,
+                        )
                     }
                     else -> null
                 },
@@ -1568,9 +1671,14 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             val letters = sections.keys.toList()
             letterBar.setLetters(letters)
             val lane = if (letters.size >= 2) LETTER_BAR_LANE_DP else 0
-            recyclerView.setPaddingRelative(0, 0, uiDp(CONTENT_PADDING_DP + lane), 0)
+            recyclerView.setPaddingRelative(
+                0, 0, uiDp(CONTENT_PADDING_DP + lane), 0,
+            )
             alignSuggestions()
             items = browseItems
+        }
+        if (layoutManager.spanCount != spanCount) {
+            layoutManager.spanCount = spanCount
         }
 
         // DW-3: opted-in Suggested scrolls as the first browse row;
@@ -1602,12 +1710,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             layoutManager.scrollToPositionWithOffset(0, 0)
         }
         groupedSectionPositions = sectionPositions
-        if (scrollToTop) jumpedSection = null
-        jumpedSection = jumpedSection?.takeIf { it in sectionPositions }
-        activeSection = jumpedSection
-            ?: activeSection?.takeIf { !scrollToTop && it in sectionPositions }
-            ?: sectionPositions.keys.firstOrNull()
-        if (groupedChips) updateChipSelection()
+        updateFilterPills()
+        rebuildScopeChips(DikcizSearchGrammar.parse(query).scope)
 
         val appCount = querySession.visibleApps.size
         val providerCount = querySession.displayedProviders.size
@@ -1618,8 +1722,11 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             appCount,
             appCount,
         )
-        countView.visibility =
-            if (isSearching && appCount == 0) View.INVISIBLE else View.VISIBLE
+        countView.visibility = when {
+            resources.configuration.fontScale >= 1.8f -> View.GONE
+            isSearching && appCount == 0 -> View.INVISIBLE
+            else -> View.VISIBLE
+        }
         clearSearchButton.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE
         emptyStateView.text = if (isSearching) {
             context.getString(R.string.dikciz_drawer_no_app_matches, query.trim())
@@ -1629,6 +1736,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         emptyStateView.contentDescription = emptyStateView.text
         onResultsRendered?.invoke(resultCount)
     }
+
+    /** Category Items cards: 2 across, 3 on wide screens. */
+    private fun cardColumns(): Int =
+        if (usableGridWidthDp() >= CARD_WIDE_WIDTH_DP) 3 else 2
 
     /** A6: Suggested cells sit on the grid's columns. */
     private fun alignSuggestions() {
@@ -1649,7 +1760,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         val showBand = isOpen &&
             drawerConfig.showSuggestions &&
             currentQuery.isBlank() &&
-            selectedChip == DrawerChip.All &&
+            activeFilter == DrawerChip.All &&
             (suggestionEntries.isNotEmpty() || reserveSuggestionsHeight)
         if (!showBand) return null
         return DrawerItem.SuggestionsStripRow(
@@ -1666,287 +1777,136 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             suggestionStrip.cellHeightPx()
     }
 
-    private fun chipName(): String? = when (val chip = selectedChip) {
+    private fun filterName(): String? = when (val filter = activeFilter) {
         DrawerChip.All -> null
         DrawerChip.Work -> context.getString(R.string.dikciz_drawer_chip_work)
-        is DrawerChip.Category -> chip.category.title
+        is DrawerChip.Category -> filter.category.title
         DrawerChip.Ungrouped ->
             context.getString(R.string.dikciz_drawer_chip_ungrouped)
         DrawerChip.Contacts ->
             context.getString(R.string.dikciz_drawer_chip_contacts)
     }
 
-    /**
-     * A–Z: All, Scopes, then Work, the categories, Ungrouped,
-     * Contacts and New; category chips filter in place. Grouped:
-     * the section chips jump to their headers instead, and All
-     * shows only as the way back from a filter. The Grouped
-     * switch leads whenever there is something to group. Only
-     * the scope chips in the second row write a prefix.
-     */
-    private fun rebuildChips() {
-        val focused = chipViews.entries.firstOrNull { it.value.isFocused }?.key
-        primaryChipsRow.removeAllViews()
-        chipViews.clear()
-        chips = DrawerChips.chips(applications, categories, contactsAvailable)
-        val groupable = DrawerBrowsePlanner.groupingAvailable(applications, categories)
-        groupedChips = groupable && browseMode == DrawerBrowseMode.Grouped
-        groupedSectionKeys = if (groupedChips) {
-            DrawerBrowsePlanner.sectionKeys(applications, categories, workState != null)
-        } else {
-            emptySet()
-        }
-        if (groupable) addGroupedSwitchChip()
-        if (groupedChips) addSectionChips() else addFilterChips()
-        addChip(
-            NEW_CHIP_KEY,
-            context.getString(R.string.dikciz_drawer_chip_new),
-            chipIcon(UiIcon.Add),
-        ) { onNewCategoryRequested?.invoke() }.contentDescription =
-            context.getString(R.string.dikciz_drawer_new_category_title)
-        scopeChipState = null
-        updateChipSelection()
-        focused?.let { chipViews[it]?.requestFocus() }
-        onChipsChanged?.invoke()
-    }
-
-    private fun addGroupedSwitchChip() {
-        addChip(
-            GROUPED_CHIP_KEY,
-            context.getString(R.string.dikciz_drawer_chip_grouped),
-        ) {
-            onBrowseModeRequested?.invoke(
-                if (browseMode == DrawerBrowseMode.Grouped) {
-                    DrawerBrowseMode.Alphabetical
-                } else {
-                    DrawerBrowseMode.Grouped
-                },
-            )
-        }.contentDescription =
-            context.getString(R.string.dikciz_drawer_chip_grouped_description)
-    }
-
-    private fun addFilterChips() {
-        chips.forEach { chip ->
-            when (chip) {
-                DrawerChip.All -> {
-                    addAllChip()
-                    addScopesChip()
-                }
-                DrawerChip.Work -> addWorkChip { selectChip(chip) }
-                is DrawerChip.Category -> addCategoryChip(chip) { selectChip(chip) }
-                DrawerChip.Ungrouped -> addUngroupedChip { selectChip(chip) }
-                DrawerChip.Contacts -> addContactsChip { selectChip(chip) }
-            }
-        }
-    }
-
-    private fun addSectionChips() {
-        addAllChip()
-        if (DrawerChip.Work.key in groupedSectionKeys) {
-            addWorkChip { openSection(DrawerChip.Work) }
-        }
-        categories.forEach { category ->
-            val chip = DrawerChip.Category(category)
-            addCategoryChip(chip) { openSection(chip) }
-        }
-        if (DrawerChip.Ungrouped.key in groupedSectionKeys) {
-            addUngroupedChip { openSection(DrawerChip.Ungrouped) }
-        }
-        if (contactsAvailable) {
-            addContactsChip {
-                selectChip(
-                    if (selectedChip == DrawerChip.Contacts) {
-                        DrawerChip.All
-                    } else {
-                        DrawerChip.Contacts
-                    },
-                )
-            }
-        }
-        addScopesChip()
-    }
-
-    private fun addAllChip() {
-        addChip(
-            DrawerChip.All.key,
-            context.getString(R.string.dikciz_drawer_chip_all),
-        ) {
-            selectChip(DrawerChip.All)
-            clearScope()
-        }
-    }
-
-    private fun addScopesChip() {
-        addChip(
-            SCOPES_CHIP_KEY,
-            context.getString(R.string.dikciz_drawer_chip_scopes),
-        ) {
-            scopesExpanded = !scopesExpanded
-            scopeChipState = null
-            updateChipSelection()
-        }
-    }
-
-    private fun addWorkChip(onClick: () -> Unit) {
-        addChip(
-            DrawerChip.Work.key,
-            context.getString(R.string.dikciz_drawer_chip_work),
-            chipIcon(UiIcon.Work),
-            onClick,
+    private fun scopeName(scope: DikcizSearchScope): String =
+        context.getString(
+            when (scope) {
+                DikcizSearchScope.Apps -> R.string.dikciz_drawer_scope_apps
+                DikcizSearchScope.Groups -> R.string.dikciz_drawer_scope_groups
+                DikcizSearchScope.Settings ->
+                    R.string.dikciz_drawer_scope_settings
+                DikcizSearchScope.Actions ->
+                    R.string.dikciz_drawer_scope_actions
+                DikcizSearchScope.Files -> R.string.dikciz_drawer_scope_files
+                DikcizSearchScope.Calendar ->
+                    R.string.dikciz_drawer_scope_calendar
+                DikcizSearchScope.Help -> R.string.dikciz_drawer_scope_help
+                DikcizSearchScope.Contacts ->
+                    R.string.dikciz_drawer_chip_contacts
+                DikcizSearchScope.Notifications ->
+                    R.string.frecency_app_menu_notifications
+            },
         )
-    }
-
-    private fun addCategoryChip(chip: DrawerChip.Category, onClick: () -> Unit) {
-        val view = addChip(chip.key, chip.category.title, categoryIcon(chip.category), onClick)
-        view.setOnLongClickListener {
-            onCategoryHold?.invoke(chip.category, view)
-            true
-        }
-        DikcizAccessibilityActions.installHoldAction(
-            view,
-            context.getString(R.string.dikciz_a11y_category_options),
-        )
-    }
-
-    private fun addUngroupedChip(onClick: () -> Unit) {
-        addChip(
-            DrawerChip.Ungrouped.key,
-            context.getString(R.string.dikciz_drawer_chip_ungrouped),
-            onClick = onClick,
-        )
-    }
-
-    private fun addContactsChip(onClick: () -> Unit) {
-        addChip(
-            DrawerChip.Contacts.key,
-            context.getString(R.string.dikciz_drawer_chip_contacts),
-            onClick = onClick,
-        )
-    }
-
-    private fun addChip(
-        key: String,
-        label: String,
-        icon: Drawable? = null,
-        onClick: () -> Unit,
-    ): UiChip {
-        val chip = UiChip(context)
-        chip.tag = ChipSpec(label, icon, onClick)
-        chipViews[key] = chip
-        primaryChipsRow.addView(
-            chip,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { marginEnd = uiDp(CHIP_GAP_DP) },
-        )
-        return chip
-    }
-
-    private class ChipSpec(
-        val label: String,
-        val icon: Drawable?,
-        val onClick: () -> Unit,
-    )
-
-    private fun styleChip(chip: UiChip, selected: Boolean) {
-        val spec = chip.tag as? ChipSpec ?: return
-        val description = chip.contentDescription
-        chip.configure(label = spec.label, selected = selected, onClick = spec.onClick)
-        chip.isSelected = selected
-        if (spec.label != description && description != null) {
-            chip.contentDescription = description
-        }
-        spec.icon?.let { icon ->
-            chip.compoundDrawablePadding = uiDp(CHIP_ICON_GAP_DP)
-            // Absolute slots by direction: relative ones resolve
-            // only after attach and would miss the first frame.
-            if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
-                chip.setCompoundDrawables(null, null, icon, null)
-            } else {
-                chip.setCompoundDrawables(icon, null, null, null)
-            }
-        }
-    }
-
-    private fun chipIcon(icon: UiIcon): Drawable? =
-        AppCompatResources.getDrawable(context, icon.drawableRes)
-            ?.mutate()
-            ?.apply {
-                setTint(UiTheme.current.onSurface)
-                setBounds(0, 0, uiDp(CHIP_ICON_DP), uiDp(CHIP_ICON_DP))
-            }
-
-    /** A category has no icon of its own: its first app stands in. */
-    private fun categoryIcon(category: DrawerCategory): Drawable? {
-        val member = applications.firstOrNull {
-            it.serializedTargetKey in category.memberKeys
-        } ?: return chipIcon(UiIcon.Category)
-        val size = uiDp(CHIP_ICON_DP)
-        return iconProvider?.invoke(member, size)?.apply {
-            setBounds(0, 0, size, size)
-        } ?: chipIcon(UiIcon.Category)
-    }
 
     /**
-     * Repaint only what changed. A typed g:/in:/tag: that
-     * names a category lights its chip; the field is never
-     * written to.
+     * DW-10 active filter pill row: 0dp (GONE) while
+     * unfiltered, one pill per active layer otherwise
+     * (`Finance - 14 x`, `Scope: Files x`). Tapping a pill
+     * clears that layer; Back clears them in policy order.
+     * Rebuilt only when its signature changes, so typing
+     * never drops focus from a pill.
      */
-    private fun updateChipSelection() {
+    private fun updateFilterPills() {
+        // in:/tag: group operators light the same pill as g:.
         val scope = DikcizSearchGrammar.parse(currentQuery).scope
-        val typed = DrawerChips.typedCategory(currentQuery, categories)
-        if (groupedChips) {
-            chipViews[DrawerChip.All.key]?.visibility =
-                if (selectedChip == DrawerChip.All) View.GONE else View.VISIBLE
+            ?: DikcizSearchScope.Groups.takeIf { hasGroupOperator() }
+        val filterCount = if (
+            activeFilter == DrawerChip.All ||
+            activeFilter == DrawerChip.Contacts
+        ) {
+            null
+        } else {
+            filterApplications(applications).size
         }
-        val selected = buildSet {
-            typed?.let { add(DrawerChip.Category(it).key) }
-            if (selectedChip != DrawerChip.All) {
-                add(selectedChip.key)
-            } else if (scope == null && typed == null) {
-                add(activeSection?.takeIf { currentQuery.isBlank() } ?: DrawerChip.All.key)
+        val signature = "${activeFilter.key}|$filterCount|$scope"
+        if (signature == filterPillSignature) return
+        filterPillSignature = signature
+        filterPillRow.removeAllViews()
+        filterPillViews.clear()
+        filterName()?.let { name ->
+            val label = if (filterCount != null) {
+                "$name \u00b7 $filterCount \u00d7"
+            } else {
+                "$name \u00d7"
             }
-            if (scopesExpanded || scope != null) add(SCOPES_CHIP_KEY)
-            if (browseMode == DrawerBrowseMode.Grouped) add(GROUPED_CHIP_KEY)
+            val pill = UiChip(context).configure(
+                label = label,
+                selected = true,
+                onClick = { selectFilter(DrawerChip.All) },
+            )
+            pill.contentDescription = context.getString(
+                R.string.dikciz_drawer_filter_clear, name,
+            )
+            filterPillViews[activeFilter.key] = pill
+            filterPillRow.addView(
+                pill,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { marginEnd = uiDp(FILTER_PILL_GAP_DP) },
+            )
         }
-        val previous = scopeChipState
-        val state = Triple(scope, scopesExpanded, selected)
-        if (state == previous) return
-        val typedKey = typed?.let { DrawerChip.Category(it).key }
-        val revealTyped = typedKey != null &&
-            scopeChipState?.third?.contains(typedKey) != true
-        scopeChipState = state
-        chipViews.forEach { (key, chip) ->
-            // Only what changed: scrolling moves one chip's light.
-            if (previous == null || (key in selected) != (key in previous.third)) {
-                styleChip(chip, key in selected)
-            }
+        if (scope != null) {
+            val name = scopeName(scope)
+            val label = context.getString(
+                R.string.dikciz_drawer_filter_scope, name,
+            ) + " \u00d7"
+            val pill = UiChip(context).configure(
+                label = label,
+                selected = true,
+                onClick = { clearScope() },
+            )
+            pill.contentDescription = context.getString(
+                R.string.dikciz_drawer_filter_clear, label,
+            )
+            filterPillViews["scope"] = pill
+            filterPillRow.addView(
+                pill,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
         }
-        if (revealTyped) {
-            chipViews[typedKey]?.let { chip ->
-                chip.post {
-                    chip.requestRectangleOnScreen(
-                        android.graphics.Rect(0, 0, chip.width, chip.height),
-                    )
-                }
-            }
-        }
-        // Rebuilding would drop focus from the scope row.
-        if (previous == null || previous.first != scope || previous.second != scopesExpanded) {
-            rebuildScopeChips(scope)
-        }
+        filterPillRow.visibility =
+            if (filterPillViews.isEmpty()) View.GONE else View.VISIBLE
+        onFilterPillsChanged?.invoke()
     }
+
+    private fun hasGroupOperator(): Boolean =
+        currentQuery.split(Regex("\\s+")).any { token ->
+            val lower = token.lowercase()
+            (lower.startsWith("in:") && lower.length > 3) ||
+                (lower.startsWith("tag:") && lower.length > 4)
+        }
 
     private fun clearScope() {
+        if (hasGroupOperator()) {
+            val kept = currentQuery.split(Regex("\\s+"))
+                .filter { token ->
+                    val lower = token.lowercase()
+                    !lower.startsWith("in:") && !lower.startsWith("tag:")
+                }
+                .joinToString(" ")
+            searchInput.setText(kept)
+            searchInput.setSelection(kept.length)
+        }
         if (DikcizSearchGrammar.parse(currentQuery).scope != null) {
             applyScopePrefix("")
         }
     }
 
     private fun rebuildScopeChips(activeScope: DikcizSearchScope?) {
-        val gap = uiDp(CHIP_GAP_DP)
+        val gap = uiDp(FILTER_PILL_GAP_DP)
         scopesChipsRow.removeAllViews()
         scopesChipsScroll.visibility = if (scopesExpanded) View.VISIBLE else View.GONE
         if (scopesExpanded) {
@@ -1995,7 +1955,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         searchInput.setText(next)
         searchInput.setSelection(next.length)
         searchInput.requestFocus()
-        updateChipSelection()
     }
 
     override fun onDetachedFromWindow() {
@@ -2059,22 +2018,18 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
     private companion object {
         const val CONTENT_PADDING_DP = 16
-        const val CHIPS_TOP_MARGIN_DP = 10
-        const val CHIP_GAP_DP = 8
+        const val FILTER_PILL_TOP_MARGIN_DP = 8
+        const val FILTER_PILL_GAP_DP = 8
+        const val TOP_BAR_GAP_DP = 4
+        const val CARD_WIDE_WIDTH_DP = 560
         const val EMPTY_QUERY = ""
         const val ICON_BUTTON_PADDING_DP = 8
         const val BACK_PEEK_FRACTION = 0.08f
         const val VELOCITY_UNITS_PER_SECOND = 1000
-        const val CHIP_ICON_DP = 16
-        const val CHIP_ICON_GAP_DP = 6
-        const val SCOPES_CHIP_KEY = "scopes"
-        const val GROUPED_CHIP_KEY = "grouped"
-        const val NEW_CHIP_KEY = "new"
         const val LETTER_BAR_LANE_DP = 32
         const val LETTER_BUBBLE_END_MARGIN_DP = 56
         const val LIST_TOP_MARGIN_DP = 8
         const val SEARCH_FIELD_HEIGHT_DP = 50
-        const val SEARCH_FIELD_TOP_MARGIN_DP = 14
         const val SEARCH_HORIZONTAL_PADDING_DP = 12
         const val SEARCH_ICON_GAP_DP = 10
         const val SEARCH_ICON_SIZE_DP = 20

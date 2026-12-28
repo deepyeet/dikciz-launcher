@@ -532,7 +532,7 @@ class Pl4DrawerCommit2Test {
 
     @Test
     fun pullDownOnTheHeaderClosesEvenThoughNoChildTakesTheFinger() {
-        val (view, _) = chipFixture()
+        val (view, _) = filterFixture()
         remeasure(view.parent as View)
         fun send(action: Int, y: Float) {
             val event = MotionEvent.obtain(0L, 0L, action, 40f, y, 0)
@@ -619,15 +619,15 @@ class Pl4DrawerCommit2Test {
         assertNull(typedCharacter(event(KeyEvent.KEYCODE_DPAD_DOWN)))
     }
 
-    // ---- 4.5 chips ------------------------------------------------
+    // ---- 4.5 filters (DW-10: overflow + active pill) --------------
 
-    private fun chipFixture(): Pair<DikcizAppDrawerView, List<DikcizLaunchableApp>> {
+    private fun filterFixture(): Pair<DikcizAppDrawerView, List<DikcizLaunchableApp>> {
         val apps = listOf(
             app("Atlas"), app("Beacon"), app("Cobalt"),
             app("Atlas", serial = 10L),
         )
         val view = laidOut(DikcizAppDrawerView(context))
-        view.setChipSources(
+        view.setCategorySources(
             listOf(category("Travel", apps[0], apps[1])),
             hasContacts = false,
         )
@@ -636,53 +636,52 @@ class Pl4DrawerCommit2Test {
     }
 
     @Test
-    fun chipTapFiltersWithoutWritingIntoTheField() {
-        val (view, _) = chipFixture()
-        assertEquals(
-            listOf("all", "scopes", "work", "category.travel", "ungrouped", "new"),
-            view.chipViews.keys.toList(),
+    fun filterFiltersWithoutWritingIntoTheField() {
+        val (view, _) = filterFixture()
+        // Unfiltered: no pill row at all.
+        assertTrue(view.filterPillViews.isEmpty())
+        view.selectFilter(
+            DrawerChip.Category(category("Travel", app("Atlas"), app("Beacon"))),
         )
-        view.chipViews.getValue("category.travel").performClick()
         assertEquals("", view.currentQuery)
         assertEquals(listOf("Atlas", "Beacon"), appLabels(view))
-        assertTrue(view.chipViews.getValue("category.travel").isSelected)
-        assertFalse(view.chipViews.getValue("all").isSelected)
+        assertEquals(setOf("category.travel"), view.filterPillViews.keys)
 
-        // Typing searches inside the chosen chip.
+        // Typing searches inside the chosen filter; the pill
+        // clears the filter without touching the query.
         view.searchInput.setText("cobalt")
         assertTrue(appLabels(view).isEmpty())
-        view.chipViews.getValue("all").performClick()
+        view.filterPillViews.getValue("category.travel").performClick()
         assertEquals("cobalt", view.currentQuery)
         assertEquals(listOf("Cobalt"), appLabels(view))
+        assertTrue(view.filterPillViews.isEmpty())
 
         view.clearSearch()
-        view.chipViews.getValue("work").performClick()
+        view.selectFilter(DrawerChip.Work)
         assertEquals(listOf("Atlas"), appLabels(view))
-        view.chipViews.getValue("ungrouped").performClick()
+        view.selectFilter(DrawerChip.Ungrouped)
         assertEquals(listOf("Atlas", "Cobalt"), appLabels(view).sorted())
         assertEquals("", view.currentQuery)
     }
 
     @Test
-    fun typedGroupOperatorSelectsTheMatchingChip() {
-        val (view, apps) = chipFixture()
+    fun typedGroupOperatorShowsTheScopePill() {
+        val (view, apps) = filterFixture()
         view.groupMembersByPackage =
             apps.take(2).associate { it.packageName to setOf("Travel") }
         for (query in listOf("g:travel", "in:travel", "tag:travel")) {
             view.searchInput.setText(query)
-            assertTrue(query, view.chipViews.getValue("category.travel").isSelected)
-            assertFalse(query, view.chipViews.getValue("all").isSelected)
+            assertTrue(query, "scope" in view.filterPillViews)
             assertEquals(query, view.currentQuery)
+            assertEquals(DrawerChip.All, view.activeFilter)
         }
-        view.searchInput.setText("g:nowhere")
-        assertFalse(view.chipViews.getValue("category.travel").isSelected)
         view.searchInput.setText("")
-        assertTrue(view.chipViews.getValue("all").isSelected)
-        assertEquals(DrawerChip.All, view.selectedChip)
+        assertTrue(view.filterPillViews.isEmpty())
+        assertEquals(DrawerChip.All, view.activeFilter)
     }
 
     @Test
-    fun optionalChipsOnlyWhenTheyHaveSomethingToShow() {
+    fun optionalFiltersOnlyWhenTheyHaveSomethingToShow() {
         val apps = listOf(app("Atlas"), app("Beacon"))
         val keys = { categories: List<DrawerCategory>, contacts: Boolean ->
             DrawerChips.chips(apps, categories, contacts).map { it.key }
@@ -703,19 +702,17 @@ class Pl4DrawerCommit2Test {
     }
 
     @Test
-    fun workChipShowsThePauseSwitchAndEnterNeverFlipsIt() {
-        val (view, _) = chipFixture()
+    fun workFilterShowsThePauseSwitchAndEnterNeverFlipsIt() {
+        val (view, _) = filterFixture()
         val adapter = view.recyclerView.adapter
             as org.fossify.home.dikciz.drawer.DrawerAdapter
         view.workState = DrawerWorkState(paused = false, hasHomeRole = false)
         assertTrue(adapter.items.none { it is DrawerItem.WorkPauseRow })
-        view.chipViews.getValue("work").performClick()
+        view.selectFilter(DrawerChip.Work)
         val row = adapter.items.first() as DrawerItem.WorkPauseRow
         assertFalse(row.hasHomeRole)
         assertFalse(row.actionable)
     }
-
-    // ---- commit-1 gaps --------------------------------------------
 
     @Test
     fun noAppMatchSaysSearchingNotLoadingApps() {
