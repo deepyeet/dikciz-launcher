@@ -34,6 +34,7 @@ internal object DikcizInstallState {
     const val PRIVATE_HOME_DIRECTORY = "home"
     private const val KEY_PLACE = "storagePlace"
     private const val KEY_POWER = "powerMode"
+    private const val KEY_GRAPH_REPLAY = "graph_replay_version"
 
     /** Preference files only an earlier run of the launcher can have left behind. */
     private val EARLIER_PREFERENCES = listOf(
@@ -83,6 +84,24 @@ internal object DikcizInstallState {
         }
 
     fun powerOn(context: Context): Boolean = preferences(context).getBoolean(KEY_POWER, true)
+
+    /**
+     * D29-7: version of the one-time graph replay that
+     * has completed on this install (0 = never; graphs
+     * built before it may contain invented links).
+     * Private to this install, like the other facts
+     * here: a restore never carries it, so a restored
+     * old graph is rebuilt once on this phone.
+     */
+    fun graphReplayVersion(context: Context): Int =
+        preferences(context).getInt(KEY_GRAPH_REPLAY, 0)
+
+    /** Synchronous, written only after the rebuilt graph file lands. */
+    fun setGraphReplayVersion(
+        context: Context,
+        version: Int,
+    ): Boolean = preferences(context).edit()
+        .putInt(KEY_GRAPH_REPLAY, version).commit()
 
     /** Synchronous: a stop or start that follows must already see the new value, also after a kill. */
     fun setPowerOn(context: Context, on: Boolean): Boolean =

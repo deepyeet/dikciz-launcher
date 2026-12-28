@@ -48,6 +48,31 @@ internal data class GraphLaunchRecord(
 )
 
 /**
+ * One row of launch-history replay (D29-7). A row that
+ * cannot be learned — hidden, now don't-learn, the
+ * launcher itself, unmapped, or a package with both a
+ * personal and a work copy (the log cannot say which
+ * started) — is a [Break]: it ends the session instead
+ * of disappearing, so no link is invented across it.
+ * Break carries no package name (I-8).
+ *
+ * V-25 limitation: don't-learn, frozen and automation
+ * starts are absent from the log, so A, don't-learn
+ * app, B still looks like A, B in replay; the live
+ * path breaks there. Writing those rows would record
+ * what the owner asked not to record, so the error —
+ * limited to pairs inside the session window — is
+ * accepted and documented.
+ */
+internal sealed interface GraphBootstrapRow {
+    data class Launch(
+        val record: GraphLaunchRecord,
+    ) : GraphBootstrapRow
+
+    data object Break : GraphBootstrapRow
+}
+
+/**
  * Storage seam: real files in production, memory in
  * tests. Deletes report whether the file (and its tmp)
  * are actually gone, so a failed deletion is retried
@@ -251,10 +276,18 @@ internal class DikcizGraphWiring(
     private val files: GraphStoreFiles,
     private val keyProvider: QueryKeyProvider,
     private val launcherPackage: String,
-    private val launchLog: () -> List<GraphLaunchRecord> =
+    // Null means the catalogue is not loaded yet:
+    // bootstrap/rebuild postpones instead of mapping
+    // every row to nothing.
+    private val launchLog: () -> List<GraphBootstrapRow>? =
         { emptyList() },
     private val log: (String) -> Unit = {},
     private val surfaceWaitMs: Long = SURFACE_WAIT_MS,
+    // D29-7 one-time rebuild marker (private install
+    // state in production). Defaults say already done,
+    // so tests that do not care never rebuild.
+    private val replayVersion: () -> Int = { REPLAY_VERSION },
+    private val markReplayed: () -> Boolean = { true },
 ) : DikcizGraphSessionHooks.Listener {
     @Volatile private var flags = GraphFlags.OFF
     @Volatile private var enabled = true
@@ -331,6 +364,7 @@ internal class DikcizGraphWiring(
     // log) on every launch/drawer/surface commit.
     private var queryKeyUnavailable = false
     private var graphBootstrapped = false
+    private var rebuildPending = false
 
     @Volatile
     var snapshot: SearchPriorSnapshot = SearchPriorSnapshot.EMPTY
@@ -467,11 +501,12 @@ internal class DikcizGraphWiring(
                 snapshot = SearchPriorSnapshot.EMPTY
                 return
             }
-            if (newFlags.graphRecording && graph == null) {
+            if (newFlags.graphRecording &&
+                (graph == null || rebuildPending)
+            ) {
                 loadGraph(
                     nowMs,
-                    bootstrap = newFlags.graphSearch &&
-                        !graphBootstrapped,
+                    bootstrap = !graphBootstrapped,
                 )
             }
             if (newFlags.queryPrior && queryStore == null &&
@@ -560,48 +595,158 @@ internal class DikcizGraphWiring(
     }
 
     private fun loadGraph(nowMs: Long, bootstrap: Boolean) {
+        val generation = LearnedReset.restoreGeneration
         val text = runCatching { files.readGraph() }.getOrNull()
         // Load unblocked, then prune: fromSerialized with
         // a blocked key present rejects the whole file,
         // which would lose the graph when one app was
         // hidden while the process was dead (A-5).
-        val engine = if (text != null) {
+        val existing = if (text != null) {
             DikcizAppGraphEngine.fromSerialized(
                 text, nowMs, emptySet(),
             )
         } else {
-            DikcizAppGraphEngine()
+            null
         }
-        graph = engine
-        val pruned = pruneGraphEngine(engine)
-        if (text != null) graphBootstrapped = true
-        if (text == null && bootstrap) {
+        val needsReplay = bootstrap &&
+            runCatching { replayVersion() }
+                .getOrDefault(REPLAY_VERSION) < REPLAY_VERSION
+        if (existing != null && !needsReplay) {
+            graph = existing
+            rebuildPending = false
             graphBootstrapped = true
-            // Build once from the launcher's own launch
-            // log (newest 2,000, in order, same weights)
-            // so search does not start empty. The log
-            // only ever held owner starts, so automation
-            // cannot be told apart inside it — there is
-            // none to tell apart.
-            val rows = runCatching { launchLog() }
-                .getOrDefault(emptyList())
-                .takeLast(MAX_BOOTSTRAP_LAUNCHES)
-            for (row in rows) {
-                val weight = DikcizGraphLaunchPolicy.weight(
-                    row.source, LaunchOrigin.OWNER,
-                ) ?: continue
-                engine.recordLaunch(row.key, row.atMs, weight)
-                rememberStart(row.key, row.atMs)
-            }
-            if (rows.isNotEmpty()) {
+            if (pruneGraphEngine(existing)) {
                 graphDirty = true
                 persist(nowMs, force = true)
             }
-        } else if (pruned) {
-            graphDirty = true
-            persist(nowMs, force = true)
+            if (sessionEnded) existing.endSession()
+            return
+        }
+        if (!bootstrap && existing == null) {
+            // Switch toggled on after Reset: start empty,
+            // never resurrect from the log.
+            val engine = DikcizAppGraphEngine()
+            graph = engine
+            pruneGraphEngine(engine)
+            if (sessionEnded) engine.endSession()
+            return
+        }
+        // Bootstrap (no file) or one-time rebuild (file
+        // from a build that invented links, marker below
+        // REPLAY_VERSION): replay the launcher's own
+        // launch log, newest 2,000 rows in order.
+        val rows = runCatching { launchLog() }
+            .getOrDefault(null)
+        if (rows == null) {
+            // Catalogue not loaded: postpone. Keep any
+            // existing graph usable; do not set
+            // graphBootstrapped, retry on the next sync.
+            if (existing != null) {
+                graph = existing
+                pruneGraphEngine(existing)
+                rebuildPending = true
+            } else {
+                graph = null
+            }
+            return
+        }
+        val tail = rows.takeLast(MAX_BOOTSTRAP_LAUNCHES)
+        if (existing != null &&
+            tail.none { it is GraphBootstrapRow.Launch }
+        ) {
+            // Empty log: the old graph stays (nothing
+            // better to build from) and the marker is
+            // not written, so a later non-empty log can
+            // still rebuild.
+            graph = existing
+            rebuildPending = false
+            graphBootstrapped = true
+            if (pruneGraphEngine(existing)) {
+                graphDirty = true
+                persist(nowMs, force = true)
+            }
+            if (sessionEnded) existing.endSession()
+            return
+        }
+        val engine = DikcizAppGraphEngine()
+        engine.updateBlockedKeys(blocked)
+        replayRows(engine, tail)
+        pruneGraphEngine(engine)
+        // Replace the file atomically (tmp + rename in
+        // the store), then write the marker. A reset or
+        // restore that started meanwhile wins: no write,
+        // no marker, old state kept.
+        val superseded = generation !=
+            LearnedReset.restoreGeneration ||
+            storesReplacing || resetPending()
+        if (superseded) {
+            if (existing != null) graph = existing
+            return
+        }
+        val wrote = if (tail.any {
+                it is GraphBootstrapRow.Launch
+            }
+        ) {
+            runCatching {
+                files.writeGraph(engine.serialize(nowMs))
+            }.isSuccess
+        } else {
+            true
+        }
+        if (!wrote) {
+            // Failure leaves the old file and no marker;
+            // RAM keeps matching the file.
+            log("graph replay write failed, will retry")
+            if (existing != null) {
+                graph = existing
+                rebuildPending = true
+            } else {
+                graph = engine
+                graphDirty = true
+            }
+            return
+        }
+        graph = engine
+        graphDirty = false
+        rebuildPending = false
+        graphBootstrapped = true
+        if (needsReplay || existing == null) {
+            runCatching { markReplayed() }
         }
         if (sessionEnded) engine.endSession()
+    }
+
+    private fun replayRows(
+        engine: DikcizAppGraphEngine,
+        rows: List<GraphBootstrapRow>,
+    ) {
+        var lastWasBreak = false
+        for (row in rows) {
+            when (row) {
+                is GraphBootstrapRow.Break -> {
+                    if (!lastWasBreak) {
+                        engine.endSession()
+                        recentStarts.clear()
+                        sessionEnded = true
+                    }
+                    lastWasBreak = true
+                }
+                is GraphBootstrapRow.Launch -> {
+                    lastWasBreak = false
+                    val record = row.record
+                    val weight = DikcizGraphLaunchPolicy
+                        .weight(
+                            record.source,
+                            LaunchOrigin.OWNER,
+                        ) ?: continue
+                    engine.recordLaunch(
+                        record.key, record.atMs, weight,
+                    )
+                    rememberStart(record.key, record.atMs)
+                    sessionEnded = false
+                }
+            }
+        }
     }
 
     /** True when a blocked key was actually removed. */
@@ -1448,6 +1593,7 @@ internal class DikcizGraphWiring(
         const val MAX_CO_OPEN = 5
         const val MAX_RECENT_STARTS = 32
         const val MAX_BOOTSTRAP_LAUNCHES = 2_000
+        const val REPLAY_VERSION = 1
         const val WRITE_THROTTLE_MS = 5_000L
         private const val SURFACE_WAIT_MS = 2_000L
     }

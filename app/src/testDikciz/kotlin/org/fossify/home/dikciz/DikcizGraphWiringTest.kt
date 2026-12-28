@@ -111,18 +111,23 @@ class DikcizGraphWiringTest {
     private fun wiring(
         files: FakeFiles = FakeFiles(),
         key: FakeKey = FakeKey(),
-        log: List<GraphLaunchRecord> = emptyList(),
+        log: List<GraphBootstrapRow>? = emptyList(),
         logs: MutableList<String>? = null,
         executor: Executor = direct,
         surfaceWaitMs: Long = 2_000L,
+        launchLog: (() -> List<GraphBootstrapRow>?)? = null,
+        replayVersion: () -> Int = { 1 },
+        markReplayed: () -> Boolean = { true },
     ): DikcizGraphWiring = DikcizGraphWiring(
         executor = executor,
         files = files,
         keyProvider = key,
         launcherPackage = "com.example.launcher",
-        launchLog = { log },
+        launchLog = launchLog ?: { log },
         log = { message -> logs?.add(message) },
         surfaceWaitMs = surfaceWaitMs,
+        replayVersion = replayVersion,
+        markReplayed = markReplayed,
     )
 
     private fun launch(
@@ -132,6 +137,13 @@ class DikcizGraphWiringTest {
         source: DikcizLaunchSource = DikcizLaunchSource.Search,
         origin: LaunchOrigin = LaunchOrigin.OWNER,
     ) = wiring.onLaunch(key, source, origin, atMs)
+
+    private fun launchRow(
+        key: String,
+        atMs: Long,
+    ): GraphBootstrapRow = GraphBootstrapRow.Launch(
+        GraphLaunchRecord(key, DikcizLaunchSource.Search, atMs),
+    )
 
     private fun prepare(
         wiring: DikcizGraphWiring,
@@ -427,16 +439,10 @@ class DikcizGraphWiringTest {
     fun bootstrapFromLaunchLogOnce() {
         val files = FakeFiles()
         val log = listOf(
-            GraphLaunchRecord(a, DikcizLaunchSource.Search, t0),
-            GraphLaunchRecord(
-                b, DikcizLaunchSource.Search, t0 + 60_000,
-            ),
-            GraphLaunchRecord(
-                a, DikcizLaunchSource.Search, t0 + 120_000,
-            ),
-            GraphLaunchRecord(
-                b, DikcizLaunchSource.Search, t0 + 180_000,
-            ),
+            launchRow(a, t0),
+            launchRow(b, t0 + 60_000),
+            launchRow(a, t0 + 120_000),
+            launchRow(b, t0 + 180_000),
         )
         val wiring = wiring(files, log = log)
         wiring.applyFlags(
@@ -449,6 +455,255 @@ class DikcizGraphWiringTest {
             (snapshot.graphByKey[b] ?: 0.0) > 0.0,
         )
         assertTrue(files.graph != null)
+    }
+
+    @Test
+    fun bootstrapBreakPreventsInventedLink() {
+        // D29-7: A, hidden, B in the log must not invent
+        // an A->B link; the hidden row ends the session.
+        val log = listOf(
+            launchRow(a, t0),
+            GraphBootstrapRow.Break,
+            launchRow(b, t0 + 60_000),
+            launchRow(a, t0 + 120_000),
+            GraphBootstrapRow.Break,
+            GraphBootstrapRow.Break,
+            launchRow(b, t0 + 180_000),
+        )
+        val wiring = wiring(log = log)
+        wiring.applyFlags(
+            GraphFlags(true, false, true), t0 + 240_000,
+        )
+        val follow = wiring.surfaceFollow(
+            a, 0L, mapOf("com.example.beta" to b),
+            t0 + 240_000,
+        )!!
+        assertEquals(
+            0.0,
+            follow.evidenceByPackage
+                .getValue("com.example.beta"),
+            0.0,
+        )
+    }
+
+    @Test
+    fun surfacesOnlyBootstrapsFromLaunchLog() {
+        val log = listOf(
+            launchRow(a, t0),
+            launchRow(b, t0 + 60_000),
+            launchRow(a, t0 + 120_000),
+            launchRow(b, t0 + 180_000),
+            launchRow(a, t0 + 240_000),
+            launchRow(b, t0 + 300_000),
+        )
+        val wiring = wiring(log = log)
+        wiring.applyFlags(
+            GraphFlags(false, false, true), t0 + 360_000,
+        )
+        val follow = wiring.surfaceFollow(
+            a, 0L, mapOf("com.example.beta" to b),
+            t0 + 360_000,
+        )!!
+        assertTrue(
+            follow.evidenceByPackage
+                .getValue("com.example.beta") > 0.0,
+        )
+    }
+
+    @Test
+    fun emptyCataloguePostponesBootstrap() {
+        var rows: List<GraphBootstrapRow>? = null
+        val wiring = wiring(launchLog = { rows })
+        wiring.applyFlags(
+            GraphFlags(true, false, false), t0,
+        )
+        assertTrue(prepare(wiring, t0).graphByKey.isEmpty())
+        rows = listOf(
+            launchRow(a, t0),
+            launchRow(b, t0 + 60_000),
+            launchRow(a, t0 + 120_000),
+            launchRow(b, t0 + 180_000),
+        )
+        wiring.applyFlags(
+            GraphFlags(true, false, false), t0 + 240_000,
+        )
+        launch(wiring, a, t0 + 230_000)
+        assertTrue(
+            (prepare(wiring, t0 + 240_000)
+                .graphByKey[b] ?: 0.0) > 0.0,
+        )
+    }
+
+    @Test
+    fun replayMatchesLiveLinks() {
+        val events = listOf(
+            a to t0, b to t0 + 60_000,
+            a to t0 + 120_000, b to t0 + 180_000,
+            a to t0 + 240_000, c to t0 + 300_000,
+        )
+        val live = wiring()
+        live.applyFlags(GraphFlags(true, false, true), t0)
+        for ((key, at) in events) launch(live, key, at)
+        val replayed = wiring(
+            log = events.map { (key, at) -> launchRow(key, at) },
+        )
+        replayed.applyFlags(
+            GraphFlags(true, false, true), t0 + 360_000,
+        )
+        val packages = mapOf(
+            "com.example.beta" to b,
+            "com.example.gamma" to c,
+        )
+        assertEquals(
+            live.surfaceFollow(a, 0L, packages, t0 + 360_000)!!
+                .evidenceByPackage,
+            replayed.surfaceFollow(
+                a, 0L, packages, t0 + 360_000,
+            )!!.evidenceByPackage,
+        )
+    }
+
+    @Test
+    fun rebuildOnceDropsInventedLinkAndMarksAfterWrite() {
+        // Seed a 0.117-style graph with an invented A->B
+        // link (built by direct launches), marker at 0,
+        // log showing A, Break, B: rebuild loses the link.
+        val files = FakeFiles()
+        val seed = wiring(files)
+        seed.applyFlags(GraphFlags(true, false, true), t0)
+        repeat(3) { index ->
+            launch(seed, a, t0 + index * 120_000)
+            launch(seed, b, t0 + index * 120_000 + 60_000)
+        }
+        seed.flush(t0 + 400_000)
+        assertTrue(files.graph != null)
+        var version = 0
+        var marks = 0
+        val log = listOf(
+            launchRow(a, t0),
+            GraphBootstrapRow.Break,
+            launchRow(b, t0 + 60_000),
+        )
+        val wiring = wiring(
+            files, log = log,
+            replayVersion = { version },
+            markReplayed = { marks += 1; version = 1; true },
+        )
+        wiring.applyFlags(
+            GraphFlags(true, false, true), t0 + 480_000,
+        )
+        assertEquals(1, marks)
+        val follow = wiring.surfaceFollow(
+            a, 0L, mapOf("com.example.beta" to b),
+            t0 + 480_000,
+        )!!
+        assertEquals(
+            0.0,
+            follow.evidenceByPackage
+                .getValue("com.example.beta"),
+            0.0,
+        )
+        // Runs once: a second wiring over the rebuilt
+        // file with marker 1 does not rebuild or re-mark.
+        val again = wiring(
+            files, log = log,
+            replayVersion = { version },
+            markReplayed = { marks += 1; true },
+        )
+        again.applyFlags(
+            GraphFlags(true, false, true), t0 + 540_000,
+        )
+        assertEquals(1, marks)
+    }
+
+    @Test
+    fun rebuildEmptyLogKeepsOldGraphAndMarker() {
+        val files = FakeFiles()
+        val seed = wiring(files)
+        seed.applyFlags(GraphFlags(true, false, true), t0)
+        launch(seed, a, t0)
+        launch(seed, b, t0 + 60_000)
+        seed.flush(t0 + 120_000)
+        val seeded = files.graph
+        var marks = 0
+        val wiring = wiring(
+            files, log = emptyList(),
+            replayVersion = { 0 },
+            markReplayed = { marks += 1; true },
+        )
+        wiring.applyFlags(
+            GraphFlags(true, false, true), t0 + 180_000,
+        )
+        assertEquals(seeded, files.graph)
+        assertEquals(0, marks)
+    }
+
+    @Test
+    fun rebuildCrashBeforeMarkerRepeatsSafely() {
+        val files = FakeFiles()
+        val seed = wiring(files)
+        seed.applyFlags(GraphFlags(true, false, true), t0)
+        repeat(3) { index ->
+            launch(seed, a, t0 + index * 120_000)
+            launch(seed, b, t0 + index * 120_000 + 60_000)
+        }
+        seed.flush(t0 + 400_000)
+        val log = listOf(
+            launchRow(a, t0),
+            launchRow(b, t0 + 60_000),
+            launchRow(a, t0 + 120_000),
+            launchRow(b, t0 + 180_000),
+        )
+        // First attempt: file replaced, marker write
+        // fails (crash window). Second: rebuild repeats
+        // from the same log, same result, marker lands.
+        var version = 0
+        val first = wiring(
+            files, log = log,
+            replayVersion = { version },
+            markReplayed = { false },
+        )
+        first.applyFlags(
+            GraphFlags(true, false, true), t0 + 480_000,
+        )
+        val rebuiltOnce = files.graph
+        val second = wiring(
+            files, log = log,
+            replayVersion = { version },
+            markReplayed = { version = 1; true },
+        )
+        second.applyFlags(
+            GraphFlags(true, false, true), t0 + 540_000,
+        )
+        assertEquals(1, version)
+        assertEquals(rebuiltOnce, files.graph)
+    }
+
+    @Test
+    fun resetBeforeRebuildWins() {
+        val files = FakeFiles()
+        val seed = wiring(files)
+        seed.applyFlags(GraphFlags(true, false, true), t0)
+        launch(seed, a, t0)
+        launch(seed, b, t0 + 60_000)
+        seed.flush(t0 + 120_000)
+        var marks = 0
+        val wiring = wiring(
+            files,
+            log = listOf(
+                launchRow(a, t0),
+                launchRow(b, t0 + 60_000),
+            ),
+            replayVersion = { 0 },
+            markReplayed = { marks += 1; true },
+        )
+        wiring.clearAll(t0 + 180_000)
+        wiring.applyFlags(
+            GraphFlags(true, false, true), t0 + 240_000,
+        )
+        wiring.flush(t0 + 300_000)
+        assertNull(files.graph)
+        assertEquals(0, marks)
     }
 
     @Test
@@ -778,16 +1033,10 @@ class DikcizGraphWiringTest {
         // A-2: automation start before first sync; the
         // bootstrap tail must not link across it.
         val log = listOf(
-            GraphLaunchRecord(a, DikcizLaunchSource.Search, t0),
-            GraphLaunchRecord(
-                c, DikcizLaunchSource.Search, t0 + 60_000,
-            ),
-            GraphLaunchRecord(
-                a, DikcizLaunchSource.Search, t0 + 120_000,
-            ),
-            GraphLaunchRecord(
-                c, DikcizLaunchSource.Search, t0 + 180_000,
-            ),
+            launchRow(a, t0),
+            launchRow(c, t0 + 60_000),
+            launchRow(a, t0 + 120_000),
+            launchRow(c, t0 + 180_000),
         )
         val wiring = wiring(log = log)
         wiring.onUnknownStart()

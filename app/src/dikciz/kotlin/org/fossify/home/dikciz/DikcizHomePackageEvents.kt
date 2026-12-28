@@ -899,6 +899,15 @@ internal fun DikcizHomeActivity.createGraphWiring():
         ),
         launcherPackage = packageName,
         launchLog = { graphLaunchLogRecords() },
+        replayVersion = {
+            DikcizInstallState.graphReplayVersion(appContext)
+        },
+        markReplayed = {
+            DikcizInstallState.setGraphReplayVersion(
+                appContext,
+                DikcizGraphWiring.REPLAY_VERSION,
+            )
+        },
         log = { message ->
             dikcizLogger.info(
                 EVENT_GRAPH_WIRING,
@@ -911,45 +920,48 @@ internal fun DikcizHomeActivity.createGraphWiring():
 }
 
 /**
- * Bootstrap rows from the launcher's own launch log:
- * package rows mapped to graph keys through the
- * current catalogue (personal copy first), hidden /
- * don't-learn / launcher / unmapped rows skipped. The
- * log only ever held owner starts.
+ * Bootstrap rows from the launcher's own launch log
+ * (D29-7): package rows mapped to graph keys through
+ * the current catalogue. A row that cannot be learned
+ * — hidden, now don't-learn, the launcher itself,
+ * unmapped, or a package with both a personal and a
+ * work copy (the log cannot say which started) — is a
+ * Break that ends the session, never a silent skip
+ * that invents a link across it. Null when the
+ * catalogue is not loaded yet: replay postpones.
+ * The log only ever held owner starts.
  */
 internal fun DikcizHomeActivity.graphLaunchLogRecords():
-    List<GraphLaunchRecord> {
+    List<GraphBootstrapRow>? {
+    val catalogue = lastCatalogueSnapshot
+    if (catalogue.isNullOrEmpty()) return null
     val frecency = homeConfiguration?.frecency
-    val keyByPackage = mutableMapOf<String, String>()
-    for (app in lastCatalogueSnapshot.orEmpty()) {
-        val existing = keyByPackage[app.packageName]
-        if (existing == null ||
-            app.userSerialNumber ==
-            AppTargetKey.PERSONAL_USER_SERIAL
-        ) {
-            keyByPackage[app.packageName] =
-                app.targetKey().serializedKey()
-        }
+    val keysByPackage = mutableMapOf<String, MutableSet<String>>()
+    for (app in catalogue) {
+        keysByPackage.getOrPut(app.packageName) {
+            mutableSetOf()
+        } += app.targetKey().serializedKey()
     }
     return DikcizLaunchEventLog.read(applicationContext)
-        .mapNotNull { event ->
-            if (event.packageName == packageName) {
-                return@mapNotNull null
-            }
-            if (frecency != null &&
-                (event.packageName in
-                    frecency.explicitHiddenPackages ||
-                    event.packageName in
-                    frecency.dontLearnPackages)
+        .map { event ->
+            val keys = keysByPackage[event.packageName]
+            if (event.packageName == packageName ||
+                keys == null || keys.size != 1 ||
+                (frecency != null &&
+                    (event.packageName in
+                        frecency.explicitHiddenPackages ||
+                        event.packageName in
+                        frecency.dontLearnPackages))
             ) {
-                return@mapNotNull null
+                GraphBootstrapRow.Break
+            } else {
+                GraphBootstrapRow.Launch(
+                    GraphLaunchRecord(
+                        keys.single(), event.source,
+                        event.timestampMilliseconds,
+                    ),
+                )
             }
-            val key = keyByPackage[event.packageName]
-                ?: return@mapNotNull null
-            GraphLaunchRecord(
-                key, event.source,
-                event.timestampMilliseconds,
-            )
         }
 }
 

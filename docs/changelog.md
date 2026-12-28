@@ -49,6 +49,19 @@ nav_order: 10
   copies you have not edited refresh in place; edited
   copies are left alone.
 
+- **App graph replay no longer invents links.** When
+  the graph is first built from your launch history —
+  and once, to rebuild graphs made by older builds —
+  a start that cannot be learned (hidden, don't-learn,
+  or an app with both a personal and a work copy) ends
+  the session instead of disappearing, so the apps
+  either side of it are not linked. Replay now also
+  runs when only the surfaces switch is on. One limit
+  remains: don't-learn, frozen and automation starts
+  are not in the history, so replay can still link
+  across one of those; recording them would break the
+  promise not to record them.
+
 ### Fixed
 
 - **Dormant-holder suspension cannot be sidestepped.**
