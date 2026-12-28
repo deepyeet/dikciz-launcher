@@ -12,6 +12,7 @@ import org.fossify.home.dikciz.DikcizSearchGrammar
 import org.fossify.home.dikciz.DikcizSearchProviderKind
 import org.fossify.home.dikciz.DikcizSearchResult
 import org.fossify.home.dikciz.DikcizSearchScope
+import org.fossify.home.dikciz.DrawerAppSortMode
 import org.fossify.home.dikciz.SearchPriorSnapshot
 
 /**
@@ -534,6 +535,9 @@ internal class DrawerQuerySession {
             copy: DrawerCopy = DrawerCopy(),
             workPauseRow: DrawerItem.WorkPauseRow? = null,
             emptyMessage: String? = null,
+            /** DW-9: flat browse follows the within-category sort. */
+            appSort: DrawerAppSortMode = DrawerAppSortMode.Alphabetical,
+            sortInputs: DrawerSortInputs = DrawerSortInputs.EMPTY,
         ): Pair<List<DrawerItem>, Map<String, Int>> {
             val items = mutableListOf<DrawerItem>()
             if (workPauseRow != null) {
@@ -547,48 +551,60 @@ internal class DrawerQuerySession {
                 )
                 return items to emptyMap()
             }
+            fun entry(app: DikcizLaunchableApp): DrawerItem.AppEntry {
+                val isWork = app.userSerialNumber !=
+                    AppTargetKey.PERSONAL_USER_SERIAL
+                val isNew = app.packageName in inputs.newAppPackages
+                val category = inputs.groupMembersByPackage[app.packageName]
+                    ?.firstOrNull()
+                val subtitle = if (isGrid) {
+                    null
+                } else {
+                    buildMeaningfulSubtitle(
+                        app = app,
+                        isWork = isWork,
+                        isHidden = false,
+                        isNew = isNew,
+                        category = category,
+                        matchedAlias = null,
+                        isSearch = false,
+                        copy = copy,
+                    )
+                }
+                val description = buildContentDescription(
+                    label = app.label,
+                    isWork = isWork,
+                    isHidden = false,
+                    isNew = isNew,
+                    extraQualifier = if (isGrid) null else subtitle,
+                    copy = copy,
+                )
+                return DrawerItem.AppEntry(
+                    app = app,
+                    grid = isGrid,
+                    subtitle = subtitle,
+                    contentDescription = description,
+                    matchedIndices = emptySet(),
+                    isNew = isNew,
+                    isHidden = false,
+                    isWork = isWork,
+                )
+            }
+            if (appSort != DrawerAppSortMode.Alphabetical) {
+                // No letter sections to rail through: one frozen
+                // sorted list, and the view hides the letter bar.
+                DrawerSort.sortApps(
+                    applications, appSort, sortInputs, locale,
+                ).forEach { items += entry(it) }
+                return items to emptyMap()
+            }
             val sections = DrawerAlphabet.buildSections(applications, locale)
             val sectionPositions = linkedMapOf<String, Int>()
             for (section in sections) {
                 sectionPositions[section.letter] = items.size
                 items += DrawerItem.SectionHeader(section.letter)
                 for (app in section.apps) {
-                    val isWork = app.userSerialNumber != AppTargetKey.PERSONAL_USER_SERIAL
-                    val isNew = app.packageName in inputs.newAppPackages
-                    val category = inputs.groupMembersByPackage[app.packageName]
-                        ?.firstOrNull()
-                    val subtitle = if (isGrid) {
-                        null
-                    } else {
-                        buildMeaningfulSubtitle(
-                            app = app,
-                            isWork = isWork,
-                            isHidden = false,
-                            isNew = isNew,
-                            category = category,
-                            matchedAlias = null,
-                            isSearch = false,
-                            copy = copy,
-                        )
-                    }
-                    val description = buildContentDescription(
-                        label = app.label,
-                        isWork = isWork,
-                        isHidden = false,
-                        isNew = isNew,
-                        extraQualifier = if (isGrid) null else subtitle,
-                        copy = copy,
-                    )
-                    items += DrawerItem.AppEntry(
-                        app = app,
-                        grid = isGrid,
-                        subtitle = subtitle,
-                        contentDescription = description,
-                        matchedIndices = emptySet(),
-                        isNew = isNew,
-                        isHidden = false,
-                        isWork = isWork,
-                    )
+                    items += entry(app)
                 }
             }
             return items to sectionPositions

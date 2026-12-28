@@ -55,6 +55,7 @@ import org.fossify.home.dikciz.drawer.DrawerMarkNavigation
 import org.fossify.home.dikciz.drawer.DrawerQuerySession
 import org.fossify.home.dikciz.drawer.DrawerSearchInputs
 import org.fossify.home.dikciz.drawer.DrawerSectionTitles
+import org.fossify.home.dikciz.drawer.DrawerSortInputs
 import org.fossify.home.dikciz.drawer.DrawerSlide
 import org.fossify.home.dikciz.ui.UiChip
 import org.fossify.home.dikciz.ui.UiHaptic
@@ -257,6 +258,54 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
     @Volatile
     var searchPriorSnapshot: SearchPriorSnapshot = SearchPriorSnapshot.EMPTY
+
+    /**
+     * DW-9 sort sources for the NEXT opening. The host
+     * refreshes these off-main; [open] freezes them into
+     * [frozenSortInputs] and [frozenOrganization], so a
+     * late refresh never reorders the open list (I-12).
+     * Absent organisation is alphabetical + custom: an
+     * existing drawer never reshuffles by upgrading (I-5).
+     */
+    var drawerOrganization: DikcizDrawerOrganization =
+        DikcizDrawerOrganization()
+    var lastUsedMsByPackage: Map<String, Long> = emptyMap()
+    var firstInstallMsByPackage: Map<String, Long> = emptyMap()
+
+    private var frozenOrganization: DikcizDrawerOrganization =
+        DikcizDrawerOrganization()
+    private var frozenSortInputs: DrawerSortInputs =
+        DrawerSortInputs.EMPTY
+
+    /** The organisation the open list is actually showing. */
+    internal val shownOrganization: DikcizDrawerOrganization
+        get() = frozenOrganization
+
+    /**
+     * The owner explicitly changed organisation in the
+     * drawer overflow: adopt and re-freeze at once. A
+     * settings or automation change mid-open goes through
+     * [drawerOrganization] and waits for the next opening.
+     */
+    fun applyDrawerOrganizationNow(
+        organization: DikcizDrawerOrganization,
+    ) {
+        drawerOrganization = organization
+        frozenOrganization = organization
+        frozenSortInputs = currentSortInputs()
+        if (isOpen) renderCurrentState(scrollToTop = false)
+    }
+
+    private fun currentSortInputs(): DrawerSortInputs =
+        DrawerSortInputs(
+            frecencyScores = frecencyScores,
+            frecencyPins = frecencyPins,
+            contextByPackage = contextByPackage,
+            graphByKey = searchPriorSnapshot.graphByKey,
+            newInstallDecayByPackage = newInstallDecayByPackage,
+            lastUsedMsByPackage = lastUsedMsByPackage,
+            firstInstallMsByPackage = firstInstallMsByPackage,
+        )
 
     private val paletteStyles = mutableListOf<(UiPalette) -> Unit>()
     private var appliedPalette: UiPalette = UiTheme.current
@@ -687,6 +736,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         focusSearch: Boolean = false,
     ) {
         focusSearchOnOpen = focusSearch
+        // DW-9: freeze sort + organisation for this opening.
+        frozenOrganization = drawerOrganization
+        frozenSortInputs = currentSortInputs()
         applications = loadedApplications
         querySession.reset()
         providerQuery = null
@@ -1479,6 +1531,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 workPauseRow = workState
                     ?.let { DrawerItem.WorkPauseRow(it.paused, it.hasHomeRole) },
                 hasCategorySuggestions = hasCategorySuggestions,
+                appSort = frozenOrganization.effectiveWithinCategorySort,
+                categoryOrder = frozenOrganization.effectiveCategoryOrder,
+                sortInputs = frozenSortInputs,
             )
             // Sections replace the letters, and take back their lane.
             browseSectionPositions = emptyMap()
@@ -1498,6 +1553,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 workPauseRow = workState
                     ?.takeIf { selectedChip == DrawerChip.Work }
                     ?.let { DrawerItem.WorkPauseRow(it.paused, it.hasHomeRole) },
+                appSort = frozenOrganization.effectiveWithinCategorySort,
+                sortInputs = frozenSortInputs,
                 emptyMessage = when (selectedChip) {
                     DrawerChip.Contacts ->
                         context.getString(R.string.dikciz_drawer_contacts_hint)

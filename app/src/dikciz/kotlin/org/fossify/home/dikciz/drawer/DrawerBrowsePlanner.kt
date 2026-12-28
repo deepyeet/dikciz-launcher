@@ -3,7 +3,9 @@ package org.fossify.home.dikciz.drawer
 import java.util.Locale
 import org.fossify.home.dikciz.AppTargetKey
 import org.fossify.home.dikciz.DikcizLaunchableApp
+import org.fossify.home.dikciz.DrawerAppSortMode
 import org.fossify.home.dikciz.DrawerBrowseMode
+import org.fossify.home.dikciz.DrawerCategoryOrderMode
 
 /** Localized titles of the two sections that are not categories. */
 internal data class DrawerSectionTitles(
@@ -22,9 +24,11 @@ internal data class DrawerGroupedPlan(
  *
  * Section keys are the chip keys (`category.<id>`, `work`,
  * `ungrouped`), so a jump chip and its header share one name.
- * Order: categories as configured, then Work (work copies in no
- * category, under the pause switch), then Ungrouped. Inside a
- * section the apps keep the A–Z list's order. An app in several
+ * Order: categories as [DrawerSort] orders them (configured
+ * order for existing installs), then Work (work copies in no
+ * category, under the pause switch), then Ungrouped, always
+ * last. Inside a section the apps keep the chosen sort
+ * (A-Z for existing installs). An app in several
  * categories appears in each, with its own stable id, and is
  * spoken with its category so the two rows do not sound alike.
  */
@@ -88,9 +92,18 @@ internal object DrawerBrowsePlanner {
         workPauseRow: DrawerItem.WorkPauseRow? = null,
         /** NS-4: classifier suggestions exist for Ungrouped. */
         hasCategorySuggestions: Boolean = false,
+        /** DW-9: absent organisation is alphabetical + custom. */
+        appSort: DrawerAppSortMode = DrawerAppSortMode.Alphabetical,
+        categoryOrder: DrawerCategoryOrderMode =
+            DrawerCategoryOrderMode.Custom,
+        sortInputs: DrawerSortInputs = DrawerSortInputs.EMPTY,
     ): DrawerGroupedPlan {
-        // Collate once; every section filters this one order.
-        val ordered = DrawerAlphabet.buildSections(applications, locale).flatMap { it.apps }
+        // One sorted order; every section filters it, so a
+        // repeated app holds the same relative place in each
+        // of its sections and the plan is frozen by inputs.
+        val ordered = DrawerSort.sortApps(
+            applications, appSort, sortInputs, locale,
+        )
         val grouped = HashSet<String>()
         val repeated = HashSet<String>()
         categories.forEach { category ->
@@ -125,16 +138,27 @@ internal object DrawerBrowsePlanner {
             }
         }
 
-        categories.forEach { category ->
-            val members = ordered.filter { it.serializedTargetKey in category.memberKeys }
-            if (members.isNotEmpty()) {
-                section(
-                    DrawerChip.Category(category).key,
-                    category.title,
-                    category.id,
-                    members,
-                )
+        val membersByCategoryId = categories.associate { category ->
+            category.id to ordered.filter {
+                it.serializedTargetKey in category.memberKeys
             }
+        }
+        val orderedCategories = DrawerSort.sortCategories(
+            categories.filter {
+                membersByCategoryId[it.id].orEmpty().isNotEmpty()
+            },
+            membersByCategoryId,
+            categoryOrder,
+            sortInputs,
+            locale,
+        )
+        orderedCategories.forEach { category ->
+            section(
+                DrawerChip.Category(category).key,
+                category.title,
+                category.id,
+                membersByCategoryId.getValue(category.id),
+            )
         }
         val loose = ordered.filter { it.serializedTargetKey !in grouped }
         val (work, personal) = loose.partition(::isWork)

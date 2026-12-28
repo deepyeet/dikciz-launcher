@@ -127,6 +127,20 @@ internal class DrawerHost(
     @Volatile
     private var cachedNewAppPackages: Set<String> = emptySet()
 
+    /**
+     * DW-9 sort metadata, refreshed off-main with the rest
+     * of [refreshMetadata]: opening never reads the launch
+     * log or PackageManager on the main thread. The view
+     * freezes both maps for the active opening.
+     */
+    @Volatile
+    private var cachedLastUsedMsByPackage: Map<String, Long> =
+        emptyMap()
+
+    @Volatile
+    private var cachedFirstInstallMsByPackage: Map<String, Long> =
+        emptyMap()
+
     /** Off-main precomputed drawer suggestions for jump-free display before open. */
     private var cachedDrawerSuggestions: List<org.fossify.home.dikciz.DikcizSuggestionStripView.Entry> =
         emptyList()
@@ -306,11 +320,24 @@ internal class DrawerHost(
         view.searchAliases = frecency?.aliases ?: emptyMap()
         view.providerNamesById = providerNamesById()
         view.newAppPackages = cachedNewAppPackages
+        view.lastUsedMsByPackage = cachedLastUsedMsByPackage
+        view.firstInstallMsByPackage = cachedFirstInstallMsByPackage
+        view.drawerOrganization =
+            configuration?.drawerOrganization
+                ?: DikcizDrawerOrganization()
         view.hiddenApplications = hiddenApps
         pushSearchInputs()
 
         activity.syncGraphWiring()
-        view.searchPriorSnapshot = SearchPriorSnapshot.EMPTY
+        // DW-9: with graph consent still on, the previous
+        // opening's snapshot freezes into the smart sort
+        // until the fresh one lands; consent off clears it
+        // at once so no graph lift leaks into ordering.
+        if (frecency?.graphSearchEnabled != true &&
+            frecency?.graphSurfacesEnabled != true
+        ) {
+            view.searchPriorSnapshot = SearchPriorSnapshot.EMPTY
+        }
         val builtGraphSearch = frecency?.graphSearchEnabled == true
         val builtQueryPrior = frecency?.queryPriorEnabled == true
         val builtGeneration = priorGeneration
@@ -629,6 +656,9 @@ internal class DrawerHost(
         )
         view.catalogAliasesByPackage = catalog
         view.newInstallDecayByPackage = newInstall
+        activity.homeConfiguration?.drawerOrganization?.let {
+            view.drawerOrganization = it
+        }
         view.providerNamesById = providerNamesById()
         activity.homeConfiguration?.drawer?.let(view::applyDrawerConfiguration)
         refreshCategoryPill()
@@ -757,6 +787,7 @@ internal class DrawerHost(
                 )
             }.getOrElse { emptyList() }
             val freshBadges = computeNewAppBadges(applications)
+            val sortMetadata = computeSortMetadata(applications)
             activity.mainHandler.post {
                 if (activity.isDestroyed || activity.isFinishing) return@post
                 if (dikcizScanLanding(
@@ -773,6 +804,8 @@ internal class DrawerHost(
                 activity.lastFrecencyPins = pins
                 activity.lastContextByPackage = context
                 cachedNewAppPackages = freshBadges
+                cachedLastUsedMsByPackage = sortMetadata.first
+                cachedFirstInstallMsByPackage = sortMetadata.second
                 cachedDrawerSuggestions = drawerSuggestions
                 pushSearchInputs()
                 if (activity.searchWiring.snapshot.generation !=
@@ -791,6 +824,10 @@ internal class DrawerHost(
                     view.contextByPackage = context
                     view.frecencyScores = scores
                     view.newAppPackages = freshBadges
+                    // Stash for the next opening; the frozen
+                    // sort of this opening does not move.
+                    view.lastUsedMsByPackage = sortMetadata.first
+                    view.firstInstallMsByPackage = sortMetadata.second
                     view.onAsyncSuggestionsArrived(drawerSuggestions)
                     registerSuggestionAutomationViews()
                 }
@@ -1194,6 +1231,54 @@ internal class DrawerHost(
         return providers.associate { provider ->
             provider.id to (provider.title ?: provider.id)
         }
+    }
+
+    /**
+     * DW-9: last launch per package from Frecency's own
+     * launch log (no usage-access permission, no new
+     * signal) and first-install per package from
+     * PackageManager, both off-main. Hidden and
+     * don't-learn packages are left out entirely, so a
+     * sort can never surface what frecency must not learn
+     * from (I-11). Work copies share their package's
+     * times; their rows stay distinct by target key.
+     */
+    private fun computeSortMetadata(
+        applications: List<DikcizLaunchableApp>,
+    ): Pair<Map<String, Long>, Map<String, Long>> {
+        val frecency = activity.homeConfiguration?.frecency
+        val blocked = frecency?.let {
+            it.hiddenPackages + it.dontLearnPackages +
+                it.excludedPackages
+        }.orEmpty()
+        val lastUsed = mutableMapOf<String, Long>()
+        runCatching {
+            DikcizLaunchEventLog.read(activity.applicationContext)
+        }.getOrElse { emptyList() }.forEach { event ->
+            if (event.packageName in blocked) return@forEach
+            val known = lastUsed[event.packageName] ?: 0L
+            if (event.timestampMilliseconds > known) {
+                lastUsed[event.packageName] =
+                    event.timestampMilliseconds
+            }
+        }
+        val firstInstall = mutableMapOf<String, Long>()
+        val packageManager = activity.applicationContext.packageManager
+        applications.asSequence()
+            .map { it.packageName }
+            .distinct()
+            .filter { it !in blocked }
+            .forEach { packageName ->
+                val installedMs = runCatching {
+                    packageManager.getPackageInfo(
+                        packageName, NO_PACKAGE_FLAGS,
+                    ).firstInstallTime
+                }.getOrDefault(0L)
+                if (installedMs > 0L) {
+                    firstInstall[packageName] = installedMs
+                }
+            }
+        return lastUsed to firstInstall
     }
 
     /**
