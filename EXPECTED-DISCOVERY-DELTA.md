@@ -86,6 +86,7 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_category_suggest` | NS-4 | discovery change: description of frecency_category_suggest (evidenceTier, ordinal score/confidence, suggest-only, pinned/dismissed suppression) |
 | `frecency_frecency_explain` | NS-5 | discovery change: description of frecency_frecency_explain (shadowEval pairedCandidates, flip-gate labelling) |
 | `frecency_config_replace` | DW-3 | discovery change: description of frecency_config_replace launcher.drawer openKeyboard/showSuggestions defaults true to false |
+| `frecency_category_suggest` | DW-7 | discovery change: description of frecency_category_suggest names the on-device classifier v2 sources, the seven evidenceTier values and dontLearn/archived exclusion |
 
 ## List B — answer-only (not a capture deviation)
 
@@ -132,7 +133,7 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_tasker_list result globalsError` | Tasker-fix |
 | `frecency_tasker_list result globalsDetail` | Tasker-fix |
 | `remote-tokens:sms-addresses` removed with the SMS field of the token form | PL-10 E6 C8 |
-| `frecency_category_suggest result evidenceTier` | NS-4 |
+| `frecency_category_suggest result evidenceTier` | NS-4/DW-7 |
 | `frecency_frecency_explain shadowEval pairedCandidates` | NS-5 |
 | `frecency_backup_preview result migratedCategoriesWidgets` | DW-1 |
 | `frecency_backup_restore result migratedCategoriesWidgets` | DW-1 |

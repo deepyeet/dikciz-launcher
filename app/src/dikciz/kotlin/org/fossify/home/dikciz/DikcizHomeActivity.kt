@@ -140,6 +140,10 @@ class DikcizHomeActivity : Activity() {
             if (!plan.pruneDisplayedPackage) {
                 prewarmCatalogue()
             }
+            // The plan above already dropped updates.
+            if (intent.action == Intent.ACTION_PACKAGE_ADDED) {
+                autoCategorizeNewPackage(packageName)
+            }
             refreshHomeAppTiles(packageName)
             configureLauncherControl()
             // A package event is an explicit boundary: the
@@ -534,6 +538,11 @@ class DikcizHomeActivity : Activity() {
             }
         }
     internal val graphWiring by lazy { createGraphWiring() }
+    // DW-7 classifier inputs, extracted off main only.
+    internal val appFeatureExtractor by lazy {
+        DikcizAppFeatureExtractor(applicationContext)
+    }
+    internal var categoryReviewLoading = false
     internal var lastSyncedGraphFrecency:
         DikcizFrecencyConfiguration? = null
     internal val graphSyncLock = Any()
@@ -12446,6 +12455,8 @@ class DikcizHomeActivity : Activity() {
             DikcizAutomationControlPlane.TYPE_WIDGET_GET,
             DikcizAutomationControlPlane.TYPE_PROVIDER_CATALOGUE,
             DikcizAutomationControlPlane.TYPE_CONFIG_VALIDATE,
+            // Reads PackageManager for the classifier.
+            DikcizAutomationControlPlane.TYPE_CATEGORY_SUGGEST,
         ) + DikcizFileCommands.FIELDS.keys + DikcizNativeCommands.BACKGROUND_TYPES
         val STORAGE_ACCESS_COMMAND_TYPES = setOf(
             DikcizPermissionRequests.TYPE_REQUEST,

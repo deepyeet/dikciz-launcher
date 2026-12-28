@@ -1086,6 +1086,45 @@ internal class DikcizGraphWiring(
         return zeroFollow(keyByPackage)
     }
 
+    /**
+     * Read-only app-graph neighbours for the category
+     * classifier (DW-7). Empty unless graph learning is on
+     * (`graphSearch || graphSurfaces`, the owner's GW-1
+     * consent), and in Safe Mode, during a restore or a
+     * pending reset. Waits for the graph thread, so call it
+     * from a worker, never from the graph executor.
+     */
+    fun topLearnNeighbors(
+        keys: Collection<String>,
+        limit: Int,
+        nowMs: Long,
+    ): Map<String, List<Pair<String, Double>>> {
+        val latch = CountDownLatch(1)
+        var result = emptyMap<String, List<Pair<String, Double>>>()
+        executor.execute {
+            try {
+                val engine = graph
+                if (engine != null && enabled && flags.graphRecording &&
+                    !storesReplacing && !resetPending()
+                ) {
+                    result = keys.associateWith {
+                        engine.topLearnNeighbors(it, limit, nowMs)
+                    }.filterValues { it.isNotEmpty() }
+                }
+            } finally {
+                latch.countDown()
+            }
+        }
+        val finished = try {
+            latch.await(surfaceWaitMs, TimeUnit.MILLISECONDS)
+        // detekt: interrupt restored below; no neighbours
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+        return if (finished) result else emptyMap()
+    }
+
     private fun zeroFollow(
         keyByPackage: Map<String, String>,
     ): SurfaceGraphFollow = SurfaceGraphFollow(

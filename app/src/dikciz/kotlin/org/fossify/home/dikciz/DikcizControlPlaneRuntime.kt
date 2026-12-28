@@ -140,6 +140,8 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         DikcizAutomationControlPlane.TYPE_WIDGET_GET,
         DikcizAutomationControlPlane.TYPE_PROVIDER_CATALOGUE,
         DikcizAutomationControlPlane.TYPE_CONFIG_VALIDATE,
+        // Reads PackageManager for the classifier.
+        DikcizAutomationControlPlane.TYPE_CATEGORY_SUGGEST,
     ) + DikcizFileCommands.FIELDS.keys +
         DikcizNativeCommands.BACKGROUND_TYPES
 

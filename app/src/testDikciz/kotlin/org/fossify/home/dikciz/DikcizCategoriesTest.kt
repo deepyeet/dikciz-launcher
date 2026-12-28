@@ -338,110 +338,108 @@ class DikcizCategoriesTest {
         assertEquals(apps.size, packageCalls)
     }
 
+    private fun suggest(
+        apps: List<DikcizLaunchableApp>,
+        categories: List<DikcizAppCategory> = emptyList(),
+        drawerOrganization: DikcizDrawerOrganization =
+            DikcizDrawerOrganization(),
+        members: (DikcizAppCategory) -> List<DikcizLaunchableApp> =
+            { emptyList() },
+    ) = DikcizCategorySuggester.suggest(
+        apps,
+        categories,
+        DikcizShippedCategoryModel.evidence(apps),
+        drawerOrganization = drawerOrganization,
+        memberApps = members,
+    )
+
     @Test
-    fun suggesterLexiconIntoCoveringCategory() {
+    fun suggesterIntoCoveringCategory() {
+        // A legacy title covers the purpose bucket, so no
+        // second finance category is proposed.
         val categories = listOf(
             DikcizAppCategory(
                 "money", "Money", listOf("com.bank/com.bank.Main"),
             ),
         )
-        val suggestions = DikcizCategorySuggester.suggest(
-            listOf(app("Wallet Pay", "com.wallet.pay")),
+        val suggestion = suggest(
+            listOf(app("PayPal", "com.paypal.android.p2pmobile")),
             categories,
-        ) { listOf(app("Bank", "com.bank")) }
-        assertEquals(1, suggestions.size)
-        assertEquals("money", suggestions[0].categoryId)
-        assertTrue(suggestions[0].reasons.isNotEmpty())
+        ) { listOf(app("Bank", "com.bank")) }.single()
+        assertEquals("money", suggestion.categoryId)
+        assertNull(suggestion.suggestedNewCategory)
+        assertEquals(
+            DikcizCategoryTierV2.EXACT_POPULAR_APP,
+            suggestion.tier,
+        )
+        assertTrue(suggestion.reasons.isNotEmpty())
     }
 
     @Test
     fun suggesterNewCategoryAndNone() {
-        val suggestions = DikcizCategorySuggester.suggest(
+        val suggestions = suggest(
             listOf(
-                app("Flight Booker", "com.flight.booker"),
+                app("Booking.com", "com.booking"),
                 app("Zqxjk", "com.zqxjk"),
             ),
-            emptyList(),
-        ) { emptyList() }
-        val flight = suggestions.first { it.packageName == "com.flight.booker" }
-        assertEquals("Travel", flight.suggestedNewCategory)
+        )
+        val flight = suggestions.first { it.packageName == "com.booking" }
+        assertEquals("Travel & Transit", flight.suggestedNewCategory)
         assertNull(flight.categoryId)
         val none = suggestions.first { it.packageName == "com.zqxjk" }
         assertEquals("none", none.confidence)
+        assertEquals(DikcizCategoryTierV2.NONE, none.tier)
         assertNull(none.categoryId)
         assertNull(none.suggestedNewCategory)
     }
 
     @Test
-    fun suggesterAiDevSystemLexicon() {
-        // 0.80.0: the owner's actual category titles (AI,
-        // Dev, System, Productivity) are lexicon canonicals,
-        // so ungrouped apps land in them instead of one
-        // giant Other/Ungrouped bucket.
-        val suggestions = DikcizCategorySuggester.suggest(
-            listOf(
-                app("Gemini", "com.google.android.apps.bard"),
-                app("Termux", "com.termux"),
-                app("Settings", "com.android.settings"),
-                app("Fastmail", "com.fastmail.app"),
-                app("WeChat", "com.tencent.mm"),
-                app("Lutron", "com.lutron.mmw"),
-            ),
-            emptyList(),
-        ) { emptyList() }
-        val byLabel = suggestions.associateBy { it.label }
-        assertEquals("AI", byLabel["Gemini"]?.suggestedNewCategory)
-        assertEquals("Dev", byLabel["Termux"]?.suggestedNewCategory)
-        assertEquals("System", byLabel["Settings"]?.suggestedNewCategory)
-        assertEquals(
-            "Productivity",
-            byLabel["Fastmail"]?.suggestedNewCategory,
+    fun suggesterFollowsTaxonomyAxis() {
+        val apps = listOf(
+            app("Termux", "com.termux"),
+            app("Fastmail", "com.fastmail.app"),
+            app("WeChat", "com.tencent.mm"),
+            app("AdGuard VPN", "com.adguard.vpn"),
         )
-        assertEquals("Social", byLabel["WeChat"]?.suggestedNewCategory)
-        assertEquals("Home", byLabel["Lutron"]?.suggestedNewCategory)
-    }
-
-    @Test
-    fun suggesterSecurityAndChromePlacement() {
-        // 0.83.0 audit: 1Password is Security (not Finance,
-        // not System) and Chrome is Productivity (not
-        // System). "1password" must tokenize to "password"
-        // or it matches no keyword at all.
-        val suggestions = DikcizCategorySuggester.suggest(
-            listOf(
-                app("1Password", "com.onepassword.android"),
-                app("Chrome", "com.android.chrome"),
-                app("AdGuard VPN", "com.adguard.vpn"),
-            ),
-            emptyList(),
-        ) { emptyList() }
-        val byLabel = suggestions.associateBy { it.label }
-        assertEquals(
-            "Security",
-            byLabel["1Password"]?.suggestedNewCategory,
-        )
-        assertEquals(
-            "Productivity",
-            byLabel["Chrome"]?.suggestedNewCategory,
-        )
-        assertEquals(
-            "Security",
-            byLabel["AdGuard VPN"]?.suggestedNewCategory,
+        fun titles(axis: DikcizTaxonomyAxis?) = suggest(
+            apps,
+            drawerOrganization =
+                DikcizDrawerOrganization(taxonomyAxis = axis),
+        ).associate { it.label to it.suggestedNewCategory }
+        // No axis chosen reads as purpose.
+        val purpose = titles(null)
+        assertEquals(purpose, titles(DikcizTaxonomyAxis.Purpose))
+        assertEquals("Utilities & Control", purpose["Termux"])
+        assertEquals("Communication", purpose["Fastmail"])
+        assertEquals("Communication", purpose["WeChat"])
+        assertEquals("Security & Privacy", purpose["AdGuard VPN"])
+        val context = titles(DikcizTaxonomyAxis.LifeContext)
+        assertEquals("Home & Device", context["Termux"])
+        assertEquals("People", context["WeChat"])
+        assertEquals("Work & Focus", context["AdGuard VPN"])
+        assertTrue(
+            titles(DikcizTaxonomyAxis.None).values.all { it == null },
         )
     }
 
     @Test
-    fun suggesterMemberTokenOverlap() {
+    fun suggesterMemberCentroidForUnknownWords() {
         val categories = listOf(
             DikcizAppCategory(
-                "reading", "Reading", listOf("com.reader/com.reader.Main"),
+                "gadgets",
+                "Gadgets",
+                listOf("com.flumox.gizmo/com.flumox.gizmo.Main"),
             ),
         )
-        val suggestions = DikcizCategorySuggester.suggest(
-            listOf(app("Reading Reader", "com.other.readerplus")),
+        val suggestion = suggest(
+            listOf(app("Flumox Quibble", "org.quibble.flumox")),
             categories,
-        ) { listOf(app("Reader", "com.reader")) }
-        assertEquals("reading", suggestions[0].categoryId)
+        ) { listOf(app("Flumox Gizmo", "com.flumox.gizmo")) }.single()
+        assertEquals("gadgets", suggestion.categoryId)
+        assertEquals(
+            DikcizCategoryTierV2.MEMBER_CENTROID,
+            suggestion.tier,
+        )
     }
 
 }

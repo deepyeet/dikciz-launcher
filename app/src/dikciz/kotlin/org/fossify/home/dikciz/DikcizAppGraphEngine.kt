@@ -458,6 +458,42 @@ internal class DikcizAppGraphEngine(
         return decayed(edge.after2Weight, edge, nowMs)
     }
 
+    /**
+     * Strongest linked keys of [key] (DW-7), read only:
+     * decayed 1-hop and 2-hop weight in either direction,
+     * heaviest first, ties by key. Blocked, malformed and
+     * non-canonical keys have no neighbours and are never
+     * returned as one.
+     */
+    fun topLearnNeighbors(
+        key: String,
+        limit: Int,
+        nowMs: Long,
+    ): List<Pair<String, Double>> {
+        if (limit <= 0 || nowMs < 0L || !isLearnable(key)) {
+            return emptyList()
+        }
+        val weights = mutableMapOf<String, Double>()
+        fun add(neighbor: String, edge: Edge) {
+            if (neighbor == key || !isLearnable(neighbor)) return
+            val weight = decayed(
+                edge.nextWeight + edge.after2Weight, edge, nowMs,
+            )
+            if (weight > 0.0) weights.merge(neighbor, weight, Double::plus)
+        }
+        outEdges[key]?.forEach { (target, edge) -> add(target, edge) }
+        outEdges.forEach { (source, targets) ->
+            targets[key]?.let { add(source, it) }
+        }
+        return weights.entries
+            .sortedWith(
+                compareByDescending<Map.Entry<String, Double>> { it.value }
+                    .thenBy { it.key },
+            )
+            .take(limit)
+            .map { it.key to it.value }
+    }
+
     // -----------------------------------------------------
     // Privacy / lifecycle
     // -----------------------------------------------------

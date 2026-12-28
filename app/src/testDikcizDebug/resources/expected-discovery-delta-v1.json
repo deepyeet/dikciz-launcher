@@ -502,16 +502,16 @@
       "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace, frecency_config_seed name the migration; frecency_launcher_catalogue widgetTypes drops categories)"
     },
     "description:frecency_category_suggest": {
-      "unit": "NS-4",
-      "discoveryChange": "discovery change: description of frecency_category_suggest (evidenceTier, ordinal score/confidence, suggest-only, pinned/dismissed suppression)"
+      "unit": "NS-4/DW-7",
+      "discoveryChange": "discovery change: description of frecency_category_suggest (evidenceTier, ordinal score/confidence, suggest-only, pinned/dismissed suppression); DW-7 classifier v2 sources, seven evidenceTier values and dontLearn/archived exclusion"
     },
     "description:frecency_frecency_explain": {
       "unit": "NS-5",
       "discoveryChange": "discovery change: description of frecency_frecency_explain (shadowEval pairedCandidates, flip-gate labelling)"
     },
     "frecency_category_suggest result evidenceTier": {
-      "unit": "NS-4",
-      "discoveryChange": "discovery change: frecency_category_suggest suggestions carry evidenceTier"
+      "unit": "NS-4/DW-7",
+      "discoveryChange": "discovery change: frecency_category_suggest suggestions carry evidenceTier; DW-7 replaces the tier values"
     },
     "frecency_frecency_explain shadowEval pairedCandidates": {
       "unit": "NS-5",

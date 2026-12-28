@@ -55,6 +55,14 @@ internal data class DikcizCategoryOrganization(
                 dikcizCopyKey(component)
         }
 
+    /** Copy-level, like [isPinned]. */
+    fun isDismissed(categoryId: String, component: String): Boolean =
+        dismissedSuggestions.any { pair ->
+            pair.categoryId == categoryId &&
+                dikcizCopyKey(pair.component) ==
+                dikcizCopyKey(component)
+        }
+
     /**
      * Pin one membership decision, copy-deduped (a same-copy
      * entry under a stale activity is replaced by the live

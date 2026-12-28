@@ -1000,8 +1000,19 @@ internal object DikcizDataSurfaceCommands {
         if (ungroupedApps.isNotEmpty()) {
             val byPackage = applications.associateBy { it.packageName }
             val suggestions = DikcizCategorySuggester.suggest(
-                ungroupedApps, categories,
-                // No catalog hints on this projection path.
+                ungroupedApps,
+                categories,
+                // Basic signals only on this projection
+                // path: no extraction and no graph.
+                DikcizCategoryEvidenceSource(
+                    classifier = DikcizCategoryClassifierV2(
+                        DikcizCategoryModelAssets
+                            .forCurrentThread(context),
+                    ),
+                    installed = applications,
+                    blockedPackages = frecency.hiddenPackages +
+                        frecency.dontLearnPackages,
+                ),
                 organization = configuration.categoryOrganization,
                 drawerOrganization =
                     configuration.drawerOrganization,

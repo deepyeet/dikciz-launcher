@@ -30,7 +30,7 @@ class CategorySuggestionsDialogPictureTest : UiStageTest() {
         index: Int,
         target: String,
         existing: Boolean,
-        tier: DikcizCategoryEvidenceTier,
+        tier: DikcizCategoryTierV2,
         reason: String,
     ): DikcizCategorySuggestion {
         val app = UiFixtures.app(index)
@@ -51,22 +51,22 @@ class CategorySuggestionsDialogPictureTest : UiStageTest() {
     private val suggestions = listOf(
         suggestion(
             7, "Finance", true,
-            DikcizCategoryEvidenceTier.EXACT_CATALOG_HINT,
+            DikcizCategoryTierV2.EXACT_POPULAR_APP,
             "Catalog match · Finance",
         ),
         suggestion(
             1, "Travel", true,
-            DikcizCategoryEvidenceTier.ANDROID_AND_LEXICON,
+            DikcizCategoryTierV2.MANIFEST_AND_MODEL,
             "Android category: Maps · Travel",
         ),
         suggestion(
             5, "Reading", false,
-            DikcizCategoryEvidenceTier.LEXICON_OR_ANDROID,
+            DikcizCategoryTierV2.MODEL_FEATURE_HIT,
             "Matches Reading keywords reader",
         ),
         suggestion(
             20, "Security", false,
-            DikcizCategoryEvidenceTier.MEMBER_CENTROID,
+            DikcizCategoryTierV2.MEMBER_CENTROID,
             "Similar to Security apps (0.41)",
         ),
     )

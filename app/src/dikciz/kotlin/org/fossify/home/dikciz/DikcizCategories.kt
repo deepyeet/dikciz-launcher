@@ -198,6 +198,21 @@ internal object DikcizCategories {
         ),
     )
 
+    /**
+     * The existing category that already stands for the
+     * taxonomy bucket [bucket]: the same title, else a
+     * legacy title covering it (`Money` covers Finance).
+     */
+    fun covering(
+        categories: List<DikcizAppCategory>,
+        bucket: String,
+    ): DikcizAppCategory? =
+        categories.firstOrNull {
+            it.title.trim().equals(bucket, ignoreCase = true)
+        } ?: categories.firstOrNull {
+            DikcizTaxonomy.legacyTitleEquivalent(it.title) == bucket
+        }
+
     /** Slug id for a new category title, unique in [existing]. */
     fun newCategoryId(
         title: String,
@@ -496,11 +511,11 @@ internal data class DikcizCategorySuggestion(
     val packageName: String,
     val categoryId: String?,
     val categoryTitle: String?,
-    /** Canonical new-category title when no existing one fits. */
+    /** Taxonomy bucket title when no existing category fits. */
     val suggestedNewCategory: String?,
     /**
-     * Ordinal encoding of [tier] only (100/80/60/40/0),
-     * kept for existing MCP consumers. Not a probability
+     * Ordinal encoding of [tier] only
+     * (100/85/80/60/45/40/0), kept for existing MCP consumers. Not a probability
      * and not calibrated; gaps carry no meaning.
      */
     val score: Int,
@@ -510,8 +525,7 @@ internal data class DikcizCategorySuggestion(
      */
     val confidence: String,
     val reasons: List<String>,
-    val tier: DikcizCategoryEvidenceTier =
-        DikcizCategoryEvidenceTier.NONE,
+    val tier: DikcizCategoryTierV2 = DikcizCategoryTierV2.NONE,
 ) {
     /** The category this suggestion would add the app to. */
     val targetTitle: String?
@@ -519,13 +533,30 @@ internal data class DikcizCategorySuggestion(
 }
 
 /**
+ * What a batch of suggestions is computed from. [installed]
+ * feeds the same-developer and app-graph links;
+ * [blockedPackages] (hidden, archived, don't-learn) are
+ * kept out of every link and category profile.
+ */
+internal class DikcizCategoryEvidenceSource(
+    val classifier: DikcizCategoryClassifierV2,
+    val signalsFor: (DikcizLaunchableApp) -> DikcizAppClassifierSignals =
+        { DikcizAppFeatureExtractor.basicSignals(it) },
+    val installed: List<DikcizLaunchableApp> = emptyList(),
+    val graphNeighbors: Map<String, List<Pair<String, Double>>> =
+        emptyMap(),
+    val blockedPackages: Set<String> = emptySet(),
+)
+
+/**
  * Membership suggestions for ungrouped apps: a thin
- * adapter over [DikcizCategoryClassifier] (NS-4). The
- * classifier names a canonical category (or an existing
- * one, by member centroid); here a canonical title is
- * resolved to the owner's existing category covering it
- * (title match, e.g. "Money" covers Finance) or proposed
- * as a new category. Suggest-only: nothing here writes.
+ * adapter over [DikcizCategoryClassifierV2]. The
+ * classifier names a leaf domain (or an existing category,
+ * by member centroid); here the domain is projected onto
+ * the owner's taxonomy axis (purpose when none is chosen)
+ * and resolved to the existing category covering that
+ * bucket, or proposed as a new category. Suggest-only:
+ * nothing here writes.
  *
  * A per-membership pin, a dismissed suggestion or a
  * negative pin (DW-5 `excludedMemberships`) for the
@@ -538,67 +569,73 @@ internal data class DikcizCategorySuggestion(
  * slug its creation would use.
  */
 internal object DikcizCategorySuggester {
-    fun tokens(text: String): Set<String> =
-        DikcizCategoryClassifier.tokens(text)
-
     fun suggest(
         ungrouped: List<DikcizLaunchableApp>,
         categories: List<DikcizAppCategory>,
-        catalogHintsByPackage: Map<String, String> = emptyMap(),
+        evidence: DikcizCategoryEvidenceSource,
         organization: DikcizCategoryOrganization =
             DikcizCategoryOrganization(),
         drawerOrganization: DikcizDrawerOrganization =
             DikcizDrawerOrganization(),
         memberApps: (DikcizAppCategory) -> List<DikcizLaunchableApp>,
     ): List<DikcizCategorySuggestion> {
-        // Centroid vectors/norms are precomputed once for
-        // the batch, not rebuilt per app (NS-4 review B3).
-        val profiles = DikcizCategoryClassifier.prepareProfiles(
-            categories.map { category ->
-                DikcizCategoryMemberProfile(
-                    category = category,
-                    memberTexts = memberApps(category).flatMap {
-                        listOf(it.label, it.packageName)
-                    } + category.components.map {
-                        it.substringBefore('/')
-                    },
-                )
-            },
-        )
-        val covered = coveredCanonicals(categories)
+        val axis = drawerOrganization.taxonomyAxis
+            ?: DikcizTaxonomyAxis.Purpose
+        // Peers, links and centroid profiles are built once
+        // for the batch, not rebuilt per app.
+        val context = context(categories, evidence, memberApps)
         return ungrouped.map { app ->
-            suggestOne(
-                app, categories, covered, profiles,
-                catalogHintsByPackage, organization,
-                drawerOrganization,
+            val verdict = evidence.classifier.classify(
+                app.serializedTargetKey,
+                evidence.signalsFor(app),
+                axis,
+                context,
+            )
+            suggestion(
+                app, verdict, axis, categories,
+                organization, drawerOrganization,
             )
         }
     }
 
-    /** Canonical title -> the existing category covering it. */
-    internal fun coveredCanonicals(
+    private fun context(
         categories: List<DikcizAppCategory>,
-    ): Map<String, DikcizAppCategory> {
-        val covered = mutableMapOf<String, DikcizAppCategory>()
-        for (canonical in DikcizCategoryTaxonomy.CANONICAL) {
-            val canonicalTokens = tokens(canonical) +
-                DikcizCategoryTaxonomy.LEXICON.getValue(canonical)
-            val match = categories.firstOrNull { category ->
-                category.title.equals(canonical, ignoreCase = true) ||
-                    tokens(category.title)
-                        .any { it in canonicalTokens }
-            }
-            if (match != null) covered[canonical] = match
+        evidence: DikcizCategoryEvidenceSource,
+        memberApps: (DikcizAppCategory) -> List<DikcizLaunchableApp>,
+    ): DikcizClassificationContext {
+        val blocked = evidence.blockedPackages
+        val profiles = categories.map { category ->
+            val resolved = memberApps(category)
+                .filter { it.packageName !in blocked }
+            val resolvedPackages = resolved
+                .mapTo(mutableSetOf()) { it.packageName }
+            category to resolved.map(evidence.signalsFor) +
+                // Members that are not installed still name
+                // the developer and the package words.
+                category.packages
+                    .filter { it !in blocked && it !in resolvedPackages }
+                    .map { DikcizAppClassifierSignals(it, label = "") }
         }
-        return covered
+        return DikcizClassificationContext(
+            peers = evidence.installed
+                .filter { it.packageName !in blocked }
+                .associate {
+                    it.serializedTargetKey to
+                        evidence.classifier.appVerdict(
+                            evidence.signalsFor(it),
+                        )
+                },
+            graphNeighbors = evidence.graphNeighbors,
+            centroids = DikcizMemberCentroid.prepare(profiles),
+            megaVendors = evidence.classifier.model.megaVendors,
+        )
     }
 
-    private fun suggestOne(
+    private fun suggestion(
         app: DikcizLaunchableApp,
+        verdict: DikcizCategoryVerdict,
+        axis: DikcizTaxonomyAxis,
         categories: List<DikcizAppCategory>,
-        covered: Map<String, DikcizAppCategory>,
-        profiles: List<DikcizCategoryCentroidProfile>,
-        catalogHintsByPackage: Map<String, String>,
         organization: DikcizCategoryOrganization,
         drawerOrganization: DikcizDrawerOrganization,
     ): DikcizCategorySuggestion {
@@ -615,32 +652,17 @@ internal object DikcizCategorySuggester {
                 confidence = "none",
                 reasons = reasons,
             )
-        val result = DikcizCategoryClassifier.classifyPrepared(
-            label = app.label,
-            packageName = app.packageName,
-            catalogHint = catalogHintsByPackage[
-                DikcizAliasCatalog.basePackageName(app.packageName)
-            ],
-            androidCategory = app.androidCategory,
-            centroidProfiles = profiles,
-        )
-        val existing = result.categoryId
+        val bucket = verdict.domain
+            ?.let { DikcizTaxonomy.project(it, axis) }
+        val existing = verdict.categoryId
             ?.let { id -> categories.firstOrNull { it.id == id } }
-            ?: result.canonical?.let { covered[it] }
-        val newCategory = if (existing == null) {
-            result.canonical
-        } else {
-            null
-        }
+            ?: bucket?.let { DikcizCategories.covering(categories, it) }
+        val newCategory = if (existing == null) bucket else null
         if (existing == null && newCategory == null) return none()
         val targetId = existing?.id
             ?: DikcizCategories.newCategoryId(newCategory!!, categories)
         val decided = organization.isPinned(targetId, component) ||
-            organization.dismissedSuggestions.any { pair ->
-                pair.categoryId == targetId &&
-                    dikcizCopyKey(pair.component) ==
-                    dikcizCopyKey(component)
-            } ||
+            organization.isDismissed(targetId, component) ||
             drawerOrganization.isExcluded(targetId, component)
         if (decided) {
             return none(
@@ -656,10 +678,10 @@ internal object DikcizCategorySuggester {
             categoryId = existing?.id,
             categoryTitle = existing?.title,
             suggestedNewCategory = newCategory,
-            score = result.tier.score,
-            confidence = result.tier.confidence,
-            reasons = result.reasons,
-            tier = result.tier,
+            score = verdict.tier.score,
+            confidence = verdict.tier.confidence,
+            reasons = verdict.reasons,
+            tier = verdict.tier,
         )
     }
 }

@@ -364,8 +364,10 @@ class DikcizCategoryClassifierEvalTest {
 
     @Test
     fun pinsAndDismissalsSuppressPerCopy() {
-        val personal = app("Wallet Pay", "com.wallet.pay")
-        val work = app("Wallet Pay", "com.wallet.pay", serial = 10)
+        val personal = app("PayPal", "com.paypal.android.p2pmobile")
+        val work = app(
+            "PayPal", "com.paypal.android.p2pmobile", serial = 10,
+        )
         val categories = listOf(
             DikcizAppCategory("money", "Money"),
         )
@@ -374,6 +376,7 @@ class DikcizCategoryClassifierEvalTest {
         val suggestions = DikcizCategorySuggester.suggest(
             listOf(personal, work),
             categories,
+            DikcizShippedCategoryModel.evidence(),
             organization = organization,
         ) { emptyList() }
         val byComponent = suggestions.associateBy { it.component }
@@ -390,22 +393,37 @@ class DikcizCategoryClassifierEvalTest {
         val unpinned = DikcizCategorySuggester.suggest(
             listOf(personal),
             categories,
+            DikcizShippedCategoryModel.evidence(),
             organization = organization.withoutPin(
                 "money", personal.serializedTargetKey,
             ),
         ) { emptyList() }
         assertEquals("money", unpinned[0].categoryId)
         // Dismissed new-category pair is keyed by slug.
+        val flight = app("Booking.com", "com.booking")
+        fun proposed(organization: DikcizCategoryOrganization) =
+            DikcizCategorySuggester.suggest(
+                listOf(flight),
+                emptyList(),
+                DikcizShippedCategoryModel.evidence(),
+                organization = organization,
+            ) { emptyList() }.single().suggestedNewCategory
+        assertEquals(
+            "Travel & Transit",
+            proposed(DikcizCategoryOrganization()),
+        )
         val dismissed = DikcizCategorySuggester.suggest(
-            listOf(app("Flight Booker", "com.flight.booker")),
+            listOf(flight),
             emptyList(),
+            DikcizShippedCategoryModel.evidence(),
             organization = DikcizCategoryOrganization()
                 .withDismissed(
                     listOf(
                         DikcizCategoryMembership(
-                            "travel",
-                            "com.flight.booker/" +
-                                "com.flight.booker.Main",
+                            DikcizCategories.newCategoryId(
+                                "Travel & Transit", emptyList(),
+                            ),
+                            flight.serializedTargetKey,
                         ),
                     ),
                 ),

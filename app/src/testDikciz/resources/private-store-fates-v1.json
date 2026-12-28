@@ -711,18 +711,12 @@
     {
       "location": "assets/categories",
       "name": "popular-apps-v1.json",
-      "reason": "bundled classifier asset (DW-6), not a store",
-      "future": true,
-      "note": "DW-7 on-device classifier reads it; remove future then",
-      "reviewBy": "2027-02-28"
+      "reason": "bundled classifier asset (DW-6), not a store"
     },
     {
       "location": "assets/categories",
       "name": "classifier-model-v1.json",
-      "reason": "bundled classifier asset (DW-6), not a store",
-      "future": true,
-      "note": "DW-7 on-device classifier reads it; remove future then",
-      "reviewBy": "2027-02-28"
+      "reason": "bundled classifier asset (DW-6), not a store"
     }
   ],
   "keying": "rows keyed by (location, name); same name in two locations is two stores; path spellings of one store are one row"

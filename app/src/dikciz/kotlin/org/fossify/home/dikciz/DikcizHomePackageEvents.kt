@@ -233,6 +233,9 @@ internal fun DikcizHomeActivity.prewarmCatalogue(
                 this,
                 applications.map { it.component },
             )
+            // Parsed here so a later main-thread reader
+            // of the classifier finds it in memory.
+            categoryModel()
         } finally {
             synchronized(appCatalogueLock) {
                 if (cataloguePrewarmGeneration == generation) {
@@ -1024,14 +1027,94 @@ internal fun DikcizHomeActivity.syncGraphWiring() {
 }
 
 /**
- * Catalog category hints for the suggest-only classifier,
- * gated by the same switch as catalog aliases: turning the
- * catalog off turns its hints off too.
+ * Files one newly installed app into its category (DW-7),
+ * only when the owner switched auto-categorising on and
+ * the classifier is sure. Extraction and classification
+ * run off main; the save is one journaled edit under a
+ * system actor, so one undo reverts it.
  */
-internal fun DikcizHomeActivity.categoryHintsByPackage():
-    Map<String, String> =
-    if (homeConfiguration?.frecency?.catalogAliasesEnabled == false) {
-        emptyMap()
-    } else {
-        searchWiring.snapshot.categoryHintsByPackage
+internal fun DikcizHomeActivity.autoCategorizeNewPackage(
+    packageName: String,
+) {
+    val configuration = homeConfiguration ?: return
+    if (!mayAutoCategorize(configuration, packageName)) return
+    dockExecutor.execute {
+        val apps = runCatching {
+            newPackageClassifications(configuration, packageName)
+        }.onFailure {
+            dikcizLogger.warn(
+                EVENT_AUTO_CATEGORIZE_FAILED,
+                mapOf(FIELD_ERROR_CLASS to it::class.java.simpleName),
+            )
+        }.getOrDefault(emptyList())
+        if (apps.isEmpty()) return@execute
+        mainHandler.post { fileNewPackage(apps) }
     }
+}
+
+private fun DikcizHomeActivity.mayAutoCategorize(
+    configuration: HomeConfiguration,
+    newPackage: String,
+): Boolean =
+    !isSafeMode &&
+        newPackage != packageName &&
+        configuration.drawerOrganization
+            .effectiveAutoCategorizeNewApps &&
+        configuration.drawerOrganization.taxonomyAxis !=
+        DikcizTaxonomyAxis.None &&
+        newPackage !in configuration.frecency.hiddenPackages &&
+        newPackage !in configuration.frecency.dontLearnPackages
+
+/** Worker thread only: reads PackageManager. */
+private fun DikcizHomeActivity.newPackageClassifications(
+    configuration: HomeConfiguration,
+    newPackage: String,
+): List<DikcizOrganizeApp> {
+    val copies = launchableApps().filter {
+        it.packageName == newPackage
+    }
+    if (copies.isEmpty()) return emptyList()
+    val model = categoryModel()
+    val classifier = DikcizCategoryClassifierV2(model)
+    val ownerText = categoryOwnerText(configuration)
+    val signals = appFeatureExtractor.extract(copies, ownerText) {
+        it !in model.popular
+    }
+    return copies.map { app ->
+        DikcizOrganizeApp(
+            component = app.serializedTargetKey,
+            packageName = app.packageName,
+            label = app.label,
+            verdict = classifier.appVerdict(
+                signals[app.serializedTargetKey]
+                    ?: DikcizAppFeatureExtractor.basicSignals(
+                        app, ownerText(app.packageName),
+                    ),
+            ),
+        )
+    }
+}
+
+private fun DikcizHomeActivity.fileNewPackage(
+    apps: List<DikcizOrganizeApp>,
+) {
+    if (isDestroyed || isFinishing) return
+    val current = homeConfiguration ?: return
+    // Checked again against what is saved now: the owner
+    // may have switched it off or hidden the app meanwhile.
+    if (!mayAutoCategorize(current, apps.first().packageName)) return
+    if (DikcizCategoryAutoOrganizer.classifyNewApp(current, apps) == null) {
+        return
+    }
+    DikcizActorContext.withActor(
+        DikcizActor.system(AUTO_CATEGORIZE_ACTOR),
+    ) {
+        updateConfiguration {
+            DikcizCategoryAutoOrganizer.classifyNewApp(it, apps) ?: it
+        }
+    }
+}
+
+private const val AUTO_CATEGORIZE_ACTOR = "autoCategorize"
+private const val EVENT_AUTO_CATEGORIZE_FAILED =
+    "auto_categorize_failed"

@@ -166,44 +166,88 @@ internal fun buildCategorySuggestionsDialog(
     )
 }
 
-/** Suggestions for the currently ungrouped copies. */
-internal fun DikcizHomeActivity.categorySuggestions():
-    List<DikcizCategorySuggestion> {
-    val configuration = homeConfiguration ?: return emptyList()
-    return categorySuggestions(
-        configuration = configuration,
-        apps = launchableApps(),
-        ownPackageName = packageName,
-        catalogHintsByPackage = categoryHintsByPackage(),
+/**
+ * Classifier inputs for [apps] as the installed apps stand.
+ * Reads PackageManager and waits for the graph thread, so
+ * call it from a worker thread.
+ */
+internal fun DikcizHomeActivity.categoryEvidence(
+    configuration: HomeConfiguration,
+    apps: List<DikcizLaunchableApp>,
+): DikcizCategoryEvidenceSource {
+    val model = categoryModel()
+    val blocked = configuration.frecency.hiddenPackages +
+        configuration.frecency.dontLearnPackages
+    val visible = apps.filter {
+        it.packageName !in blocked && it.packageName != packageName
+    }
+    val ownerText = categoryOwnerText(configuration)
+    val signals = appFeatureExtractor.extract(visible, ownerText) {
+        it !in model.popular
+    }
+    return DikcizCategoryEvidenceSource(
+        classifier = DikcizCategoryClassifierV2(model),
+        signalsFor = { app ->
+            signals[app.serializedTargetKey]
+                ?: DikcizAppFeatureExtractor.basicSignals(
+                    app, ownerText(app.packageName),
+                )
+        },
+        installed = visible,
+        // Empty unless graph learning is on.
+        graphNeighbors = graphWiring.topLearnNeighbors(
+            visible.map { it.serializedTargetKey },
+            CATEGORY_GRAPH_NEIGHBORS,
+            System.currentTimeMillis(),
+        ),
+        blockedPackages = blocked,
     )
+}
+
+/** The bundled model; empty on the main thread until loaded. */
+internal fun DikcizHomeActivity.categoryModel(): DikcizCategoryModel =
+    DikcizCategoryModelAssets.forCurrentThread(this) { errorClass ->
+        dikcizLogger.warn(
+            "category_model_unavailable",
+            mapOf("errorClass" to errorClass),
+        )
+    }
+
+/** The owner's note and tags for a package, as classifier text. */
+internal fun categoryOwnerText(
+    configuration: HomeConfiguration,
+): (String) -> List<String> = { packageName ->
+    listOfNotNull(configuration.frecency.notes[packageName]) +
+        configuration.frecency.tags[packageName].orEmpty()
 }
 
 /**
  * Suggestions from captured snapshots, so the drawer
- * host can compute the Suggest pill off the main thread
- * without reading live activity state (NS-4 review B3).
- * The dialog path above captures the same snapshots on
- * the main thread at tap time.
+ * host and the review dialog compute them off the main
+ * thread without reading live activity state (NS-4
+ * review B3). Hidden, archived and don't-learn apps are
+ * never listed.
  */
 internal fun categorySuggestions(
     configuration: HomeConfiguration,
     apps: List<DikcizLaunchableApp>,
     ownPackageName: String,
-    catalogHintsByPackage: Map<String, String>,
+    evidence: DikcizCategoryEvidenceSource,
 ): List<DikcizCategorySuggestion> {
     val categories = DikcizCategories.effective(configuration)
     val grouped = DikcizCategories.groupedCopyKeys(categories)
-    val hidden = configuration.frecency.hiddenPackages
+    val blocked = configuration.frecency.hiddenPackages +
+        configuration.frecency.dontLearnPackages
     val byKey = apps.associateBy { it.serializedTargetKey }
     val ungrouped = apps.filter {
         dikcizCopyKey(it.serializedTargetKey) !in grouped &&
             it.packageName != ownPackageName &&
-            it.packageName !in hidden
+            it.packageName !in blocked
     }
     return DikcizCategorySuggester.suggest(
         ungrouped,
         categories,
-        catalogHintsByPackage = catalogHintsByPackage,
+        evidence,
         organization = configuration.categoryOrganization,
         drawerOrganization = configuration.drawerOrganization,
     ) { category ->
@@ -211,13 +255,44 @@ internal fun categorySuggestions(
     }.filter { it.targetTitle != null }
 }
 
+/** Computes off the main thread, then opens the sheet. */
 internal fun DikcizHomeActivity.showCategorySuggestionsDialog() {
+    val configuration = homeConfiguration ?: return
+    if (categoryReviewLoading) return
+    val apps = launchableApps()
+    val ownPackageName = packageName
+    categoryReviewLoading = true
+    dockExecutor.execute {
+        val suggestions = runCatching {
+            categorySuggestions(
+                configuration = configuration,
+                apps = apps,
+                ownPackageName = ownPackageName,
+                evidence = categoryEvidence(configuration, apps),
+            )
+        }.onFailure {
+            dikcizLogger.warn(
+                "category_review_failed",
+                mapOf("errorClass" to it::class.java.simpleName),
+            )
+        }.getOrNull()
+        mainHandler.post {
+            categoryReviewLoading = false
+            if (suggestions != null && !isDestroyed && !isFinishing) {
+                presentCategorySuggestions(suggestions)
+            }
+        }
+    }
+}
+
+private fun DikcizHomeActivity.presentCategorySuggestions(
+    suggestions: List<DikcizCategorySuggestion>,
+) {
     val host = overlayHostOrNull() ?: return
     // The drawer search keyboard would cover the sheet's
     // Apply row (emulator, NS-4).
     getSystemService(InputMethodManager::class.java)
         ?.hideSoftInputFromWindow(host.windowToken, 0)
-    val suggestions = categorySuggestions()
     val iconPx = densityPixels(UiSize.LINE_ICON_DP)
     val byComponent = launchableApps()
         .associateBy { it.serializedTargetKey }
@@ -249,6 +324,8 @@ internal fun DikcizHomeActivity.showCategorySuggestionsDialog() {
         content = content.view,
     )
 }
+
+private const val CATEGORY_GRAPH_NEIGHBORS = 8
 
 /**
  * The (category, copy) pairs an unchecked row dismisses.

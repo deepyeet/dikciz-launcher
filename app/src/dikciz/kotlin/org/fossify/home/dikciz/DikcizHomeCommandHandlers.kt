@@ -4055,19 +4055,24 @@ internal fun DikcizHomeActivity.categorySuggestAutomation(
     // Per copy, not per package: a grouped personal copy
     // must not hide its ungrouped work copy (NS-4).
     val grouped = DikcizCategories.groupedCopyKeys(categories)
-    val hidden = configuration.frecency.hiddenPackages
-    val redact = !actorMaySeeHidden()
-    val ungrouped = launchableApps()
+    val blocked = if (actorMaySeeHidden()) {
+        emptySet()
+    } else {
+        configuration.frecency.hiddenPackages +
+            configuration.frecency.dontLearnPackages
+    }
+    val apps = launchableApps()
+    val ungrouped = apps
         .filter { app ->
             dikcizCopyKey(app.serializedTargetKey) !in grouped &&
                 app.component.packageName != packageName &&
-                (!redact || app.component.packageName !in hidden)
+                app.component.packageName !in blocked
         }
         .distinctBy { it.serializedTargetKey }
     val suggestions = DikcizCategorySuggester.suggest(
         ungrouped,
         categories,
-        catalogHintsByPackage = categoryHintsByPackage(),
+        categoryEvidence(configuration, apps),
         organization = configuration.categoryOrganization,
         drawerOrganization = configuration.drawerOrganization,
     ) { category -> resolveAppGroupMembers(category.components) }

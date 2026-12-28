@@ -29,7 +29,7 @@ class DikcizCategorySuggestionApplyTest {
         score = 60,
         confidence = "medium",
         reasons = emptyList(),
-        tier = DikcizCategoryEvidenceTier.LEXICON_OR_ANDROID,
+        tier = DikcizCategoryTierV2.MODEL_FEATURE_HIT,
     )
 
     private fun app(label: String, packageName: String) =
@@ -90,11 +90,29 @@ class DikcizCategorySuggestionApplyTest {
         )
         // And the dismissal actually suppresses the next
         // suggestion for the dropped app.
-        val again = DikcizCategorySuggester.suggest(
-            listOf(app("Wallet Pay", "com.bank.dropped")),
-            result.categories,
-            organization = result.organization,
-        ) { emptyList() }
+        // A real banking package renamed to the dropped
+        // key would hide the point, so the dismissal is
+        // recorded for the banking app itself.
+        val bank = app("Chase", "com.chase.sig.android")
+        val dismissal = result.organization.withDismissed(
+            listOf(
+                DikcizCategoryMembership(
+                    "finance", bank.serializedTargetKey,
+                ),
+            ),
+        )
+        fun suggest(organization: DikcizCategoryOrganization) =
+            DikcizCategorySuggester.suggest(
+                listOf(bank),
+                result.categories,
+                DikcizShippedCategoryModel.evidence(),
+                organization = organization,
+            ) { emptyList() }
+        assertEquals(
+            "finance",
+            suggest(result.organization).single().categoryId,
+        )
+        val again = suggest(dismissal)
         assertNull(again.single().categoryId)
         assertNull(again.single().suggestedNewCategory)
     }

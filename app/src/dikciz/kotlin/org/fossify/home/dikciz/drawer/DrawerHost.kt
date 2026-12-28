@@ -30,6 +30,7 @@ import org.fossify.home.dikciz.DikcizBridges
 import org.fossify.home.dikciz.DikcizCategories
 import org.fossify.home.dikciz.DikcizCategoriesConfiguration
 import org.fossify.home.dikciz.DikcizCategoryOrganization
+import org.fossify.home.dikciz.DikcizDrawerOrganization
 import org.fossify.home.dikciz.DrawerBrowseMode
 import org.fossify.home.dikciz.DikcizAppActionType
 import org.fossify.home.dikciz.DikcizAppDrawerView
@@ -88,7 +89,7 @@ import org.fossify.home.dikciz.showActiveDialog
 import org.fossify.home.dikciz.showAppMenu
 import org.fossify.home.dikciz.showCategoryAddApps
 import org.fossify.home.dikciz.showCategoryMenu
-import org.fossify.home.dikciz.categoryHintsByPackage
+import org.fossify.home.dikciz.categoryEvidence
 import org.fossify.home.dikciz.categorySuggestions
 import org.fossify.home.dikciz.showCategorySuggestionsDialog
 import org.fossify.home.dikciz.syncGraphWiring
@@ -141,9 +142,10 @@ internal class DrawerHost(
     private data class CategoryPillKey(
         val categories: List<DikcizAppCategory>,
         val organization: DikcizCategoryOrganization,
+        val drawerOrganization: DikcizDrawerOrganization,
         val hiddenPackages: Set<String>,
+        val dontLearnPackages: Set<String>,
         val appGeneration: Int,
-        val hints: Map<String, String>,
     )
 
     private var cachedCategoryPill: Pair<CategoryPillKey, Boolean>? =
@@ -659,13 +661,13 @@ internal class DrawerHost(
             view.hasCategorySuggestions = false
             return
         }
-        val hints = activity.categoryHintsByPackage()
         val key = CategoryPillKey(
             categories = categories,
             organization = organization,
+            drawerOrganization = configuration.drawerOrganization,
             hiddenPackages = configuration.frecency.hiddenPackages,
+            dontLearnPackages = configuration.frecency.dontLearnPackages,
             appGeneration = activity.appCatalogueGeneration,
-            hints = hints,
         )
         cachedCategoryPill?.let { (cachedKey, value) ->
             if (cachedKey == key) {
@@ -684,7 +686,9 @@ internal class DrawerHost(
                     configuration = configuration,
                     apps = apps,
                     ownPackageName = ownPackageName,
-                    catalogHintsByPackage = hints,
+                    evidence = activity.categoryEvidence(
+                        configuration, apps,
+                    ),
                 ).isNotEmpty()
             }.getOrNull()
             activity.mainHandler.post {
@@ -704,6 +708,8 @@ internal class DrawerHost(
                         key.categories &&
                         current.categoryOrganization ==
                         key.organization &&
+                        current.drawerOrganization ==
+                        key.drawerOrganization &&
                         activity.appCatalogueGeneration ==
                         key.appGeneration
                     ) {
