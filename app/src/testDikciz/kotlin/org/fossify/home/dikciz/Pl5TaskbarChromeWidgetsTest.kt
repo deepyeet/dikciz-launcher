@@ -160,7 +160,7 @@ class Pl5TaskbarChromeWidgetsTest {
     // --- 5.7 Frequent / suggestions / categories ---
 
     @Test
-    fun cellCountFollowsSizeAndFontScaleAndSearchNeverOverlaps() {
+    fun cellCountFollowsSizeAndFontScaleAndLabelsNeverOverlap() {
         val tokens = LauncherDesignTokens.metrics(LauncherSurface.FrequentWidget)
         val capNormal = DikcizAppCellGeometry.fittingCapacity(
             widthPx = 800,
@@ -172,7 +172,6 @@ class Pl5TaskbarChromeWidgetsTest {
             showLabels = true,
             showMetadata = true,
             labelLines = 2,
-            hasSearchRow = true,
         )
         val capLargeFont = DikcizAppCellGeometry.fittingCapacity(
             widthPx = 800,
@@ -184,7 +183,6 @@ class Pl5TaskbarChromeWidgetsTest {
             showLabels = true,
             showMetadata = true,
             labelLines = 2,
-            hasSearchRow = true,
         )
         assertTrue("2x font ($capLargeFont) must fit fewer or equal cells than 1x ($capNormal)",
             capLargeFont <= capNormal)
@@ -200,13 +198,10 @@ class Pl5TaskbarChromeWidgetsTest {
                 showMetadata = true,
                 labelLines = 2,
             )
-            val search = g.searchRect(800)
             for (r in 0..2) {
                 for (c in 0..3) {
                     val icon = g.iconRect(r, c)
                     val label = g.labelRect(r, c)
-                    assertFalse("search overlaps icon at scale $scale", search.intersects(icon))
-                    assertFalse("search overlaps label at scale $scale", search.intersects(label))
                     assertFalse("icon overlaps label at scale $scale", icon.intersects(label))
                 }
             }

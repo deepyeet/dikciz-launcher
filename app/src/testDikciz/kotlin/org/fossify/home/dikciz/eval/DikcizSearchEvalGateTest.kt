@@ -159,7 +159,7 @@ class DikcizSearchEvalGateTest {
         // measured evidence matching the locked snapshot.
         // Conditions (2) disabled-Kotlin == JS top-1 and
         // (3) JS desired are verified by
-        // scripts/check-eval-js-parity.mjs; (1) channel/tier,
+        // the former JS parity checker (removed in D29-5 with the widget scorer); (1) channel/tier,
         // (3) Kotlin desired, and (4) count <= 3 here.
         assertTrue(
             "jsParityDivergenceLedger must be [] (AN-F1 B3)",
@@ -202,7 +202,7 @@ class DikcizSearchEvalGateTest {
         }
         // JS divergence ledger Kotlin side must match measured
         // Kotlin outcomes; JS side is verified by
-        // scripts/check-eval-js-parity.mjs. Ledger entries are
+        // the former JS parity checker (removed in D29-5 with the widget scorer). Ledger entries are
         // dev-only (B2: no held-out ids in the baseline file);
         // held-out parity is locked by outcome-tuple hash.
         val devIds = devOutcomes.map { it.case.id }.toSet()

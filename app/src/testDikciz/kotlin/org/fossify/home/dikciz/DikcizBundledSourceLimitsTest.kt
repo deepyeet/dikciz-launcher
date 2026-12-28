@@ -48,11 +48,11 @@ class DikcizBundledSourceLimitsTest {
     }
 
     @Test
-    fun frecencyAppsScriptExceedsOldCapButFitsNewCap() {
+    fun frecencyAppsScriptFitsCapAfterScorerRemoval() {
         val script = File(library(), "frecency-apps/script.js")
-        // The exact regression shape: over the old 65,536 cap
-        // (and the default maxTextCharacters), under the new.
-        assertTrue(script.length() > 65_536)
+        // D29-5 removed the JS scorer port that pushed the
+        // script over the old 65,536 cap; it fits again.
+        assertTrue(script.length() <= 65_536)
         assertTrue(
             script.length() <= HtmlWidgetResourceLimits.MAXIMUM_SOURCE_BYTES,
         )

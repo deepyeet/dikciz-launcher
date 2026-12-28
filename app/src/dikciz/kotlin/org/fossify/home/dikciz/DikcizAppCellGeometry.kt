@@ -12,16 +12,13 @@ import kotlin.math.min
  * reserved height was smaller than icon + gap + label, so
  * centred content overflowed into the row above/below.
  * This object is the single place that reserves the full
- * stack: the search field owns its own row above the
- * grid, the label sits below the icon in normal flow,
+ * stack: the label sits below the icon in normal flow,
  * and the cell height is exactly the sum of its parts.
+ * (D29-5 removed the widget search row; no search
+ * geometry remains.)
  * No Android types, so every invariant is JVM-tested.
  */
 internal object DikcizAppCellGeometry {
-
-    /** Reserved search row: field height plus bottom gap. */
-    const val SEARCH_FIELD_DP = 36
-    const val SEARCH_ROW_GAP_DP = 10
 
     /** Axis-aligned rectangle in pixels, origin at the
      *  widget's content top-left. */
@@ -44,16 +41,10 @@ internal object DikcizAppCellGeometry {
         val labelHeightPx: Int,
         val metadataHeightPx: Int,
         val cellHeightPx: Int,
-        val searchRowHeightPx: Int,
     ) {
-        /** The reserved search row, above every grid row. */
-        fun searchRect(widthPx: Int): Rect =
-            Rect(0, 0, max(0, widthPx), searchRowHeightPx)
-
         fun iconRect(row: Int, column: Int): Rect {
             val cellLeft = column * cellWidthPx
-            val cellTop = searchRowHeightPx +
-                row * cellHeightPx
+            val cellTop = row * cellHeightPx
             val iconLeft = cellLeft +
                 max(0, (cellWidthPx - iconPx) / 2)
             return Rect(
@@ -151,13 +142,6 @@ internal object DikcizAppCellGeometry {
             metadataHeightPx = metadataHeightPx,
             cellHeightPx = iconPx + gapPx + labelHeightPx +
                 metadataHeightPx,
-            searchRowHeightPx = LauncherDesignTokens.dpToPx(
-                max(
-                    SEARCH_FIELD_DP,
-                    ceil(SEARCH_TEXT_SP * safeFontScale + SEARCH_FIELD_PADDING_DP).toInt(),
-                ) + SEARCH_ROW_GAP_DP,
-                safeDensity,
-            ),
         )
     }
 
@@ -177,7 +161,7 @@ internal object DikcizAppCellGeometry {
     /**
      * PL-5.7: cell capacity derived from both widget size AND system font scale.
      * Larger fonts produce taller cells and therefore fewer rows so cells never
-     * overlap or clip against the widget frame or search row.
+     * overlap or clip against the widget frame.
      */
     fun fittingCapacity(
         widthPx: Int,
@@ -190,7 +174,6 @@ internal object DikcizAppCellGeometry {
         showMetadata: Boolean = false,
         labelLines: Int = tokens.labelLines,
         iconDpOverride: Int? = null,
-        hasSearchRow: Boolean = false,
         verticalPaddingPx: Int = 0,
         measuredLabelLinePx: Int? = null,
         measuredMetadataLinePx: Int? = null,
@@ -208,14 +191,10 @@ internal object DikcizAppCellGeometry {
             measuredLabelLinePx = measuredLabelLinePx,
             measuredMetadataLinePx = measuredMetadataLinePx,
         )
-        val usableHeight = (heightPx - if (hasSearchRow) geometry.searchRowHeightPx else 0)
-            .coerceAtLeast(0)
+        val usableHeight = heightPx.coerceAtLeast(0)
         return fittingRows(usableHeight, geometry.cellHeightPx, verticalPaddingPx) *
             geometry.columns
     }
-
-    private const val SEARCH_TEXT_SP = 15f
-    private const val SEARCH_FIELD_PADDING_DP = 16
 
     /**
      * NS-1 headless line-height factor: above real Roboto

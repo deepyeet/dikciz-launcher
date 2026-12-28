@@ -39,28 +39,17 @@ class DikcizAppCellGeometryTest {
                 val density = 2.625f
                 val widthPx = (widthDp * density).toInt()
                 val geo = geometry(fontScale, widthDp)
-                val search = geo.searchRect(widthPx)
                 for (row in 0..2) {
                     for (column in 0..3) {
                         val icon = geo.iconRect(row, column)
                         val label = geo.labelRect(row, column)
-                        assertFalse(
-                            "search overlaps label " +
-                                "$fontScale/$widthDp",
-                            search.intersects(label),
-                        )
-                        assertFalse(
-                            "search overlaps icon " +
-                                "$fontScale/$widthDp",
-                            search.intersects(icon),
-                        )
                         assertTrue(
                             "label below icon",
                             label.top >= icon.bottom,
                         )
                         // Label stays inside its own cell:
                         // it cannot reach the next row's icon.
-                        val cellBottom = geo.searchRowHeightPx +
+                        val cellBottom =
                             (row + 1) * geo.cellHeightPx
                         assertTrue(label.bottom <= cellBottom)
                         if (row < 2) {

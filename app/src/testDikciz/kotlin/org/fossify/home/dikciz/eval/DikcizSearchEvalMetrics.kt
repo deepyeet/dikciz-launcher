@@ -138,7 +138,7 @@ internal data class JsDivergence(
 /**
  * AN-F1 B3 evidence for one CATALOG_ALIAS_KOTLIN_ONLY
  * exclusion, exported in the baseline so
- * scripts/check-eval-js-parity.mjs can verify all 4
+ * the former JS parity checker (removed in D29-5 with the widget scorer) can verify all 4
  * conditions mechanically: (1) Kotlin top-1 channel is
  * CATALOG_ALIAS at tier 3, (2) catalog-disabled Kotlin
  * top-1 equals the JS top-1 the script measures itself,
@@ -327,7 +327,7 @@ internal object DikcizSearchEvalMetrics {
 
     /**
      * Canonical JS-parity outcome tuple, byte-identical in
-     * scripts/check-eval-js-parity.mjs. Hashing the sorted
+     * the former JS parity checker (removed in D29-5 with the widget scorer). Hashing the sorted
      * held-out tuples locks held-out Kotlin outcomes (and lets
      * the JS script prove parity by hashing its own tuples)
      * without printing any held-out id/top1/targetMatched.

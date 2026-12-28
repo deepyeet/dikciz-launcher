@@ -262,12 +262,7 @@ release-apk: ensure-dev-image ## Build the signed Dikciz release APK into dist/ 
 	@[[ "$(DIKCIZ_RELEASE_KEYSTORE)" != /* && "$(DIKCIZ_RELEASE_KEYSTORE)" != *..* ]] || { printf '%s\n' "DIKCIZ_RELEASE_KEYSTORE must be a workspace-relative path" >&2; exit 1; }
 	@$(subst -w /work,-e SIGNING_KEY_ALIAS -e SIGNING_KEY_PASSWORD -e SIGNING_STORE_PASSWORD -e SIGNING_STORE_FILE=/work/$(DIKCIZ_RELEASE_KEYSTORE) -e DIKCIZ_RELEASE_CERT_SHA256=$(DIKCIZ_RELEASE_CERT_SHA256) -w /work,$(DEV_RUN)) bash scripts/frecency-release-apk.sh "$(DIKCIZ_RELEASE_APK)"
 # dikciz-widget-js is a blocking test-tooling dependency again:
-# OD-M11 resolved 2026-12-21 (owner accepted Neon's judgement —
-# text search is flat rank order with no dividers; grouping is
-# unfiltered/swipe-filter only), the divider assertion now pins
-# that contract, and the suite is green, satisfying the re-block
-# condition recorded when it was moved out.
-test-tooling: audit-compose dikciz-command-docs-test dikciz-search-docs-test dikciz-search-docs-check dikciz-search-parity dikciz-widget-js dikciz-private-store-fates dikciz-unit-test ## Check lab contracts, command docs, Dikciz unit tests and reversible upstream refresh
+test-tooling: audit-compose dikciz-command-docs-test dikciz-search-docs-test dikciz-search-docs-check dikciz-widget-js dikciz-private-store-fates dikciz-unit-test ## Check lab contracts, command docs, Dikciz unit tests and reversible upstream refresh
 	@$(DEV_RUN) bash scripts/test-upstream-refresh.sh
 # 5A.1 (P2.1, completed P3a-S0 lane): native vs docker split.
 # test-tooling above keeps its exact docker-based behavior for
@@ -276,7 +271,7 @@ test-tooling: audit-compose dikciz-command-docs-test dikciz-search-docs-test dik
 # every gate-block-G constituent with host tools and zero
 # docker (JVM tests, detekt, discipline, merged-manifest,
 # aliases, search-docs check, semantic-settings ratchet,
-# parity, eval-JS parity, widget-js, pytest): host
+# widget-js, pytest): host
 # prerequisites are JDK 17, Android SDK (ANDROID_HOME or
 # local.properties), node, and python3 with pytest. The
 # docker target holds only the genuinely docker-bound
@@ -302,9 +297,7 @@ test-tooling-native-python: ## Native: pytest suites, search corpus, discipline,
 	@$(PYTHON) scripts/check-app-aliases.py
 	@$(PYTHON) scripts/check-category-model.py
 	@$(PYTHON) scripts/gen-semantic-settings-inventory.py --check
-test-tooling-native-node: ## Native: search-ranking parity, eval-JS parity and widget-js (blocking since OD-M11 resolved: flat rank order during text search)
-	@$(NODE) scripts/check-search-ranking-parity.mjs
-	@$(NODE) scripts/check-eval-js-parity.mjs
+test-tooling-native-node: ## Native: widget-js harness (D29-5 removed the JS scorer and its parity checks)
 	@$(NODE) --test tests/widget-js/frecency-apps.test.mjs
 test-tooling-native-gradle: ## Native: JVM unit tests, detekt, merged manifest (21) and debug assemble via host Gradle
 	@$(GRADLE) :app:testDikcizDebugUnitTest :app:detekt :app:processDikcizDebugManifest :app:assembleDikcizDebug -Dkotlin.incremental=false --max-workers=2 --no-daemon
@@ -379,22 +372,9 @@ dikciz-search-docs-check: ensure-dev-image ## Reject a stale packaged documentat
 dikciz-search-docs-test: ensure-dev-image ## Test deterministic documentation search corpus generation
 	@$(DEV_RUN) python3 -m pytest -q tests/search
 
-.PHONY: dikciz-search-parity
-# Pinned node image (DOCS_NODE_IMAGE below); read-only mount, the
-# runner only reads script.js and the parity corpus.
-dikciz-search-parity: ## Check JS widget scorer parity against the search-ranking corpus
-	@docker run --rm --init --cap-drop ALL --security-opt no-new-privileges:true \
-		--user $(UID):$(GID) -e HOME=/tmp \
-		-v "$(CURDIR):/work:ro" -w /work \
-		$(DOCS_NODE_IMAGE) node scripts/check-search-ranking-parity.mjs
-
 .PHONY: dikciz-widget-js
-# P1-T5: frecency-apps widget gesture/init harness, same pinned
-# node image and read-only mount as the parity check. The 91-case
-# search-ranking parity corpus is dikciz-search-parity above;
-# this is the separate widget-js suite. Blocking via
-# test-tooling since OD-M11 resolved 2026-12-21 (flat rank
-# order during text search, no dividers).
+# P1-T5: frecency-apps widget gesture/init harness, pinned
+# node image, read-only mount. Blocking via test-tooling.
 dikciz-widget-js: ## Run the frecency-apps widget JS tests
 	@docker run --rm --init --cap-drop ALL --security-opt no-new-privileges:true \
 		--user $(UID):$(GID) -e HOME=/tmp \

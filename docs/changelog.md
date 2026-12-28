@@ -27,6 +27,17 @@ nav_order: 10
   stays visible above the keyboard, and using it puts
   the keyboard away without bringing it back.
 
+- **Frequent widget: no search bar, labels never cut.**
+  The bundled Frequent apps widget loses its search row;
+  search lives in the drawer, which now opens with the
+  keyboard. Filter is the last tile in the grid, the
+  same size as an app tile: hold and swipe to filter,
+  tap it to clear a held filter. Label space follows
+  your font size, with two lines when they fit, so
+  names are no longer clipped at large fonts. Placed
+  copies you have not edited refresh in place; edited
+  copies are left alone.
+
 ### Fixed
 
 - **Dormant-holder suspension cannot be sidestepped.**

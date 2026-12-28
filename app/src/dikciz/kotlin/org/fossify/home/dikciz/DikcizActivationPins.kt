@@ -138,6 +138,9 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // D29-5: no search bar, Filter as last tile,
+            // label block follows font scale.
+            "069fe84bdbfb1db83b3f104baab6ce75680046da66d7ea96290ea71bf195d241",
             // PL-5.9: kit colour vars, 1.5x font scale + scroll, reduced motion.
             "cb90632aa4cfa881816170710f4670505a5226c0fea4b8f511d543d0bfa50eec",
             // Merge round 1 (B1 home-return + B8 FQ1/CF1),

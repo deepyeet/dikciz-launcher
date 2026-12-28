@@ -64,23 +64,20 @@ class DikcizBundledWidgetChromeTest {
     }
 
     @Test
-    fun frequentAppsHasSearchAndLinearSemanticPreFilter() {
+    fun frequentAppsHasFilterTileAndLinearSemanticPreFilter() {
         val html = source("frecency-apps", "index.html")
         val script = source("frecency-apps", "script.js")
         val css = source("frecency-apps", "style.css")
-        // Typed search, clear, and the hold-and-swipe pad.
-        assertTrue(html.contains("id=\"search\""))
-        assertTrue(html.contains("id=\"clear\""))
+        // D29-5: no search bar; the Filter tile and the
+        // hold-and-swipe pad.
+        assertFalse(html.contains("<input"))
         assertTrue(html.contains("id=\"gesture\""))
+        assertTrue(html.contains("filter-tile"))
         assertTrue(html.contains("id=\"letter-pad\""))
         assertTrue(html.contains("id=\"gesture-query\""))
-        // Unified keyboard-aware scorer port over the whole
-        // pool (SEARCH-RANKING-PLAN.md sections 3-4.6, parity
-        // corpus search-ranking-parity-corpus.json), one
-        // frecency projection (fields v2: category/dock).
-        assertTrue(script.contains("search-ranking scorer begin"))
-        assertTrue(script.contains("SearchScorer.rankEntries"))
-        assertTrue(script.contains("search-ranking scorer end"))
+        // No JS scorer (D29-5); one frecency projection
+        // (fields v2: category/dock) over the whole pool.
+        assertFalse(script.contains("SearchScorer"))
         assertTrue(script.contains("kind: \"frecency\", limit: 512"))
         assertTrue(script.contains("weaklyGrouped"))
         assertTrue(script.contains("computeGroups"))
@@ -104,7 +101,7 @@ class DikcizBundledWidgetChromeTest {
         )
         assertTrue(script.contains("inGroup"))
         assertTrue(script.contains("representative"))
-        assertTrue(html.contains(">Filter</button>"))
+        assertTrue(html.contains(">Filter</span>"))
         val pointerDown = script
             .substringAfter("addEventListener(\"pointerdown\"")
             .substringBefore("addEventListener(\"pointermove\"")
@@ -124,9 +121,12 @@ class DikcizBundledWidgetChromeTest {
         assertTrue(css.contains(".app-grid[hidden]{display:none}"))
         assertTrue(css.contains(".group-chip"))
         assertTrue(css.contains(".filter-thumb"))
-        // Fit-to-cell accounts for the search row height.
-        assertTrue(script.contains("SEARCH_ROW_HEIGHT"))
-        assertTrue(css.contains(".search-row"))
+        // D29-5: no search bar; Filter is the last tile
+        // and label height follows the font scale.
+        assertFalse(html.contains("<input"))
+        assertFalse(script.contains("SEARCH_ROW_HEIGHT"))
+        assertTrue(script.contains("labelBlockHeight"))
+        assertTrue(css.contains("--label-block"))
         assertTrue(css.contains(".letter-pad"))
         assertTrue(css.contains("touch-action:none"))
     }

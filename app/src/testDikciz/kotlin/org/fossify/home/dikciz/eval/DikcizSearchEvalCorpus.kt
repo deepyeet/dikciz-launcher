@@ -111,7 +111,7 @@ internal data class EvalCase(
      * AN-F1 B3: the only sanctioned JS-parity exclusion is
      * CATALOG_ALIAS_KOTLIN_ONLY (Kotlin Tier 2.5 catalog has
      * no JS counterpart), verified mechanically by the
-     * 4-condition verifier in check-eval-js-parity.mjs plus
+     * 4-condition verifier in the former JS parity checker plus
      * the gate test. Null on every ordinary case.
      */
     val jsParityExclusionClass: String? = null,
@@ -168,7 +168,7 @@ internal data class EvalCorpus(
 
 /**
  * Deterministic 64-bit LCG shared byte-for-byte with the JS
- * replica in scripts/check-eval-js-parity.mjs (BigInt there,
+ * replica in the former JS parity checker (removed in D29-5 with the widget scorer) (BigInt there,
  * wrapping Long here). Zero runtime randomness, Locale.ROOT.
  */
 internal class EvalPrng(seed: Long) {
@@ -231,7 +231,7 @@ internal object DikcizSearchEvalCorpusLoader {
      * label OR packageName subsequence (P5a-F1 widening: the
      * xyz/.xyz TLD package leak), no banned segment initialism.
      * The JS
-     * replica in check-eval-js-parity.mjs implements this exact
+     * replica in the former JS parity checker implements this exact
      * draw/check sequence.
      */
     fun generateCore512(

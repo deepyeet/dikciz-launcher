@@ -139,11 +139,13 @@ class DikcizTranche095Test {
 
     @Test
     fun searchClearAffordancesExist() {
+        // D29-5: the Frequent widget has no search to clear;
+        // its Filter tile tap clears a held filter instead.
         val frequent = source(
             "assets/widget-library/frecency-apps/script.js",
         )
-        assertTrue(frequent.contains("clear-search"))
-        assertTrue(frequent.contains("event.key === \"Enter\""))
+        assertFalse(frequent.contains("clear-search"))
+        assertTrue(frequent.contains("suppressFilterClick"))
         // Drawer keeps Enter-launches-first and its own ×.
         val drawer = source(
             "kotlin/org/fossify/home/dikciz/DikcizAppDrawerView.kt",

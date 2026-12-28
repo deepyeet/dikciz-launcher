@@ -50,20 +50,21 @@ assert.doesNotMatch(script, /category-divider/);
 // No separate category sections or collapsed index remain.
 assert.doesNotMatch(css, /category-row|section-header|section-grid/);
 assert.doesNotMatch(script, /category-row|expandedCategories|sectionsOf/);
-// FQ1 label/search overlap: the search row is in normal
-// flow before the grid (never overlaid), app labels are
-// in-flow below their icons (never absolute), and fit()
-// reserves the full tile stack (icon + 24px) plus the
-// status line so a row track is never shorter than its
-// tile.
-assert.ok(html.indexOf('class="search-row"') <
-    html.indexOf('id="apps"'));
-assert.doesNotMatch(css, /\.search-row\{[^}]*position:absolute/);
+// D29-5: no search bar in the Frequent widget at all:
+// no input element, no search row, no scorer. Filter is
+// the last grid tile. Labels are in-flow below icons and
+// fit() reserves icon + labelBlockHeight(fontScale,
+// lines) so a row track is never shorter than its tile
+// at any font scale (labels cut off was the bug).
+assert.doesNotMatch(html, /<input/);
+assert.doesNotMatch(html, /search-row/);
+assert.doesNotMatch(script, /SEARCH_ROW_HEIGHT|SearchScorer/);
 assert.doesNotMatch(css, /\.app-grid \.label\{[^}]*position:absolute/);
 assert.match(css,
-    /\.app-grid button\{min-height:calc\(var\(--icon\) \+ 24px\)\}/);
-assert.match(script, /const labelHeight = options\.showLabels \? 24 : 6;/);
-assert.match(script, /height - statusHeight \+ 14/);
+    /\.app-grid button\{min-height:calc\(var\(--icon\) \+ var\(--label-block/);
+assert.match(script,
+    /function labelBlockHeight\(fontScale, lines\)/);
+assert.match(script, /available \+ 14/);
 assert.match(script, /minmax\(calc\(var\(--icon\) \+ /);
 assert.doesNotMatch(script,
     /gridTemplateRows =\s*"repeat\(" \+ rows \+ ",minmax\(0/);
@@ -164,9 +165,9 @@ class El {
     setPointerCapture() {}
 }
 
-function loadWidget(options) {
+function loadWidget(options, fontScale = 1) {
     const byId = {};
-    for (const id of ["search", "clear", "clear-search", "gesture", "letter-pad", "letters",
+    for (const id of ["gesture", "letter-pad", "letters",
         "gesture-query", "apps", "empty", "empty-title", "empty-hint",
         "retry", "status"]) {
         byId[id] = new El();
@@ -174,8 +175,6 @@ function loadWidget(options) {
     }
     byId.apps.hidden = true;
     byId["letter-pad"].hidden = true;
-    byId.clear.hidden = true;
-    byId["clear-search"].hidden = true;
     // Letter pad geometry: 7x4 cells of 100x100 CSS px.
     byId.letters.rect = {left: 0, top: 0, right: 716, bottom: 480, width: 716, height: 480};
     byId["letter-pad"].rect = {left: 0, top: 0, right: 716, bottom: 480, width: 716, height: 480};
@@ -194,6 +193,7 @@ function loadWidget(options) {
         console,
         document: {
             hidden: false,
+            documentElement: {},
             getElementById: id => byId[id],
             querySelector: () => card,
             createElement: tag => new El(tag),
@@ -215,6 +215,11 @@ function loadWidget(options) {
         setInterval: (fn, ms) => { intervals.push({fn, ms}); return intervals.length; },
         innerWidth: 412,
         innerHeight: 270,
+        getComputedStyle: () => ({
+            getPropertyValue: name =>
+                name === "--fr-font-scale" ? String(fontScale) : "",
+        }),
+        documentElement: {},
     };
     if (options !== undefined) {
         sandbox.selfWidget = {state: {options}};
@@ -253,7 +258,8 @@ const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve();
 const labels = w => {
     const out = [];
     const walk = node => {
-        if (node.tagName === "button" && node.children[1]) {
+        if (node.tagName === "button" && node.children[1] &&
+            node !== w.byId.gesture) {
             out.push(node.children[1].textContent);
         }
         for (const child of node.children || []) walk(child);
@@ -261,13 +267,17 @@ const labels = w => {
     walk(w.byId.apps);
     return out;
 };
+const filterLabel = w => w.byId.gesture.children[1].textContent;
 // The grouped flow as tokens: "|Category" before the
 // first tile of each cluster (overlay marker, no slot),
 // the label for each tile, in strict grid order.
-const flow = w => w.byId.apps.children.flatMap(node =>
-    node.className === "cluster-start"
-        ? ["|" + node.dataset.category, node.children[1].textContent]
-        : [node.children[1].textContent]);
+const flow = w => w.byId.apps.children
+    .filter(node => node !== w.byId.gesture)
+    .flatMap(node =>
+        node.className === "cluster-start"
+            ? ["|" + node.dataset.category,
+                node.children[1].textContent]
+            : [node.children[1].textContent]);
 
 function mockBridge(items) {
     const calls = [];
@@ -380,18 +390,20 @@ async function tallWidget(items) {
         "tall cell weakly categorizes");
     assert.equal(w.byId.apps.classList.contains("fit"), true,
         "top-N fits one page");
-    // 900px cell: 10 rows x 4 cols = top 40 by frecency,
-    // categorized; the rest is search-reachable, not a
-    // several-pages-long scroll. (FQ1: 11 rows reserved
-    // 62px tracks for 68px tiles, so labels overlapped
-    // the next row's icons.)
-    assert.equal(labels(w).length, 40,
+    // 900px cell, two-line labels reserved (D29-5):
+    // 9 rows x 4 cols - 1 Filter tile = top 35 by
+    // frecency, categorized; the rest is reachable by
+    // filtering, not a several-pages-long scroll.
+    assert.equal(labels(w).length, 35,
         "condensed to the top-N that fits the page");
-    assert.equal(w.byId.apps.children.length, 40,
-        "markers consume no slots: children are tiles only");
+    assert.equal(w.byId.apps.children.length, 36,
+        "35 app tiles plus the Filter tile");
+    assert.equal(w.byId.apps.children.at(-1), w.byId.gesture,
+        "Filter is the last grid tile");
+    assert.equal(filterLabel(w), "Filter");
     assert.match(w.byId.apps.style.gridTemplateColumns, /repeat\(4,/,
         "strict four-column grid");
-    assert.match(w.byId.apps.style.gridTemplateRows, /repeat\(10,/,
+    assert.match(w.byId.apps.style.gridTemplateRows, /repeat\(9,/,
         "strict rows fill the page");
     // One cluster per category: Even (best member App 0)
     // first with all its top-N members in frecency order,
@@ -456,44 +468,6 @@ async function tallWidget(items) {
         "singleton clusters keep frecency order after Alpha");
 }
 
-// --- OD-M11 contract (owner accepted Neon's judgement
-//     2026-12-21): text search in a tall cell is flat rank
-//     order with NO category grouping or dividers — the
-//     scorer's ranking is the whole order, so a better
-//     match is never pushed behind a cluster divider.
-//     Grouping/dividers apply only to the unfiltered view
-//     and to the swipe/gesture semantic filter (not text
-//     search; see the swipe-filter divider test below),
-//     and clearing the search restores the grouping.
-{
-    const pool = [
-        ["Alpha One", "Travel"], ["Beta One", "Work"],
-        ["Alpha Two", "Travel"], ["Gamma One", "Media"],
-        ["Beta Two", "Work"],
-    ].map(([label, category], i) => ({
-        label, category, component: "com.example.f" + i + "/.Main",
-    }));
-    const w = await tallWidget(pool);
-    assert.deepEqual(flow(w),
-        ["|Travel", "Alpha One", "Alpha Two",
-            "|Work", "Beta One", "Beta Two",
-            "|Media", "Gamma One"],
-        "unfiltered grouped flow");
-    w.byId.search.value = "two";
-    w.byId.search.dispatch("input");
-    // Flat rank order, no dividers: "two" matches earlier
-    // in "Beta Two" than in "Alpha Two", so Beta ranks
-    // first despite the unfiltered Travel-before-Work
-    // cluster order.
-    assert.deepEqual(flow(w),
-        ["Beta Two", "Alpha Two"],
-        "search is flat rank order with no dividers (OD-M11)");
-    w.byId.search.value = "";
-    w.byId.search.dispatch("input");
-    assert.equal(flow(w).filter(token => token === "|Media").length, 1,
-        "clearing the search restores the full grouping");
-}
-
 // Filter-list helpers (0.94.0 linear scrub). The pad rect
 // is 716x480 and the hold point is the Filter button
 // centre (670,34) top-right; vertical displacement from
@@ -525,8 +499,7 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     down(w);
     up(w, {x: 670, y: 34});
     assert.equal(labels(w).length, 3, "plain hold keeps the unfiltered grid");
-    assert.equal(w.byId.search.value, "", "no query string is built");
-    assert.equal(w.byId.clear.hidden, true, "no filter chip after a plain hold");
+    assert.equal(filterLabel(w), "Filter", "no filter after a plain hold");
 }
 
 // --- Sliding down the list semantic-pre-filters the whole
@@ -545,11 +518,18 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
         "like Camera: Media plus C-initial, dock app included");
     up(w, slide(ROW.Media));
     assert.deepEqual(labels(w), ["Calendar", "Camera"], "release keeps filter");
-    assert.equal(w.byId.search.value, "", "filter is not a query string");
-    assert.equal(w.byId.clear.hidden, false, "filter chip visible");
-    assert.match(w.byId.clear.textContent, /^Camera/, "chip names the representative app");
-    w.byId.clear.dispatch("click");
-    assert.equal(labels(w).length, 3, "chip clears back to unfiltered");
+    assert.match(filterLabel(w), /^Camera \u00d7/,
+        "Filter tile names the held filter and its clear");
+    // The scrub's trailing click must not clear what it
+    // just kept; a separate tap on the Filter tile does.
+    w.byId.gesture.dispatch("click");
+    assert.deepEqual(labels(w), ["Calendar", "Camera"],
+        "trailing click after scrub keeps the filter");
+    down(w);
+    up(w, CENTRE);
+    w.byId.gesture.dispatch("click");
+    assert.equal(labels(w).length, 3, "tap clears back to unfiltered");
+    assert.equal(filterLabel(w), "Filter");
 }
 
 // --- Returning to the centre clears the selection before
@@ -565,7 +545,7 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     moveTo(w, slide(-100));
     assert.equal(labels(w).length, 3, "up from centre selects no row");
     up(w, slide(-100));
-    assert.equal(w.byId.clear.hidden, true, "no filter kept");
+    assert.equal(filterLabel(w), "Filter", "no filter kept");
 }
 
 // --- Linear scrub (0.94.0): displacement steps rows with
@@ -609,7 +589,7 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     assert.deepEqual(labels(w), ["Google Maps", "Gmail"],
         "last row live-narrows while scrubbing");
     up(w, slide(1000));
-    assert.match(w.byId.clear.textContent, /^Google Maps/,
+    assert.match(filterLabel(w), /^Google Maps/,
         "release keeps the clamped last row");
 }
 
@@ -623,7 +603,7 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     up(w, slide(ROW.Travel));
     down(w);
     up(w, CENTRE);
-    assert.match(w.byId.clear.textContent, /^Google Maps/,
+    assert.match(filterLabel(w), /^Google Maps/,
         "plain hold keeps the held filter");
     down(w);
     moveTo(w, slide(-27));
@@ -669,7 +649,10 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
         ["|Productivity", "Calendar", "|Media", "Camera"],
         "swipe filter regroups with refilled dividers");
     up(w, slide(ROW.Media));
-    w.byId.clear.dispatch("click");
+    w.byId.gesture.dispatch("click"); // trailing, suppressed
+    down(w);
+    up(w, CENTRE);
+    w.byId.gesture.dispatch("click"); // tap clears
     assert.deepEqual(flow(w),
         ["|Travel", "Google Maps",
             "|Productivity", "Gmail", "Calendar"],
@@ -732,8 +715,8 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     assert.ok(labels(w).includes("Security App"),
         "category members included");
     up(w, slide(237));
-    assert.match(w.byId.clear.textContent, /^Security App/,
-        "chip names the representative");
+    assert.match(filterLabel(w), /^Security App/,
+        "Filter tile names the representative");
 }
 
 // --- Category-less apps get an Ungrouped row, so
@@ -809,8 +792,8 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
         ["|Social", "WhatsApp", "Messenger", "WeChat"],
         "top-N of the filtered set, categorized");
     up(w, slide(57));
-    assert.match(w.byId.clear.textContent, /^WhatsApp/,
-        "chip names the representative");
+    assert.match(filterLabel(w), /^WhatsApp/,
+        "Filter tile names the representative");
 }
 
 // --- Unified options (0.75.0): columns/iconSizeDp override
@@ -953,34 +936,6 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     assert.equal(labels(w).length, 3, "grid populated after retry");
 }
 
-// --- Search clear affordance (0.95.0): x visible only with
-//     text, clears query only; Enter clears too (no launch
-//     conflict in this widget).
-{
-    const w = await tallWidget(ITEMS);
-    assert.equal(w.byId["clear-search"].hidden, true,
-        "x hidden with empty search");
-    w.byId.search.value = "cam";
-    w.byId.search.dispatch("input");
-    assert.equal(w.byId["clear-search"].hidden, false,
-        "x visible with search text");
-    w.byId["clear-search"].dispatch("click");
-    assert.equal(w.byId.search.value, "", "x clears search text");
-    assert.equal(w.byId["clear-search"].hidden, true,
-        "x hides after clearing");
-    assert.equal(labels(w).length, 3, "full grid back after x");
-    w.byId.search.value = "cam";
-    w.byId.search.dispatch("input");
-    let prevented = false;
-    w.byId.search.dispatch("keydown", {
-        key: "Enter", preventDefault() { prevented = true; },
-    });
-    assert.equal(prevented, true, "Enter prevented");
-    assert.equal(w.byId.search.value, "", "Enter clears search text");
-    assert.equal(labels(w).length, 3, "full grid back after Enter");
-}
-
-
 // --- P2.2: app-cell long-press (350ms) calls
 //     window.frecency.openAppMenu with the cell rect;
 //     movement past slop cancels; trailing click suppressed.
@@ -1023,13 +978,14 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     assert.equal(menuCalls.length, 1, "early release cancels menu");
 }
 
-// --- Home return clears search; package change refreshes
-//     the pool preserving the query (uninstall refresh).
+// --- Home return clears the swipe filter; package
+//     change refreshes the pool preserving the filter.
 {
     const w = await loadedWidget();
-    w.byId.search.value = "maps";
-    w.byId.search.dispatch("input");
-    assert.equal(w.byId.search.value, "maps");
+    down(w);
+    moveTo(w, slide(ROW.Media));
+    up(w, slide(ROW.Media));
+    assert.deepEqual(labels(w), ["Calendar", "Camera"]);
     const projectionsBefore = w.sandbox.frecency.calls
         .filter(c => c.type === "dataProjection").length;
     w.fireWindow("frecency-package-change");
@@ -1038,14 +994,13 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
         .filter(c => c.type === "dataProjection").length >
         projectionsBefore,
         "package change re-reads the pool immediately");
-    assert.equal(w.byId.search.value, "maps",
-        "package change preserves the query");
+    assert.deepEqual(labels(w), ["Calendar", "Camera"],
+        "package change preserves the filter");
     w.fireWindow("frecency-home-return");
     await flush();
-    assert.equal(w.byId.search.value, "",
-        "home return clears the Frequent search");
     assert.equal(labels(w).length, 3,
         "home return restores the unfiltered grid");
+    assert.equal(filterLabel(w), "Filter");
 }
 
 // --- CF1: category row preview is up to four tiny member
@@ -1092,6 +1047,67 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
         "Travel, 1 app, including Maps",
         "TalkBack singular");
     up(w, CENTRE);
+}
+
+// --- D29-5 label geometry: labelBlockHeight follows the
+//     font scale, and total row height never exceeds the
+//     available height for card heights 150-700 at the
+//     scales owners actually pick.
+{
+    const match = script.match(
+        /function labelBlockHeight\(fontScale, lines\) \{[^}]*\}/);
+    assert.ok(match, "labelBlockHeight is a pure function");
+    const labelBlockHeight = eval("(" + match[0] + ")");
+    assert.equal(labelBlockHeight(1.0, 1), 24);
+    assert.equal(labelBlockHeight(1.0, 2), 39);
+    assert.equal(labelBlockHeight(1.15, 1), 27);
+    assert.equal(labelBlockHeight(1.3, 1), 29);
+    assert.equal(labelBlockHeight(1.3, 2), 49);
+    assert.equal(labelBlockHeight(1.5, 1), 32);
+    assert.equal(labelBlockHeight(2.0, 2), 69);
+}
+for (const fontScale of [1.0, 1.3, 2.0]) {
+    const many = Array.from({length: 120}, (_, i) => ({
+        label: "App " + i, component: "com.example.a" + i + "/.Main",
+        category: "All",
+    }));
+    const w = loadWidget(undefined, fontScale);
+    w.sandbox.frecency = mockBridge(many);
+    w.fireWindow("frecency-ready");
+    await flush();
+    for (let height = 150; height <= 700; height += 25) {
+        w.card.clientHeight = height;
+        w.fireWindow("frecency-state");
+        const rowsMatch = w.byId.apps.style.gridTemplateRows
+            .match(/repeat\((\d+),minmax\(calc\(var\(--icon\) \+ (\d+)px\)/);
+        assert.ok(rowsMatch, "rows template at height " + height);
+        const rows = Number(rowsMatch[1]);
+        const labelBlock = Number(rowsMatch[2]);
+        const icon = Number(w.card.style["--icon"].replace("px", ""));
+        const pad = height < 180 ? 24 : 32;
+        const available = height - pad;
+        const total = rows * (icon + labelBlock) +
+            (rows - 1) * 14;
+        assert.ok(total <= available,
+            "fontScale " + fontScale + " height " + height +
+            ": rows total " + total + " <= available " + available);
+        // Label block is always a whole number of lines
+        // at this scale; two lines once the cell is tall
+        // enough that shedding is not in play.
+        const oneLine = 9 + Math.ceil(12 * fontScale * 1.25);
+        const twoLines = 9 + 2 * Math.ceil(12 * fontScale * 1.25);
+        assert.ok(labelBlock === oneLine ||
+            labelBlock === twoLines,
+            "whole-line label block at height " + height);
+        if (height >= 350) {
+            assert.equal(labelBlock, twoLines,
+                "two-line label block at height " + height);
+        }
+        assert.equal(w.byId.apps.children.at(-1), w.byId.gesture,
+            "Filter tile last at height " + height);
+        assert.ok(labels(w).length <= rows * 4 - 1,
+            "capacity reserves the Filter tile");
+    }
 }
 
 console.log("frecency-apps widget tests passed");

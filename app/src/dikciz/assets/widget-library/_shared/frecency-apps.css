@@ -1,32 +1,28 @@
 /* frecency-apps delta: fit-to-cell grid, never scrolls;
-   search row (36px + 10px margin, subtracted in fit()) and
-   the linear group-filter list overlay */
+   Filter is the last grid tile (D29-5, no search bar)
+   and the linear group-filter list overlay */
 .card{position:relative}
-.search-row{display:flex;gap:8px;height:36px;margin-bottom:10px;flex:0 0 auto}
-.search-row input{flex:1;min-width:0;height:36px;padding:0 10px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.05);color:var(--ink);font:13px system-ui,sans-serif;outline:none}
-.search-row input:focus{border-color:var(--accent)}
-.search-row button{height:36px;padding:0 12px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.05);color:var(--ink);font:600 13px system-ui,sans-serif;cursor:pointer}
-.search-row button:active{transform:scale(.96)}
 #gesture{touch-action:none;user-select:none;-webkit-user-select:none}
-#clear[hidden]{display:none}
-#clear-search{flex:0 0 auto;width:36px;padding:0;font-size:18px;line-height:1;color:var(--muted)}
-#clear-search[hidden]{display:none}
-/* The grid owns the space under the search row and can
-   never collapse to zero height or sit below the fold:
-   flex:1 with min-height:0 inside the fixed-height card,
-   rows packed to the top. [hidden] must beat the core
-   .app-grid display:grid, or the empty/loading panel and
-   the grid would stack and push tiles out of the card. */
+/* Before the first render moves it into the grid (and
+   while a panel replaces the grid) the Filter tile is
+   not a stray button floating over the card. */
+.card>#gesture{display:none}
+.filter-tile .initial svg{width:55%;height:55%}
 .app-grid{flex:1 1 auto;min-height:0;align-content:stretch}
 .app-grid button{justify-content:center}
 .app-grid[hidden]{display:none}
-/* FQ1: icon + 5px gap + 15px label + 4px padding. */
-.app-grid button{min-height:calc(var(--icon) + 24px)}
-.app-grid .label{color:var(--ink);line-height:1.25;min-height:15px}
+/* D29-5: icon + label block, where the block follows
+   the font scale (fit() sets --label-block). Two lines
+   when they fit, one line with ellipsis otherwise; the
+   reserved height always matches the line count, so
+   glyphs are never clipped by the row track. */
+.app-grid button{min-height:calc(var(--icon) + var(--label-block,24px))}
+.app-grid .label{color:var(--ink);line-height:1.25;min-height:calc(var(--label-block,24px) - 9px)}
+.card.label-two-lines .app-grid .label{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .status{flex:0 0 auto}
 .letter-pad{position:absolute;inset:0;z-index:5;touch-action:none;user-select:none;-webkit-user-select:none;background:rgba(13,20,33,.45)}
 .letter-pad[hidden]{display:none}
-.gesture-query{position:absolute;top:52px;left:140px;right:8px;text-align:center;font-size:14px;font-weight:650;letter-spacing:.02em;color:var(--accent);text-shadow:0 1px 6px rgba(0,0,0,.8)}
+.gesture-query{position:absolute;top:12px;left:140px;right:8px;text-align:center;font-size:14px;font-weight:650;letter-spacing:.02em;color:var(--accent);text-shadow:0 1px 6px rgba(0,0,0,.8)}
 .gesture-help{position:absolute;left:140px;right:12px;bottom:10px;text-align:center;color:var(--muted);font-size:11.5px;line-height:1.4;text-shadow:0 1px 6px rgba(0,0,0,.8)}
 .letters{position:absolute;inset:0}
 /* Filter list row (0.90.0 list, 0.94.0 linear scrub,
