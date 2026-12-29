@@ -511,6 +511,10 @@ internal class HomeConfigStore(
             drawer = bundledConfiguration.drawer,
             categoryOrganization = bundledConfiguration.categoryOrganization,
             drawerOrganization = bundledConfiguration.drawerOrganization,
+            // Reset is Fresh: the bundled stamp (applied,
+            // notice done) replaces any previous one.
+            launcherNamespaces =
+                bundledConfiguration.launcherNamespaces,
             pages = bundledConfiguration.pages,
             quarantinedPages = emptyList(),
             quarantinedNamespaces = emptyList(),
@@ -1330,8 +1334,21 @@ internal class HomeConfigStore(
             )
         }
         val parsed = parseConfigurationWithMigration(serializedConfiguration)
+        // D29-8: undo, configReplace and last-good recovery
+        // all land here. Keep the current stamp and ignore
+        // one in the incoming document, so it cannot be
+        // forged or cleared by a whole-document write.
+        // Restore does not use this path; it adjusts the
+        // staged stamp itself (DikcizBackups).
+        val carried = if (probe != null) {
+            DikcizSmartDefaultsMigration.carryStamp(
+                probe, parsed.configuration,
+            )
+        } else {
+            parsed.configuration
+        }
         val configuration = DikcizCategoriesWidgetMigration.applyMigration(
-            parsed.configuration,
+            carried,
             parsed.migration,
         )
         if (!parsed.migration.isEmpty && !environment.isOverrideRoot) {

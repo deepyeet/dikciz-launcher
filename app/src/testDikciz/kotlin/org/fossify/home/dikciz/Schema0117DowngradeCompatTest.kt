@@ -51,7 +51,10 @@ class Schema0117DowngradeCompatTest {
         // preserved, known ones are the frozen list.
         assertKeySubset(
             "launcher",
-            FROZEN_LAUNCHER_KEYS.keys + "home",
+            FROZEN_LAUNCHER_KEYS.keys + "home" +
+                // D29-8: the one new sibling namespace;
+                // 0.115-0.117 keep it verbatim (proven below).
+                "smartDefaults",
             launcher,
         )
         assertKeySubset(

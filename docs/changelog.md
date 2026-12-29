@@ -11,6 +11,25 @@ nav_order: 10
 
 ### Changed
 
+- **Smart features are on by default.** New installs and
+  Reset Home start with the keyboard opening with the
+  drawer, app-graph and query-memory learning, context
+  signals, everyday-word search, dynamic Frequent ranking
+  and smart in-category sorting on. Existing installs get
+  the same change once, after the first Home frame, with
+  a "Smart features are on" card listing every change:
+  Keep, Undo all, or Review. Nothing new is recorded
+  until that card has been shown. A switch you had
+  deliberately turned off stays off, your category order
+  and browsing mode are only offered, and your grouping
+  is never refiled. Turning anything off afterwards
+  sticks. Restoring an older backup offers the change
+  instead of applying it. Settings > Search and
+  predictions > Turn on all smart features does the same
+  on request, with a confirmation and Undo. Bluetooth
+  context asks for no permission; without it the signal
+  is simply absent.
+
 - **The keyboard opens with the app drawer.** New installs
   and Reset Home now write `openKeyboard` on; existing
   installs are switched once by the smart-defaults change

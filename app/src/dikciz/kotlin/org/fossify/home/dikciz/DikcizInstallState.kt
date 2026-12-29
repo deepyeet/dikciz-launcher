@@ -35,6 +35,7 @@ internal object DikcizInstallState {
     private const val KEY_PLACE = "storagePlace"
     private const val KEY_POWER = "powerMode"
     private const val KEY_GRAPH_REPLAY = "graph_replay_version"
+    private const val KEY_SMART_DEFAULTS_SEEN = "smart_defaults_seen"
 
     /** Preference files only an earlier run of the launcher can have left behind. */
     private val EARLIER_PREFERENCES = listOf(
@@ -95,6 +96,20 @@ internal object DikcizInstallState {
      */
     fun graphReplayVersion(context: Context): Int =
         preferences(context).getInt(KEY_GRAPH_REPLAY, 0)
+
+    /**
+     * D29-8 mirror: this phone has seen a smart-defaults
+     * stamp. Fallback only; the stamp in the config is
+     * the authority. A config replaced without a stamp
+     * (old backup) gets an offer, not a silent change.
+     */
+    fun smartDefaultsSeen(context: Context): Boolean =
+        preferences(context)
+            .getBoolean(KEY_SMART_DEFAULTS_SEEN, false)
+
+    fun setSmartDefaultsSeen(context: Context): Boolean =
+        preferences(context).edit()
+            .putBoolean(KEY_SMART_DEFAULTS_SEEN, true).commit()
 
     /** Synchronous, written only after the rebuilt graph file lands. */
     fun setGraphReplayVersion(

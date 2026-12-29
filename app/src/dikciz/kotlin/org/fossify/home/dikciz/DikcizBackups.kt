@@ -1400,13 +1400,37 @@ internal object DikcizBackups {
                 val stagedLoad = stagedStore.loadOrCreateWithMigration(
                     ConfigParseMode.STRICT,
                 )
+                // D29-8 restore stamp: stamped keeps its
+                // state (notice done), unstamped gets an
+                // offer. Written into the stage before the
+                // journal after-document is read, so undo,
+                // crash recovery and the applied tree agree.
+                // Preview never reaches here and changes
+                // nothing live.
+                val restoredConfiguration =
+                    DikcizSmartDefaultsMigration.restored(
+                        stagedLoad.configuration,
+                    )
+                if (restoredConfiguration !=
+                    stagedLoad.configuration
+                ) {
+                    stagedStore.save(
+                        restoredConfiguration,
+                        DikcizUndoContext.system(
+                            "smartDefaultsRestore",
+                            skipJournalReason = "migration",
+                        ),
+                    )
+                }
                 if (!stagedLoad.migration.isEmpty) {
                     DikcizCategoriesWidgetMigration.archiveDroppedWidgets(
                         session.filesDir,
                         stagedLoad.migration,
                     )
                     stagedStore.save(
-                        stagedLoad.configuration,
+                        DikcizSmartDefaultsMigration.restored(
+                            stagedLoad.configuration,
+                        ),
                         DikcizUndoContext.system(
                             "categoriesWidgetMigration",
                             skipJournalReason = "migration",

@@ -29,6 +29,11 @@ internal data class GraphFlags(
     val graphSearch: Boolean,
     val queryPrior: Boolean,
     val graphSurfaces: Boolean,
+    // D29-8 I-16: smart-defaults notice pending and not
+    // yet laid out on a resumed Home in this process.
+    // Switches read as on for off-deletion decisions,
+    // but nothing loads, rebuilds or records.
+    val recordingHeld: Boolean = false,
 ) {
     val graphRecording: Boolean
         get() = graphSearch || graphSurfaces
@@ -501,6 +506,10 @@ internal class DikcizGraphWiring(
                 snapshot = SearchPriorSnapshot.EMPTY
                 return
             }
+            if (newFlags.recordingHeld) {
+                snapshot = SearchPriorSnapshot.EMPTY
+                return
+            }
             if (newFlags.graphRecording &&
                 (graph == null || rebuildPending)
             ) {
@@ -853,7 +862,9 @@ internal class DikcizGraphWiring(
             if (pruneGraphEngine(engine)) {
                 graphDirty = true
             }
-        } else if (flags.graphRecording) {
+        } else if (flags.graphRecording &&
+            !flags.recordingHeld
+        ) {
             pruneGraphFileLocked(nowMs)
         }
         val store = queryStore
@@ -861,7 +872,7 @@ internal class DikcizGraphWiring(
             if (pruneQueryStore(store)) {
                 queryDirty = true
             }
-        } else if (flags.queryPrior) {
+        } else if (flags.queryPrior && !flags.recordingHeld) {
             pruneQueryFileLocked(nowMs)
         }
         persist(nowMs, force = true)
@@ -1002,7 +1013,8 @@ internal class DikcizGraphWiring(
                 return@execute
             }
             if (!enabled || storesReplacing ||
-                resetPending() || !flags.graphRecording
+                resetPending() || !flags.graphRecording ||
+                flags.recordingHeld
             ) {
                 return@execute
             }
@@ -1042,7 +1054,8 @@ internal class DikcizGraphWiring(
         executor.execute {
             lastNowMs = atMs
             if (!enabled || storesReplacing ||
-                resetPending() || !flags.queryPrior
+                resetPending() || !flags.queryPrior ||
+                flags.recordingHeld
             ) {
                 return@execute
             }
@@ -1071,7 +1084,8 @@ internal class DikcizGraphWiring(
         executor.execute {
             lastNowMs = nowMs
             val result = if (!enabled || storesReplacing ||
-                resetPending() || !flags.anyOn
+                resetPending() || !flags.anyOn ||
+                flags.recordingHeld
             ) {
                 SearchPriorSnapshot.EMPTY
             } else {
@@ -1199,7 +1213,9 @@ internal class DikcizGraphWiring(
         executor.execute {
             try {
                 lastNowMs = nowMs
-                result = if (!enabled || !flags.graphSurfaces) {
+                result = if (!enabled || !flags.graphSurfaces ||
+                    flags.recordingHeld
+                ) {
                     null
                 } else if (storesReplacing || resetPending()) {
                     zeroFollow(keyByPackage)
@@ -1250,7 +1266,8 @@ internal class DikcizGraphWiring(
             try {
                 val engine = graph
                 if (engine != null && enabled && flags.graphRecording &&
-                    !storesReplacing && !resetPending()
+                    !storesReplacing && !resetPending() &&
+                    !flags.recordingHeld
                 ) {
                     result = keys.associateWith {
                         engine.topLearnNeighbors(it, limit, nowMs)
@@ -1319,10 +1336,14 @@ internal class DikcizGraphWiring(
             graph?.prune(setOf(key))
             queryStore?.prune(setOf(key))
             recentStarts.removeAll { it.first == key }
-            if (graph == null && flags.graphRecording) {
+            if (graph == null && flags.graphRecording &&
+                !flags.recordingHeld
+            ) {
                 pruneGraphFileForLocked(setOf(key), nowMs)
             }
-            if (queryStore == null && flags.queryPrior) {
+            if (queryStore == null && flags.queryPrior &&
+                !flags.recordingHeld
+            ) {
                 pruneQueryFileForLocked(setOf(key), nowMs)
             }
             markDirty(graph = true, query = true)
@@ -1336,7 +1357,9 @@ internal class DikcizGraphWiring(
             lastNowMs = nowMs
             snapshot = SearchPriorSnapshot.EMPTY
             queryStore?.prune(setOf(key))
-            if (queryStore == null && flags.queryPrior) {
+            if (queryStore == null && flags.queryPrior &&
+                !flags.recordingHeld
+            ) {
                 pruneQueryFileForLocked(setOf(key), nowMs)
             }
             markDirty(query = true)
@@ -1549,7 +1572,9 @@ internal class DikcizGraphWiring(
 
     private fun persist(nowMs: Long, force: Boolean = false) {
         synchronized(restoreLock) {
-            if (storesReplacing || resetPending() || !enabled) return
+            if (storesReplacing || resetPending() || !enabled ||
+                flags.recordingHeld
+            ) return
             if (!force && nowMs - lastWriteMs < WRITE_THROTTLE_MS) {
                 return
             }

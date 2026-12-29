@@ -276,8 +276,14 @@ internal object DikcizConfigDiff {
         }
         val fromLauncher = fromStructural.optJSONObject("launcher") ?: JSONObject()
         val toLauncher = toStructural.optJSONObject("launcher") ?: JSONObject()
+        // D29-8: the smart-defaults stamp is carried across
+        // undo/replace, never part of the privilege diff, or
+        // a scoped caller could no longer undo its own edit.
         val launcherKeys = (fromLauncher.keys().asSequence() + toLauncher.keys().asSequence())
-            .toSet() - setOf("home", "chrome")
+            .toSet() - setOf(
+                "home", "chrome",
+                DikcizSmartDefaultsMigration.NAMESPACE_KEY,
+            )
         return launcherKeys.any {
             DikcizCanonicalJson.canonicalize(fromLauncher.opt(it)) !=
                 DikcizCanonicalJson.canonicalize(toLauncher.opt(it))

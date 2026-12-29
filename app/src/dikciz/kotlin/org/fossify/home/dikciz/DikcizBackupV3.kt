@@ -658,6 +658,16 @@ internal object DikcizBackupV3 {
                 }
             }
         }
+        // D29-8: a share preset carries no stamp; the
+        // phone's own stamp (or its absence) survives a
+        // share restore, exactly like its learning.
+        val liveStamp = live.optJSONObject("launcher")
+            ?.opt("smartDefaults")
+        if (liveStamp != null) {
+            resultLauncher.put("smartDefaults", liveStamp)
+        } else {
+            resultLauncher.remove("smartDefaults")
+        }
         val liveStates = mutableMapOf<String, JSONObject>()
         collectWidgetState(live, liveStates)
         applyWidgetState(result, liveStates)

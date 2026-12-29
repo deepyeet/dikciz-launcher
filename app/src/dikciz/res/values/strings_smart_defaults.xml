@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- D29-8 smart defaults notice, offer and confirmation. -->
+    <string name="dikciz_smart_notice_title">Smart features are on</string>
+    <string name="dikciz_smart_notice_keyboard">The keyboard now opens with the app drawer</string>
+    <string name="dikciz_smart_offer_title">Turn on smart features?</string>
+    <string name="dikciz_smart_offer_body">Search and the taskbar can learn from how you use your phone, on this phone only. Nothing is turned on until you choose.</string>
+    <string name="dikciz_smart_keep">Keep</string>
+    <string name="dikciz_smart_undo_all">Undo all</string>
+    <string name="dikciz_smart_review">Review</string>
+    <string name="dikciz_smart_turn_on">Turn on</string>
+    <string name="dikciz_smart_keep_as_is">Keep as is</string>
+    <string name="dikciz_smart_turn_on_all">Turn on all smart features</string>
+    <string name="dikciz_smart_turn_on_all_subtitle">Keyboard, learning and ranking switches, in one go</string>
+    <string name="dikciz_smart_confirm_title">Turn on smart features?</string>
+    <string name="dikciz_smart_confirm_arrangement">Changes how your drawer is arranged</string>
+    <string name="dikciz_smart_done">Smart features are on</string>
+    <string name="dikciz_smart_undo">Undo</string>
+    <string name="dikciz_smart_change_graph_search">Search learns which apps you open after each other, on this phone</string>
+    <string name="dikciz_smart_change_graph_surfaces">The taskbar and Frequent use what you usually open next</string>
+    <string name="dikciz_smart_change_query_prior">Search remembers your picks, hashed on this phone and never backed up</string>
+    <string name="dikciz_smart_change_charging">Charging can count as context for what you open</string>
+    <string name="dikciz_smart_change_bluetooth">A connected Bluetooth device can count as context</string>
+    <string name="dikciz_smart_change_calendar">The next calendar event can show as a chip</string>
+    <string name="dikciz_smart_change_aliases">Search knows everyday words for common apps</string>
+    <string name="dikciz_smart_change_suggestions">Next-app suggestions are on</string>
+    <string name="dikciz_smart_change_dock_slot">The taskbar keeps one smart pick slot</string>
+    <string name="dikciz_smart_change_negative">Corrections and bypasses count against a suggestion</string>
+    <string name="dikciz_smart_change_cold_start">New apps get a fair first chance in ranking</string>
+    <string name="dikciz_smart_change_seasonal">Apps you use in a season come back in that season</string>
+    <string name="dikciz_smart_change_provider_ranking">Search providers rank by what fits the query</string>
+    <string name="dikciz_smart_change_new_install">New installs are boosted briefly</string>
+    <string name="dikciz_smart_change_frequent_ranking">Frequent ranks dynamically</string>
+    <string name="dikciz_smart_change_within_sort">Apps sort smartly inside categories</string>
+    <string name="dikciz_smart_change_auto_categorize">New apps are filed into categories automatically</string>
+    <string name="dikciz_smart_change_category_order">Categories order themselves smartly</string>
+    <string name="dikciz_smart_change_grouped">The app list browses grouped by category</string>
+</resources>

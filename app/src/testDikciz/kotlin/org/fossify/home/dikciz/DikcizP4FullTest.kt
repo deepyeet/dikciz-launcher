@@ -164,7 +164,8 @@ class DikcizP4FullTest {
         )
         assertEquals(8, starter.chrome.dockCount)
         assertTrue(starter.chrome.dockShowReasons)
-        assertFalse(starter.frecency.catalogAliasesEnabled)
+        // D29-8 Fresh: smart features start on.
+        assertTrue(starter.frecency.catalogAliasesEnabled)
         assertTrue(starter.frecency.newInstallBoostEnabled)
         // No Shizuku/Termux tiles.
         assertTrue(
@@ -182,7 +183,10 @@ class DikcizP4FullTest {
             frequent.layoutMode,
         )
         assertEquals(4, frequent.columns)
-        assertNull(frequent.ranking)
+        assertEquals(
+            DikcizSuggestionsRanking.Dynamic,
+            frequent.ranking,
+        )
         assertTrue(frequent.showWhyLabels)
         assertEquals(3, frequent.cell.rowSpan)
     }

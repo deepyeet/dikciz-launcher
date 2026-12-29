@@ -1832,6 +1832,11 @@ internal class FrecencySettingsHost(
             "settings:item:limits" -> activity.showLimitsSheet()
             "settings:reset" -> activity.showResetConfirmation(back)
             "settings:safe-mode" -> confirmSafeMode()
+            "settings:item:smart-turn-on-all" ->
+                activity.confirmTurnOnAllSmartFeatures(
+                    settingsBack = back,
+                    onDone = { render() },
+                )
             "settings:item:usage-access" -> activity.startActivity(
                 Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS),
             )

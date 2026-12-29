@@ -536,6 +536,15 @@ internal object SettingsRegistry {
             guarded = true,
         ),
         SettingsRow(
+            id = "settings:item:smart-turn-on-all",
+            screen = SettingsScreenId.SEARCH_PREDICTIONS,
+            section = R.string.dikciz_settings_section_learning,
+            title = R.string.dikciz_smart_turn_on_all,
+            summary = R.string.dikciz_smart_turn_on_all_subtitle,
+            kind = RowKind.CHOICE,
+            guarded = true,
+        ),
+        SettingsRow(
             id = "settings:item:dynamic-frequent",
             screen = SettingsScreenId.SEARCH_PREDICTIONS,
             section = R.string.dikciz_settings_section_learning,

@@ -997,6 +997,17 @@ internal fun DikcizHomeActivity.syncGraphWiring() {
                 graphSearch = frecency.graphSearchEnabled,
                 queryPrior = frecency.queryPriorEnabled,
                 graphSurfaces = frecency.graphSurfacesEnabled,
+                // D29-8 I-16: held until the notice card has
+                // been laid out on a resumed Home.
+                recordingHeld =
+                    DikcizSmartDefaultsMigration.recordingHeld(
+                        homeConfiguration?.let {
+                            DikcizSmartDefaultsMigration
+                                .stampOf(it)
+                        },
+                        DikcizSmartDefaultsUiState
+                            .noticeShownInProcess,
+                    ),
             ),
             nowMs,
         )

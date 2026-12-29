@@ -1188,6 +1188,7 @@ class DikcizHomeActivity : Activity() {
                 return@postOnAnimation
             }
             startLauncherServicesIfReady()
+            runSmartDefaultsIfPending()
             organizeFreshHomeIfPending()
         }
     }
@@ -3359,6 +3360,10 @@ class DikcizHomeActivity : Activity() {
      * a mutation path during recovery. Actions are the stored
      * allowlist, revalidated in DikcizAgentCards.ownerAct at tap time.
      */
+    internal fun refreshAgentCards() {
+        renderAgentCards()
+    }
+
     private fun renderAgentCards() {
         renderAgentCardsNow()
         // A GONE container may never lay out again, so its layout
@@ -3431,11 +3436,15 @@ class DikcizHomeActivity : Activity() {
             return
         }
         val (cards, hidden) = DikcizAgentCards.visibleCards(this)
-        if (cards.isEmpty()) {
+        // D29-8 notice/offer card shares the container; it
+        // survives restarts until tapped (stamp in config).
+        val smartCard = buildSmartDefaultsCard()
+        if (cards.isEmpty() && smartCard == null) {
             agentCardsContainer.visibility = View.GONE
             return
         }
         agentCardsContainer.visibility = View.VISIBLE
+        smartCard?.let { agentCardsContainer.addView(it) }
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).roundToInt()
         for (card in cards) {

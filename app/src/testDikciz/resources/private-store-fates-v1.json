@@ -525,7 +525,7 @@
       "location": "shared_prefs",
       "name": "frecency_install_state",
       "class": "OUT",
-      "note": "PL-8 storage place and Power mode of this install, plus the D29-7 graph_replay_version marker; a restore must never carry any of them",
+      "note": "PL-8 storage place and Power mode of this install, plus the D29-7 graph_replay_version marker and the D29-8 smart_defaults_seen mirror (fallback only; the stamp in the config is the authority); a restore must never carry any of them",
       "clearedByReset": false
     },
     {

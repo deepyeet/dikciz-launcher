@@ -21,12 +21,10 @@ import org.fossify.home.R
  *
  * Values: dock mode/count stay the defaults (recents, 8)
  * and are not set here; one native Suggestions widget in
- * Shape A grid layout, 4 columns, ranking absent (dynamic
- * Frequent stays off for new users until the owner says
- * otherwise), why-labels shown; top search bar on;
- * everyday-word search off; no Shizuku/Termux tiles.
- * D29-4: the keyboard opens with the drawer by default
- * (owner override); existing installs change in D29-8.
+ * Shape A grid layout, 4 columns, why-labels shown; no
+ * Shizuku/Termux tiles. D29-8: smart features start on
+ * (Fresh audience) with an applied, notice-done stamp,
+ * so the one-time migration never runs on a new Home.
  */
 internal object DikcizStarter {
     const val FREQUENT_WIDGET_ID = "frequent"
@@ -72,12 +70,20 @@ internal object DikcizStarter {
                     },
                 bridgeTogglesSeeded = true,
             ),
-            frecency = base.frecency.copy(
-                catalogAliasesEnabled = false,
-            ),
-            drawer = base.drawer.copy(openKeyboard = true),
         )
-        return applyTaxonomy(starter, DEFAULT_TAXONOMY)
+        val smart = DikcizSmartDefaults.apply(
+            applyTaxonomy(starter, DEFAULT_TAXONOMY),
+            DikcizSmartDefaults.Audience.Fresh,
+        ).configuration
+        return DikcizSmartDefaultsMigration.withStamp(
+            smart,
+            DikcizSmartDefaultsStamp(
+                version = DikcizSmartDefaults.VERSION,
+                state = DikcizSmartDefaultsStamp.State.Applied,
+                noticePending = false,
+                changes = emptyMap(),
+            ),
+        )
     }
 
     /**

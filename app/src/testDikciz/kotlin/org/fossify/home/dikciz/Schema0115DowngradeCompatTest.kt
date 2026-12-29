@@ -85,7 +85,11 @@ class Schema0115DowngradeCompatTest {
         assertKeys(FROZEN_FRECENCY_KEYS, launcher.getJSONObject("frecency"))
         assertKeys(
             FROZEN_LAUNCHER_KEYS +
-                setOf("categoryOrganization", "drawerOrganization"),
+                setOf(
+                    "categoryOrganization", "drawerOrganization",
+                    // D29-8 sibling, kept verbatim by 0.115.
+                    "smartDefaults",
+                ),
             launcher,
         )
         assertEquals(128, DikcizCategoriesConfiguration.MAXIMUM_COMPONENTS)

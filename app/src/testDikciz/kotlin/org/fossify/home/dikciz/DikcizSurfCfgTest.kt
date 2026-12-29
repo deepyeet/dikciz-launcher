@@ -303,15 +303,17 @@ class DikcizSurfCfgTest {
         val starter = DikcizStarter.applyFreshStarter(
             configuration(),
         )
-        assertFalse(starter.frecency.graphSearchEnabled)
-        assertFalse(starter.frecency.queryPriorEnabled)
-        assertFalse(starter.frecency.graphSurfacesEnabled)
+        // D29-8 Fresh: learning switches start on and are
+        // written explicitly.
+        assertTrue(starter.frecency.graphSearchEnabled)
+        assertTrue(starter.frecency.queryPriorEnabled)
+        assertTrue(starter.frecency.graphSurfacesEnabled)
         val starterJson = with(DikcizFrecencyCodec) {
             starter.frecency.toJson()
         }
-        assertFalse(starterJson.has("graphSearchEnabled"))
-        assertFalse(starterJson.has("queryPriorEnabled"))
-        assertFalse(starterJson.has("graphSurfacesEnabled"))
+        assertTrue(starterJson.getBoolean("graphSearchEnabled"))
+        assertTrue(starterJson.getBoolean("queryPriorEnabled"))
+        assertTrue(starterJson.getBoolean("graphSurfacesEnabled"))
     }
 
     @Test
