@@ -172,6 +172,29 @@ internal class DikcizClassificationContext(
         private const val PREFIX_SEGMENTS = 2
         private const val LONG_PREFIX_SEGMENTS = 3
 
+        /**
+         * Multi-domain publishers whose shared prefix says
+         * nothing about an app domain (CL-0: 8 -> 35). The
+         * model asset may add more; it cannot remove these.
+         * Mirrored by MEGA_VENDORS in
+         * train_category_classifier.py and pinned by
+         * developer-prefix-vectors-v1.json.
+         */
+        val BUILTIN_MEGA_VENDORS = setOf(
+            "com.google", "com.samsung", "com.microsoft",
+            "com.amazon", "com.meta", "com.apple",
+            "com.xiaomi", "com.android", "org.fossify",
+            "com.tencent", "com.bytedance", "com.alibaba",
+            "com.baidu", "com.yandex", "ru.yandex",
+            "com.naver", "jp.naver", "com.kakao",
+            "com.huawei", "com.hihonor", "com.oppo",
+            "com.coloros", "com.heytap", "com.vivo",
+            "com.oneplus", "com.motorola", "com.sony",
+            "com.lge", "com.asus", "com.sec", "com.miui",
+            "com.facebook", "com.ss", "org.mozilla",
+            "org.kde", "org.apache",
+        )
+
         fun packageOfKey(key: String): String = key.substringBefore('/')
 
         /**
@@ -185,7 +208,11 @@ internal class DikcizClassificationContext(
             val parts = packageName.lowercase(Locale.ROOT).split('.')
             if (parts.size < PREFIX_SEGMENTS) return null
             val short = parts.take(PREFIX_SEGMENTS).joinToString(".")
-            if (short in megaVendors) return null
+            if (short in megaVendors ||
+                short in BUILTIN_MEGA_VENDORS
+            ) {
+                return null
+            }
             val generic = short in HOSTING_PREFIXES ||
                 parts[1] in GENERIC_SECOND_SEGMENTS
             if (!generic) return short

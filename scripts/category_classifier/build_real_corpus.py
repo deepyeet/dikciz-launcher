@@ -563,10 +563,76 @@ INFORMATIVE_PERMISSIONS = {
 }
 
 
-def developer_group(package_name):
-    """First two package segments, lowercased."""
+# Mirrors DikcizClassificationContext in
+# DikcizCategoryClassifierV2.kt (CL-0). Hosting and
+# ccTLD-generic prefixes name a host or a commercial
+# zone, not a developer, so they take three segments;
+# mega-vendor prefixes say nothing about domain and
+# yield no link prefix at all.
+HOSTING_PREFIXES = {
+    "com.github", "io.github", "com.gitlab", "io.gitlab",
+    "net.sourceforge", "org.codeberg", "page.codeberg",
+}
+GENERIC_SECOND_SEGMENTS = {
+    "com", "co", "org", "net", "gov", "edu", "ac",
+    "app", "apps", "android", "mobile",
+}
+MEGA_VENDORS = {
+    "com.google", "com.samsung", "com.microsoft",
+    "com.amazon", "com.meta", "com.apple", "com.xiaomi",
+    "com.android", "org.fossify", "com.tencent",
+    "com.bytedance", "com.alibaba", "com.baidu",
+    "com.yandex", "ru.yandex", "com.naver", "jp.naver",
+    "com.kakao", "com.huawei", "com.hihonor", "com.oppo",
+    "com.coloros", "com.heytap", "com.vivo",
+    "com.oneplus", "com.motorola", "com.sony", "com.lge",
+    "com.asus", "com.sec", "com.miui", "com.facebook",
+    "com.ss", "org.mozilla", "org.kde", "org.apache",
+}
+
+
+def developer_prefix(package_name, mega_vendors=MEGA_VENDORS):
+    """Exact mirror of Kotlin developerPrefix (CL-0).
+
+    Returns the two-segment developer prefix, three
+    segments for hosting/ccTLD-generic prefixes, or
+    None for mega vendors and too-short generic names.
+    Pinned by developer-prefix-vectors-v1.json.
+    """
     parts = package_name.lower().split(".")
-    return ".".join(parts[:2])
+    if len(parts) < 2:
+        return None
+    short = ".".join(parts[:2])
+    if short in mega_vendors:
+        return None
+    generic = (
+        short in HOSTING_PREFIXES
+        or parts[1] in GENERIC_SECOND_SEGMENTS
+    )
+    if not generic:
+        return short
+    if len(parts) > 3:
+        return ".".join(parts[:3])
+    return None
+
+
+def developer_group(package_name):
+    """Grouping key for splits/exclusions (CL-0).
+
+    The link prefix where one exists. Where Kotlin
+    returns None (mega vendor, short generic), grouping
+    still needs a stable key that keeps one publisher
+    together without collapsing unrelated hosting
+    users: three segments when available, else the
+    full lowercased package name.
+    """
+    prefix = developer_prefix(package_name)
+    if prefix is not None:
+        return prefix
+    parts = package_name.lower().split(".")
+    if len(parts) > 3:
+        return ".".join(parts[:3])
+    return package_name.lower()
 
 
 def _stable_hash(text):

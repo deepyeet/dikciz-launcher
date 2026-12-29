@@ -1,0 +1,291 @@
+{
+ "version": 1,
+ "megaVendors": [
+  "com.alibaba",
+  "com.amazon",
+  "com.android",
+  "com.apple",
+  "com.asus",
+  "com.baidu",
+  "com.bytedance",
+  "com.coloros",
+  "com.facebook",
+  "com.google",
+  "com.heytap",
+  "com.hihonor",
+  "com.huawei",
+  "com.kakao",
+  "com.lge",
+  "com.meta",
+  "com.microsoft",
+  "com.miui",
+  "com.motorola",
+  "com.naver",
+  "com.oneplus",
+  "com.oppo",
+  "com.samsung",
+  "com.sec",
+  "com.sony",
+  "com.ss",
+  "com.tencent",
+  "com.vivo",
+  "com.xiaomi",
+  "com.yandex",
+  "jp.naver",
+  "org.apache",
+  "org.fossify",
+  "org.kde",
+  "org.mozilla",
+  "ru.yandex"
+ ],
+ "vectors": [
+  {
+   "packageName": "com.whatsapp",
+   "developerPrefix": "com.whatsapp"
+  },
+  {
+   "packageName": "org.telegram.messenger",
+   "developerPrefix": "org.telegram"
+  },
+  {
+   "packageName": "io.github.foo.bar",
+   "developerPrefix": "io.github.foo"
+  },
+  {
+   "packageName": "io.github.foo",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.github.someone.app",
+   "developerPrefix": "com.github.someone"
+  },
+  {
+   "packageName": "uk.co.example.app",
+   "developerPrefix": "uk.co.example"
+  },
+  {
+   "packageName": "uk.co.example",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "br.com.example.app",
+   "developerPrefix": "br.com.example"
+  },
+  {
+   "packageName": "com.gitlab.dev.tool",
+   "developerPrefix": "com.gitlab.dev"
+  },
+  {
+   "packageName": "org.codeberg.user.app",
+   "developerPrefix": "org.codeberg.user"
+  },
+  {
+   "packageName": "page.codeberg.user.app",
+   "developerPrefix": "page.codeberg.user"
+  },
+  {
+   "packageName": "net.sourceforge.project.app",
+   "developerPrefix": "net.sourceforge.project"
+  },
+  {
+   "packageName": "org.fossify.gallery",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "org.fossify.calendar",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.tencent.mm",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.bytedance.sdk.openplatform",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "ru.yandex.mail",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "jp.naver.line.android",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.kakao.talk",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.huawei.health",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.oneplus.weather",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "org.mozilla.firefox",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.facebook.katana",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.ss.android.ugc.trill",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.google.android.gm",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.samsung.android.weather",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.microsoft.office.outlook",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.amazon.mShop.android",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "de.example.app",
+   "developerPrefix": "de.example"
+  },
+  {
+   "packageName": "fr.example.mobile",
+   "developerPrefix": "fr.example"
+  },
+  {
+   "packageName": "co.brainly",
+   "developerPrefix": "co.brainly"
+  },
+  {
+   "packageName": "app.example.foo",
+   "developerPrefix": "app.example"
+  },
+  {
+   "packageName": "com.example",
+   "developerPrefix": "com.example"
+  },
+  {
+   "packageName": "single",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "COM.WhatsApp",
+   "developerPrefix": "com.whatsapp"
+  },
+  {
+   "packageName": "io.gitlab.group.project",
+   "developerPrefix": "io.gitlab.group"
+  },
+  {
+   "packageName": "ac.example.app",
+   "developerPrefix": "ac.example"
+  },
+  {
+   "packageName": "edu.example.app",
+   "developerPrefix": "edu.example"
+  },
+  {
+   "packageName": "gov.example.app",
+   "developerPrefix": "gov.example"
+  },
+  {
+   "packageName": "org.example.app",
+   "developerPrefix": "org.example"
+  },
+  {
+   "packageName": "net.example.app",
+   "developerPrefix": "net.example"
+  },
+  {
+   "packageName": "com.android.settings",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.xiaomi.smarthome",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.alibaba.aliexpresshd",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.baidu.searchbox",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.yandex.browser",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.naver.vapp",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.hihonor.health",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.oppo.market",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.coloros.weather",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.heytap.market",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.vivo.browser",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.motorola.camera",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.sonyericsson.music",
+   "developerPrefix": "com.sonyericsson"
+  },
+  {
+   "packageName": "com.lge.app",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.asus.weather",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.sec.android.app",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "com.miui.home",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "org.kde.kdeconnect",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "org.apache.commons",
+   "developerPrefix": null
+  },
+  {
+   "packageName": "chat.simplex.app",
+   "developerPrefix": "chat.simplex"
+  },
+  {
+   "packageName": "me.lyft.android",
+   "developerPrefix": "me.lyft"
+  }
+ ]
+}

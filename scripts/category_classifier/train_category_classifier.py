@@ -136,10 +136,21 @@ ANDROID_CATEGORY_TO_DOMAIN = {
     "7": "office_docs_pdf",
     "8": "device_tools",
 }
+# CL-0: 8 -> 35 multi-domain publishers. Mirrors
+# BUILTIN_MEGA_VENDORS in DikcizCategoryClassifierV2.kt;
+# the shipped model asset still carries the old eight
+# until the CL-11 retrain, and Kotlin unions both.
 MEGA_VENDORS = [
     "com.google", "com.samsung", "com.microsoft",
     "com.amazon", "com.meta", "com.apple", "com.xiaomi",
-    "com.android",
+    "com.android", "org.fossify", "com.tencent",
+    "com.bytedance", "com.alibaba", "com.baidu",
+    "com.yandex", "ru.yandex", "com.naver", "jp.naver",
+    "com.kakao", "com.huawei", "com.hihonor", "com.oppo",
+    "com.coloros", "com.heytap", "com.vivo",
+    "com.oneplus", "com.motorola", "com.sony", "com.lge",
+    "com.asus", "com.sec", "com.miui", "com.facebook",
+    "com.ss", "org.mozilla", "org.kde", "org.apache",
 ]
 
 # Bounded icon prior (see module doc): feature -> domain
