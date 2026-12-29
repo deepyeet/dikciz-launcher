@@ -41,6 +41,17 @@ internal class DikcizCategoryModel(
     val iconCap: Double,
     /** Vendors too broad for a same-developer link. */
     val megaVendors: Set<String>,
+    /**
+     * CL-5/CL-8: hierarchical bucket-pooling temperature.
+     * Null (every v1 asset) keeps the legacy flat leaf
+     * margin; a positive value switches [predict] to
+     * temperature-scaled bucket pooling.
+     */
+    val bucketTemperature: Double? = null,
+    /** CL-8: minimum pooled probability of the top bucket. */
+    val minBucketProb: Double = 0.0,
+    /** CL-7: morphemes for the pkg_sub splitter. */
+    val subwordMorphemes: List<String> = emptyList(),
 ) {
     companion object {
         /** Knows nothing: every model-backed tier abstains. */
@@ -65,7 +76,12 @@ internal object DikcizCategoryModelAssets {
     /** Plan invariant I-9: no asset may raise this. */
     const val MAXIMUM_ICON_CONTRIBUTION = 0.12
 
-    private const val VERSION = 1
+    // CL-5: v1 and v2 assets both decode; each asset
+    // carries its own version so they can migrate apart.
+    private val VERSIONS = setOf(1, 2)
+    private const val PREFIX_ALPHABET =
+        "0123456789abcdefghijklmnopqrstuvwxyz" +
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
     @Volatile
     private var cached: DikcizCategoryModel? = null
@@ -114,19 +130,43 @@ internal object DikcizCategoryModelAssets {
     fun parse(popularText: String, modelText: String): DikcizCategoryModel {
         val popular = JSONObject(popularText)
         val model = JSONObject(modelText)
-        require(popular.getInt("version") == VERSION) { "popular version" }
-        require(model.getInt("version") == VERSION) { "model version" }
+        val popularVersion = popular.getInt("version")
+        val modelVersion = model.getInt("version")
+        require(popularVersion in VERSIONS) { "popular version" }
+        require(modelVersion in VERSIONS) { "model version" }
         val popularDomains = domains(popular)
         val modelDomains = domains(model)
         val scale = model.getDouble("quantScale")
         require(scale > 0) { "quantScale" }
-        val apps = popular.getJSONObject("apps")
+        val temperature = if (model.has("bucketTemperature")) {
+            model.getDouble("bucketTemperature").also {
+                require(it > 0) { "bucketTemperature" }
+            }
+        } else {
+            null
+        }
+        val minBucketProb = if (model.has("minBucketProb")) {
+            model.getDouble("minBucketProb").also {
+                require(it in 0.0..1.0) { "minBucketProb" }
+            }
+        } else {
+            0.0
+        }
+        val morphemes = if (model.has("subwordMorphemes")) {
+            val array = model.getJSONArray("subwordMorphemes")
+            (0 until array.length()).map { array.getString(it) }
+                .also { list ->
+                    require(list.all { it.isNotEmpty() }) {
+                        "subwordMorphemes"
+                    }
+                }
+        } else {
+            emptyList()
+        }
         return DikcizCategoryModel(
-            popular = apps.keys().asSequence().associateWith { name ->
-                popularDomains[apps.getInt(name)]
-            },
+            popular = popularApps(popular, popularVersion, popularDomains),
             bias = bias(model, modelDomains, scale),
-            features = features(model, modelDomains, scale),
+            features = features(model, modelVersion, modelDomains, scale),
             marginThreshold = model.getDouble("marginThreshold"),
             manifestRoles = domainMap(model.getJSONObject("manifestRoles")),
             androidCategories = domainMap(
@@ -138,7 +178,54 @@ internal object DikcizCategoryModelAssets {
             megaVendors = model.getJSONArray("megaVendors").let { array ->
                 (0 until array.length()).map { array.getString(it) }.toSet()
             },
+            bucketTemperature = temperature,
+            minBucketProb = minBucketProb,
+            subwordMorphemes = morphemes,
         )
+    }
+
+    private fun popularApps(
+        popular: JSONObject,
+        version: Int,
+        domains: List<DikcizAppDomain>,
+    ): Map<String, DikcizAppDomain> {
+        if (version == 1) {
+            val apps = popular.getJSONObject("apps")
+            return apps.keys().asSequence().associateWith { name ->
+                val index = apps.getInt(name)
+                require(index in domains.indices) { "popular domain" }
+                domains[index]
+            }
+        }
+        // v2 front-coding: byDomain[i] is a pipe-delimited
+        // sorted package list for domains[i]; each entry is
+        // one base-62 char (shared prefix length with the
+        // previous package in the same domain) + suffix.
+        val byDomain = popular.getJSONArray("byDomain")
+        require(byDomain.length() == domains.size) { "byDomain length" }
+        val result = mutableMapOf<String, DikcizAppDomain>()
+        for (domainIndex in domains.indices) {
+            val encoded = byDomain.getString(domainIndex)
+            if (encoded.isEmpty()) continue
+            var previous = ""
+            for (entry in encoded.split('|')) {
+                require(entry.isNotEmpty()) { "front-coded entry" }
+                val shared = PREFIX_ALPHABET.indexOf(entry[0])
+                require(shared in 0..previous.length) {
+                    "front-coded prefix"
+                }
+                val name = previous.substring(0, shared) +
+                    entry.substring(1)
+                require(name.isNotEmpty() && name > previous) {
+                    "front-coded order"
+                }
+                require(result.put(name, domains[domainIndex]) == null) {
+                    "popular duplicate"
+                }
+                previous = name
+            }
+        }
+        return result
     }
 
     private fun read(
@@ -180,22 +267,48 @@ internal object DikcizCategoryModelAssets {
 
     private fun features(
         model: JSONObject,
+        version: Int,
         domains: List<DikcizAppDomain>,
         scale: Double,
     ): Map<String, DikcizFeatureWeights> {
         val document = model.getJSONObject("features")
         return document.keys().asSequence().associateWith { name ->
             val entries = document.getJSONArray(name)
-            val ids = IntArray(entries.length())
-            val weights = DoubleArray(entries.length())
-            for (index in ids.indices) {
-                val pair = entries.getJSONArray(index)
-                val position = pair.getInt(0)
-                require(position in domains.indices) { "domain index" }
-                ids[index] = domains[position].ordinal
-                weights[index] = pair.getDouble(1) / scale
+            if (version == 1) {
+                val ids = IntArray(entries.length())
+                val weights = DoubleArray(entries.length())
+                for (index in ids.indices) {
+                    val pair = entries.getJSONArray(index)
+                    require(pair.length() == 2) { "feature pair" }
+                    val position = pair.getInt(0)
+                    require(position in domains.indices) {
+                        "domain index"
+                    }
+                    ids[index] = domains[position].ordinal
+                    weights[index] = pair.getDouble(1) / scale
+                }
+                DikcizFeatureWeights(ids, weights)
+            } else {
+                // v2 flat alternating [domain, weight, ...].
+                require(entries.length() % 2 == 0) {
+                    "flat feature length"
+                }
+                val count = entries.length() / 2
+                val ids = IntArray(count)
+                val weights = DoubleArray(count)
+                val seen = mutableSetOf<Int>()
+                for (index in 0 until count) {
+                    val position = entries.getInt(index * 2)
+                    require(position in domains.indices) {
+                        "domain index"
+                    }
+                    require(seen.add(position)) { "feature domain dup" }
+                    ids[index] = domains[position].ordinal
+                    weights[index] =
+                        entries.getDouble(index * 2 + 1) / scale
+                }
+                DikcizFeatureWeights(ids, weights)
             }
-            DikcizFeatureWeights(ids, weights)
         }
     }
 

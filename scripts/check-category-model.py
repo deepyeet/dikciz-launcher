@@ -47,6 +47,9 @@ from build_real_corpus import (  # noqa: E402
 from train_category_classifier import (  # noqa: E402
     ICON_TOTAL_CAP, projection_hash,
 )
+from asset_codec_v2 import (  # noqa: E402
+    decode_model_features, decode_popular,
+)
 
 POPULAR = ROOT / "app/src/dikciz/assets/categories/popular-apps-v1.json"
 MODEL = ROOT / "app/src/dikciz/assets/categories/classifier-model-v1.json"
@@ -177,8 +180,11 @@ def main():
     provenance = json.loads(PROVENANCE.read_text(encoding="utf-8"))
     fixture = json.loads(EVAL.read_text(encoding="utf-8"))
 
-    check(popular.get("version") == 1, "popular-apps version != 1")
-    check(model.get("version") == 1, "model version != 1")
+    # CL-5: v1 and v2 asset formats both gate.
+    check(popular.get("version") in (1, 2),
+          "popular-apps version not in (1, 2)")
+    check(model.get("version") in (1, 2),
+          "model version not in (1, 2)")
     check(
         popular.get("domains") == DOMAINS == kotlin_domains(),
         "popular-apps domains drifted from DikcizAppDomain",
@@ -192,11 +198,16 @@ def main():
         "model projection hash mismatch",
     )
 
-    apps = popular.get("apps", {})
+    try:
+        apps = decode_popular(popular)
+    except (ValueError, KeyError, TypeError) as error:
+        apps = {}
+        check(False, f"popular-apps undecodable: {error}")
+    upper = 3400 if popular.get("version") == 2 else 2400
     check(
-        900 <= len(apps) <= 2400,
+        900 <= len(apps) <= upper,
         f"popular-apps package count {len(apps)} outside "
-        "900..2400 (D29-15: filled to the 64 KB cap)",
+        f"900..{upper} (filled to the 64 KB cap)",
     )
     seen_lower = {}
     for package, domain_index in apps.items():
@@ -224,8 +235,26 @@ def main():
             '"summary"' not in text and '"description"' not in text,
             f"{name} asset carries raw prose fields",
         )
-    features = model.get("features", {})
+    try:
+        features = decode_model_features(model)
+    except (ValueError, KeyError, TypeError) as error:
+        features = {}
+        check(False, f"model features undecodable: {error}")
     check(bool(features), "model has no features")
+    # CL-5/CL-8 optional hierarchical fields, if present.
+    if "bucketTemperature" in model:
+        check(isinstance(model["bucketTemperature"], (int, float))
+              and model["bucketTemperature"] > 0,
+              "bucketTemperature must be positive")
+    if "minBucketProb" in model:
+        check(isinstance(model["minBucketProb"], (int, float))
+              and 0 <= model["minBucketProb"] <= 1,
+              "minBucketProb outside 0..1")
+    if "subwordMorphemes" in model:
+        morphs = model["subwordMorphemes"]
+        check(isinstance(morphs, list)
+              and all(isinstance(m, str) and m for m in morphs),
+              "subwordMorphemes must be non-empty strings")
     for feature, entries in features.items():
         check(
             bool(FEATURE_RE.match(feature)),

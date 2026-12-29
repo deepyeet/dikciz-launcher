@@ -68,6 +68,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from build_real_corpus import (  # noqa: E402
     DOMAINS, ROOT, build_training_corpus, developer_group,
 )
+from asset_codec_v2 import (  # noqa: E402
+    decode_model_features, decode_popular,
+)
 
 ASSETS_DIR = ROOT / "app/src/dikciz/assets/categories"
 POPULAR_PATH = ASSETS_DIR / "popular-apps-v1.json"
@@ -712,11 +715,12 @@ def model_asset(model, margin_threshold):
 
 def quantised_model(asset):
     """LinearModel view of the emitted asset (eval parity)."""
-    vocabulary = sorted(asset["features"])
+    decoded = decode_model_features(asset)
+    vocabulary = sorted(decoded)
     weights = []
     for feature in vocabulary:
         row = [0.0] * len(DOMAINS)
-        for domain_id, value in asset["features"][feature]:
+        for domain_id, value in decoded[feature]:
             row[domain_id] = value / asset["quantScale"]
         weights.append(row)
     bias = [value / asset["quantScale"] for value in asset["bias"]]
@@ -1013,7 +1017,7 @@ def verify():
     print(
         "train_category_classifier --verify OK: "
         f"popular {len(popular_bytes)} B / "
-        f"{len(popular['apps'])} packages, "
+        f"{len(decode_popular(popular))} packages, "
         f"model {len(model_bytes)} B / "
         f"{len(model['features'])} features, "
         f"held-out {len(held_out)} real rows"
