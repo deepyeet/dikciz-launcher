@@ -280,7 +280,8 @@ class LinearModel:
         return DOMAINS[ranked[0]], margin, scores[ranked[0]]
 
 
-def train_model(rows, l2):
+def train_model(rows, l2, l1=0.0, epochs=None, desc_dropout=None,
+                seed=None):
     """rows: (features, domain, sample_weight)."""
     df = collections.Counter(
         feature for features, _, _ in rows for feature in features)
@@ -308,14 +309,16 @@ def train_model(rows, l2):
         position for name, position in index.items()
         if name.startswith("desc:")
     }
-    rng = random.Random(SEED)
+    rng = random.Random(SEED if seed is None else seed)
     order = list(range(len(encoded)))
-    for epoch in range(EPOCHS):
+    for epoch in range(EPOCHS if epochs is None else epochs):
         rng.shuffle(order)
         eta = LEARNING_RATE / (1 + epoch * 0.05)
         for position in order:
             feature_ids, label, sample_weight = encoded[position]
-            if desc_ids and rng.random() < DESC_DROPOUT:
+            if desc_ids and rng.random() < (
+                    DESC_DROPOUT if desc_dropout is None
+                    else desc_dropout):
                 feature_ids = [
                     feature_id for feature_id in feature_ids
                     if feature_id not in desc_ids
@@ -340,6 +343,14 @@ def train_model(rows, l2):
                     weights[feature_id][domain_id] -= eta * (
                         gradient + l2 * weights[feature_id][domain_id]
                     )
+                    if l1:
+                        # Elastic-Net proximal soft-threshold,
+                        # deterministic, touched weights only.
+                        value = weights[feature_id][domain_id]
+                        shrink = eta * l1
+                        weights[feature_id][domain_id] = (
+                            max(0.0, value - shrink) if value > 0
+                            else min(0.0, value + shrink))
     return LinearModel(vocabulary, weights, bias)
 
 
@@ -433,7 +444,8 @@ REGIME_ABLATE = {
 }
 
 
-def guarded_predict(model, row, margin_threshold, regime):
+def guarded_predict(model, row, margin_threshold, regime,
+                    bucket_temperature=None, min_bucket_prob=0.0):
     """App verdict with popular masked and D29-2 guards.
 
     Returns predicted domain or None (abstain). Text
@@ -452,16 +464,39 @@ def guarded_predict(model, row, margin_threshold, regime):
         text_features = [f for f in features
                          if not f.startswith("perm:")]
         text_known = [f for f in text_features if f in model.index]
-        ranked = sorted(range(len(DOMAINS)),
-                        key=lambda i: -scores[i])
-        margin = scores[ranked[0]] - scores[ranked[1]]
-        if margin >= margin_threshold and text_known:
-            text_scores = model.scores(text_features)
-            text_best = max(range(len(DOMAINS)),
-                            key=lambda i: text_scores[i])
-            if (PURPOSE_PROJECTION[DOMAINS[text_best]]
-                    == PURPOSE_PROJECTION[DOMAINS[ranked[0]]]):
-                hit = DOMAINS[ranked[0]]
+        if bucket_temperature is not None:
+            # CL-8: pooled bucket margin; text must match
+            # and pool to the same bucket.
+            if text_known:
+                pooled = pooled_buckets(scores, bucket_temperature)
+                text_pooled = pooled_buckets(
+                    model.scores(text_features), bucket_temperature)
+                ranked_buckets = sorted(
+                    pooled.items(), key=lambda kv: -kv[1])
+                top_bucket, top_prob = ranked_buckets[0]
+                second_prob = ranked_buckets[1][1]
+                delta = bucket_temperature * (
+                    math.log(top_prob) - math.log(second_prob))
+                text_top = max(
+                    text_pooled.items(), key=lambda kv: kv[1])[0]
+                if (delta >= margin_threshold
+                        and top_prob >= min_bucket_prob
+                        and text_top == top_bucket):
+                    hit = max(
+                        (d for d in DOMAINS
+                         if PURPOSE_PROJECTION[d] == top_bucket),
+                        key=lambda d: scores[DOMAINS.index(d)])
+        else:
+            ranked = sorted(range(len(DOMAINS)),
+                            key=lambda i: -scores[i])
+            margin = scores[ranked[0]] - scores[ranked[1]]
+            if margin >= margin_threshold and text_known:
+                text_scores = model.scores(text_features)
+                text_best = max(range(len(DOMAINS)),
+                                key=lambda i: text_scores[i])
+                if (PURPOSE_PROJECTION[DOMAINS[text_best]]
+                        == PURPOSE_PROJECTION[DOMAINS[ranked[0]]]):
+                    hit = DOMAINS[ranked[0]]
     if encryption:
         if hit is None or PURPOSE_PROJECTION[hit] == "Finance":
             return "password_auth"
@@ -921,6 +956,145 @@ def run_training(index_path):
         "pruning": prune_info,
     }, indent=1, sort_keys=True))
     return provenance
+
+
+
+def pooled_buckets(scores, temperature):
+    """Temperature-scaled softmax pooled by Purpose bucket.
+
+    Mirrors DikcizCategoryClassifierV2.pooledBuckets.
+    """
+    peak = max(scores)
+    exponentials = [
+        math.exp((score - peak) / temperature) for score in scores
+    ]
+    total = sum(exponentials)
+    pooled = {}
+    for index, value in enumerate(exponentials):
+        bucket = PURPOSE_PROJECTION[DOMAINS[index]]
+        pooled[bucket] = pooled.get(bucket, 0.0) + value / total
+    return pooled
+
+
+def hierarchical_scores(scores, temperature):
+    """(winner domain, delta_bucket, top bucket prob)."""
+    pooled = pooled_buckets(scores, temperature)
+    ranked = sorted(pooled.items(), key=lambda kv: -kv[1])
+    top_bucket, top_prob = ranked[0]
+    delta = temperature * (
+        math.log(top_prob) - math.log(ranked[1][1]))
+    winner = max(
+        (d for d in DOMAINS
+         if PURPOSE_PROJECTION[d] == top_bucket),
+        key=lambda d: scores[DOMAINS.index(d)])
+    return winner, delta, top_prob
+
+
+def prune_quantise(model, margin_threshold, version=1,
+                   bucket_temperature=None, min_bucket_prob=0.0,
+                   subword_morphemes=None, max_bytes=None):
+    """model_asset with CL-5/CL-8 options (v2 flat arrays)."""
+    asset, info = model_asset(model, margin_threshold)
+    if version == 2:
+        from asset_codec_v2 import encode_model_v2
+        asset = encode_model_v2(asset)
+    if bucket_temperature is not None:
+        asset["bucketTemperature"] = bucket_temperature
+    if min_bucket_prob:
+        asset["minBucketProb"] = min_bucket_prob
+    if subword_morphemes:
+        asset["subwordMorphemes"] = list(subword_morphemes)
+    if max_bytes is not None and \
+            len(compact_json(asset)) > max_bytes:
+        raise ValueError("pruned model over byte cap")
+    return asset, info
+
+
+# CL-8 in-loop pruned+quantised Dev-CV. Config keys:
+# l2, l1, epochs, desc_dropout, margin, tau (None=flat),
+# min_bucket_prob, ablate (feature families), seed,
+# augmentation rows are appended by the caller with
+# fold=None and always train.
+DEFAULT_CV_CONFIG = {
+    "l2": 0.001, "l1": 0.0, "epochs": 80,
+    "desc_dropout": 0.50, "margin": 2.0, "tau": None,
+    "min_bucket_prob": 0.0, "ablate": (), "seed": 20261229,
+    "prune_in_loop": True,
+}
+
+
+def run_dev_cv(rows, config=None, regime="packageLabelPermissions"):
+    """5-fold CV; each fold prunes+quantises before scoring.
+
+    rows carry fold 0..4 (Dev-CV fixture). Returns OOF
+    predictions and pooled metrics. Never reads locked
+    data: callers pass Dev-CV rows only.
+    """
+    cfg = {**DEFAULT_CV_CONFIG, **(config or {})}
+    folds = sorted({row["fold"] for row in rows
+                    if row.get("fold") is not None})
+    oof = []
+    fold_bytes = []
+    for fold in folds:
+        fit = [
+            (row_features(row, cfg["ablate"]), row["domain"],
+             row.get("weight", 1.0))
+            for row in rows if row.get("fold") != fold
+        ]
+        model = train_model(
+            fit, cfg["l2"], l1=cfg["l1"], epochs=cfg["epochs"],
+            desc_dropout=cfg["desc_dropout"], seed=cfg["seed"])
+        if cfg["prune_in_loop"]:
+            asset, _ = prune_quantise(
+                model, cfg["margin"], version=2,
+                bucket_temperature=cfg["tau"],
+                min_bucket_prob=cfg["min_bucket_prob"])
+            fold_bytes.append(len(compact_json(asset)))
+            model = quantised_model(asset)
+        for row in rows:
+            if row.get("fold") != fold:
+                continue
+            predicted = guarded_predict(
+                model, row, cfg["margin"], regime,
+                bucket_temperature=cfg["tau"],
+                min_bucket_prob=cfg["min_bucket_prob"])
+            oof.append({
+                "packageName": row["packageName"],
+                "domain": row["domain"],
+                "predicted": predicted,
+                "fold": fold,
+            })
+    covered = [r for r in oof if r["predicted"] is not None]
+    leaf = sum(r["predicted"] == r["domain"] for r in covered)
+    bucket = sum(
+        PURPOSE_PROJECTION[r["predicted"]]
+        == PURPOSE_PROJECTION[r["domain"]] for r in covered)
+    finance = [r for r in oof
+               if PURPOSE_PROJECTION[r["domain"]] == "Finance"]
+    finance_covered = [
+        r for r in finance if r["predicted"] is not None]
+    wrong_finance = sum(
+        1 for r in covered
+        if PURPOSE_PROJECTION[r["predicted"]] == "Finance"
+        and PURPOSE_PROJECTION[r["domain"]] != "Finance")
+    metrics = {
+        "n": len(oof),
+        "covered": len(covered),
+        "coverage": round(len(covered) / len(oof), 4) if oof else 0,
+        "leafPrecision": round(leaf / len(covered), 4)
+        if covered else 0,
+        "bucketPrecision": round(bucket / len(covered), 4)
+        if covered else 0,
+        "bucketWilson95": wilson(bucket, len(covered)),
+        "financeCoverage": round(
+            len(finance_covered) / len(finance), 4)
+        if finance else 0,
+        "wronglyShownAsFinance": wrong_finance,
+        "prunedBytes": max(fold_bytes) if fold_bytes else None,
+        "config": {k: (list(v) if isinstance(v, tuple) else v)
+                   for k, v in cfg.items()},
+    }
+    return metrics, oof
 
 
 def verify():

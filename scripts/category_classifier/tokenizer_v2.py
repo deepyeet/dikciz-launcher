@@ -191,19 +191,23 @@ def row_features_v2(row, ablate=(), morphemes=None):
     if "pkg" not in ablate and package_name:
         for token in package_tokens(package_name):
             features.add("pkg:" + token)
-            for morpheme in split_morphemes(token, morphemes):
-                features.add("pkg_sub:" + morpheme)
+            if "pkg_sub" not in ablate:
+                for morpheme in split_morphemes(token, morphemes):
+                    features.add("pkg_sub:" + morpheme)
     if "label" not in ablate and name:
         for token in tokens(name):
             features.add("label:" + token)
-            for morpheme in split_morphemes(token, morphemes):
-                features.add("pkg_sub:" + morpheme)
-            if not any(_is_cjk(char) for char in token):
+            if "pkg_sub" not in ablate:
+                for morpheme in split_morphemes(token, morphemes):
+                    features.add("pkg_sub:" + morpheme)
+            if "char" not in ablate and \
+                    not any(_is_cjk(char) for char in token):
                 padded = "##" + token + "##"
                 for index in range(len(padded) - 2):
                     features.add(
                         "char:" + padded[index:index + 3])
-        features |= cjk_features(name)
+        if "cjk" not in ablate:
+            features |= cjk_features(name)
     if "main_act" not in ablate:
         features |= main_act_features(
             package_name, row.get("mainActivityClass"))

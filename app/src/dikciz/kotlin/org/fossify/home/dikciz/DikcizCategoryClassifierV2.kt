@@ -1,6 +1,7 @@
 package org.fossify.home.dikciz
 
 import java.util.Locale
+import kotlin.math.exp
 import kotlin.math.ln
 
 /**
@@ -291,6 +292,13 @@ internal data class DikcizModelPrediction(
      * choose it (D29-2).
      */
     val textDomain: DikcizAppDomain? = null,
+    /**
+     * CL-8 pooled probability of the winning Purpose
+     * bucket; null under the legacy flat margin. When
+     * set, [margin] is the cross-bucket log-odds gap
+     * delta_bucket, not a leaf gap.
+     */
+    val topBucketProb: Double? = null,
 )
 
 /**
@@ -514,6 +522,48 @@ internal class DikcizCategoryClassifierV2(
         }
         if (!matched) return null
         signals.iconFeatures?.let { addIcon(scores, it) }
+        val temperature = model.bucketTemperature
+        if (temperature != null) {
+            // CL-8 hierarchical bucket pooling. Text must
+            // match and must pool to the same bucket:
+            // permissions/icon strengthen, never choose.
+            if (!textMatched) return null
+            val pooled = pooledBuckets(scores, temperature)
+            val textPooled = pooledBuckets(textScores, temperature)
+            val ranked = pooled.entries.sortedByDescending { it.value }
+            val topBucket = ranked[0].key
+            val topProb = ranked[0].value
+            val secondProb = ranked.getOrNull(1)?.value ?: 0.0
+            val delta = if (secondProb > 0) {
+                temperature * (ln(topProb) - ln(secondProb))
+            } else {
+                Double.POSITIVE_INFINITY
+            }
+            var best = -1
+            for (index in scores.indices) {
+                if (bucket(DikcizAppDomain.entries[index]) == topBucket &&
+                    (best < 0 || scores[index] > scores[best])
+                ) {
+                    best = index
+                }
+            }
+            val textTopBucket = textPooled.maxBy { it.value }.key
+            var textBest = 0
+            for (index in 1 until textScores.size) {
+                if (textScores[index] > textScores[textBest]) {
+                    textBest = index
+                }
+            }
+            return DikcizModelPrediction(
+                domain = DikcizAppDomain.entries[best],
+                margin = delta,
+                clearsMargin = delta >= model.marginThreshold &&
+                    topProb >= model.minBucketProb &&
+                    textTopBucket == topBucket,
+                textDomain = DikcizAppDomain.entries[textBest],
+                topBucketProb = topProb,
+            )
+        }
         var best = 0
         for (index in 1 until scores.size) {
             if (scores[index] > scores[best]) best = index
@@ -545,6 +595,26 @@ internal class DikcizCategoryClassifierV2(
                 bucket(textDomain) == bucket(domain),
             textDomain = textDomain,
         )
+    }
+
+    /** Temperature-scaled softmax pooled by Purpose bucket. */
+    private fun pooledBuckets(
+        scores: DoubleArray,
+        temperature: Double,
+    ): Map<String, Double> {
+        val peak = scores.max()
+        val pooled = mutableMapOf<String, Double>()
+        var total = 0.0
+        val exponentials = DoubleArray(scores.size) { index ->
+            exp((scores[index] - peak) / temperature)
+        }
+        for (value in exponentials) total += value
+        for (index in scores.indices) {
+            val name = bucket(DikcizAppDomain.entries[index])
+            pooled[name] = (pooled[name] ?: 0.0) +
+                exponentials[index] / total
+        }
+        return pooled
     }
 
     private fun addIcon(

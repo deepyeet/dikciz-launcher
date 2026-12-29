@@ -370,4 +370,108 @@ class DikcizCategoryClassifierGuardTest {
             ),
         )
     }
+
+    @Test
+    fun hierarchicalPoolingBeatsSiblingCancellation() {
+        // CL-8: Finance sibling leaves split the flat
+        // margin (banking 3.0 vs payments 2.9 = 0.1 gap),
+        // so the legacy flat gate abstains at margin 1.0;
+        // bucket pooling sees Finance as a whole.
+        fun financeModel(temperature: Double?) = DikcizCategoryModel(
+            popular = emptyMap(),
+            bias = DoubleArray(DikcizAppDomain.entries.size),
+            features = mapOf(
+                "pkg:bank" to DikcizFeatureWeights(
+                    intArrayOf(
+                        DikcizAppDomain.Banking.ordinal,
+                        DikcizAppDomain.PaymentsWallet.ordinal,
+                        DikcizAppDomain.InvestingCrypto.ordinal,
+                        DikcizAppDomain.Messaging.ordinal,
+                    ),
+                    doubleArrayOf(3.0, 2.9, 2.8, 2.5),
+                ),
+            ),
+            marginThreshold = 1.0,
+            manifestRoles = emptyMap(),
+            androidCategories = emptyMap(),
+            iconWeights = emptyMap(),
+            iconCap = 0.0,
+            megaVendors = emptySet(),
+            bucketTemperature = temperature,
+            minBucketProb = 0.4,
+        )
+        val signals = DikcizAppClassifierSignals(
+            packageName = "com.example.bank",
+            label = "Example",
+        )
+        val flat = DikcizCategoryClassifierV2(financeModel(null))
+            .predict(signals)
+        assertFalse(flat!!.clearsMargin)
+        val pooled = DikcizCategoryClassifierV2(financeModel(1.0))
+            .predict(signals)
+        assertTrue(pooled!!.clearsMargin)
+        assertEquals(DikcizAppDomain.Banking, pooled.domain)
+        assertTrue(pooled.margin > 1.0)
+        assertTrue(pooled.topBucketProb!! > 0.5)
+    }
+
+    @Test
+    fun hierarchicalLogitParityWithPython() {
+        // CL-8: 200 Dev-CV apps, shipped weights, tau=1.0;
+        // winner/delta/top-bucket prob within 1e-9 of the
+        // Python hierarchical_scores fixture.
+        val name = "src/testDikcizDebug/resources/" +
+            "hierarchical-parity-v1.json"
+        val fixture = JSONObject(
+            listOf(File(name), File("app/$name"))
+                .first { it.isFile }.readText(),
+        )
+        val hierarchical = DikcizCategoryModel(
+            popular = emptyMap(),
+            bias = model.bias,
+            features = model.features,
+            marginThreshold = fixture.getDouble("margin"),
+            manifestRoles = model.manifestRoles,
+            androidCategories = model.androidCategories,
+            iconWeights = emptyMap(),
+            iconCap = 0.0,
+            megaVendors = model.megaVendors,
+            bucketTemperature = fixture.getDouble("tau"),
+            minBucketProb = 0.0,
+        )
+        val pooledClassifier = DikcizCategoryClassifierV2(hierarchical)
+        val cases = fixture.getJSONArray("cases")
+        assertEquals(200, cases.length())
+        for (index in 0 until cases.length()) {
+            val case = cases.getJSONObject(index)
+            val permissions = case.getJSONArray("permissions")
+            val prediction = pooledClassifier.predict(
+                DikcizAppClassifierSignals(
+                    packageName = case.getString("packageName"),
+                    label = case.getString("name"),
+                    manifestFlags = DikcizManifestFlags(
+                        permissionBits = (0 until permissions.length())
+                            .map { permissions.getString(it) }
+                            .toSet(),
+                    ),
+                ),
+            )
+            if (!case.getBoolean("textMatched")) {
+                assertEquals(null, prediction)
+                continue
+            }
+            assertEquals(
+                case.getString("packageName"),
+                case.getString("winner"),
+                prediction!!.domain.persistedValue,
+            )
+            assertEquals(
+                case.getDouble("delta"), prediction.margin, 1e-9,
+            )
+            assertEquals(
+                case.getDouble("topBucketProb"),
+                prediction.topBucketProb!!, 1e-9,
+            )
+        }
+    }
 }

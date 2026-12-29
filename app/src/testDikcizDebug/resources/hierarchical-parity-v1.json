@@ -1,0 +1,1953 @@
+{
+ "cases": [
+  {
+   "delta": 1.614394765898517,
+   "name": "CloudSound - SoundCloud facilitator for Podcini.A",
+   "packageName": "ac.amalfi.cloudsound",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.7456473953665232,
+   "winner": "podcasts"
+  },
+  {
+   "delta": 2.2771365780230473,
+   "name": "UT.urn - YouTube facilitator for Podcini.A",
+   "packageName": "ac.stresa.uturn",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.8655349516599734,
+   "winner": "podcasts"
+  },
+  {
+   "delta": 4.710824990683877,
+   "name": "Pocket Sense",
+   "packageName": "ace.software.pocketsense",
+   "permissions": [
+    "RECORD_AUDIO",
+    "USE_BIOMETRIC"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.9653867558954133,
+   "winner": "banking"
+  },
+  {
+   "delta": 4.856648744358684,
+   "name": "Perplexity",
+   "packageName": "ai.perplexity.app.android",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9582837187107088,
+   "winner": "general_assistant"
+  },
+  {
+   "delta": 0.6301133567896033,
+   "name": "Milo and the Magpies",
+   "packageName": "air.com.JohanScherft.MiloAndTheMagpies",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.19964316751474498,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 0.6339484956687562,
+   "name": "Haunt the House: Terrortown",
+   "packageName": "air.com.sfbgames.HauntTheHouseTerrortown",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.2630348128294947,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 3.1639945490137182,
+   "name": "Kochi Transit Go",
+   "packageName": "app.agneldev.kochitransitgo",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.9505439865150106,
+   "winner": "transit_rideshare"
+  },
+  {
+   "delta": 4.783389420798796,
+   "name": "Immich",
+   "packageName": "app.alextran.immich",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "FOREGROUND_SERVICE_LOCATION",
+    "USE_BIOMETRIC"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.953309166121387,
+   "winner": "cloud_storage"
+  },
+  {
+   "delta": 0.04669812696059816,
+   "name": "Duolicious",
+   "packageName": "app.duolicious",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.1421980287792615,
+   "winner": "news"
+  },
+  {
+   "delta": 0.12687499319790163,
+   "name": "Ginger",
+   "packageName": "app.ginger.android",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.12760626095459357,
+   "winner": "news"
+  },
+  {
+   "delta": 0.09891014614781879,
+   "name": "Marmalade STT",
+   "packageName": "app.marmalade.stt",
+   "permissions": [
+    "RECORD_AUDIO"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.133158369391699,
+   "winner": "learning_education"
+  },
+  {
+   "delta": 5.701375888777534,
+   "name": "SyncRecord",
+   "packageName": "app.mcevoy.syncrecordapp",
+   "permissions": [
+    "RECORD_AUDIO"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.9907647930199,
+   "winner": "radio_audio_rec"
+  },
+  {
+   "delta": 4.839472137402974,
+   "name": "Motion-UI",
+   "packageName": "app.motionui.android",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.960805167770457,
+   "winner": "camera"
+  },
+  {
+   "delta": 4.639533741101696,
+   "name": "Night Drop",
+   "packageName": "app.nightdrop",
+   "permissions": [
+    "CAMERA"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.9517596343628333,
+   "winner": "messaging"
+  },
+  {
+   "delta": 4.216809446715172,
+   "name": "NoteSR - Encrypted Notes",
+   "packageName": "app.notesr",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9508837354303424,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 0.4011717062169726,
+   "name": "Omnitext",
+   "packageName": "app.omnitext",
+   "permissions": [
+    "FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.23297927139875288,
+   "winner": "messaging"
+  },
+  {
+   "delta": 0.6461836147597295,
+   "name": "StarPath",
+   "packageName": "app.starpath",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.230463667664091,
+   "winner": "learning_education"
+  },
+  {
+   "delta": 0.0923042859685772,
+   "name": "Zenly",
+   "packageName": "app.zenly.locator",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.1456376322338428,
+   "winner": "vpn_adblock"
+  },
+  {
+   "delta": 4.615803181486454,
+   "name": "Dayfile",
+   "packageName": "app.zornslemma.dayfile",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9586229773847239,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 0.19678390749337304,
+   "name": "Doodle Dudette",
+   "packageName": "ardash.doodledudette",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.16505983409262753,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 0.4282977638794816,
+   "name": "Working Time Account",
+   "packageName": "askanimus.arbeitszeiterfassung2",
+   "permissions": [
+    "NFC"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.4287714905466439,
+   "winner": "banking"
+  },
+  {
+   "delta": 1.4760640158140967,
+   "name": "Do It",
+   "packageName": "at.co.schwaerzler.maximilian.doit",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.39117270780623303,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 0.45216504704608584,
+   "name": "Mushroom Compass",
+   "packageName": "bengtsson.net.svampkompass",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.24913443696602972,
+   "winner": "password_auth"
+  },
+  {
+   "delta": 0.15371389956926018,
+   "name": "Kurso de Esperanto",
+   "packageName": "br.com.kurso.kursokape",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.18680414596450326,
+   "winner": "files_dev_admin"
+  },
+  {
+   "delta": 0.25615862576850734,
+   "name": "+SBT",
+   "packageName": "br.com.sbt.mais",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.15549359204331276,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 3.4349924506276657,
+   "name": "Foggy Maps",
+   "packageName": "ca.asmat.foggymaps",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "CAMERA",
+    "FOREGROUND_SERVICE_LOCATION"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.8950961599302514,
+   "winner": "maps_navigation"
+  },
+  {
+   "delta": 0.5138257799604067,
+   "name": "OpenOdo",
+   "packageName": "ca.cyberengma.openodo",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.21183092161554956,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 0.12592417923854504,
+   "name": "Bluemoon",
+   "packageName": "ch.nilsgrob.android.bluemoon",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.149439892319918,
+   "winner": "learning_education"
+  },
+  {
+   "delta": 0.0444822187487488,
+   "name": "Suspension Setup",
+   "packageName": "ch.pec0ra.suspension_setup",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.14287833249451898,
+   "winner": "banking"
+  },
+  {
+   "delta": 0.3864019382499002,
+   "name": "Kanji draw",
+   "packageName": "ch.seto.kanjirecog",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.17483532249068995,
+   "winner": "general_assistant"
+  },
+  {
+   "delta": 4.361307537733701,
+   "name": "ClickUp",
+   "packageName": "co.mangotechnologies.clickup",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9251111022461903,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 0.19822874461573736,
+   "name": "The Room",
+   "packageName": "com.FireproofStudios.TheRoom",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.1531331905837235,
+   "winner": "investing_crypto"
+  },
+  {
+   "delta": 0.7360714307678335,
+   "name": "The Room Two",
+   "packageName": "com.FireproofStudios.TheRoom2",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.24472158004162983,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 0.01832439595838853,
+   "name": "The Room Three",
+   "packageName": "com.FireproofStudios.TheRoom3",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.12403304731066023,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 0.38028654478235446,
+   "name": "Card Dungeon",
+   "packageName": "com.Playtap.CardDungeon",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.1998665673798019,
+   "winner": "payments_wallet"
+  },
+  {
+   "delta": 0.18861898311854164,
+   "name": "Wytopia",
+   "packageName": "com.Wytopia.Wytopia",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.1657101760697287,
+   "winner": "browser"
+  },
+  {
+   "delta": 0.6112161846796074,
+   "name": "AccuWeather",
+   "packageName": "com.accuweather.android",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.2214681639332609,
+   "winner": "banking"
+  },
+  {
+   "delta": 4.067738715637506,
+   "name": "Action Launcher",
+   "packageName": "com.actionlauncher.playstore",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9087440226744682,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 0.013761069566735173,
+   "name": "kboard",
+   "packageName": "com.adgad.kboard",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.13882435314755542,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 3.3360945921960377,
+   "name": "Lightroom",
+   "packageName": "com.adobe.lrmobile",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.901906498100833,
+   "winner": "photo_gallery_edit"
+  },
+  {
+   "delta": 0.2764896714624816,
+   "name": "Adobe Acrobat Reader",
+   "packageName": "com.adobe.reader",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.4813462849379562,
+   "winner": "office_docs_pdf"
+  },
+  {
+   "delta": 4.435102394900091,
+   "name": "Adobe Scan",
+   "packageName": "com.adobe.scan.android",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9442916794759829,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 0.37718025041632885,
+   "name": "Agoda",
+   "packageName": "com.agoda.mobile.consumer",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.17936704263843128,
+   "winner": "calendar"
+  },
+  {
+   "delta": 3.006894586685159,
+   "name": "Airbnb",
+   "packageName": "com.airbnb.android",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.7832154872894094,
+   "winner": "flights_hotels_auto"
+  },
+  {
+   "delta": 8.498986810844073,
+   "name": "Aisleron Shopping List",
+   "packageName": "com.aisleron",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9987914937273281,
+   "winner": "groceries_deals"
+  },
+  {
+   "delta": 2.6289053343351916,
+   "name": "Amaze File Manager",
+   "packageName": "com.amaze.filemanager",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.7858285947493885,
+   "winner": "files_dev_admin"
+  },
+  {
+   "delta": 0.037291741960120195,
+   "name": "Amtrak",
+   "packageName": "com.amtrak.rider",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.1349359895722569,
+   "winner": "password_auth"
+  },
+  {
+   "delta": 0.508776079137673,
+   "name": "Gecko",
+   "packageName": "com.anant.gecko",
+   "permissions": [
+    "RECORD_AUDIO"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.19655717666013411,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 3.5560657316499937,
+   "name": "Settings",
+   "packageName": "com.android.settings",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.8419977648152925,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 6.55301559120549,
+   "name": "Google Play Store",
+   "packageName": "com.android.vending",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.993765969556263,
+   "winner": "retail_marketplace"
+  },
+  {
+   "delta": 0.25897952095323307,
+   "name": "XrayFA",
+   "packageName": "com.android.xrayfa",
+   "permissions": [
+    "CAMERA"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.17070140190105204,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 0.35164062582591815,
+   "name": "Alarm Klock",
+   "packageName": "com.angrydoughnuts.android.alarmclock",
+   "permissions": [
+    "FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.23417929544730398,
+   "winner": "vpn_adblock"
+  },
+  {
+   "delta": 1.023982490853615,
+   "name": "MILES",
+   "packageName": "com.anshlabs.miles",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "ACTIVITY_RECOGNITION",
+    "BLUETOOTH_CONNECT",
+    "BODY_SENSORS",
+    "FOREGROUND_SERVICE_HEALTH",
+    "FOREGROUND_SERVICE_LOCATION"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.37058984950539753,
+   "winner": "messaging"
+  },
+  {
+   "delta": 4.759723108725835,
+   "name": "AOL",
+   "packageName": "com.aol.mobile.aolapp",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9489496534606439,
+   "winner": "email"
+  },
+  {
+   "delta": 0.0009759232288122366,
+   "name": "Reshet 13",
+   "packageName": "com.applicaster.iReshet",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.1382927386806154,
+   "winner": "password_auth"
+  },
+  {
+   "delta": 4.976944612398488,
+   "name": "Twilio Authy Authenticator",
+   "packageName": "com.authy.authy",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9814112155697429,
+   "winner": "password_auth"
+  },
+  {
+   "delta": 0.1070648876589333,
+   "name": "Amap",
+   "packageName": "com.autonavi.minimap",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.14877918689569383,
+   "winner": "maps_navigation"
+  },
+  {
+   "delta": 4.247154774671838,
+   "name": "Babbel",
+   "packageName": "com.babbel.mobile.android.en",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9205890997606584,
+   "winner": "learning_education"
+  },
+  {
+   "delta": 8.256061265298056,
+   "name": "Baidu Maps",
+   "packageName": "com.baidu.BaiduMap",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9991774408201186,
+   "winner": "maps_navigation"
+  },
+  {
+   "delta": 0.6788715550276294,
+   "name": "Baby Monito",
+   "packageName": "com.baldo.babymonito",
+   "permissions": [
+    "FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.23233232037569998,
+   "winner": "banking"
+  },
+  {
+   "delta": 6.905820498121624,
+   "name": "Aegis Authenticator",
+   "packageName": "com.beemdevelopment.aegis",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9961951345609795,
+   "winner": "password_auth"
+  },
+  {
+   "delta": 0.4181836421462046,
+   "name": "Aiyo",
+   "packageName": "com.beradeep.aiyo",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.19606397710171744,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 0.22024819231380421,
+   "name": "Betterment",
+   "packageName": "com.betterment",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.17754512574967932,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 4.323472274073612,
+   "name": "BiliBili",
+   "packageName": "com.bilibili.app.in",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.925142898910196,
+   "winner": "video_streaming"
+  },
+  {
+   "delta": 0.06210027980819777,
+   "name": "Bily",
+   "packageName": "com.bily",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.13560675613889217,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 0.04211329129239738,
+   "name": "ARMA Tactics",
+   "packageName": "com.bistudio.at",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.21046754058999645,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 2.4752941033332094,
+   "name": "Bloomberg",
+   "packageName": "com.bloomberg.android.plus",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.7305803318120359,
+   "winner": "news"
+  },
+  {
+   "delta": 0.7603820847360723,
+   "name": "Compass",
+   "packageName": "com.bobek.compass",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.3532749903556508,
+   "winner": "password_auth"
+  },
+  {
+   "delta": 0.7303773742150295,
+   "name": "BookStash",
+   "packageName": "com.bookstash.app",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.37128487411146094,
+   "winner": "games_action_rpg"
+  },
+  {
+   "delta": 0.10770179918380629,
+   "name": "Thomas Was Alone",
+   "packageName": "com.bossastudios.twadroid",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.15541987253264888,
+   "winner": "news"
+  },
+  {
+   "delta": 3.4877064867835044,
+   "name": "Box",
+   "packageName": "com.box.android",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.8968359183499842,
+   "winner": "cloud_storage"
+  },
+  {
+   "delta": 5.160809172304297,
+   "name": "Photo Editor",
+   "packageName": "com.burhanrashid52.photoediting",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9758736945965307,
+   "winner": "photo_gallery_edit"
+  },
+  {
+   "delta": 5.099025632250664,
+   "name": "HomeFeed - RSS Widget",
+   "packageName": "com.byterdevs.rsswidget",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9863980569180048,
+   "winner": "news"
+  },
+  {
+   "delta": 4.129689187406364,
+   "name": "InShot",
+   "packageName": "com.camerasideas.instashot",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9339704585345335,
+   "winner": "photo_gallery_edit"
+  },
+  {
+   "delta": 0.004710502448881826,
+   "name": "Caring Village",
+   "packageName": "com.caringvillage.app",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.1302909901232152,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 2.767601698901539,
+   "name": "Chess Clock",
+   "packageName": "com.chess.clock",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.7924735671376828,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 7.388609349326238,
+   "name": "VaultX - Secure Password Manager",
+   "packageName": "com.chiranth7.vaultx",
+   "permissions": [
+    "CAMERA",
+    "USE_BIOMETRIC"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.9990613269730395,
+   "winner": "password_auth"
+  },
+  {
+   "delta": 7.504651497714855,
+   "name": "Citibank",
+   "packageName": "com.citi.citimobile",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9964133992712224,
+   "winner": "banking"
+  },
+  {
+   "delta": 6.521522160012344,
+   "name": "Citymapper",
+   "packageName": "com.citymapper.app.release",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9906210388137056,
+   "winner": "maps_navigation"
+  },
+  {
+   "delta": 0.36754540612446585,
+   "name": "CityZen",
+   "packageName": "com.cityzen.cityzen",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.17918833438205564,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 0.15478861998325688,
+   "name": "Concyra",
+   "packageName": "com.concyra.driver",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.13600425649328726,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 0.0037648012355626648,
+   "name": "Corridor Digital",
+   "packageName": "com.corridordigital.watchcorridor",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.1420647085687255,
+   "winner": "learning_education"
+  },
+  {
+   "delta": 0.3440601186616654,
+   "name": "Costco",
+   "packageName": "com.costco.app.android",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.1808391498094331,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 6.963313662156304,
+   "name": "Cx File Explorer",
+   "packageName": "com.cxinventor.file.explorer",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9975390057982352,
+   "winner": "files_dev_admin"
+  },
+  {
+   "delta": 0.2265951076241457,
+   "name": "DailyBeat",
+   "packageName": "com.dailybeat.app",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "FOREGROUND_SERVICE_LOCATION",
+    "RECORD_AUDIO"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.2768028885081981,
+   "winner": "messaging"
+  },
+  {
+   "delta": 0.09712728618133704,
+   "name": "Amazing Breaker",
+   "packageName": "com.dekovir2.abreaker",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.1939629857266557,
+   "winner": "browser"
+  },
+  {
+   "delta": 0.04200282111697584,
+   "name": "Setwork",
+   "packageName": "com.designlife.setwork",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.14956452478122695,
+   "winner": "password_auth"
+  },
+  {
+   "delta": 0.367040521678319,
+   "name": "Cookie Run: Kingdom",
+   "packageName": "com.devsisters.ck",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.2922542878309049,
+   "winner": "fitness_sports"
+  },
+  {
+   "delta": 4.402954322490478,
+   "name": "DiDi",
+   "packageName": "com.didiglobal.passenger",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9370029706007829,
+   "winner": "transit_rideshare"
+  },
+  {
+   "delta": 1.0066975228854034,
+   "name": "Tasty Blue",
+   "packageName": "com.dingogames.tastyblue",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.3504699004451698,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 3.458062270624324,
+   "name": "Discover",
+   "packageName": "com.discoverfinancial.mobile",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.8193351155223791,
+   "winner": "banking"
+  },
+  {
+   "delta": 0.1735231413890328,
+   "name": "Laom",
+   "packageName": "com.dogSociety.dogSociety",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.15072529872338294,
+   "winner": "investing_crypto"
+  },
+  {
+   "delta": 0.39460654094601244,
+   "name": "Dollar Tree",
+   "packageName": "com.dollartree.consumer",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.21873310655947326,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 1.2576565653620946,
+   "name": "ReFra",
+   "packageName": "com.dot.gallery",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "USE_BIOMETRIC"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.343421785613208,
+   "winner": "photo_gallery_edit"
+  },
+  {
+   "delta": 4.258853775310173,
+   "name": "NextDNS Manager",
+   "packageName": "com.doubleangels.nextdnsmanagement",
+   "permissions": [
+    "USE_BIOMETRIC"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.9661995170120381,
+   "winner": "vpn_adblock"
+  },
+  {
+   "delta": 0.233215480530228,
+   "name": "Shudder",
+   "packageName": "com.dramafever.shudder",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.16011285822707388,
+   "winner": "vpn_adblock"
+  },
+  {
+   "delta": 0.11058486342086193,
+   "name": "Waterfly III",
+   "packageName": "com.dreautall.waterflyiii",
+   "permissions": [
+    "USE_BIOMETRIC"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.1571123541340463,
+   "winner": "retail_marketplace"
+  },
+  {
+   "delta": 3.7050323329491452,
+   "name": "Dropbox",
+   "packageName": "com.dropbox.android",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9239394999270119,
+   "winner": "cloud_storage"
+  },
+  {
+   "delta": 0.03830757790538897,
+   "name": "Poly Bridge 2",
+   "packageName": "com.drycactus.polybridge2",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.245582386699278,
+   "winner": "games_action_rpg"
+  },
+  {
+   "delta": 3.0612174888608754,
+   "name": "DuckDuckGo",
+   "packageName": "com.duckduckgo.mobile.android",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.7737042440083189,
+   "winner": "browser"
+  },
+  {
+   "delta": 0.573732124538247,
+   "name": "G2L",
+   "packageName": "com.easwareapps.g2l",
+   "permissions": [
+    "CALL_PHONE",
+    "CAMERA",
+    "READ_CONTACTS"
+   ],
+   "textMatched": false,
+   "topBucketProb": 0.21585570918880165,
+   "winner": "dialer_contacts"
+  },
+  {
+   "delta": 3.4927553379404346,
+   "name": "eBay",
+   "packageName": "com.ebay.mobile",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.83477741343004,
+   "winner": "retail_marketplace"
+  },
+  {
+   "delta": 1.1285317205437884,
+   "name": "Auto Bazar",
+   "packageName": "com.elenjaz.haboub",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.37867799468709185,
+   "winner": "password_auth"
+  },
+  {
+   "delta": 2.4020795089784266,
+   "name": "EmberSpark",
+   "packageName": "com.emberspark.wallet",
+   "permissions": [
+    "CAMERA",
+    "NFC",
+    "USE_BIOMETRIC"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.7173699520162206,
+   "winner": "payments_wallet"
+  },
+  {
+   "delta": 1.4118625425056954,
+   "name": "Snaplock",
+   "packageName": "com.erenium.snaplock",
+   "permissions": [
+    "CAMERA",
+    "USE_BIOMETRIC"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.4954225792477501,
+   "winner": "camera"
+  },
+  {
+   "delta": 4.149160652853496,
+   "name": "eToro",
+   "packageName": "com.etoro.openbook",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9182377846866704,
+   "winner": "investing_crypto"
+  },
+  {
+   "delta": 3.6156191704299907,
+   "name": "E*TRADE",
+   "packageName": "com.etrade.mobilepro.activity",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.8851931713749089,
+   "winner": "investing_crypto"
+  },
+  {
+   "delta": 4.370997304922558,
+   "name": "Gym Bott",
+   "packageName": "com.exner.tools.gymbott",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9101372288401554,
+   "winner": "fitness_sports"
+  },
+  {
+   "delta": 1.5256023242384642,
+   "name": "Immich Uploader",
+   "packageName": "com.exner.tools.immichuploader",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.5696489935792752,
+   "winner": "cloud_storage"
+  },
+  {
+   "delta": 2.9934807681452162,
+   "name": "Facebook",
+   "packageName": "com.facebook.katana",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.8932038897447088,
+   "winner": "social_feeds"
+  },
+  {
+   "delta": 4.200732459562277,
+   "name": "HushMessenger settings",
+   "packageName": "com.facebook.orca",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.944601597884249,
+   "winner": "messaging"
+  },
+  {
+   "delta": 0.08388356756613424,
+   "name": "FahrPrep",
+   "packageName": "com.fahrprep.app",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.13230196431489347,
+   "winner": "browser"
+  },
+  {
+   "delta": 0.048271293447448516,
+   "name": "FalMatch",
+   "packageName": "com.falmatch.app",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.15983153323999139,
+   "winner": "general_assistant"
+  },
+  {
+   "delta": 2.924423172261043,
+   "name": "Notepad",
+   "packageName": "com.farmerbb.notepad",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.7899068683295936,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 4.216753600637183,
+   "name": "AIDA64",
+   "packageName": "com.finalwire.aida64",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9339355212197853,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 0.06258855951557596,
+   "name": "Lose It!",
+   "packageName": "com.fitnow.loseit",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.134338873688815,
+   "winner": "learning_education"
+  },
+  {
+   "delta": 0.4274017013074276,
+   "name": "FlipKart",
+   "packageName": "com.flipkart.android",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.18664334476567981,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 0.43005932333528407,
+   "name": "Race the Sun",
+   "packageName": "com.flippfly.racethesun",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.1771078219394895,
+   "winner": "social_feeds"
+  },
+  {
+   "delta": 4.065019982397986,
+   "name": "Airtable",
+   "packageName": "com.formagrid.airtable",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9274971018296977,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 0.3011888610161775,
+   "name": "FruitsFamily",
+   "packageName": "com.fruitsfamily",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.15687690922377304,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 9.328772565884513,
+   "name": "K-9 Mail",
+   "packageName": "com.fsck.k9",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9995791178495793,
+   "winner": "email"
+  },
+  {
+   "delta": 3.455389732873505,
+   "name": "Financial Times",
+   "packageName": "com.ft.news",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9015316873267062,
+   "winner": "news"
+  },
+  {
+   "delta": 5.836462899651149,
+   "name": "Garmin Connect",
+   "packageName": "com.garmin.android.apps.connectmobile",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9838777956519099,
+   "winner": "fitness_sports"
+  },
+  {
+   "delta": 1.4898077973212946,
+   "name": "Heart Rate Monitor",
+   "packageName": "com.github.heartratemonitor_compose",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "BLUETOOTH_CONNECT",
+    "FOREGROUND_SERVICE_CONNECTED_DEVICE",
+    "FOREGROUND_SERVICE_LOCATION"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.578753693885741,
+   "winner": "files_dev_admin"
+  },
+  {
+   "delta": 2.0304663759268644,
+   "name": "VoicePlus – Audiobook Player",
+   "packageName": "com.github.mistermo_vibecode.voiceplus",
+   "permissions": [
+    "FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.8220551835229409,
+   "winner": "radio_audio_rec"
+  },
+  {
+   "delta": 0.1956470645382482,
+   "name": "KabelWacht",
+   "packageName": "com.github.muelli.kabelwacht",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "CAMERA",
+    "FOREGROUND_SERVICE_LOCATION",
+    "USE_BIOMETRIC"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.36697486494127424,
+   "winner": "files_dev_admin"
+  },
+  {
+   "delta": 0.9905304623885992,
+   "name": "RHVoice - a speech synthesizer",
+   "packageName": "com.github.olga_yakovleva.rhvoice.android",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.5250956321892916,
+   "winner": "radio_audio_rec"
+  },
+  {
+   "delta": 0.6742305825140638,
+   "name": "Poker Tracker",
+   "packageName": "com.github.saikcaskey.pokertracker",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.31164548348748616,
+   "winner": "files_dev_admin"
+  },
+  {
+   "delta": 1.85767069831644,
+   "name": "phiola",
+   "packageName": "com.github.stsaz.phiola",
+   "permissions": [
+    "RECORD_AUDIO"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.5126275715499807,
+   "winner": "files_dev_admin"
+  },
+  {
+   "delta": 1.3076416197329925,
+   "name": "Sensa Gram",
+   "packageName": "com.github.umer0586.sensagram",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "ACTIVITY_RECOGNITION"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.5156318031490668,
+   "winner": "files_dev_admin"
+  },
+  {
+   "delta": 0.6850177318797182,
+   "name": "GloboPop",
+   "packageName": "com.globo.globopop",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.21645009404876203,
+   "winner": "translation_reference"
+  },
+  {
+   "delta": 0.7188258284672717,
+   "name": "Canais Globo",
+   "packageName": "com.globo.muuandroidv1",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.33334371898977766,
+   "winner": "translation_reference"
+  },
+  {
+   "delta": 4.4280832485699255,
+   "name": "good-echo",
+   "packageName": "com.goodecho.app",
+   "permissions": [
+    "RECORD_AUDIO"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.9368898605268392,
+   "winner": "radio_audio_rec"
+  },
+  {
+   "delta": 3.3188085111511456,
+   "name": "Grubhub",
+   "packageName": "com.grubhub.android",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.8546317681477756,
+   "winner": "food_delivery_dining"
+  },
+  {
+   "delta": 3.650976534624077,
+   "name": "HBO Max",
+   "packageName": "com.hbo.hbonow",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.8755295763756055,
+   "winner": "video_streaming"
+  },
+  {
+   "delta": 0.19014262287481132,
+   "name": "Trails Hito",
+   "packageName": "com.hito.trails.app",
+   "permissions": [
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.2264179728653458,
+   "winner": "translation_reference"
+  },
+  {
+   "delta": 4.434223011961835,
+   "name": "H&M",
+   "packageName": "com.hm.goe",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9244627597188726,
+   "winner": "retail_marketplace"
+  },
+  {
+   "delta": 0.12535848915662995,
+   "name": "Mango TV",
+   "packageName": "com.hunantv.imgo.activity",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.23149790263475922,
+   "winner": "smart_home_hardware"
+  },
+  {
+   "delta": 0.9025833982281216,
+   "name": "Summit for Lemmy and PieFed",
+   "packageName": "com.idunnololz.summit.fdroid",
+   "permissions": [
+    "CAMERA"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.6897990321562353,
+   "winner": "social_feeds"
+  },
+  {
+   "delta": 4.364911964039196,
+   "name": "Zara",
+   "packageName": "com.inditex.zara",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9193785647195243,
+   "winner": "retail_marketplace"
+  },
+  {
+   "delta": 6.78684532052195,
+   "name": "Iris Gallery",
+   "packageName": "com.iris.gallery",
+   "permissions": [
+    "USE_BIOMETRIC"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.9934598245353683,
+   "winner": "photo_gallery_edit"
+  },
+  {
+   "delta": 0.28208663598159855,
+   "name": "Ivory",
+   "packageName": "com.ivory.app",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.17456493423495303,
+   "winner": "learning_education"
+  },
+  {
+   "delta": 0.1933467943994629,
+   "name": "Open Keep",
+   "packageName": "com.jackbarkerapps.openkeep",
+   "permissions": [
+    "USE_BIOMETRIC"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.14750757888712931,
+   "winner": "social_feeds"
+  },
+  {
+   "delta": 4.24688337262422,
+   "name": "GO Keyboard Lite",
+   "packageName": "com.jb.gokeyboard",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9359890461487913,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 0.9930561596439371,
+   "name": "Ambio: Focus Timer & Sounds",
+   "packageName": "com.jbgsoft.ambio",
+   "permissions": [
+    "FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.3406187031433552,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 1.152396670405178,
+   "name": "Jollychic",
+   "packageName": "com.jollycorp.jollychic",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.44178469827573796,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 6.704458639672389,
+   "name": "Kaspersky Password Manager",
+   "packageName": "com.kaspersky.passwordmanager",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9964629543550939,
+   "winner": "password_auth"
+  },
+  {
+   "delta": 3.2306793701504177,
+   "name": "KAYAK",
+   "packageName": "com.kayak.android",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.7838365456092263,
+   "winner": "flights_hotels_auto"
+  },
+  {
+   "delta": 0.49437337352124544,
+   "name": "Sweat",
+   "packageName": "com.kaylaitsines.sweatwithkayla",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.21660304527375074,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 0.045392373706871325,
+   "name": "Pioneer",
+   "packageName": "com.ki_bun.pioneer",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.13585814830000104,
+   "winner": "photo_gallery_edit"
+  },
+  {
+   "delta": 3.99047201162937,
+   "name": "Candy Crush Saga",
+   "packageName": "com.king.candycrushsaga",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9146426287480688,
+   "winner": "games_casual_puzzle"
+  },
+  {
+   "delta": 3.6657237250186596,
+   "name": "Candy Crush Soda Saga",
+   "packageName": "com.king.candycrushsodasaga",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.8999546904847853,
+   "winner": "games_casual_puzzle"
+  },
+  {
+   "delta": 10.586692789055347,
+   "name": "Kiwi Browser",
+   "packageName": "com.kiwibrowser.browser",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9998293906803635,
+   "winner": "browser"
+  },
+  {
+   "delta": 1.369616602523759,
+   "name": "VEGA Conflict",
+   "packageName": "com.kixeye.vegaconflict",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.4590022344938421,
+   "winner": "video_meetings"
+  },
+  {
+   "delta": 5.687245848725688,
+   "name": "PicGuard",
+   "packageName": "com.kjxbyz.picguard",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9771079916043744,
+   "winner": "photo_gallery_edit"
+  },
+  {
+   "delta": 0.3672327530962818,
+   "name": "Virus Attack",
+   "packageName": "com.kokkle.gamevirusattack",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.18480911781984935,
+   "winner": "password_auth"
+  },
+  {
+   "delta": 0.2240719573547274,
+   "name": "Endless Boss Fight",
+   "packageName": "com.kongregate.mobile.endlessbossfight.google",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.2182181679391195,
+   "winner": "fitness_sports"
+  },
+  {
+   "delta": 7.840257285602652,
+   "name": "KeePassDX",
+   "packageName": "com.kunzisoft.keepass.free",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9976165756397847,
+   "winner": "password_auth"
+  },
+  {
+   "delta": 0.09494557136722337,
+   "name": "Cogs",
+   "packageName": "com.lazy8studios.cogs",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.14330422209898094,
+   "winner": "news"
+  },
+  {
+   "delta": 0.15601605140034236,
+   "name": "Mood Cairns",
+   "packageName": "com.lcdcode.moodcairns",
+   "permissions": [
+    "USE_BIOMETRIC"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.15590919551224758,
+   "winner": "banking"
+  },
+  {
+   "delta": 0.07749612843526132,
+   "name": "ShardQuorum",
+   "packageName": "com.lcdcode.shardquorum",
+   "permissions": [
+    "CAMERA"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.14411149205889068,
+   "winner": "vpn_adblock"
+  },
+  {
+   "delta": 0.6920198266975455,
+   "name": "LeanType Keyboard",
+   "packageName": "com.leanbitlab.leantype",
+   "permissions": [
+    "CAMERA",
+    "RECORD_AUDIO"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.25768642676792214,
+   "winner": "learning_education"
+  },
+  {
+   "delta": 5.148843117381982,
+   "name": "Drift",
+   "packageName": "com.lfjsoftworks.drift",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9659658331030048,
+   "winner": "news"
+  },
+  {
+   "delta": 3.515955789895459,
+   "name": "X-plore",
+   "packageName": "com.lonelycatgames.Xplore",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9089329026416421,
+   "winner": "files_dev_admin"
+  },
+  {
+   "delta": 3.3763733035929433,
+   "name": "Lowe's",
+   "packageName": "com.lowes.android",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.8150982296242032,
+   "winner": "retail_marketplace"
+  },
+  {
+   "delta": 4.927290048693477,
+   "name": "AiCamera",
+   "packageName": "com.lun.chin.aicamera",
+   "permissions": [
+    "CAMERA"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.9519580769665021,
+   "winner": "camera"
+  },
+  {
+   "delta": 3.5089198612844346,
+   "name": "Markleaf",
+   "packageName": "com.markleaf.notes",
+   "permissions": [
+    "USE_BIOMETRIC"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.8695879654385353,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 0.312447055118269,
+   "name": "Mattermost Beta",
+   "packageName": "com.mattermost.rnbeta",
+   "permissions": [
+    "ACCESS_FINE_LOCATION",
+    "BLUETOOTH_CONNECT",
+    "CAMERA",
+    "RECORD_AUDIO",
+    "USE_BIOMETRIC"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.18768867561357278,
+   "winner": "messaging"
+  },
+  {
+   "delta": 0.3272218686139299,
+   "name": "Domashny",
+   "packageName": "com.maximumsoft.domashniy",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.20514966637718282,
+   "winner": "games_action_rpg"
+  },
+  {
+   "delta": 4.179931896974475,
+   "name": "Genshin Impact",
+   "packageName": "com.miHoYo.GenshinImpact",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9506269323122166,
+   "winner": "games_action_rpg"
+  },
+  {
+   "delta": 2.446740636952832,
+   "name": "Microsoft Edge",
+   "packageName": "com.microsoft.emmx",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.6482205281199365,
+   "winner": "browser"
+  },
+  {
+   "delta": 3.4022315574527155,
+   "name": "Microsoft Stream",
+   "packageName": "com.microsoft.stream",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9215943257229783,
+   "winner": "video_streaming"
+  },
+  {
+   "delta": 3.6851592225007255,
+   "name": "Xbox",
+   "packageName": "com.microsoft.xboxone.smartglass",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9148977998083486,
+   "winner": "games_action_rpg"
+  },
+  {
+   "delta": 6.955626215720718,
+   "name": "MIUI Calculator",
+   "packageName": "com.miui.calculator",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.996055771345208,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 6.026025660903296,
+   "name": "Mi Music",
+   "packageName": "com.miui.player",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.995275431567084,
+   "winner": "music_streaming"
+  },
+  {
+   "delta": 0.1780023319702555,
+   "name": "Blackjack",
+   "packageName": "com.mobilityware.BlackJackFree",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.1516039718144593,
+   "winner": "games_casual_puzzle"
+  },
+  {
+   "delta": 0.46694088745574736,
+   "name": "Nope Remote",
+   "packageName": "com.monuk7735.nope.remote",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.4345753664165342,
+   "winner": "smart_home_hardware"
+  },
+  {
+   "delta": 2.682713587302537,
+   "name": "MOOD Social & Dating",
+   "packageName": "com.mooddating",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.6836282852570809,
+   "winner": "social_feeds"
+  },
+  {
+   "delta": 0.11021350307063327,
+   "name": "Africa Quiz",
+   "packageName": "com.mufradat.africaquiz",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.14304891498457795,
+   "winner": "investing_crypto"
+  },
+  {
+   "delta": 0.9322124339231896,
+   "name": "Luxor HD",
+   "packageName": "com.mumbojumbo.luxor.android",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.3263780916867561,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 4.986775594141742,
+   "name": "Dice Gainz",
+   "packageName": "com.nazmar.dicegainz",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9691288535708085,
+   "winner": "fitness_sports"
+  },
+  {
+   "delta": 0.10174633079191242,
+   "name": "Lineage W",
+   "packageName": "com.ncsoft.lineagew",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.14113431807877388,
+   "winner": "news"
+  },
+  {
+   "delta": 0.3583783640813478,
+   "name": "Neuron Encrypt",
+   "packageName": "com.neuronencrypt.app",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.394211246142747,
+   "winner": "password_auth"
+  },
+  {
+   "delta": 11.07912759798326,
+   "name": "NewsBlur - News reader",
+   "packageName": "com.newsblur",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9998857680103973,
+   "winner": "news"
+  },
+  {
+   "delta": 5.657883919808019,
+   "name": "Blue Archive",
+   "packageName": "com.nexon.bluearchive",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9804814967353588,
+   "winner": "games_action_rpg"
+  },
+  {
+   "delta": 0.529753260430309,
+   "name": "Hero Wars",
+   "packageName": "com.nexters.herowars",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.3013855907402119,
+   "winner": "news"
+  },
+  {
+   "delta": 3.5129894698217177,
+   "name": "Pokémon GO",
+   "packageName": "com.nianticlabs.pokemongo",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.8702559314800464,
+   "winner": "games_action_rpg"
+  },
+  {
+   "delta": 0.3430735904615858,
+   "name": "Ball Rampage",
+   "packageName": "com.nicholaspeterkiyingi.ballrampage",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.19070330917434272,
+   "winner": "games_action_rpg"
+  },
+  {
+   "delta": 1.1977059174055462,
+   "name": "GuessThatPokemon",
+   "packageName": "com.nima.guessthatpokemon",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.34189984426526154,
+   "winner": "learning_education"
+  },
+  {
+   "delta": 0.035366168745625925,
+   "name": "MyMood",
+   "packageName": "com.nima.mymood",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.14270913338478947,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 0.7684081094587836,
+   "name": "SocketChat",
+   "packageName": "com.nima.socketchat",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.3430626444634505,
+   "winner": "messaging"
+  },
+  {
+   "delta": 0.7606321970893067,
+   "name": "Task Manager",
+   "packageName": "com.nima.taskmanager",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.49147068006016525,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 0.43386827742734435,
+   "name": "Trivia App",
+   "packageName": "com.nima.triviaapp",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.19758807202438067,
+   "winner": "notes_tasks"
+  },
+  {
+   "delta": 1.406803515970997,
+   "name": "Tafsiri",
+   "packageName": "com.njerahouse.tafsiri",
+   "permissions": [
+    "CAMERA",
+    "RECORD_AUDIO"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.3649254183918714,
+   "winner": "general_assistant"
+  },
+  {
+   "delta": 0.4909002059614247,
+   "name": "OkCupid",
+   "packageName": "com.okcupid.okcupid",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.20181082342387485,
+   "winner": "banking"
+  },
+  {
+   "delta": 5.228475652936852,
+   "name": "Calculator",
+   "packageName": "com.oneplus.calculator",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9726067547660333,
+   "winner": "device_tools"
+  },
+  {
+   "delta": 4.463136512287706,
+   "name": "Camera",
+   "packageName": "com.oneplus.camera",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.9580964392233577,
+   "winner": "camera"
+  },
+  {
+   "delta": 6.3660289854035135,
+   "name": "OpenCamera Sensors",
+   "packageName": "com.opencamera_sensors.app",
+   "permissions": [
+    "ACCESS_FINE_LOCATION",
+    "CAMERA",
+    "RECORD_AUDIO"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.989126550642907,
+   "winner": "camera"
+  },
+  {
+   "delta": 1.2598661795586095,
+   "name": "ScreenCam",
+   "packageName": "com.orpheusdroid.screenrecorder",
+   "permissions": [
+    "CAMERA",
+    "RECORD_AUDIO"
+   ],
+   "textMatched": true,
+   "topBucketProb": 0.3959761123983364,
+   "winner": "camera"
+  },
+  {
+   "delta": 0.016434364424552816,
+   "name": "Sanvello",
+   "packageName": "com.pacificalabs.pacifica",
+   "permissions": [],
+   "textMatched": true,
+   "topBucketProb": 0.1789094118276332,
+   "winner": "investing_crypto"
+  }
+ ],
+ "margin": 1.0,
+ "tau": 1.0,
+ "version": 1
+}
