@@ -23,7 +23,6 @@ import org.fossify.home.dikciz.AppSurface
 import org.fossify.home.dikciz.AppTargetKey
 import org.fossify.home.dikciz.DikcizActor
 import org.fossify.home.dikciz.DikcizActorContext
-import org.fossify.home.dikciz.DikcizActorKind
 import org.fossify.home.dikciz.DikcizActorPipeline
 import org.fossify.home.dikciz.DikcizAppCategory
 import org.fossify.home.dikciz.DikcizBridgeCommands
@@ -46,6 +45,8 @@ import org.fossify.home.dikciz.DikcizAutomationRequestException
 import org.fossify.home.dikciz.DikcizAutomationUiSuppression
 import org.fossify.home.dikciz.DikcizDrawerPriorPolicy
 import org.fossify.home.dikciz.DikcizFrecencyConfiguration
+import org.fossify.home.dikciz.DikcizLaunchOriginClassifier
+import org.fossify.home.dikciz.LaunchOrigin
 import org.fossify.home.dikciz.DikcizFreeze
 import org.fossify.home.dikciz.DikcizHomeActivity
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APP_DRAWER_CLOSED
@@ -635,11 +636,18 @@ internal class DrawerHost(
         watchProfiles()
         // D29-4: only the owner's own opening (touch, gesture,
         // button) may raise the keyboard from the setting. An
-        // MCP, job or script opening carries its actor here.
+        // MCP, job or script opening carries its actor here;
+        // an accessibility-automation tap arrives actor-less,
+        // so the armed click suppression decides, exactly as
+        // it does for launch learning (review A-2).
         val actorKind = DikcizActorContext.current()?.effective?.kind
-        val openedByOwner = actorKind == null ||
-            actorKind == DikcizActorKind.OwnerUi ||
-            actorKind == DikcizActorKind.Gesture
+        val openedByOwner =
+            DikcizLaunchOriginClassifier.launchOrigin(
+                actorKind,
+                DikcizAutomationUiSuppression.clickSuppressed(
+                    SystemClock.elapsedRealtime(),
+                ),
+            ) == LaunchOrigin.OWNER
         view.open(
             browseApps,
             initialQuery = initialQuery,

@@ -304,6 +304,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     /** D29-4: the owner opened this drawer (not MCP, a job, a script). */
     private var openedByOwner = true
 
+    /** Bumped per opening; stale layout/post callbacks check it. */
+    private var openGeneration = 0
+
     private val slide = DrawerSlide(this)
     private var pastCommitPoint = false
 
@@ -323,7 +326,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private var suppressFilterHandleClick = false
     private var gestureScrollBefore: Pair<Int, Int>? = null
     private var navigationBarBottomPx: Int = 0
-    private var imeBottomPx: Int = 0
 
     /** Leaving the screen: still drawn, no longer interactive. */
     var isClosing: Boolean = false
@@ -784,9 +786,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
             imeShownByInsets =
                 insets.isVisible(WindowInsetsCompat.Type.ime())
-            imeBottomPx = insets.getInsets(
-                WindowInsetsCompat.Type.ime(),
-            ).bottom
             navigationBarBottomPx = insets.getInsets(
                 WindowInsetsCompat.Type.navigationBars(),
             ).bottom
@@ -1247,6 +1246,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     ) {
         focusSearchOnOpen = focusSearch
         this.openedByOwner = openedByOwner
+        openGeneration += 1
         // DW-9: freeze sort + organisation for this opening.
         frozenOrganization = drawerOrganization
         frozenSortInputs = currentSortInputs()
@@ -1375,13 +1375,20 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     ) {
         // The drawer is GONE until open(), so its height (the
         // short-window test, split screen included) is only
-        // known after the first layout. Decide then.
-        if (height == 0 && !fromLayout) {
+        // known after layout. A retained height from before
+        // a rotation or split-screen resize while closed is
+        // stale, so a pending layout also waits. The
+        // generation check keeps a callback from an opening
+        // that already closed out of the next one.
+        val generation = openGeneration
+        if ((height == 0 || isLayoutRequested) && !fromLayout) {
             viewTreeObserver.addOnGlobalLayoutListener(
                 object : ViewTreeObserver.OnGlobalLayoutListener {
                     override fun onGlobalLayout() {
                         viewTreeObserver.removeOnGlobalLayoutListener(this)
-                        if (isOpen && !isClosing) {
+                        if (isOpen && !isClosing &&
+                            generation == openGeneration
+                        ) {
                             arrived(
                                 fromLayout = true,
                                 explicitSearch = explicitSearch,
@@ -1410,6 +1417,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 } else {
                     searchInput.post {
                         if (isOpen && !isClosing &&
+                            generation == openGeneration &&
                             keyboardAction(explicitSearch) ==
                             DrawerKeyboardAction.Raise
                         ) {

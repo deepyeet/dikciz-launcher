@@ -55,6 +55,32 @@ class DrawerKeyboardPolicyTest {
     }
 
     @Test
+    fun `actor-less automation tap is not an owner opening`() {
+        // Accessibility automation taps arrive with no actor
+        // context; DrawerHost feeds the armed click
+        // suppression through the launch-origin classifier,
+        // so such an opening must not raise the keyboard.
+        val openedByOwner =
+            DikcizLaunchOriginClassifier.launchOrigin(
+                actorKind = null,
+                clickSuppressed = true,
+            ) == LaunchOrigin.OWNER
+        assertEquals(
+            DrawerKeyboardAction.None,
+            action(openedByOwner = openedByOwner),
+        )
+        val ownerTap =
+            DikcizLaunchOriginClassifier.launchOrigin(
+                actorKind = null,
+                clickSuppressed = false,
+            ) == LaunchOrigin.OWNER
+        assertEquals(
+            DrawerKeyboardAction.Raise,
+            action(openedByOwner = ownerTap),
+        )
+    }
+
+    @Test
     fun `short window and touch exploration focus without raising`() {
         assertEquals(
             DrawerKeyboardAction.FocusOnly,
