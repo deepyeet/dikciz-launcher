@@ -45,8 +45,6 @@ import org.fossify.home.dikciz.DikcizAutomationRequestException
 import org.fossify.home.dikciz.DikcizAutomationUiSuppression
 import org.fossify.home.dikciz.DikcizDrawerPriorPolicy
 import org.fossify.home.dikciz.DikcizFrecencyConfiguration
-import org.fossify.home.dikciz.DikcizLaunchOriginClassifier
-import org.fossify.home.dikciz.LaunchOrigin
 import org.fossify.home.dikciz.DikcizFreeze
 import org.fossify.home.dikciz.DikcizHomeActivity
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APP_DRAWER_CLOSED
@@ -83,6 +81,7 @@ import org.fossify.home.dikciz.DikcizSearchProviders
 import org.fossify.home.dikciz.DikcizSearchResult
 import org.fossify.home.dikciz.DikcizUserErrors
 import org.fossify.home.dikciz.InteractionSurface
+import org.fossify.home.dikciz.LaunchOrigin
 import org.fossify.home.dikciz.SearchPriorSnapshot
 import org.fossify.home.dikciz.catalogueForDisplay
 import org.fossify.home.dikciz.prewarmCatalogue
