@@ -1861,8 +1861,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         val warm = warmCache.minimapFor(
             applications, categories, frozenSortInputs, gestureExcludedKeys,
         )
-        val matches = warm != null && warm.bands.map { it.sectorKey to it.total } ==
-            sectors.map { it.key to it.memberCount }
+        val matches = warm != null &&
+            warm.bands.map { Triple(it.sectorKey, it.title, it.total) } ==
+            sectors.map { Triple(it.key, it.title, it.memberCount) }
         return warm?.takeIf { matches } ?: DrawerMinimapModel.build(
             sectors, applications, categories, frozenSortInputs, gestureExcludedKeys,
         )

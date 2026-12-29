@@ -959,6 +959,16 @@ private fun DikcizHomeActivity.buildAppRuleEditorView(
                 tags = tags,
                 note = noteValue,
             )
+            // Stale-editor guard: another writer (MCP, another
+            // sheet) may have changed this app since the editor
+            // opened. Refuse rather than clobber that edit with
+            // the snapshot this editor started from.
+            if (DikcizAppRulesSettings.snapshotFor(current, before.packageName, before.pinKey) != before) {
+                generalError.text = getString(R.string.dikciz_settings_app_rules_changed_since_opened)
+                generalError.contentDescription = generalError.text
+                generalError.visibility = View.VISIBLE
+                return@create
+            }
             val patch = DikcizAppRulesSettings.buildAppRulesPatch(current, before, after)
             if (patch.length() == 0) {
                 onCancel()
@@ -1190,8 +1200,12 @@ private fun DikcizHomeActivity.showNamedQueryEditorSheet(
                     NamedQueryKind.SmartGroup -> latest.smartGroups.map { it.name to it.query }
                     NamedQueryKind.SavedSearch -> latest.savedSearches.map { it.name to it.query }
                 }.toMutableList()
-                if (existingIndex !in list.indices) return@create
-                val removed = list.removeAt(existingIndex)
+                val at = list.indexOf(existing)
+                if (at < 0) {
+                    nameField.setError(getString(R.string.dikciz_settings_app_rules_changed_since_opened))
+                    return@create
+                }
+                val removed = list.removeAt(at)
                 val error = applyAppRulesPatch(
                     patch = buildNamedPatch(list),
                     undoMessage = getString(R.string.dikciz_settings_app_rules_deleted, removed.first),
@@ -1231,8 +1245,13 @@ private fun DikcizHomeActivity.showNamedQueryEditorSheet(
                 NamedQueryKind.SmartGroup -> latest.smartGroups.map { it.name to it.query }
                 NamedQueryKind.SavedSearch -> latest.savedSearches.map { it.name to it.query }
             }.toMutableList()
-            if (existingIndex != null && existingIndex in list.indices) {
-                list[existingIndex] = name to query
+            if (existing != null) {
+                val at = list.indexOf(existing)
+                if (at < 0) {
+                    nameField.setError(getString(R.string.dikciz_settings_app_rules_changed_since_opened))
+                    return@create
+                }
+                list[at] = name to query
             } else {
                 list += name to query
             }

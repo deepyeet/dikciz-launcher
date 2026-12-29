@@ -480,6 +480,7 @@
     <string name="dikciz_settings_app_rules_field_note_hint">Searchable note, up to 512 characters</string>
     <string name="dikciz_settings_app_rules_saved">Saved rules for %1$s</string>
     <string name="dikciz_settings_app_rules_saved_generic">Saved rules</string>
+    <string name="dikciz_settings_app_rules_changed_since_opened">These rules changed since this editor opened. Close it and open it again; nothing was saved.</string>
     <string name="dikciz_settings_app_rules_deleted">Deleted %1$s</string>
     <string name="dikciz_settings_app_rules_delete">Delete</string>
     <string name="dikciz_settings_app_rules_smart_group_add">Add smart group</string>

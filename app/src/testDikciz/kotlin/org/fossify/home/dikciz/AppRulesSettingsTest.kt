@@ -1176,4 +1176,34 @@ class AppRulesSettingsTest : UiStageTest() {
             findViews(overlay, TextView::class.java).any { it.text?.toString() == appLabel },
         )
     }
+
+    @Test
+    fun staleEditorRefusesInsteadOfClobberingInterveningEdit() {
+        val pkg = "example.invented.app0"
+        val activity = launchAppRulesActivity()
+        activity.showAppRuleEditorSheet(pkg, isHiddenReveal = false)
+        idle()
+        val overlay = checkNotNull(activity.overlayHostOrNull())
+        // Another writer (MCP frecencyUpdate) changes this app while
+        // the editor is open; the editor still holds the old snapshot.
+        assertTrue(
+            activity.updateConfiguration { current ->
+                current.copy(
+                    frecency = current.frecency.copy(
+                        aliases = mapOf("intervening" to pkg),
+                    ),
+                )
+            },
+        )
+        fieldByLabel(overlay, context.getString(R.string.dikciz_settings_app_rules_field_aliases))
+            .input.setText("mine")
+        clickButton(overlay, context.getString(R.string.dikciz_settings_save))
+        val saved = checkNotNull(activity.homeConfiguration).frecency
+        assertEquals(
+            "intervening alias must survive a stale editor save",
+            pkg,
+            saved.aliases["intervening"],
+        )
+        assertNull("stale editor alias must not be written", saved.aliases["mine"])
+    }
 }
