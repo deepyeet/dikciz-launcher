@@ -580,6 +580,11 @@ INFORMATIVE_PERMISSIONS = {
     "FOREGROUND_SERVICE_LOCATION",
     "FOREGROUND_SERVICE_CONNECTED_DEVICE",
     "FOREGROUND_SERVICE_HEALTH",
+    # CL-6 (18 -> 22): mirrors DikcizAppFeatureExtractor.
+    # HEALTH_CONNECT is the summary bit for any
+    # android.permission.health.* request.
+    "REQUEST_INSTALL_PACKAGES", "MANAGE_EXTERNAL_STORAGE",
+    "BLUETOOTH_SCAN", "HEALTH_CONNECT",
 }
 
 
@@ -736,8 +741,11 @@ def load_fdroid_corpus(index_path, alias_packages, cap=None,
             for permission in latest.get("manifest", {}).get(
                 "usesPermission", []
             ):
-                short = permission.get("name", "").rsplit(".", 1)[-1]
-                if short in INFORMATIVE_PERMISSIONS:
+                name = permission.get("name", "")
+                short = name.rsplit(".", 1)[-1]
+                if name.startswith("android.permission.health."):
+                    permissions.append("HEALTH_CONNECT")
+                elif short in INFORMATIVE_PERMISSIONS:
                     permissions.append(short)
         eligible[domain].append({
             "packageName": package,

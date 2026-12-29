@@ -28,6 +28,13 @@ internal data class DikcizAppClassifierSignals(
     val iconFeatures: DikcizIconVisualFeatures? = null,
     /** The owner's `frecency.notes` and `tags` for the package. */
     val ownerNotesTags: List<String> = emptyList(),
+    /**
+     * Launchable activity class (CL-6/CL-7): already
+     * resolved on the launchable app, so reading it costs
+     * zero PackageManager calls. Feeds game-engine roles
+     * and `main_act:` features.
+     */
+    val mainActivityClass: String? = null,
 )
 
 /** Manifest-derived capabilities and permission bits. */
@@ -47,6 +54,13 @@ internal data class DikcizManifestFlags(
 internal enum class DikcizAppCapability(
     val modelRole: String? = null,
     val softDomain: DikcizAppDomain? = null,
+    /**
+     * CL-6 deterministic Android-spec role whose domain is
+     * fixed by the platform contract itself (not learned,
+     * not in the model asset's role table, which predates
+     * these rules; CL-11 may fold them into the table).
+     */
+    val explicitDomain: DikcizAppDomain? = null,
 ) {
     DIAL(modelRole = "dialer"),
     SMS(softDomain = DikcizAppDomain.Messaging),
@@ -64,6 +78,20 @@ internal enum class DikcizAppCapability(
     AUTOFILL(softDomain = DikcizAppDomain.PasswordAuth),
     NFC_HCE(softDomain = DikcizAppDomain.PaymentsWallet),
     GAME(modelRole = "game"),
+
+    // CL-6 deterministic Android-spec roles.
+    GAME_ENGINE(explicitDomain = DikcizAppDomain.GamesActionRpg),
+    GAMES_APP_ID(explicitDomain = DikcizAppDomain.GamesActionRpg),
+    CAR_NAVIGATION(explicitDomain = DikcizAppDomain.MapsNavigation),
+    EPUB_VIEW(explicitDomain = DikcizAppDomain.BooksComics),
+
+    // CL-6 soft capabilities: count only with model agreement.
+    MEDIA_SESSION(softDomain = DikcizAppDomain.MusicStreaming),
+    HEALTH_CONNECT(softDomain = DikcizAppDomain.MedicalWellness),
+    INSTALL_PACKAGES(softDomain = DikcizAppDomain.RetailMarketplace),
+    PRINT_SERVICE(softDomain = DikcizAppDomain.DeviceTools),
+    ACCESSIBILITY_SERVICE(softDomain = DikcizAppDomain.DeviceTools),
+    QS_TILE(softDomain = DikcizAppDomain.DeviceTools),
 }
 
 /**
@@ -90,16 +118,20 @@ internal class DikcizAppFeatureExtractor(context: Context) {
     /**
      * Signals for [apps], keyed by serialized target key.
      * [ownerText] supplies the owner's notes and tags;
-     * [needsIcon] skips icon rendering where the answer
-     * cannot matter (exact popular-table packages).
+     * [needsDetail] is false where the answer cannot
+     * matter (exact popular-table packages): those skip
+     * PackageManager and icon rendering entirely (CL-6).
      */
     fun extract(
         apps: List<DikcizLaunchableApp>,
         ownerText: (String) -> List<String>,
-        needsIcon: (String) -> Boolean,
+        needsDetail: (String) -> Boolean,
     ): Map<String, DikcizAppClassifierSignals> {
         if (Looper.myLooper() != Looper.getMainLooper()) {
-            refresh(apps.mapTo(mutableSetOf()) { it.packageName }, needsIcon)
+            refresh(
+                apps.mapTo(mutableSetOf()) { it.packageName }
+                    .filterTo(mutableSetOf()) { needsDetail(it) },
+            )
         }
         return apps.associate { app ->
             val entry = cache[app.packageName]
@@ -109,7 +141,10 @@ internal class DikcizAppFeatureExtractor(context: Context) {
             } else {
                 basic.copy(
                     androidCategory = entry.androidCategory,
-                    manifestFlags = entry.manifestFlags,
+                    manifestFlags = entry.manifestFlags.copy(
+                        capabilities = entry.manifestFlags.capabilities +
+                            basic.manifestFlags.capabilities,
+                    ),
                     descriptionText = entry.description,
                     iconFeatures = entry.icon,
                 )
@@ -117,15 +152,18 @@ internal class DikcizAppFeatureExtractor(context: Context) {
         }
     }
 
-    private fun refresh(
-        packages: Set<String>,
-        needsIcon: (String) -> Boolean,
-    ) {
+    private fun refresh(packages: Set<String>) {
         if (packages.isEmpty()) return
-        val single = packages.singleOrNull()
-        val stale = installed(packages, single).filter { info ->
-            cache[info.packageName]?.versionCode !=
-                PackageInfoCompat.getLongVersionCode(info)
+        // CL-6: per-package reads with minimal flags
+        // (GET_PERMISSIONS | GET_META_DATA, API 26+ safe).
+        // No bulk getInstalledPackages parcel, no signing
+        // certificates, no shortcut queries. A package that
+        // vanished or throws simply keeps basic signals.
+        val stale = packages.mapNotNull { packageName ->
+            packageInfo(packageName)?.takeIf { info ->
+                cache[info.packageName]?.versionCode !=
+                    PackageInfoCompat.getLongVersionCode(info)
+            }
         }
         if (stale.isEmpty()) return
         val capabilities = queryCapabilities(
@@ -135,7 +173,6 @@ internal class DikcizAppFeatureExtractor(context: Context) {
             cache[info.packageName] = entryFor(
                 info,
                 capabilities[info.packageName].orEmpty(),
-                needsIcon(info.packageName),
             )
         }
     }
@@ -143,37 +180,49 @@ internal class DikcizAppFeatureExtractor(context: Context) {
     // detekt: platform boundary - a failed package read
     // means no manifest signals, never a crash
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private fun installed(
-        packages: Set<String>,
-        single: String?,
-    ): List<PackageInfo> = try {
-        if (single != null) {
-            listOf(
-                packageManager.getPackageInfo(
-                    single, PackageManager.GET_PERMISSIONS,
-                ),
-            )
-        } else {
-            packageManager.getInstalledPackages(
-                PackageManager.GET_PERMISSIONS,
-            ).filter { it.packageName in packages }
-        }
+    private fun packageInfo(packageName: String): PackageInfo? = try {
+        packageManager.getPackageInfo(
+            packageName,
+            PackageManager.GET_PERMISSIONS or
+                PackageManager.GET_META_DATA,
+        )
     } catch (exception: PackageManager.NameNotFoundException) {
-        emptyList()
+        null
     } catch (exception: RuntimeException) {
-        emptyList()
+        null
     }
 
     private fun entryFor(
         info: PackageInfo,
         capabilities: Set<DikcizAppCapability>,
-        withIcon: Boolean,
     ): Entry {
         val application = info.applicationInfo
-        val flags = if (application != null && isGame(application)) {
-            capabilities + DikcizAppCapability.GAME
-        } else {
-            capabilities
+        val requested = info.requestedPermissions.orEmpty().toList()
+        var flags = capabilities
+        if (application != null && isGame(application)) {
+            flags += DikcizAppCapability.GAME
+        }
+        // Key presence only; the value is never read.
+        if (application?.metaData?.containsKey(GAMES_APP_ID_KEY) ==
+            true
+        ) {
+            flags += DikcizAppCapability.GAMES_APP_ID
+        }
+        if (requested.any { it.startsWith(HEALTH_PERMISSION_PREFIX) }) {
+            flags += DikcizAppCapability.HEALTH_CONNECT
+        }
+        // Installing packages is a store signal only with
+        // the APK-view handler to go with the permission.
+        if (DikcizAppCapability.INSTALL_PACKAGES in flags &&
+            "android.permission.REQUEST_INSTALL_PACKAGES" !in requested
+        ) {
+            flags -= DikcizAppCapability.INSTALL_PACKAGES
+        }
+        val bits = requested
+            .map { it.substringAfterLast('.') }
+            .filterTo(mutableSetOf()) { it in INFORMATIVE_PERMISSIONS }
+        if (requested.any { it.startsWith(HEALTH_PERMISSION_PREFIX) }) {
+            bits += HEALTH_SUMMARY_BIT
         }
         return Entry(
             versionCode = PackageInfoCompat.getLongVersionCode(info),
@@ -181,14 +230,10 @@ internal class DikcizAppFeatureExtractor(context: Context) {
                 ?: ApplicationInfo.CATEGORY_UNDEFINED,
             manifestFlags = DikcizManifestFlags(
                 capabilities = flags,
-                permissionBits = info.requestedPermissions.orEmpty()
-                    .map { it.substringAfterLast('.') }
-                    .filterTo(mutableSetOf()) {
-                        it in INFORMATIVE_PERMISSIONS
-                    },
+                permissionBits = bits,
             ),
             description = application?.let { description(it) },
-            icon = application?.takeIf { withIcon }?.let { icon(it) },
+            icon = application?.let { icon(it) },
         )
     }
 
@@ -233,17 +278,34 @@ internal class DikcizAppFeatureExtractor(context: Context) {
             found.getOrPut(packageName) { mutableSetOf() } += capability
         }
         for ((capability, intent) in activityProbes()) {
-            packageManager.queryIntentActivities(
-                intent.setPackage(onlyPackage), PackageManager.MATCH_ALL,
-            ).forEach { add(it.activityInfo.packageName, capability) }
+            queryActivities(intent.setPackage(onlyPackage))
+                .forEach { add(it, capability) }
         }
-        for ((capability, action) in SERVICE_PROBES) {
-            packageManager.queryIntentServices(
-                Intent(action).setPackage(onlyPackage),
-                PackageManager.MATCH_ALL,
-            ).forEach { add(it.serviceInfo.packageName, capability) }
+        for ((capability, intent) in serviceProbes()) {
+            queryServices(intent.setPackage(onlyPackage))
+                .forEach { add(it, capability) }
         }
         return found
+    }
+
+    // detekt: platform boundary - one failing probe must
+    // not lose the rest of the batch
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private fun queryActivities(intent: Intent): List<String> = try {
+        packageManager.queryIntentActivities(
+            intent, PackageManager.MATCH_ALL,
+        ).map { it.activityInfo.packageName }
+    } catch (exception: RuntimeException) {
+        emptyList()
+    }
+
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private fun queryServices(intent: Intent): List<String> = try {
+        packageManager.queryIntentServices(
+            intent, PackageManager.MATCH_ALL,
+        ).map { it.serviceInfo.packageName }
+    } catch (exception: RuntimeException) {
+        emptyList()
     }
 
     private fun activityProbes(): List<Pair<DikcizAppCapability, Intent>> =
@@ -273,6 +335,26 @@ internal class DikcizAppFeatureExtractor(context: Context) {
             DikcizAppCapability.HOME to
                 Intent(Intent.ACTION_MAIN)
                     .addCategory(Intent.CATEGORY_HOME),
+            DikcizAppCapability.EPUB_VIEW to
+                Intent(Intent.ACTION_VIEW)
+                    .setType("application/epub+zip"),
+            DikcizAppCapability.EPUB_VIEW to
+                Intent(Intent.ACTION_VIEW)
+                    .setType("application/x-cbz"),
+            DikcizAppCapability.INSTALL_PACKAGES to
+                Intent(Intent.ACTION_VIEW)
+                    .setType("application/vnd.android.package-archive"),
+            DikcizAppCapability.HEALTH_CONNECT to
+                Intent(ACTION_HEALTH_RATIONALE),
+        )
+
+    private fun serviceProbes(): List<Pair<DikcizAppCapability, Intent>> =
+        SERVICE_PROBES.map { (capability, action) ->
+            capability to Intent(action)
+        } + listOf(
+            DikcizAppCapability.CAR_NAVIGATION to
+                Intent(ACTION_CAR_APP_SERVICE)
+                    .addCategory(CATEGORY_CAR_NAVIGATION),
         )
 
     companion object {
@@ -280,12 +362,47 @@ internal class DikcizAppFeatureExtractor(context: Context) {
         fun basicSignals(
             app: DikcizLaunchableApp,
             ownerNotesTags: List<String> = emptyList(),
-        ): DikcizAppClassifierSignals = DikcizAppClassifierSignals(
-            packageName = app.packageName,
-            label = app.originalLabel ?: app.label,
-            androidCategory = app.androidCategory,
-            ownerNotesTags = ownerNotesTags,
-        )
+        ): DikcizAppClassifierSignals {
+            val mainClass = mainActivityClass(app)
+            return DikcizAppClassifierSignals(
+                packageName = app.packageName,
+                label = app.originalLabel ?: app.label,
+                androidCategory = app.androidCategory,
+                manifestFlags = DikcizManifestFlags(
+                    capabilities = if (
+                        mainClass != null && isGameEngine(mainClass)
+                    ) {
+                        setOf(DikcizAppCapability.GAME_ENGINE)
+                    } else {
+                        emptySet()
+                    },
+                ),
+                ownerNotesTags = ownerNotesTags,
+                mainActivityClass = mainClass,
+            )
+        }
+
+        /**
+         * The launchable activity class from the flattened
+         * component string (`pkg/cls` or `pkg/.Main`), so
+         * pure logic never calls Android methods on
+         * ComponentName. Alias targets win over the alias.
+         */
+        fun mainActivityClass(app: DikcizLaunchableApp): String? {
+            val flattened = app.targetComponentString
+            val className = flattened.substringAfter('/', "")
+            if (className.isEmpty()) return null
+            return if (className.startsWith(".")) {
+                app.packageName + className
+            } else {
+                className
+            }
+        }
+
+        /** Verified game-engine launchable activities (CL-6). */
+        fun isGameEngine(className: String): Boolean =
+            className in GAME_ENGINE_CLASSES ||
+                className.startsWith("org.cocos2dx.")
 
         /**
          * The permission names the model learned from; the
@@ -302,7 +419,18 @@ internal class DikcizAppFeatureExtractor(context: Context) {
             "FOREGROUND_SERVICE_LOCATION",
             "FOREGROUND_SERVICE_CONNECTED_DEVICE",
             "FOREGROUND_SERVICE_HEALTH",
+            // CL-6 additions (18 -> 22 with the health
+            // summary bit below). BIND_VPN_SERVICE /
+            // BIND_AUTOFILL_SERVICE are service-declaration
+            // permissions, not requestedPermissions, and
+            // those roles already have capability probes.
+            "REQUEST_INSTALL_PACKAGES",
+            "MANAGE_EXTERNAL_STORAGE", "BLUETOOTH_SCAN",
+            HEALTH_SUMMARY_BIT,
         )
+
+        /** Summary bit for any `android.permission.health.*`. */
+        const val HEALTH_SUMMARY_BIT = "HEALTH_CONNECT"
 
         private val SERVICE_PROBES = listOf(
             DikcizAppCapability.IME to "android.view.InputMethod",
@@ -311,7 +439,35 @@ internal class DikcizAppFeatureExtractor(context: Context) {
                 "android.service.autofill.AutofillService",
             DikcizAppCapability.NFC_HCE to
                 "android.nfc.cardemulation.action.HOST_APDU_SERVICE",
+            DikcizAppCapability.MEDIA_SESSION to
+                "android.media.browse.MediaBrowserService",
+            DikcizAppCapability.MEDIA_SESSION to
+                "androidx.media3.session.MediaSessionService",
+            DikcizAppCapability.PRINT_SERVICE to
+                "android.printservice.PrintService",
+            DikcizAppCapability.ACCESSIBILITY_SERVICE to
+                "android.accessibilityservice.AccessibilityService",
+            DikcizAppCapability.QS_TILE to
+                "android.service.quicksettings.action.QS_TILE",
         )
+
+        private val GAME_ENGINE_CLASSES = setOf(
+            "com.unity3d.player.UnityPlayerActivity",
+            "org.godotengine.godot.Godot",
+            "com.epicgames.ue4.GameActivity",
+            "com.epicgames.unreal.GameActivity",
+            "com.badlogic.gdx.backends.android.AndroidApplication",
+        )
+        private const val GAMES_APP_ID_KEY =
+            "com.google.android.gms.games.APP_ID"
+        private const val HEALTH_PERMISSION_PREFIX =
+            "android.permission.health."
+        private const val ACTION_HEALTH_RATIONALE =
+            "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"
+        private const val ACTION_CAR_APP_SERVICE =
+            "androidx.car.app.CarAppService"
+        private const val CATEGORY_CAR_NAVIGATION =
+            "androidx.car.app.category.NAVIGATION"
 
         private const val ANY_WEB_ADDRESS = "https://example.invalid"
         private const val ACTION_STILL_IMAGE_CAMERA =

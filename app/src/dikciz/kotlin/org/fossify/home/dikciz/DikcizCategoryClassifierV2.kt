@@ -527,8 +527,12 @@ internal class DikcizCategoryClassifierV2(
         val roles = signals.manifestFlags.capabilities
             .sortedBy { it.ordinal }
             .mapNotNull { capability ->
-                val role = capability.modelRole ?: return@mapNotNull null
-                model.manifestRoles[role]?.let { "$role role" to it }
+                val role = capability.modelRole
+                val domain = capability.explicitDomain
+                    ?: role?.let { model.manifestRoles[it] }
+                domain?.let {
+                    "${role ?: capability.name.lowercase()} role" to it
+                }
             }
         val category = signals.androidCategory
             .takeIf { it in EXPLICIT_ANDROID_CATEGORIES }

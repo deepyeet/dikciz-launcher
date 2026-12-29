@@ -41,7 +41,8 @@ sys.path.insert(
     0, str(ROOT / "scripts/category_classifier")
 )
 from build_real_corpus import (  # noqa: E402
-    DOMAINS, HINT_OVERRIDES, HINT_TO_DOMAIN, UNHINTED_LABELS,
+    DOMAINS, HINT_OVERRIDES, HINT_TO_DOMAIN,
+    INFORMATIVE_PERMISSIONS, UNHINTED_LABELS,
     developer_group, fdroid_domain, load_alias_corpus,
 )
 from train_category_classifier import (  # noqa: E402
@@ -128,7 +129,7 @@ def matches_encryption_package(package):
 def kotlin_domains():
     text = TAXONOMY_KT.read_text(encoding="utf-8")
     block = text.split("enum class DikcizAppDomain")[1]
-    block = block.split("companion object")[0]
+    block = block.split(chr(10) + "        )")[0]
     return re.findall(r'\(\"([a-z_]+)\"\)', block)
 
 
@@ -588,6 +589,23 @@ def main():
             row["packageName"].lower() in v23_packages
             for row in dev_cv if row["source"] != "S0-aliases"),
             "dev-cv overlaps v2/v3 packages")
+
+    # CL-6: informative-permission parity Kotlin <-> Python.
+    extractor_kt = (
+        ROOT / "app/src/dikciz/kotlin/org/fossify/home/dikciz"
+        / "DikcizAppFeatureExtractor.kt").read_text(encoding="utf-8")
+    block = extractor_kt.split("val INFORMATIVE_PERMISSIONS = setOf(")[1]
+    block = block.split(chr(10) + "        )")[0]
+    kotlin_perms = set(re.findall(r'"([A-Z_]+)"', block))
+    # HEALTH_SUMMARY_BIT is referenced by constant, not literal.
+    if "HEALTH_SUMMARY_BIT" in block:
+        kotlin_perms.add("HEALTH_CONNECT")
+    check(kotlin_perms == INFORMATIVE_PERMISSIONS,
+          "informative permissions drifted: "
+          f"kotlin-only {sorted(kotlin_perms - INFORMATIVE_PERMISSIONS)} "
+          f"python-only {sorted(INFORMATIVE_PERMISSIONS - kotlin_perms)}")
+    check(len(INFORMATIVE_PERMISSIONS) == 22,
+          "informative permissions != 22")
 
     if errors:
         for error in errors[:50]:
