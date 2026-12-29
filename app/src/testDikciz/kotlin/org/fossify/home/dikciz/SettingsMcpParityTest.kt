@@ -18,12 +18,17 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class SettingsMcpParityTest {
 
+    private data class ToolSchema(
+        val properties: Set<String>,
+        val actions: Set<String>,
+    )
+
     private data class Product(
         val rows: Map<String, String?>,
         val leaves: Set<String>,
         /** Command type to the patch fields its production parser takes. */
         val fields: Map<String, Set<String>>,
-        val commands: Map<String, Set<String>>,
+        val commands: Map<String, ToolSchema>,
     )
 
     private fun table(): JSONObject {
@@ -43,8 +48,8 @@ class SettingsMcpParityTest {
         return (0 until array.length()).map { array.getString(it) }
     }
 
-    /** Catalogue command type to its input schema property names. */
-    private fun catalogue(): Map<String, Set<String>> {
+    /** Catalogue command type to its input schema property names and action enum. */
+    private fun catalogue(): Map<String, ToolSchema> {
         val tools = DikcizMcpControlPlane.toolCatalogue().getJSONArray("tools")
         return (0 until tools.length()).associate { index ->
             val tool = tools.getJSONObject(index)
@@ -52,7 +57,16 @@ class SettingsMcpParityTest {
                 .getJSONObject("frecency").getString("command")
             val properties = tool.getJSONObject("inputSchema")
                 .optJSONObject("properties") ?: JSONObject()
-            command to properties.keys().asSequence().toSet()
+            val actionEnum = properties.optJSONObject("action")?.optJSONArray("enum")
+            val actions = if (actionEnum != null) {
+                (0 until actionEnum.length()).map { actionEnum.getString(it) }.toSet()
+            } else {
+                emptySet()
+            }
+            command to ToolSchema(
+                properties = properties.keys().asSequence().toSet(),
+                actions = actions,
+            )
         }
     }
 
@@ -85,8 +99,11 @@ class SettingsMcpParityTest {
             "chromeSet", "gridSet", "themeApply", "controlPortsSet",
             "tsnetSet", "listenerKeepaliveSet", "policyUpdate",
         ).forEach { command ->
-            fields[command] = commands.getValue(command) - SCHEMA_CONTROL_FIELDS
+            fields[command] = commands.getValue(command).properties - SCHEMA_CONTROL_FIELDS
         }
+        fields["agentCardsPolicy"] =
+            (commands.getValue("agentCardsPolicy").properties - SCHEMA_CONTROL_FIELDS - "action") +
+                ConfigKeyEnumeration.fieldNames(DikcizAgentCards.Policy::class.java)
         return Product(
             rows = SettingsRegistry.rows.associate { it.id to it.configKey },
             leaves = ConfigKeyEnumeration.allKeys(),
@@ -118,8 +135,14 @@ class SettingsMcpParityTest {
             }
         }
         rows.forEach { (id, entry) ->
-            entry.strings("keys").filter { it !in keys }
-                .forEach { found += "row $id names unknown key $it" }
+            entry.strings("keys").forEach { key ->
+                val keyEntry = keys[key]
+                when {
+                    keyEntry == null -> found += "row $id names unknown key $key"
+                    keyEntry.optString("kind") == "mcpOnly" ->
+                        found += "row $id names mcpOnly key $key"
+                }
+            }
         }
 
         (product.leaves - keys.keys).forEach { found += "config leaf not in table: $it" }
@@ -148,10 +171,13 @@ class SettingsMcpParityTest {
             listOf(entry.optString("command")) + entry.strings("also")
         }.filter { it.isNotEmpty() }.toSet()
         (named - product.commands.keys).forEach { found += "table names unknown command $it" }
-        product.commands.keys
-            .filter { command -> WRITING_SUFFIXES.any { command.endsWith(it) } }
-            .filter { it !in named }
-            .forEach { found += "writing command not in table: $it" }
+        product.commands.forEach { (command, schema) ->
+            val isWriter = WRITING_SUFFIXES.any { command.endsWith(it) } ||
+                schema.actions.any { it in WRITING_ACTIONS }
+            if (isWriter && command !in named) {
+                found += "writing command not in table: $command"
+            }
+        }
 
         (rows + keys).forEach { (name, entry) ->
             val kind = entry.optString("kind")
@@ -236,8 +262,33 @@ class SettingsMcpParityTest {
         )
         failsWith(
             "writing command not in table: newThingSet",
-            product.copy(commands = product.commands + ("newThingSet" to emptySet())),
+            product.copy(commands = product.commands + ("newThingSet" to ToolSchema(emptySet(), emptySet()))),
         )
+        failsWith(
+            "writing command not in table: newThingPolicy",
+            product.copy(commands = product.commands + ("newThingPolicy" to ToolSchema(emptySet(), emptySet()))),
+        )
+        failsWith(
+            "writing command not in table: newThingSettings",
+            product.copy(commands = product.commands + ("newThingSettings" to ToolSchema(emptySet(), emptySet()))),
+        )
+        failsWith(
+            "writing command not in table: newActionWriter",
+            product.copy(
+                commands = product.commands + (
+                    "newActionWriter" to ToolSchema(setOf("action"), setOf("get", "set"))
+                    ),
+            ),
+        )
+        val grownPolicy = product.fields.getValue("agentCardsPolicy") + "newCap"
+        failsWith(
+            "patch field not in table: agentCardsPolicy newCap",
+            product.copy(fields = product.fields + ("agentCardsPolicy" to grownPolicy)),
+        )
+        failsWith("row settings:dataSurface names mcpOnly key dataSurface.sensorTriggers") {
+            it.getJSONObject("rows").getJSONObject("settings:dataSurface")
+                .getJSONArray("keys").put("dataSurface.sensorTriggers")
+        }
         failsWith("table names unknown command removedSet") {
             it.getJSONObject("keys").getJSONObject("appNames").put("command", "removedSet")
         }
@@ -253,6 +304,7 @@ class SettingsMcpParityTest {
     @Test
     fun knownExceptionsAreExactlyThese() {
         val table = table()
+        val rows = table.entries("rows")
         val keys = table.entries("keys")
         assertEquals(
             setOf(
@@ -264,7 +316,7 @@ class SettingsMcpParityTest {
             keys.ofKind("config"),
         )
         assertEquals(PHONE_ONLY_KEYS, keys.ofKind("phoneOnly"))
-        assertEquals(PHONE_ONLY_ROWS, table.entries("rows").ofKind("phoneOnly"))
+        assertEquals(PHONE_ONLY_ROWS, rows.ofKind("phoneOnly"))
         assertEquals(MCP_ONLY_KEYS, keys.ofKind("mcpOnly"))
         assertEquals(
             PENDING_RANKING_PAGE.map { "frecency.$it" }.toSet(),
@@ -274,12 +326,34 @@ class SettingsMcpParityTest {
             PENDING_APP_RULES_PAGE.map { "frecency.$it" }.toSet(),
             keys.ofKind("mcpOnly", "D29-14"),
         )
+        assertEquals(
+            setOf(
+                "lifecycle.listenerHeal",
+                "lifecycle.tokenLifecycle",
+                "lifecycle.tokenPolicy",
+                "lifecycle.reaffirmHolders",
+                "lifecycle.reset",
+            ),
+            rows.getValue("settings:lifecycle").strings("keys").toSet(),
+        )
+        assertEquals(
+            setOf("profiles.activeProfileId", "profiles.saveCurrentAs"),
+            rows.getValue("settings:item:profiles").strings("keys").toSet(),
+        )
+        val sensorReason = keys.getValue("dataSurface.sensorTriggers").getString("reason")
+        assertTrue(
+            "sensorTriggers reason should mention 0.53 legacy/ignored: $sensorReason",
+            sensorReason.contains("0.53") && sensorReason.contains("ignored", ignoreCase = true),
+        )
     }
 
     private companion object {
         val KINDS = setOf("command", "config", "phoneOnly", "androidUi", "info", "mcpOnly")
         val REASON_KINDS = setOf("phoneOnly", "androidUi", "info", "mcpOnly")
-        val WRITING_SUFFIXES = listOf("Set", "Update", "Apply", "Configure", "Enable", "Disable")
+        val WRITING_SUFFIXES = listOf(
+            "Set", "Update", "Apply", "Configure", "Enable", "Disable", "Policy", "Settings",
+        )
+        val WRITING_ACTIONS = setOf("set", "configure")
         val SCHEMA_CONTROL_FIELDS = setOf(
             "_ack", "_fields", "autoRequestPermissions", "discardQuarantined",
             "expectedConfigRevision", "expectedRevision",
@@ -302,6 +376,9 @@ class SettingsMcpParityTest {
             "dataSurface.widgetConsents",
             "dataSurface.reset",
             "dataSurface.fileIndexEnablement",
+            "lifecycle.tokenPolicy",
+            "lifecycle.reaffirmHolders",
+            "lifecycle.reset",
             "controlPorts.listenAddress",
             "tsnet.authKey",
             "tsnet.enrolment",
@@ -328,8 +405,15 @@ class SettingsMcpParityTest {
             "searchProviders.webSearchUrlTemplate",
             "profiles.profiles",
             "profiles.delete",
-            "profiles.saveCurrentAs",
             "dataSurface.sensorTriggers",
+            "agentCardsPolicy.quietHoursEnabled",
+            "agentCardsPolicy.quietStartMinute",
+            "agentCardsPolicy.quietEndMinute",
+            "agentCardsPolicy.urgentDuringQuietHours",
+            "agentCardsPolicy.maximumActiveCards",
+            "agentCardsPolicy.maximumPostsPerHour",
+            "agentCardsPolicy.maximumPostsPerDay",
+            "agentCardsPolicy.scopedMaximumPriority",
             "analytics.explain",
             "analytics.usage",
             "audit.retention",
@@ -349,6 +433,11 @@ class SettingsMcpParityTest {
         /** Owner state and tools with neither a config leaf nor a patch field. */
         val OUTSIDE_CONFIG_KEYS = setOf(
             "dataSurface.fileIndexEnablement",
+            "lifecycle.listenerHeal",
+            "lifecycle.tokenLifecycle",
+            "lifecycle.tokenPolicy",
+            "lifecycle.reaffirmHolders",
+            "lifecycle.reset",
             "controlPorts.listenAddress",
             "tsnet.authKey",
             "tsnet.enrolment",

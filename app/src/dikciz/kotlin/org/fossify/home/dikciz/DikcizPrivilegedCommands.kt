@@ -387,7 +387,8 @@ internal object DikcizPrivilegedCommands {
             throw DikcizAutomationRequestException(
                 DikcizPrivileged.ERROR_CORRUPT,
                 "Privileged state is corrupt; reset it from the " +
-                    "phone first",
+                    "phone first; open " +
+                    DikcizSettingsPolicy.phoneOnlyPage(DikcizPrivileged.TYPE_UPDATE),
             )
         }
         var notificationChanged = false
@@ -399,7 +400,8 @@ internal object DikcizPrivilegedCommands {
                 throw DikcizAutomationRequestException(
                     DikcizPrivileged.ERROR_CORRUPT,
                     "Privileged state is corrupt; reset it from " +
-                        "the phone first",
+                        "the phone first; open " +
+                        DikcizSettingsPolicy.phoneOnlyPage(DikcizPrivileged.TYPE_UPDATE),
                 )
             }
             if (expectedRevision != null &&

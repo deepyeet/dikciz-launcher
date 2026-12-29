@@ -11,7 +11,7 @@ import android.content.Context
  */
 internal object DikcizPowerMode {
     const val ERROR_OFF = "power_mode_off"
-    const val OFF_MESSAGE = "Power mode is off. The owner turns it on in Frecency Settings, Power."
+    const val OFF_MESSAGE = "Power mode is off. The owner turns it on in Frecency Settings, Power and automation."
 
     @Volatile
     private var application: Context? = null

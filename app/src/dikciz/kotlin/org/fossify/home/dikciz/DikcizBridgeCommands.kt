@@ -1152,7 +1152,8 @@ internal object DikcizBridgeCommands {
         if (DikcizBridges.isCorrupt()) {
             throw DikcizAutomationRequestException(
                 DikcizBridges.ERROR_CORRUPT,
-                "Bridge state is corrupt; reset it from the phone first",
+                "Bridge state is corrupt; reset it from the phone first; open " +
+                    DikcizSettingsPolicy.phoneOnlyPage(DikcizBridges.TYPE_UPDATE),
             )
         }
         // Phone-only fields are checked before any mutation, and
@@ -1171,7 +1172,8 @@ internal object DikcizBridgeCommands {
             if (DikcizBridges.isCorrupt()) {
                 throw DikcizAutomationRequestException(
                     DikcizBridges.ERROR_CORRUPT,
-                    "Bridge state is corrupt; reset it from the phone first",
+                    "Bridge state is corrupt; reset it from the phone first; open " +
+                        DikcizSettingsPolicy.phoneOnlyPage(DikcizBridges.TYPE_UPDATE),
                 )
             }
             if (expectedRevision != null &&

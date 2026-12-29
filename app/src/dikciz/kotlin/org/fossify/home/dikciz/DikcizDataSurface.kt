@@ -671,7 +671,8 @@ internal object DikcizDataSurface {
             throw DikcizAutomationRequestException(
                 ERROR_CORRUPT,
                 "Data surface state is corrupt and fails closed; " +
-                    "reset it on the phone",
+                    "reset it on the phone; open " +
+                    DikcizSettingsPolicy.phoneOnlyPage(TYPE_UPDATE),
             )
         }
         val current = stateLocked()

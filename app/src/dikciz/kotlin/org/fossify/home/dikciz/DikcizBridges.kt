@@ -681,7 +681,8 @@ internal object DikcizBridges {
             throw DikcizAutomationRequestException(
                 ERROR_CORRUPT,
                 "Bridge state is corrupt and fails closed; " +
-                    "reset it from the phone Bridges settings",
+                    "reset it from the phone Bridges settings; open " +
+                    DikcizSettingsPolicy.phoneOnlyPage(TYPE_UPDATE),
             )
         }
         if (!state().taskerWriteEnabled) {
@@ -705,7 +706,8 @@ internal object DikcizBridges {
             throw DikcizAutomationRequestException(
                 ERROR_CORRUPT,
                 "Bridge state is corrupt and fails closed; " +
-                    "reset it from the phone Bridges settings",
+                    "reset it from the phone Bridges settings; open " +
+                    DikcizSettingsPolicy.phoneOnlyPage(TYPE_UPDATE),
             )
         }
         val bridgeState = state().bridge(bridge)
@@ -998,6 +1000,13 @@ internal object DikcizBridges {
             corruptReason = null
         }
         DikcizBridgeCounters.resetForTest()
+    }
+
+    internal fun installCorruptForTest(reason: String = "test") {
+        synchronized(lock) {
+            cached = State()
+            corruptReason = reason
+        }
     }
 }
 

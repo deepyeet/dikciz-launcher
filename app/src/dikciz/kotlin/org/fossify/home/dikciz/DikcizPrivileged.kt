@@ -470,7 +470,8 @@ internal object DikcizPrivileged {
             throw DikcizAutomationRequestException(
                 ERROR_CORRUPT,
                 "Privileged state is corrupt and fails closed; " +
-                    "reset it from Accessibility, notifications and Shizuku",
+                    "reset it from " +
+                    DikcizSettingsPolicy.phoneOnlyPage(TYPE_UPDATE),
             )
         }
     }
@@ -625,6 +626,13 @@ internal object DikcizPrivileged {
         synchronized(lock) {
             cached = state
             corruptReason = null
+        }
+    }
+
+    internal fun installCorruptForTest(reason: String = "test") {
+        synchronized(lock) {
+            cached = State()
+            corruptReason = reason
         }
     }
 }
