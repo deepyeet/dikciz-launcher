@@ -169,6 +169,7 @@ class CategorySuggestionsDialogTest : UiStageTest() {
                 onSwitchChanged = {},
             )
             fail("Switch row with onClick must be refused")
+            // detekt: expected refusal is the assertion
         } catch (expected: IllegalArgumentException) {
             assertTrue(
                 expected.message.orEmpty()

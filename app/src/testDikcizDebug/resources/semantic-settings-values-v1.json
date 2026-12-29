@@ -41,8 +41,10 @@
   "SEMANTIC_SETTINGS_PRIVILEGED": "settings:privileged",
   "SEMANTIC_SETTINGS_RESET": "settings:reset",
   "SEMANTIC_SETTINGS_RESET_CONFIRM": "settings:reset-confirm",
+  "SEMANTIC_SETTINGS_ROOT_ACCESS": "settings:item:root-access",
   "SEMANTIC_SETTINGS_SAFE_MODE": "settings:safe-mode",
   "SEMANTIC_SETTINGS_SAVE_PAGES": "settings:save-pages",
   "SEMANTIC_SETTINGS_SAVE_PAGE_GRID": "settings:save-page-grid",
+  "SEMANTIC_SETTINGS_TERMUX": "settings:item:termux",
   "SEMANTIC_SETTINGS_THEMES": "settings:themes"
 }

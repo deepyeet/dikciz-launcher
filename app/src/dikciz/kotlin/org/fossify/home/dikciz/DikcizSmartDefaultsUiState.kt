@@ -2,11 +2,11 @@ package org.fossify.home.dikciz
 
 import android.graphics.Typeface
 import android.view.View
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.roundToInt
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.UiButton
 import org.fossify.home.dikciz.ui.UiTheme
 import org.fossify.home.dikciz.ui.UiTypeRole
 import org.fossify.home.dikciz.ui.applyUiType
@@ -206,12 +206,11 @@ internal fun DikcizHomeActivity.buildSmartDefaultsCard(): View? {
         labelRes: Int,
         action: () -> Unit,
     ) {
-        val button = Button(this).apply {
-            text = getString(labelRes)
+        val button = UiButton(this).apply {
+            configure(getString(labelRes)) { action() }
             minHeight = dp(48)
             minWidth = dp(48)
             contentDescription = "${getString(labelRes)}: $title"
-            setOnClickListener { action() }
         }
         registerAutomationView(id, button)
         row.addView(button)

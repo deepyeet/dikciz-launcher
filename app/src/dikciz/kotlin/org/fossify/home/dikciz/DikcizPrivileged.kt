@@ -155,11 +155,12 @@ internal object DikcizPrivileged {
      * and cannot be recognised; the changelog advises
      * turning such a gate off and on once.
      */
-    // detekt: fail-closed - a repair that cannot persist
-    // must not crash attach() (Application.onCreate calls
-    // it); the stored dock epoch stays, effectiveEpoch
-    // keeps suspending every non-reaffirmed holder, and
-    // the next attach retries.
+    // A repair that cannot persist must not crash
+    // attach() (Application.onCreate calls it); the
+    // stored dock epoch stays, effectiveEpoch keeps
+    // suspending every non-reaffirmed holder, and the
+    // next attach retries.
+    // detekt: fail-closed, see above
     @Suppress("TooGenericExceptionCaught")
     fun repairDockEpochs(now: Long) {
         if (isCorrupt()) return
@@ -189,6 +190,7 @@ internal object DikcizPrivileged {
                     ),
                 )
             }
+            // detekt: fail-closed via effectiveEpoch, see above
         } catch (_: Exception) {
             // Fail closed via effectiveEpoch; see above.
         }

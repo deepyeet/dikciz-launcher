@@ -364,6 +364,8 @@ internal class DikcizAppGraphEngine(
                     anchor?.let { outgoingEvidence(it, nowMs) }
                         ?: 0.0,
                 )
+                // detekt: fail-closed, a broken prior must
+                // never lift (or crash) ranking
             } catch (ignored: RuntimeException) {
                 phase1
             }

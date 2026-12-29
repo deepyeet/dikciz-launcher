@@ -92,6 +92,7 @@ internal object DikcizRankingSettings {
         return try {
             LocalDate.parse(text, DateTimeFormatter.ISO_LOCAL_DATE)
                 .atStartOfDay(zone).toInstant().toEpochMilli()
+            // detekt: unparseable freeze date reads as no date
         } catch (_: DateTimeParseException) {
             null
         }
