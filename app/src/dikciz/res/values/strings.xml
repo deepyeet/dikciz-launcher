@@ -573,6 +573,13 @@
     <string name="dikciz_drawer_gesture_slide">Slide up to filter \u00b7 Centre clears</string>
     <string name="dikciz_drawer_gesture_slide_jump">Slide up to jump \u00b7 Centre clears</string>
     <string name="dikciz_drawer_gesture_status">%1$s \u00b7 %2$d</string>
+    <!-- D29-11: apps of a Filter map band beyond the icons drawn. -->
+    <string name="dikciz_drawer_map_more">+%1$d</string>
+    <!-- D29-11: a Filter sheet row as TalkBack reads it. -->
+    <plurals name="dikciz_drawer_map_spoken">
+        <item quantity="one">%1$s, %2$d app</item>
+        <item quantity="other">%1$s, %2$d apps</item>
+    </plurals>
     <string name="dikciz_drawer_review_suggestions">Review suggestions</string>
     <string name="dikciz_drawer_settings">App list settings</string>
     <string name="dikciz_drawer_section_more">+%1$d more</string>

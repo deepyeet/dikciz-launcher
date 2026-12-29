@@ -70,6 +70,12 @@ class DrawerRedesignedPictureTest : UiStageTest() {
         view.iconProvider = { app, _ ->
             UiFixtures.icon(app.packageName.removePrefix("example.invented.app").toInt())
         }
+        view.cachedIconProvider = { wanted ->
+            wanted.associate { app ->
+                app.serializedTargetKey to
+                    UiFixtures.icon(app.packageName.removePrefix("example.invented.app").toInt())
+            }
+        }
         view.applyDrawerConfiguration(
             DikcizDrawerConfiguration(openKeyboard = false, showSuggestions = false),
         )

@@ -83,6 +83,8 @@ internal data class DrawerPreparedPlan(
     val sourceApplications: List<DikcizLaunchableApp> =
         emptyList(),
     val sortInputs: DrawerSortInputs = DrawerSortInputs.EMPTY,
+    /** D29-11: the Filter map, when built off main with the plan. */
+    val minimap: DrawerMinimap? = null,
 )
 
 /**
@@ -98,6 +100,23 @@ internal class DrawerWarmCache {
 
     fun get(key: DrawerPlanKey): DrawerPreparedPlan? =
         plan?.takeIf { it.key == key }
+
+    /**
+     * D29-11: the map of the retained plan, only when it was
+     * built from exactly these inputs; the active filter and
+     * opened category do not change the map.
+     */
+    fun minimapFor(
+        applications: List<DikcizLaunchableApp>,
+        categories: List<DrawerCategory>,
+        sortInputs: DrawerSortInputs,
+        excludedKeys: Set<String>,
+    ): DrawerMinimap? = plan?.takeIf {
+        it.sourceApplications == applications &&
+            it.key.categories == categories &&
+            it.sortInputs == sortInputs &&
+            it.key.previewExcludedKeys == excludedKeys
+    }?.minimap
 
     /** B1: key hit plus exact source list and sort inputs. */
     fun get(
@@ -152,6 +171,8 @@ internal data class DrawerBrowseInputs(
     val cardColumns: Int,
     val locale: Locale,
     val previewExcludedKeys: Set<String> = emptySet(),
+    /** D29-11: set off main only, so opening never pays for the map. */
+    val gestureSpec: DrawerGestureSpec? = null,
 )
 
 /**
@@ -164,6 +185,29 @@ internal data class DrawerBrowseInputs(
  */
 internal object DrawerBrowsePlanBuilder {
     fun build(inputs: DrawerBrowseInputs): DrawerPreparedPlan {
+        val prepared = buildPlan(inputs)
+        return prepared.copy(minimap = minimap(inputs, prepared))
+    }
+
+    /** D29-11: the gesture's own sectors over [prepared], or null without a spec. */
+    fun minimap(
+        inputs: DrawerBrowseInputs,
+        prepared: DrawerPreparedPlan,
+    ): DrawerMinimap? {
+        val spec = inputs.gestureSpec ?: return null
+        val sectors = DrawerGestureFilterModel.buildSectors(
+            applications = inputs.applications,
+            categories = inputs.categories,
+            sortInputs = inputs.sortInputs,
+            maxSectors = spec.maxSectors,
+            titles = spec.titles,
+            excludedKeys = inputs.previewExcludedKeys,
+            locale = inputs.locale,
+        )
+        return DrawerMinimapModel.build(sectors, prepared)
+    }
+
+    private fun buildPlan(inputs: DrawerBrowseInputs): DrawerPreparedPlan {
         val grouped = DrawerBrowsePlanner.isGrouped(
             inputs.browseMode,
             inputs.applications,

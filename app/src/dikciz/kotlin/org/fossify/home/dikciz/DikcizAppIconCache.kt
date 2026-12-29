@@ -114,6 +114,44 @@ internal class DikcizAppIconCache(
         }
     }
 
+    /**
+     * D29-11: icons already loaded for [targets], at whatever
+     * size the cache holds (largest wins), drawn over the
+     * cached bitmap: no load, no copy. A missing target is
+     * simply absent. Keyed by serialized target key.
+     */
+    fun peek(targets: Collection<AppTargetKey>): Map<String, Drawable> {
+        val wanted = targets.associateBy { it.serializedKey() }
+        val style = styleSuffix(shape, themedIcons)
+        val best = HashMap<String, Bitmap>()
+        synchronized(lock) {
+            cache.snapshot().forEach { (key, entry) ->
+                if (!entry.loaded || !key.endsWith(style)) return@forEach
+                val target = key.removeSuffix(style).substringBeforeLast('@')
+                if (target in wanted && entry.bitmap.width > (best[target]?.width ?: 0)) {
+                    best[target] = entry.bitmap
+                }
+            }
+        }
+        return best.mapValues { (key, bitmap) ->
+            val target = wanted.getValue(key)
+            val base = greyWhenPaused(target, BitmapDrawable(appContext.resources, bitmap))
+            if (target.isWorkProfile) MarkedIconDrawable(base = base, workMark = true) else base
+        }
+    }
+
+    /** The part of a cache key that changes with shape, theming and palette. */
+    private fun styleSuffix(shapeNow: IconShape, themedNow: Boolean): String {
+        val palette = UiTheme.current
+        val themeSuffix = if (themedNow) {
+            "|${palette.accentContainer.toUInt().toString(16)}:" +
+                palette.onAccentContainer.toUInt().toString(16)
+        } else {
+            ""
+        }
+        return "|${shapeNow.persistedValue}|$themedNow$themeSuffix"
+    }
+
     /** Personal-copy icon for one activity component. */
     fun icon(component: ComponentName, sizePixels: Int): Drawable =
         icon(
@@ -223,13 +261,7 @@ internal class DikcizAppIconCache(
         val themedAtRequest = themedIcons
         val accentContainer = palette.accentContainer
         val onAccentContainer = palette.onAccentContainer
-        val themeSuffix = if (themedAtRequest) {
-            "|${accentContainer.toUInt().toString(16)}:" +
-                onAccentContainer.toUInt().toString(16)
-        } else {
-            ""
-        }
-        val fullKey = "$key|${shapeAtRequest.persistedValue}|$themedAtRequest$themeSuffix"
+        val fullKey = key + styleSuffix(shapeAtRequest, themedAtRequest)
         synchronized(lock) {
             cache.get(fullKey)?.let {
                 return BitmapDrawable(appContext.resources, it.bitmap)

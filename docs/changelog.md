@@ -11,6 +11,26 @@ nav_order: 10
 
 ### Changed
 
+- **Holding Filter now shows the whole drawer, drawn
+  small.** One full-width band per group, in the order the
+  slide already used (first group nearest the thumb), with
+  the group's name, its apps' icons and `+n` for the rest.
+  The current band is highlighted, the others fade, and its
+  name also shows above your thumb. The slide itself is
+  unchanged. A tap opens the same bands as a scrollable
+  list, read by TalkBack as name and count (for example
+  "Finance, 12 apps"; it no longer reads app names). Where
+  the bands would not fit (landscape, a split screen wider
+  than it is tall, many groups on a short screen, very
+  large text) holding shows the compact list as before.
+  With the keyboard up, holding Filter puts it away and
+  draws the map at full height without it coming back, and
+  a thumb that has not moved no longer changes the group
+  while the keyboard leaves. Hidden, archived and
+  don't-learn apps appear in neither the icons nor `+n`.
+  Icons are only read from those already loaded; one not
+  loaded yet draws as a circle. The zoom-in animation is
+  skipped when motion is reduced.
 - **One phone-only Root gate.** Root shell commands
   (`shell`, `shellStream`, `shellSessionStart` with
   `root=true` or `backend=root`) and root

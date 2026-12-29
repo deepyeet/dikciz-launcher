@@ -30,7 +30,6 @@ import org.fossify.home.dikciz.DikcizBridges
 import org.fossify.home.dikciz.DikcizCategories
 import org.fossify.home.dikciz.DikcizCategoriesConfiguration
 import org.fossify.home.dikciz.DikcizCategoryOrganization
-import org.fossify.home.dikciz.DikcizCategoryPreview
 import org.fossify.home.dikciz.DikcizDrawerOrganization
 import org.fossify.home.dikciz.DrawerAppSortMode
 import org.fossify.home.dikciz.DrawerBrowseMode
@@ -322,17 +321,27 @@ internal class DrawerHost(
         view.gestureExcludedKeys = excludedKeys(fresh, frecency)
         val inputs = view.snapshotNextOpenPlanInputs(fresh)
             ?: return
-        if (view.warmCache.get(
-                inputs.key, inputs.applications,
-                inputs.sortInputs,
-            ) != null
-        ) {
+        val cached = view.warmCache.get(
+            inputs.key, inputs.applications,
+            inputs.sortInputs,
+        )
+        val density = view.resources.displayMetrics.density
+        val mapIconPx = (DrawerMinimapModel.ICON_DP * density).toInt()
+        if (cached?.minimap != null) {
+            // Scrolling a long list can push map icons out.
+            activity.catalogueExecutor.execute {
+                prewarmMinimapIcons(cached, mapIconPx)
+            }
             return
         }
-        val density = view.resources.displayMetrics.density
         activity.catalogueExecutor.execute {
-            val plan = DrawerBrowsePlanBuilder.build(inputs)
+            // D29-11: a plan built at open has no Filter map
+            // yet; keep its items (no resubmit) and add one.
+            val plan = cached?.copy(
+                minimap = DrawerBrowsePlanBuilder.minimap(inputs, cached),
+            ) ?: DrawerBrowsePlanBuilder.build(inputs)
             view.warmCache.store(plan)
+            prewarmMinimapIcons(plan, mapIconPx)
             val iconPx = (inputs.key.iconSize * density).toInt()
                 .coerceAtLeast(1)
             plan.items.asSequence()
@@ -345,6 +354,23 @@ internal class DrawerHost(
                         )
                     }
                 }
+        }
+    }
+
+    /**
+     * D29-11: load the map's icons now, so the gesture only
+     * reads the cache. Apps already loaded at any size stay.
+     */
+    private fun prewarmMinimapIcons(plan: DrawerPreparedPlan, sizePixels: Int) {
+        val keys = plan.minimap?.bands
+            ?.flatMapTo(LinkedHashSet()) { it.appKeys.take(PREWARM_ICONS_PER_BAND) }
+            ?: return
+        val targets = plan.sourceApplications
+            .filter { it.serializedTargetKey in keys }
+            .map { it.targetKey() }
+        val loaded = activity.appIconCache.peek(targets)
+        targets.filter { it.serializedKey() !in loaded }.forEach { target ->
+            runCatching { activity.appIconCache.icon(target, sizePixels.coerceAtLeast(1)) }
         }
     }
 
@@ -370,6 +396,9 @@ internal class DrawerHost(
     private fun bindView() {
         view.iconProvider = { application, sizePixels ->
             activity.appIconCache.icon(application.targetKey(), sizePixels)
+        }
+        view.cachedIconProvider = { applications ->
+            activity.appIconCache.peek(applications.map { it.targetKey() })
         }
         view.suggestionStrip.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             activity.publishSuggestionBounds()
@@ -1380,56 +1409,45 @@ internal class DrawerHost(
 
     /**
      * DW-11 plain-tap picker: the accessible twin of the
-     * hold-and-swipe scrub. One 48dp row per sector with
-     * its count and preview names spoken; picking applies
-     * exactly what releasing the scrub on that row keeps.
+     * hold-and-swipe scrub. D29-11: the same bands as the
+     * map, one row of at least 48dp each, spoken as name and
+     * count; picking applies exactly what releasing the scrub
+     * on that band keeps.
      */
     private fun showGestureFilterSheet(sectors: List<FilterSector>) {
         val host = activity.overlayHostOrNull() ?: return
+        val map = view.gestureMinimap(sectors)
+        val icons = view.cachedMinimapIcons(map)
         val column = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
         }
         var entry: UiOverlayHost.Entry? = null
-        fun row(
-            title: String,
-            count: Int,
-            spoken: String,
-            current: Boolean,
-            pick: () -> Unit,
-        ) {
-            val row = UiRow(activity).configure(
-                title = title,
-                icon = if (current) UiIcon.Check else null,
-                trailing = UiRowTrailing.Value,
-                value = count.toString(),
-                onClick = {
-                    entry?.let { host.dismiss(it) }
-                    pick()
-                },
-            )
-            row.contentDescription = spoken
-            column.addView(row)
+        fun picked(pick: () -> Unit) {
+            entry?.let { host.dismiss(it) }
+            pick()
         }
-        row(
-            title = activity.getString(R.string.dikciz_drawer_chip_all),
-            count = view.displayedApplications.size,
-            spoken = DikcizCategoryPreview.talkBackLabel(
-                activity.getString(R.string.dikciz_drawer_chip_all),
-                view.displayedApplications.size,
-                emptyList(),
-            ),
-            current = view.activeFilter == DrawerChip.All,
-        ) { view.applyGestureSectorChoice(null) }
-        sectors.forEach { sector ->
-            row(
-                title = sector.title,
-                count = sector.memberCount,
-                spoken = DikcizCategoryPreview.talkBackLabel(
-                    sector.title, sector.memberCount,
-                    sector.previewApps.map { it.label },
-                ),
+        val total = view.displayedApplications.size
+        val allSelected = view.activeFilter == DrawerChip.All
+        val all = activity.getString(R.string.dikciz_drawer_chip_all)
+        val allRow = UiRow(activity).configure(
+            title = all,
+            icon = if (allSelected) UiIcon.Check else null,
+            trailing = UiRowTrailing.Value,
+            value = total.toString(),
+            onClick = { picked { view.applyGestureSectorChoice(null) } },
+        )
+        allRow.isSelected = allSelected
+        allRow.contentDescription = activity.resources.getQuantityString(
+            R.plurals.dikciz_drawer_map_spoken, total, all, total,
+        )
+        column.addView(allRow)
+        sectors.zip(map.bands).forEach { (sector, band) ->
+            val row = DrawerMinimapSheetRow(
+                activity, band, icons,
                 current = view.activeFilter.key == sector.key,
-            ) { view.applyGestureSectorChoice(sector) }
+            )
+            row.setOnClickListener { picked { view.applyGestureSectorChoice(sector) } }
+            column.addView(row)
         }
         entry = UiSheet.show(
             host = host,
@@ -2073,6 +2091,9 @@ internal class DrawerHost(
 
         /** DW-12: first-viewport icons pre-decoded off-main. */
         private const val PREWARM_ICON_COUNT = 20
+
+        /** D29-11: about two rows of a band on a phone. */
+        private const val PREWARM_ICONS_PER_BAND = 18
         const val NEW_BADGE_WINDOW_MS: Long = 3L * 24L * 60L * 60L * 1000L
 
         fun drawerAppSemanticID(application: DikcizLaunchableApp): String =

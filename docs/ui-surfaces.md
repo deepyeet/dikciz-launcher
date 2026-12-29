@@ -17,7 +17,7 @@ Scenes are the PL-0.3 goldens in `app/src/testDikciz/goldens/`.
 | Kit (colours, type, sizes, motion, parts, overlay) | `DikcizDialogs.kt`, `DikcizUiStyle.kt`, `DikcizTheme.kt`, `LauncherDesignTokens.kt`, `res/values/colors.xml` | 43–59 (see below) | PL-1 |
 | Hold menu | `AppActionMenuModel.kt`, `AppAnchoredPopupView.kt`, `AppMenuHost.kt`, `AppFrecencyMoreSheet.kt`, `DikcizDragController.kt` | 10–16 | PL-2 |
 | Icons and labels | `DikcizAppIcon.kt`, `DikcizAppIconCache.kt`, `DikcizTheme.kt` | 01–08, 17–23 | PL-3 |
-| App list and search | `DikcizAppDrawerView.kt`, `drawer/` (sections, category items, gesture filter, warm cache), `DikcizSearchProviders.kt`, `DikcizGestures.kt` | 17–23, 40, 60, 226, 235–250 | PL-4, DW-10–DW-12 |
+| App list and search | `DikcizAppDrawerView.kt`, `drawer/` (sections, category items, gesture filter and its drawer map, warm cache), `DikcizSearchProviders.kt`, `DikcizGestures.kt` | 17–23, 40, 60, 226, 235–250, 258–263 | PL-4, DW-10–DW-12 |
 | Home pages | `DikcizHomeActivity.kt` (14,790 lines at 0.114.0; only shrinks) | 01–09 | PL-5 |
 | Taskbar and shortcut row | `DikcizDockView.kt`, `DikcizChrome.kt`, `AppsDockScreens.kt` | 07, 08 | PL-5 |
 | Frequent and suggestions | `DikcizFrequentSurface.kt`, `DikcizFrequentRanker.kt` | 24, 26 | PL-5 |

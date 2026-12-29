@@ -8,8 +8,10 @@ import android.graphics.drawable.Drawable
 import android.text.TextPaint
 import android.text.TextUtils
 import android.view.View
+import org.fossify.home.R
 import org.fossify.home.dikciz.DikcizCategoryPreview
 import org.fossify.home.dikciz.DikcizLaunchableApp
+import org.fossify.home.dikciz.ui.UiMotion
 import org.fossify.home.dikciz.ui.UiSize
 import org.fossify.home.dikciz.ui.UiTheme
 import org.fossify.home.dikciz.ui.UiTypeRole
@@ -17,7 +19,10 @@ import org.fossify.home.dikciz.ui.uiApplyPaintRole
 import org.fossify.home.dikciz.ui.uiDp
 
 /**
- * DW-11 hold-and-swipe overlay: a compressed start-edge
+ * DW-11 hold-and-swipe overlay. D29-11: the drawer drawn
+ * small, one full-width band of icons per sector with the
+ * current one highlighted and named above the thumb. Where
+ * bands do not fit, the compressed start-edge
  * listbox clear of the thumb (left in LTR, right in RTL),
  * first sector nearest the bottom handle so the selection
  * follows the thumb upward. Each row names the sector,
@@ -39,6 +44,12 @@ internal class DrawerGestureFilterOverlay(context: Context) : View(context) {
     private var thumbY: Float = 0f
     private var listBottomPx: Int = 0
     private var previewIcons: Map<String, Drawable> = emptyMap()
+    private var map: DrawerMinimap? = null
+    private var mapIcons: Map<String, Drawable> = emptyMap()
+
+    /** The map layout of this show; null draws the listbox. */
+    internal var mapLayout: DrawerMinimapLayout? = null
+        private set
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
@@ -58,6 +69,8 @@ internal class DrawerGestureFilterOverlay(context: Context) : View(context) {
         thumbCenterX: Float,
         thumbCenterY: Float,
         bottomPx: Int,
+        minimap: DrawerMinimap? = null,
+        cachedIcons: Map<String, Drawable> = emptyMap(),
     ) {
         sectors = newSectors
         selectedIndex = selected
@@ -65,15 +78,54 @@ internal class DrawerGestureFilterOverlay(context: Context) : View(context) {
         thumbX = thumbCenterX
         thumbY = thumbCenterY
         listBottomPx = bottomPx
+        map = minimap?.takeIf { it.bands.size == newSectors.size }
+        mapLayout = map?.let(::layoutFor)
+        mapIcons = if (mapLayout == null) emptyMap() else cachedIcons
+        // The listbox previews are the only icons it may ask for.
         val iconPx = uiDp(PREVIEW_ICON_DP)
-        previewIcons = sectors.flatMap { it.previewApps }
-            .distinctBy { it.serializedTargetKey }
-            .mapNotNull { app ->
-                iconProvider?.invoke(app, iconPx)
-                    ?.let { app.serializedTargetKey to it }
-            }.toMap()
+        previewIcons = if (mapLayout != null) {
+            emptyMap()
+        } else {
+            sectors.flatMap { it.previewApps }
+                .distinctBy { it.serializedTargetKey }
+                .mapNotNull { app ->
+                    iconProvider?.invoke(app, iconPx)
+                        ?.let { app.serializedTargetKey to it }
+                }.toMap()
+        }
         visibility = VISIBLE
+        arrive()
         invalidate()
+    }
+
+    /** D29-11: sized from the drawer; this view has no size before its first layout. */
+    private fun layoutFor(map: DrawerMinimap): DrawerMinimapLayout? {
+        val host = parent as? View ?: return null
+        val density = resources.displayMetrics.density
+        return DrawerMinimapModel.layout(
+            map = map,
+            widthDp = (host.width - host.paddingLeft - host.paddingRight) / density,
+            heightDp = listBottomPx / density + DrawerMinimapModel.BOTTOM_RESERVE_DP,
+            fontScale = resources.configuration.fontScale,
+        )
+    }
+
+    /** D29-11: the map zooms out into place; nothing moves under reduced motion. */
+    private fun arrive() {
+        settle()
+        if (mapLayout == null || UiMotion.reducedMotion(context)) return
+        scaleX = ARRIVE_SCALE
+        scaleY = ARRIVE_SCALE
+        alpha = 0f
+        // Without the layer every frame of the fade redraws the whole map offscreen.
+        animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(ARRIVE_MS).withLayer()
+    }
+
+    private fun settle() {
+        animate().cancel()
+        scaleX = 1f
+        scaleY = 1f
+        alpha = 1f
     }
 
     fun update(selected: Int, status: String, thumbCenterY: Float) {
@@ -84,9 +136,13 @@ internal class DrawerGestureFilterOverlay(context: Context) : View(context) {
     }
 
     fun hide() {
+        settle()
         visibility = GONE
         sectors = emptyList()
         previewIcons = emptyMap()
+        map = null
+        mapLayout = null
+        mapIcons = emptyMap()
         selectedIndex = -1
     }
 
@@ -104,8 +160,171 @@ internal class DrawerGestureFilterOverlay(context: Context) : View(context) {
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fillPaint)
         fillPaint.alpha = 255
         drawStatus(canvas, rtl)
-        drawListbox(canvas, rtl)
-        drawThumbTick(canvas, rtl)
+        val bands = map?.bands
+        val layout = mapLayout
+        if (bands != null && layout != null) {
+            drawMap(canvas, bands, layout, rtl)
+            drawThumbTick(canvas, rtl)
+            drawThumbLabel(canvas)
+        } else {
+            drawListbox(canvas, rtl)
+            drawThumbTick(canvas, rtl)
+        }
+    }
+
+    private fun drawMap(
+        canvas: Canvas,
+        bands: List<DrawerMinimapBand>,
+        layout: DrawerMinimapLayout,
+        rtl: Boolean,
+    ) {
+        val palette = UiTheme.current
+        val margin = uiDp(DrawerMinimapModel.PANEL_MARGIN_DP.toInt()).toFloat()
+        val pad = uiDp(DrawerMinimapModel.PANEL_PADDING_DP.toInt()).toFloat()
+        val bandHeight = layout.bandHeightDp * resources.displayMetrics.density
+        val bottom = listBottomPx.toFloat()
+        val top = bottom - bandHeight * bands.size - pad * 2
+        rect.set(margin, top, width - margin, bottom)
+        fillPaint.color = palette.surfaceRaised
+        val corner = uiDp(UiSize.CORNER_CARD_DP).toFloat()
+        canvas.drawRoundRect(rect, corner, corner, fillPaint)
+        bands.forEachIndexed { index, band ->
+            // First sector nearest the handle, at the bottom.
+            val bandBottom = bottom - pad - index * bandHeight
+            rect.set(margin + pad, bandBottom - bandHeight, width - margin - pad, bandBottom)
+            drawBand(canvas, band, layout, index, rtl)
+        }
+    }
+
+    /** Draws one band inside [rect]; the others fade while one is current. */
+    private fun drawBand(
+        canvas: Canvas,
+        band: DrawerMinimapBand,
+        layout: DrawerMinimapLayout,
+        index: Int,
+        rtl: Boolean,
+    ) {
+        val palette = UiTheme.current
+        val density = resources.displayMetrics.density
+        val selected = index == selectedIndex
+        val bounds = RectF(rect)
+        val corner = uiDp(UiSize.CORNER_SMALL_DP).toFloat()
+        if (selected) {
+            fillPaint.color = palette.accentContainer
+            canvas.drawRoundRect(bounds, corner, corner, fillPaint)
+        }
+        val padH = DrawerMinimapModel.BAND_PADDING_DP * density
+        val widthDp = (width / density)
+        val fontScale = resources.configuration.fontScale
+        val nameWidth = DrawerMinimapModel.nameColumnDp(widthDp, fontScale) * density
+        drawBandName(canvas, band.title, bounds, padH, nameWidth, selected, rtl)
+
+        val iconPx = (layout.iconDp * density).toInt()
+        val gap = DrawerMinimapModel.ICON_GAP_DP * density
+        val shown = minOf(band.appKeys.size, layout.iconsPerRow * layout.iconRows)
+        val rows = if (shown > layout.iconsPerRow) 2 else 1
+        val blockTop = bounds.centerY() - (rows * iconPx + (rows - 1) * gap) / 2f
+        val iconsStart = padH + nameWidth
+        for (position in 0 until shown) {
+            val fromStart = iconsStart + (position % layout.iconsPerRow) * (iconPx + gap)
+            val left = (if (rtl) bounds.right - fromStart - iconPx else bounds.left + fromStart).toInt()
+            val top = (blockTop + (position / layout.iconsPerRow) * (iconPx + gap)).toInt()
+            val icon = mapIcons[band.appKeys[position]]
+            if (icon != null) {
+                icon.setBounds(left, top, left + iconPx, top + iconPx)
+                icon.draw(canvas)
+            } else {
+                fillPaint.color = palette.outline
+                canvas.drawCircle(left + iconPx / 2f, top + iconPx / 2f, iconPx / 2f, fillPaint)
+            }
+        }
+        val more = band.total - shown
+        if (more > 0) drawBandCount(canvas, more, bounds, padH, selected, rtl)
+        if (selectedIndex >= 0 && !selected) {
+            // 60% of the band shows through the panel colour, whatever the icon drawables support.
+            fillPaint.color = palette.surfaceRaised
+            fillPaint.alpha = DIM_VEIL_ALPHA
+            canvas.drawRect(bounds, fillPaint)
+            fillPaint.alpha = 255
+        }
+    }
+
+    private fun drawBandName(
+        canvas: Canvas,
+        title: String,
+        bounds: RectF,
+        padH: Float,
+        nameWidth: Float,
+        selected: Boolean,
+        rtl: Boolean,
+    ) {
+        val palette = UiTheme.current
+        uiApplyPaintRole(
+            textPaint,
+            if (selected) UiTypeRole.Section else UiTypeRole.Body,
+            if (selected) palette.onAccentContainer else palette.onSurface,
+            maxHeightPx = bounds.height() * TEXT_HEIGHT_FRACTION,
+        )
+        val room = (nameWidth - uiDp(ROW_GAP_DP)).coerceAtLeast(1f)
+        val label = TextUtils.ellipsize(title, textPaint, room, TextUtils.TruncateAt.END).toString()
+        val left = if (rtl) {
+            bounds.right - padH - textPaint.measureText(label)
+        } else {
+            bounds.left + padH
+        }
+        canvas.drawText(label, left, centredBaseline(bounds.centerY()), textPaint)
+    }
+
+    private fun drawBandCount(
+        canvas: Canvas,
+        more: Int,
+        bounds: RectF,
+        padH: Float,
+        selected: Boolean,
+        rtl: Boolean,
+    ) {
+        val palette = UiTheme.current
+        uiApplyPaintRole(
+            textPaint,
+            UiTypeRole.Body,
+            if (selected) palette.onAccentContainer else palette.onSurfaceMuted,
+            maxHeightPx = bounds.height() * TEXT_HEIGHT_FRACTION,
+        )
+        val label = context.getString(R.string.dikciz_drawer_map_more, more)
+        val left = if (rtl) {
+            bounds.left + padH
+        } else {
+            bounds.right - padH - textPaint.measureText(label)
+        }
+        canvas.drawText(label, left, centredBaseline(bounds.centerY()), textPaint)
+    }
+
+    private fun centredBaseline(centre: Float): Float {
+        val metrics = textPaint.fontMetrics
+        return centre - (metrics.ascent + metrics.descent) / 2f
+    }
+
+    /** The current band's name, above the thumb that hides it. */
+    private fun drawThumbLabel(canvas: Canvas) {
+        val sector = sectors.getOrNull(selectedIndex) ?: return
+        val palette = UiTheme.current
+        uiApplyPaintRole(textPaint, UiTypeRole.Section, palette.onAccent)
+        val padH = uiDp(STATUS_PADDING_H_DP).toFloat()
+        val padV = uiDp(STATUS_PADDING_V_DP).toFloat()
+        val margin = uiDp(UiSize.SCREEN_MARGIN_DP).toFloat()
+        val label = TextUtils.ellipsize(
+            sector.title, textPaint, width - margin * 2 - padH * 2, TextUtils.TruncateAt.END,
+        ).toString()
+        val boxWidth = textPaint.measureText(label) + padH * 2
+        val metrics = textPaint.fontMetrics
+        val boxHeight = metrics.descent - metrics.ascent + padV * 2
+        val left = (thumbX - boxWidth / 2f)
+            .coerceIn(margin, (width - margin - boxWidth).coerceAtLeast(margin))
+        val top = (thumbY - uiDp(THUMB_LABEL_LIFT_DP) - boxHeight).coerceAtLeast(margin)
+        rect.set(left, top, left + boxWidth, top + boxHeight)
+        fillPaint.color = palette.accent
+        canvas.drawRoundRect(rect, boxHeight / 2f, boxHeight / 2f, fillPaint)
+        canvas.drawText(label, left + padH, top + padV - metrics.ascent, textPaint)
     }
 
     private fun drawStatus(canvas: Canvas, rtl: Boolean) {
@@ -306,5 +525,9 @@ internal class DrawerGestureFilterOverlay(context: Context) : View(context) {
         const val TEXT_HEIGHT_FRACTION = 0.62f
         const val THUMB_TICK_DP = 18
         const val THUMB_TICK_HEIGHT_DP = 4
+        const val THUMB_LABEL_LIFT_DP = 40
+        const val DIM_VEIL_ALPHA = 102
+        const val ARRIVE_SCALE = 1.12f
+        const val ARRIVE_MS = 120L
     }
 }

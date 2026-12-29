@@ -57,6 +57,7 @@ import org.fossify.home.dikciz.drawer.DrawerEffectiveLayout
 import org.fossify.home.dikciz.drawer.DrawerGestureFilterModel
 import org.fossify.home.dikciz.drawer.DrawerGestureFilterOverlay
 import org.fossify.home.dikciz.drawer.DrawerGestureScrub
+import org.fossify.home.dikciz.drawer.DrawerGestureSpec
 import org.fossify.home.dikciz.drawer.DrawerGestureTitles
 import org.fossify.home.dikciz.drawer.DrawerItem
 import org.fossify.home.dikciz.drawer.DrawerLayoutMode
@@ -66,6 +67,8 @@ import org.fossify.home.dikciz.drawer.DrawerLayoutSpec
 import org.fossify.home.dikciz.drawer.DrawerLetterBar
 import org.fossify.home.dikciz.drawer.DrawerLetterBubble
 import org.fossify.home.dikciz.drawer.DrawerMarkNavigation
+import org.fossify.home.dikciz.drawer.DrawerMinimap
+import org.fossify.home.dikciz.drawer.DrawerMinimapModel
 import org.fossify.home.dikciz.drawer.DrawerPlanKey
 import org.fossify.home.dikciz.drawer.DrawerPreparedPlan
 import org.fossify.home.dikciz.drawer.DrawerQuerySession
@@ -230,6 +233,13 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     /** Resolves an app icon at the exact pixel size via the PL-3 icon cache. */
     var iconProvider: ((DikcizLaunchableApp, Int) -> Drawable?)? = null
 
+    /**
+     * D29-11: already loaded icons of these apps, keyed by
+     * serialized target key. Never starts a load, so the
+     * Filter map can ask for them inside the gesture.
+     */
+    var cachedIconProvider: ((List<DikcizLaunchableApp>) -> Map<String, Drawable>)? = null
+
     val searchInput: EditText
     val closeButton: ImageButton
     val emptyStateView: TextView
@@ -321,7 +331,16 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private var gestureSectors: List<FilterSector> = emptyList()
     private var filterBeforeGesture: DrawerChip = DrawerChip.All
     private var gestureJumpMode: Boolean = false
+    /** Finger position at the start, screen coordinates. */
     private var gestureDownY: Float = 0f
+    /** Thumb position in overlay coordinates, at the start and now. */
+    private var gestureThumbDownY: Float = 0f
+    private var gestureThumbY: Float = 0f
+    private var pendingGestureOverlay: Runnable? = null
+    /** Geometry last laid out without a keyboard (D29-11). */
+    private var restingWidthPx: Int = 0
+    private var restingHeightPx: Int = 0
+    private var restingPaddingBottomPx: Int = 0
     private var gestureDownAtMs: Long = 0L
     private var suppressFilterHandleClick = false
     private var gestureScrollBefore: Pair<Int, Int>? = null
@@ -572,6 +591,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             expanded = emptySet(),
             organization = organization,
             sortInputs = currentSortInputs(),
+        ).copy(
+            gestureSpec = DrawerGestureSpec(gestureSectorCap(), gestureTitles()),
         )
     }
 
@@ -791,6 +812,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             ).bottom
             updateFilterHandleVisibility()
             updateHideKeyboardButton()
+            showPendingGestureOverlayIfKeyboardGone()
             ViewCompat.onApplyWindowInsets(view, insets)
         }
         styled { setBackgroundColor(it.background) }
@@ -1221,6 +1243,36 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         // The handle stays above the overlay scrim: the
         // thumb target never dims under its own listbox.
         filterHandle.bringToFront()
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (!keyboardInsetShown()) {
+            restingWidthPx = width
+            restingHeightPx = height
+            restingPaddingBottomPx = paddingBottom
+        }
+        showPendingGestureOverlayIfKeyboardGone()
+    }
+
+    private fun keyboardInsetShown(): Boolean = keyboardVisible() || imeShownByInsets
+
+    /** D29-11: the drawer's height once the keyboard has left. */
+    private fun keyboardFreeHeightPx(): Int {
+        val current = height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        return if (keyboardInsetShown() && restingWidthPx == width) {
+            maxOf(current, restingHeightPx)
+        } else {
+            current
+        }
+    }
+
+    /** D29-11: where the Filter handle sits once the keyboard has left. */
+    private fun keyboardFreeHandleTop(): Int {
+        if (!keyboardInsetShown()) return filterHandle.top
+        val margin = (filterHandle.layoutParams as? LayoutParams)?.bottomMargin ?: 0
+        val padding = if (restingWidthPx == width) restingPaddingBottomPx else navigationBarBottomPx
+        return keyboardFreeHeightPx() - padding - margin - filterHandle.height
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -1775,34 +1827,53 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     // ---- DW-11 bottom-thumb gesture filter ----
 
     /** Sectors for the current opening, cap fitted to height. */
-    internal fun buildGestureSectors(): List<FilterSector> {
-        val density = density()
-        val heightDp = (height.takeIf { it > 0 }
-            ?: resources.displayMetrics.heightPixels) / density
-        val usableDp = heightDp - GESTURE_TOP_RESERVE_DP -
-            GESTURE_HANDLE_ZONE_DP
-        val maxSectors = (usableDp / GESTURE_MIN_ROW_DP).toInt()
-            .coerceIn(
-                GESTURE_MIN_SECTORS,
-                DrawerGestureFilterModel.DEFAULT_MAX_SECTORS,
-            )
-        return DrawerGestureFilterModel.buildSectors(
+    internal fun buildGestureSectors(): List<FilterSector> =
+        DrawerGestureFilterModel.buildSectors(
             applications = applications,
             categories = categories,
             sortInputs = frozenSortInputs,
-            maxSectors = maxSectors,
-            titles = DrawerGestureTitles(
-                work = context.getString(R.string.dikciz_drawer_chip_work),
-                recent = context.getString(
-                    R.string.dikciz_drawer_chip_recent,
-                ),
-                ungrouped = context.getString(
-                    R.string.dikciz_drawer_chip_ungrouped,
-                ),
-                more = context.getString(R.string.dikciz_drawer_chip_more),
-            ),
+            maxSectors = gestureSectorCap(),
+            titles = gestureTitles(),
             excludedKeys = gestureExcludedKeys,
         )
+
+    private fun gestureSectorCap(): Int {
+        val usableDp = keyboardFreeHeightPx() / density() -
+            GESTURE_TOP_RESERVE_DP - GESTURE_HANDLE_ZONE_DP
+        return (usableDp / GESTURE_MIN_ROW_DP).toInt().coerceIn(
+            GESTURE_MIN_SECTORS,
+            DrawerGestureFilterModel.DEFAULT_MAX_SECTORS,
+        )
+    }
+
+    private fun gestureTitles() = DrawerGestureTitles(
+        work = context.getString(R.string.dikciz_drawer_chip_work),
+        recent = context.getString(R.string.dikciz_drawer_chip_recent),
+        ungrouped = context.getString(R.string.dikciz_drawer_chip_ungrouped),
+        more = context.getString(R.string.dikciz_drawer_chip_more),
+    )
+
+    /**
+     * D29-11: the map of [sectors]: the one the warm plan
+     * built off main when it still matches, else built now.
+     */
+    internal fun gestureMinimap(sectors: List<FilterSector>): DrawerMinimap {
+        val warm = warmCache.minimapFor(
+            applications, categories, frozenSortInputs, gestureExcludedKeys,
+        )
+        val matches = warm != null && warm.bands.map { it.sectorKey to it.total } ==
+            sectors.map { it.key to it.memberCount }
+        return warm?.takeIf { matches } ?: DrawerMinimapModel.build(
+            sectors, applications, categories, frozenSortInputs, gestureExcludedKeys,
+        )
+    }
+
+    /** D29-11: the icons of [map] that are loaded already, by target key. */
+    internal fun cachedMinimapIcons(map: DrawerMinimap): Map<String, Drawable> {
+        val keys = map.bands.flatMapTo(HashSet()) { it.appKeys }
+        return cachedIconProvider?.invoke(
+            applications.filter { it.serializedTargetKey in keys },
+        ).orEmpty()
     }
 
     /**
@@ -1898,11 +1969,14 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             MotionEvent.ACTION_DOWN -> {
                 filterHandle.parent
                     ?.requestDisallowInterceptTouchEvent(true)
-                if (isImeActive()) {
+                val keyboardWasUp = isImeActive()
+                if (keyboardWasUp) {
+                    // Measured before it goes: the map is laid
+                    // out for the height the drawer is getting.
                     hideKeyboard()
                     searchInput.clearFocus()
                 }
-                beginGestureFilter(event)
+                beginGestureFilter(event, keyboardWasUp)
             }
             MotionEvent.ACTION_MOVE -> moveGestureFilter(event)
             MotionEvent.ACTION_UP -> endGestureFilter(event, apply = true)
@@ -1914,7 +1988,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         return true
     }
 
-    private fun beginGestureFilter(event: MotionEvent) {
+    private fun beginGestureFilter(event: MotionEvent, keyboardWasUp: Boolean) {
+        dropPendingGestureOverlay()
         gestureSectors = buildGestureSectors()
         if (gestureSectors.isEmpty()) {
             gestureScrub = null
@@ -1924,7 +1999,11 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         gestureJumpMode =
             frozenOrganization.effectiveGestureFilterMode ==
             DrawerGestureFilterMode.Jump && isGroupedNow()
-        gestureDownY = event.y
+        // Screen coordinates: the handle moves when the
+        // keyboard leaves, the finger does not.
+        gestureDownY = event.rawY
+        gestureThumbDownY = filterHandle.top - paddingTop + event.y
+        gestureThumbY = gestureThumbDownY
         gestureDownAtMs = event.eventTime
         val firstVisible = layoutManager.findFirstVisibleItemPosition()
         gestureScrollBefore = if (firstVisible >= 0) {
@@ -1938,9 +2017,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         val anchor = gestureSectors.indexOfFirst {
             it.key == activeFilter.key
         }
-        val density = density()
-        val heightDp = (height.takeIf { it > 0 }
-            ?: resources.displayMetrics.heightPixels) / density
+        val heightDp = keyboardFreeHeightPx() / density()
         gestureScrub = DrawerGestureScrub(
             sectorCount = gestureSectors.size,
             stepDp = DrawerGestureFilterModel.stepDp(
@@ -1950,36 +2027,69 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             anchorIndex = anchor,
             hasPriorSelection = activeFilter != DrawerChip.All,
         )
-        gestureOverlay.show(
-            newSectors = gestureSectors,
-            selected = anchor,
-            status = gestureStatusText(anchor),
-            thumbCenterX = filterHandle.left + filterHandle.width / 2f,
-            thumbCenterY = filterHandle.top + event.y,
-            bottomPx = filterHandle.top - uiDp(GESTURE_LIST_GAP_DP),
-        )
+        val bottomPx = keyboardFreeHandleTop() - paddingTop - uiDp(GESTURE_LIST_GAP_DP)
+        val thumbX = filterHandle.left - paddingLeft + filterHandle.width / 2f
+        val show = Runnable {
+            pendingGestureOverlay = null
+            val scrub = gestureScrub ?: return@Runnable
+            val map = gestureMinimap(gestureSectors)
+            gestureOverlay.show(
+                newSectors = gestureSectors,
+                selected = scrub.selectedIndex,
+                status = gestureStatusText(scrub.selectedIndex),
+                thumbCenterX = thumbX,
+                thumbCenterY = gestureThumbY,
+                bottomPx = bottomPx,
+                minimap = map,
+                cachedIcons = cachedMinimapIcons(map),
+            )
+        }
+        // D29-11: with the keyboard up, draw once it has
+        // gone or after 150ms, whichever comes first.
+        if (keyboardWasUp) {
+            pendingGestureOverlay = show
+            postDelayed(show, KEYBOARD_LEAVE_MS)
+        } else {
+            show.run()
+        }
+    }
+
+    private fun showPendingGestureOverlayIfKeyboardGone() {
+        val show = pendingGestureOverlay ?: return
+        if (keyboardInsetShown()) return
+        removeCallbacks(show)
+        // Not inside this layout or insets pass: the
+        // overlay requests its own.
+        post(show)
+        pendingGestureOverlay = null
+    }
+
+    private fun dropPendingGestureOverlay() {
+        pendingGestureOverlay?.let(::removeCallbacks)
+        pendingGestureOverlay = null
     }
 
     private fun moveGestureFilter(event: MotionEvent) {
         val scrub = gestureScrub ?: return
-        val upDp = (gestureDownY - event.y) / density()
+        val upDp = (gestureDownY - event.rawY) / density()
         val previous = scrub.selectedIndex
         val index = scrub.update(upDp)
         if (index != previous) {
             UiHaptics.perform(filterHandle, UiHaptic.Step)
             applyGestureIndex(index)
         }
+        gestureThumbY = gestureThumbDownY + event.rawY - gestureDownY
         gestureOverlay.update(
             selected = index,
             status = gestureStatusText(index),
-            thumbCenterY = filterHandle.top + event.y,
+            thumbCenterY = gestureThumbY,
         )
     }
 
     private fun endGestureFilter(event: MotionEvent, apply: Boolean) {
         val scrub = gestureScrub ?: return
         gestureScrub = null
-        gestureOverlay.hide()
+        hideGestureOverlay()
         if (!apply) {
             // Cancel, second finger: restore exactly what
             // the gesture started from, and suppress the
@@ -2006,7 +2116,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     internal fun cancelGestureFilter() {
         if (gestureScrub == null) return
         gestureScrub = null
-        gestureOverlay.hide()
+        hideGestureOverlay()
         if (gestureJumpMode) {
             gestureScrollBefore?.let { (position, offset) ->
                 layoutManager.scrollToPositionWithOffset(position, offset)
@@ -2014,6 +2124,11 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         } else if (activeFilter != filterBeforeGesture) {
             selectFilter(filterBeforeGesture)
         }
+    }
+
+    private fun hideGestureOverlay() {
+        dropPendingGestureOverlay()
+        gestureOverlay.hide()
     }
 
     private fun applyGestureIndex(index: Int) {
@@ -2124,7 +2239,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         // DW-11: a scrub never outlives the drawer; the
         // filter it applied live resets with the rest.
         gestureScrub = null
-        gestureOverlay.hide()
+        hideGestureOverlay()
         suppressQueryUpdates = true
         try {
             clearSearch()
@@ -2956,5 +3071,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         const val GESTURE_MIN_SECTORS = 6
         const val GESTURE_LIST_GAP_DP = 8
         const val GESTURE_TAP_MS = 300L
+        const val KEYBOARD_LEAVE_MS = 150L
     }
 }
