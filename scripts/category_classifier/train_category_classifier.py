@@ -66,7 +66,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from build_real_corpus import (  # noqa: E402
-    DOMAINS, ROOT, build_corpus, developer_group,
+    DOMAINS, ROOT, build_training_corpus, developer_group,
 )
 
 ASSETS_DIR = ROOT / "app/src/dikciz/assets/categories"
@@ -87,7 +87,8 @@ POPULAR_MAX_BYTES = 64 * 1024
 MODEL_MAX_BYTES = 128 * 1024
 COMBINED_MAX_BYTES = 192 * 1024
 AUGMENTATION_WEIGHT = 0.35
-EPOCHS = 80
+EPOCHS = 40
+DESC_DROPOUT = 0.85
 LEARNING_RATE = 0.5
 SEED = 20261228
 QUANT_SCALE = 256
@@ -241,7 +242,10 @@ def row_features(row, ablate=()):
             padded = "##" + token + "##"
             for index in range(len(padded) - 2):
                 features.add("char:" + padded[index:index + 3])
-    if "desc" not in ablate:
+    if "desc" not in ablate and row.get("descriptionTokens"):
+        for token in row["descriptionTokens"]:
+            features.add("desc:" + token)
+    elif "desc" not in ablate:
         description = row.get("summary") or row.get("description")
         if not description and row.get("aliasTerms"):
             description = " ".join(row["aliasTerms"])
@@ -305,14 +309,16 @@ class LinearModel:
 
 def train_model(rows, l2):
     """rows: (features, domain, sample_weight)."""
-    vocabulary = sorted({
-        feature for features, _, _ in rows for feature in features
-    })
+    df = collections.Counter(
+        feature for features, _, _ in rows for feature in features)
+    vocabulary = sorted(
+        feature for feature, count in df.items()
+        if count >= 2 or not feature.startswith(("desc:", "char:")))
     index = {name: i for i, name in enumerate(vocabulary)}
     domain_index = {name: i for i, name in enumerate(DOMAINS)}
     encoded = [
         (
-            sorted(index[feature] for feature in features),
+            sorted(index[feature] for feature in features if feature in index),
             domain_index[domain],
             weight,
         )
@@ -336,7 +342,7 @@ def train_model(rows, l2):
         eta = LEARNING_RATE / (1 + epoch * 0.05)
         for position in order:
             feature_ids, label, sample_weight = encoded[position]
-            if desc_ids and rng.random() < 0.5:
+            if desc_ids and rng.random() < DESC_DROPOUT:
                 feature_ids = [
                     feature_id for feature_id in feature_ids
                     if feature_id not in desc_ids
@@ -399,12 +405,156 @@ def evaluate(model, rows, margin_threshold, ablate=()):
     }
 
 
-def cross_validate(train_rows, augmentation_rows):
-    """Pick (l2, margin) on train-partition CV only.
 
-    Four developer-grouped folds. Objective: highest
-    coverage whose CV precision is at least 0.85; ties go
-    to higher precision, then stronger regularisation.
+ENCRYPTION_PREFIXES = (
+    "pgp", "gpg", "openpgp", "gnupg", "encrypt", "decrypt",
+)
+ENCRYPTION_WHOLE = {
+    "keyring", "openkeychain", "keychain", "kleopatra",
+    "keepass", "yubikey", "authenticator", "totp", "2fa",
+    "veracrypt", "cryptomator",
+}
+
+
+def _segments_of_word(word):
+    if not word:
+        return set()
+    camel = re.sub(r"([a-z])([A-Z])", r"\1 \2", word)
+    parts = [s for s in camel.split(" ") if s]
+    segments = {word.lower()}
+    for index in range(len(parts)):
+        joined = ""
+        for nxt in range(index, len(parts)):
+            joined += parts[nxt].lower()
+            if len(joined) > 13:
+                break
+            segments.add(joined)
+    for segment in list(segments):
+        split = re.sub(
+            r"([0-9])([a-zA-Z])|([a-zA-Z])([0-9])",
+            r"\1\3 \2\4", segment)
+        segments.update(s for s in split.split(" ") if s)
+    return segments
+
+
+def matches_encryption(label, package_name):
+    """Mirror DikcizClassifierLexicon (D29-2)."""
+    segments = set()
+    for word in re.split(r"[^A-Za-z0-9]+", label or ""):
+        segments |= _segments_of_word(word)
+    for part in (package_name or "").split("."):
+        segments.add(part.lower())
+        for word in re.split(r"[^A-Za-z0-9]+", part):
+            segments |= _segments_of_word(word)
+    segments |= tokens(label or "")
+    segments |= package_tokens(package_name or "")
+    return any(
+        s in ENCRYPTION_WHOLE or s.startswith(ENCRYPTION_PREFIXES)
+        for s in segments)
+
+
+REGIME_ABLATE = {
+    "packageLabel": ("desc", "perm"),
+    "packageLabelPermissions": ("desc",),
+    "allFeatures": (),
+}
+
+
+def guarded_predict(model, row, margin_threshold, regime):
+    """App verdict with popular masked and D29-2 guards.
+
+    Returns predicted domain or None (abstain). Text
+    winner must agree in bucket with the total winner
+    (permissions cannot choose), and an encryption name
+    vetoes Finance in favour of password_auth
+    suggest-only, exactly as DikcizCategoryClassifierV2.
+    """
+    features = row_features(row, REGIME_ABLATE[regime])
+    known = [f for f in features if f in model.index]
+    encryption = matches_encryption(
+        row.get("name") or "", row.get("packageName") or "")
+    hit = None
+    if known:
+        scores = model.scores(features)
+        text_features = [f for f in features
+                         if not f.startswith("perm:")]
+        text_known = [f for f in text_features if f in model.index]
+        ranked = sorted(range(len(DOMAINS)),
+                        key=lambda i: -scores[i])
+        margin = scores[ranked[0]] - scores[ranked[1]]
+        if margin >= margin_threshold and text_known:
+            text_scores = model.scores(text_features)
+            text_best = max(range(len(DOMAINS)),
+                            key=lambda i: text_scores[i])
+            if (PURPOSE_PROJECTION[DOMAINS[text_best]]
+                    == PURPOSE_PROJECTION[DOMAINS[ranked[0]]]):
+                hit = DOMAINS[ranked[0]]
+    if encryption:
+        if hit is None or PURPOSE_PROJECTION[hit] == "Finance":
+            return "password_auth"
+    return hit
+
+
+def wilson(correct, covered):
+    if not covered:
+        return [0.0, 0.0]
+    z = 1.959964
+    phat = correct / covered
+    denom = 1 + z * z / covered
+    centre = (phat + z * z / (2 * covered)) / denom
+    half = z * math.sqrt(
+        phat * (1 - phat) / covered
+        + z * z / (4 * covered * covered)) / denom
+    return [round(max(0.0, centre - half), 4),
+            round(min(1.0, centre + half), 4)]
+
+
+def guarded_metrics(model, rows, margin_threshold, regime):
+    def summarise(part):
+        covered = leaf = bucket = wrong_finance = 0
+        for row in part:
+            predicted = guarded_predict(
+                model, row, margin_threshold, regime)
+            if predicted is None:
+                continue
+            covered += 1
+            if predicted == row["domain"]:
+                leaf += 1
+            if (PURPOSE_PROJECTION[predicted]
+                    == PURPOSE_PROJECTION[row["domain"]]):
+                bucket += 1
+            if (PURPOSE_PROJECTION[predicted] == "Finance"
+                    and PURPOSE_PROJECTION[row["domain"]]
+                    != "Finance"):
+                wrong_finance += 1
+        return {
+            "n": len(part), "covered": covered,
+            "coverage": round(covered / len(part), 4) if part else 0,
+            "leafCorrect": leaf,
+            "leafPrecision": round(leaf / covered, 4) if covered else 0,
+            "leafWilson95": wilson(leaf, covered),
+            "bucketCorrect": bucket,
+            "bucketPrecision": round(bucket / covered, 4) if covered else 0,
+            "bucketWilson95": wilson(bucket, covered),
+            "wronglyShownAsFinance": wrong_finance,
+        }
+    result = summarise(rows)
+    for bucket_name, key in (
+            ("Finance", "finance"),
+            ("Security & Privacy", "security")):
+        result[key] = summarise([
+            r for r in rows
+            if PURPOSE_PROJECTION[r["domain"]] == bucket_name])
+    return result
+
+
+def cross_validate(train_rows, augmentation_rows):
+    """Pick (l2, margin) by developer-grouped CV (D29-15).
+
+    Predictions use package+label+permissions only (no
+    description), matching the phone regime the ship
+    gate uses. Objective: highest coverage whose CV
+    bucket precision is at least 0.85.
     """
     groups = sorted({
         developer_group(row["packageName"]) for row in train_rows
@@ -412,7 +562,7 @@ def cross_validate(train_rows, augmentation_rows):
     fold_of = {
         group: int(hashlib.sha256(
             f"{SEED}:cv:{group}".encode("utf-8")
-        ).hexdigest(), 16) % 4
+        ).hexdigest(), 16) % 3
         for group in groups
     }
     augmentation = [
@@ -420,9 +570,9 @@ def cross_validate(train_rows, augmentation_rows):
         for row in augmentation_rows
     ]
     candidates = []
-    for l2 in (0.0003, 0.001, 0.003, 0.01):
-        fold_predictions = []
-        for fold in range(4):
+    for l2 in (0.001, 0.003, 0.01):
+        fold_rows = []
+        for fold in range(3):
             fit = [
                 (row_features(row), row["domain"], 1.0)
                 for row in train_rows
@@ -431,38 +581,36 @@ def cross_validate(train_rows, augmentation_rows):
             model = train_model(fit, l2)
             for row in train_rows:
                 if fold_of[developer_group(row["packageName"])] == fold:
-                    predicted, margin, _ = model.predict(
-                        row_features(row)
-                    )
-                    fold_predictions.append(
-                        (margin, predicted == row["domain"])
-                    )
+                    fold_rows.append((model, row))
         for margin_threshold in (0.5, 1.0, 1.5, 2.0, 2.5, 3.0):
-            covered = [
-                correct for margin, correct in fold_predictions
-                if margin >= margin_threshold
-            ]
+            covered = leaf = bucket = 0
+            for model, row in fold_rows:
+                predicted = guarded_predict(
+                    model, row, margin_threshold,
+                    "packageLabelPermissions")
+                if predicted is None:
+                    continue
+                covered += 1
+                leaf += predicted == row["domain"]
+                bucket += (
+                    PURPOSE_PROJECTION[predicted]
+                    == PURPOSE_PROJECTION[row["domain"]])
             if not covered:
                 continue
-            precision = sum(covered) / len(covered)
-            coverage = len(covered) / len(fold_predictions)
             candidates.append({
                 "l2": l2,
                 "marginThreshold": margin_threshold,
-                "cvCoverage": round(coverage, 4),
-                "cvPrecision": round(precision, 4),
+                "cvCoverage": round(covered / len(fold_rows), 4),
+                "cvLeafPrecision": round(leaf / covered, 4),
+                "cvBucketPrecision": round(bucket / covered, 4),
+                "cvCovered": covered,
+                "cvN": len(fold_rows),
             })
     eligible = [
-        candidate for candidate in candidates
-        if candidate["cvPrecision"] >= 0.85
-    ]
+        c for c in candidates if c["cvBucketPrecision"] >= 0.85]
     pool = eligible or candidates
-    chosen = max(
-        pool,
-        key=lambda c: (
-            c["cvCoverage"], c["cvPrecision"], c["l2"],
-        ),
-    )
+    chosen = max(pool, key=lambda c: (
+        c["cvCoverage"], c["cvBucketPrecision"], c["l2"]))
     return chosen, candidates
 
 
@@ -489,10 +637,12 @@ def model_asset(model, margin_threshold):
     4) are stored. The keep-count is binary-searched so
     the serialised asset fits the cap deterministically.
     """
-    ranked = sorted(
-        range(len(model.vocabulary)),
-        key=lambda i: -max(abs(w) for w in model.weights[i]),
-    )
+    def rank_key(i):
+        name = model.vocabulary[i]
+        factor = 0.35 if name.startswith("desc:") else \
+            0.7 if name.startswith("char:") else 1.0
+        return -factor * max(abs(w) for w in model.weights[i])
+    ranked = sorted(range(len(model.vocabulary)), key=rank_key)
 
     def build(keep):
         features = {}
@@ -605,13 +755,11 @@ def run_training(index_path):
         raise SystemExit(
             "refusing to read the locked test set "
             "(category-test-v3.json) in training")
-    train_rows, held_out_rows, corpus_info = build_corpus(
-        index_path
-    )
+    train_rows, candidates, corpus_info = \
+        build_training_corpus(index_path)
     augmentation_rows = load_augmentation()
-    chosen, candidates = cross_validate(
-        train_rows, augmentation_rows
-    )
+    chosen, cv_candidates = cross_validate(
+        train_rows, augmentation_rows)
     margin_threshold = chosen["marginThreshold"]
     fit = [
         (row_features(row), row["domain"], 1.0)
@@ -624,139 +772,131 @@ def run_training(index_path):
     asset, prune_info = model_asset(model, margin_threshold)
     shipped = quantised_model(asset)
 
-    # Held-out evaluation uses the shipped (quantised,
-    # pruned) weights, lookup masked by construction:
-    # predict() never consults popular-apps.
-    held_out_eval = evaluate(shipped, held_out_rows, margin_threshold)
-    ablations = {
-        "packageOnly": evaluate(
-            shipped, held_out_rows, margin_threshold,
-            ablate=("label", "desc", "perm"),
-        ),
-        "packageLabel": evaluate(
-            shipped, held_out_rows, margin_threshold,
-            ablate=("desc", "perm"),
-        ),
-        "packageLabelDesc": evaluate(
-            shipped, held_out_rows, margin_threshold,
-            ablate=("perm",),
-        ),
-        "packageLabelDescPerm": dict(held_out_eval),
-        # Icon-only: no corpus features at all; the bounded
-        # prior alone must never clear the margin.
-        "iconOnly": {
-            "n": len(held_out_rows),
-            "covered": 0,
-            "coverage": 0,
-            "precision": 0,
-            "note": (
-                "icon prior total cap "
-                f"{ICON_TOTAL_CAP} < margin threshold "
-                f"{margin_threshold}; abstains by construction"
-            ),
-        },
-    }
-    for name in list(ablations):
-        ablations[name].pop("perDomain", None)
-    by_source = {}
-    for source in sorted({
-        row["source"] for row in held_out_rows
-    }):
-        result = evaluate(
-            shipped,
-            [r for r in held_out_rows if r["source"] == source],
-            margin_threshold,
-        )
-        result.pop("perDomain", None)
-        by_source[source] = result
-
-    popular = popular_asset(train_rows + held_out_rows)
+    # Popular table: training rows first, then every old
+    # 254 package (checker masking contract), then
+    # audited encryption/password/2FA/VPN candidates and
+    # other eligible F-Droid packages in priority order
+    # until the 64 KB cap. Locked developers are already
+    # excluded from candidates.
+    popular_rows = list(train_rows)
+    seen = {r["packageName"].lower() for r in popular_rows}
+    old_fixture = json.loads(EVAL_PATH.read_text(encoding="utf-8"))
+    old_rows = old_fixture["heldOut"]
+    for row in old_rows:
+        if row["packageName"].lower() not in seen:
+            popular_rows.append({
+                "packageName": row["packageName"],
+                "domain": row["domain"],
+            })
+            seen.add(row["packageName"].lower())
+    popular = popular_asset(popular_rows)
+    added = 0
+    for row in candidates:
+        if row["packageName"].lower() in seen:
+            continue
+        trial = dict(popular["apps"])
+        trial[row["packageName"]] = DOMAINS.index(row["domain"])
+        trial_asset = {
+            "version": 1, "domains": DOMAINS, "apps": trial}
+        if len(compact_json(trial_asset)) > POPULAR_MAX_BYTES:
+            continue
+        popular = trial_asset
+        seen.add(row["packageName"].lower())
+        added += 1
     popular_bytes = compact_json(popular)
     model_bytes = compact_json(asset)
     if len(popular_bytes) > POPULAR_MAX_BYTES:
         raise ValueError(
-            f"popular-apps {len(popular_bytes)} B > cap"
-        )
+            f"popular-apps {len(popular_bytes)} B > cap")
     if len(model_bytes) > MODEL_MAX_BYTES:
         raise ValueError(f"model {len(model_bytes)} B > cap")
     if len(popular_bytes) + len(model_bytes) > COMBINED_MAX_BYTES:
         raise ValueError("combined assets over cap")
+    assert "org.sufficientlysecure.keychain" in popular["apps"]
+
+    # Old 254 rows: regression only, guarded, popular
+    # masked (guarded_predict never consults popular).
+    old_eval = {
+        regime: guarded_metrics(
+            shipped, old_rows, margin_threshold, regime)
+        for regime in REGIME_ABLATE
+    }
 
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     POPULAR_PATH.write_bytes(popular_bytes + b"\n")
     MODEL_PATH.write_bytes(model_bytes + b"\n")
-    EVAL_PATH.write_bytes(
-        json.dumps(
-            eval_fixture(held_out_rows), indent=1,
-            sort_keys=True, ensure_ascii=False,
-        ).encode("utf-8") + b"\n"
-    )
     alias_catalog = (
-        ROOT / "app/src/dikciz/assets/search/app-aliases.json"
-    )
+        ROOT / "app/src/dikciz/assets/search/app-aliases.json")
     provenance = {
         "version": 1,
         "note": (
-            "DW-6 classifier provenance. Real packages only "
-            "in popular-apps and held-out; synthetic "
-            "augmentation is train-only. No raw description "
-            "prose ships: F-Droid summaries were distilled "
-            "to token weights/fixtures. F-Droid package "
-            "metadata (name, categories, summary) comes "
-            "from the official index; per-package licences "
-            "vary and are recorded in the index, not here. "
-            "Manifest-role and icon weights are "
-            "deterministic tables / a bounded prior, not "
-            "measured data."
+            "D29-15 classifier provenance. Locked test "
+            "v3 was frozen before retraining and is never "
+            "read by training; its one-time evaluation is "
+            "recorded separately. Old 254 rows are a "
+            "regression check only. Real packages only in "
+            "popular-apps; synthetic augmentation is "
+            "train-only. No raw description prose ships."
         ),
         "sources": {
             "appAliases": {
                 "path": "app/src/dikciz/assets/search/"
                         "app-aliases.json",
                 "sha256": sha256_bytes(
-                    alias_catalog.read_bytes()
-                ),
+                    alias_catalog.read_bytes()),
                 "packages": corpus_info["aliasPackages"],
             },
             "fdroidIndex": {
                 "url": "https://f-droid.org/repo/index-v2.json",
                 "sha256": corpus_info["fdroid"]["indexSha256"],
                 "bytes": corpus_info["fdroid"]["indexBytes"],
+                "fetchedDate": "2026-12-29",
                 "selectedPackages": corpus_info["fdroidPackages"],
                 "eligibleByDomain": corpus_info["fdroid"][
-                    "eligibleByDomain"
-                ],
+                    "eligibleByDomain"],
                 "selection": (
                     "fine category maps to exactly one "
-                    "domain, English name+summary, not in "
-                    "alias catalog, per-domain cap 12 by "
-                    "stable package hash"
+                    "domain; Wallet split and broad Security "
+                    "only by per-package audit; English "
+                    "name+summary; not in alias catalog; "
+                    "locked-test developers excluded; "
+                    "training cap 36/domain by stable hash; "
+                    "popular then filled audited-security "
+                    "first to the 64 KB cap"
                 ),
             },
             "augmentation": {
                 "path": "scripts/category_classifier/"
                         "augmentation-v1.json",
                 "sha256": sha256_bytes(
-                    AUGMENTATION_PATH.read_bytes()
-                ),
+                    AUGMENTATION_PATH.read_bytes()),
                 "rows": len(augmentation_rows),
                 "synthetic": True,
                 "sampleWeight": AUGMENTATION_WEIGHT,
             },
+            "lockedTest": {
+                "path": "app/src/testDikcizDebug/resources/"
+                        "category-test-v3.json",
+                "developersExcluded":
+                    corpus_info["lockedDevelopersExcluded"],
+                "readByTraining": False,
+            },
         },
         "corpus": {
-            key: corpus_info[key]
-            for key in (
-                "totalPackages", "trainPackages",
-                "heldOutPackages", "byDomain",
-                "heldOutByDomain", "labelSources",
-            )
+            "totalPackages": corpus_info["totalPackages"],
+            "trainPackages": corpus_info["totalPackages"],
+            "heldOutPackages": len(old_rows),
+            "popularPackages": len(popular["apps"]),
+            "popularCandidatesAdded": added,
+            "byDomain": corpus_info["byDomain"],
+            "labelSources": corpus_info["labelSources"],
         },
         "split": {
             "seed": "drawer-dw6-v1",
             "developerGrouped": True,
-            "heldOutFractionTarget": 0.25,
             "syntheticInHeldOut": 0,
+            "lockedTestDeveloperDisjoint": True,
+            "oldHeldOutRole": "regression only",
         },
         "training": {
             "model": "multinomial logistic regression, "
@@ -764,32 +904,14 @@ def run_training(index_path):
             "epochs": EPOCHS,
             "learningRate": LEARNING_RATE,
             "seed": SEED,
+            "descriptionDropout": DESC_DROPOUT,
+            "cvRegime": "packageLabelPermissions",
             "chosen": chosen,
-            "cvCandidates": candidates,
+            "cvCandidates": cv_candidates,
             "pruning": prune_info,
             "quantScale": QUANT_SCALE,
         },
-        "heldOutEval": {
-            "marginThreshold": margin_threshold,
-            "overall": {
-                key: held_out_eval[key]
-                for key in (
-                    "n", "covered", "coverage", "precision",
-                    "purposeBucketPrecision",
-                )
-            },
-            "perDomain": held_out_eval["perDomain"],
-            "bySource": by_source,
-            "ablations": ablations,
-            "baselineV1": {
-                "n": 146, "coverage": 0.281,
-                "precision": 0.854,
-                "note": "0.116.0 suggest-only classifier, "
-                        "18 canonical buckets, catalog-hint "
-                        "ground truth; not the same label "
-                        "space or split, shown for scale",
-            },
-        },
+        "oldHeldOutRegression": old_eval,
         "assets": {
             "popular-apps-v1.json": {
                 "bytes": len(popular_bytes),
@@ -807,18 +929,19 @@ def run_training(index_path):
         json.dumps(
             provenance, indent=1, sort_keys=True,
             ensure_ascii=False,
-        ).encode("utf-8") + b"\n"
-    )
+        ).encode("utf-8") + b"\n")
     print(json.dumps({
         "chosen": chosen,
-        "heldOut": provenance["heldOutEval"]["overall"],
-        "bySource": by_source,
-        "ablations": {
-            name: {
-                key: result[key]
-                for key in ("coverage", "precision")
-            }
-            for name, result in ablations.items()
+        "trainPackages": corpus_info["totalPackages"],
+        "popularPackages": len(popular["apps"]),
+        "popularAdded": added,
+        "oldHeldOut": {
+            regime: {
+                key: result[key] for key in (
+                    "n", "covered", "coverage",
+                    "leafPrecision", "bucketPrecision",
+                    "wronglyShownAsFinance")
+            } for regime, result in old_eval.items()
         },
         "assets": provenance["assets"],
         "pruning": prune_info,

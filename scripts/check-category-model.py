@@ -194,9 +194,9 @@ def main():
 
     apps = popular.get("apps", {})
     check(
-        900 <= len(apps) <= 1100,
+        900 <= len(apps) <= 2400,
         f"popular-apps package count {len(apps)} outside "
-        "900..1100 (plan: ~900-1000 real packages)",
+        "900..2400 (D29-15: filled to the 64 KB cap)",
     )
     seen_lower = {}
     for package, domain_index in apps.items():

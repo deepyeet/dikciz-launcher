@@ -615,4 +615,72 @@ class DikcizCategoryClassifierV2EvalTest {
         const val NANOS_PER_MILLI = 1_000_000.0
         const val MEDIAN_BUDGET_MS = 2.0
     }
+
+    /**
+     * D29-15 locked test v3: 491 real F-Droid rows,
+     * developer-disjoint from the popular table, frozen
+     * before retraining. The retrained model failed the
+     * ship gate on this set (see
+     * category-locked-eval-v3.json), so the shipped
+     * model is the base model measured here; floors are
+     * its recorded primary-regime result, not a target
+     * tuned on these rows.
+     */
+    @Test
+    fun lockedTestV3HoldsBaseModelFloors() {
+        val name =
+            "src/testDikcizDebug/resources/category-test-v3.json"
+        val text = listOf(File(name), File("app/$name"))
+            .first { it.isFile }.readText()
+        val document = JSONObject(text)
+        val rowsJson = document.getJSONArray("rows")
+        assertEquals(491, rowsJson.length())
+        val rows = (0 until rowsJson.length()).map { index ->
+            val row = rowsJson.getJSONObject(index)
+            val permissions = row.getJSONArray("permissions")
+            Row(
+                signals = DikcizAppClassifierSignals(
+                    packageName = row.getString("packageName"),
+                    label = row.getString("name"),
+                    descriptionText = null,
+                    manifestFlags = DikcizManifestFlags(
+                        permissionBits = (0 until permissions.length())
+                            .map(permissions::getString).toSet(),
+                    ),
+                ),
+                truth = DikcizAppDomain.entries.first {
+                    it.persistedValue == row.getString("domain")
+                },
+                source = row.getString("bucket"),
+            )
+        }
+        assertEquals(80, rows.count { it.source == "Finance" })
+        assertEquals(
+            80, rows.count { it.source == "Security & Privacy" })
+        fun developerOf(packageName: String) =
+            packageName.lowercase().split(".").take(2)
+                .joinToString(".")
+        val popularDevelopers =
+            model.popular.keys.map(::developerOf).toSet()
+        assertTrue(
+            "locked developers must not overlap popular",
+            rows.none {
+                developerOf(it.signals.packageName) in
+                    popularDevelopers
+            },
+        )
+        assertEquals(
+            DikcizAppDomain.PasswordAuth,
+            model.popular["org.sufficientlysecure.keychain"],
+        )
+        val masked = masked()
+        val result = score(rows) {
+            masked.appVerdict(it.signals).domain
+        }
+        println("D29-15 locked v3 base primary: $result")
+        // Recorded one-time result: covered 106/491,
+        // bucket 87/106. Floors sit just below it.
+        assertTrue("$result", result.coverage >= 0.20)
+        assertTrue("$result", result.bucketPrecision >= 0.80)
+    }
 }

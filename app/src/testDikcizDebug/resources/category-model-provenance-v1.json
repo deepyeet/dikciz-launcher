@@ -2,382 +2,359 @@
  "assets": {
   "classifier-model-v1.json": {
    "bytes": 131063,
+   "decision": "base model retained: retrained model failed the locked ship gate",
    "sha256": "55a4f06e3d59d1ae6ee9ee4a06676958bb7debd07b39045deab794c77436a9ea"
   },
   "popular-apps-v1.json": {
-   "bytes": 28056,
-   "packages": 982,
-   "sha256": "4bfdf1269755b2741f8aad9148ac8d5976c097b354ed4ffa36d7e2b196d797cf"
+   "bytes": 65535,
+   "packages": 2258,
+   "sha256": "8c4279886853818406756ae721497113114682e0fd3668e8cb3b1e2bdb8800be"
   },
   "projectionHash": "4862a94b097063f804c95534ce04eb623aa743c5c3b6e52a44c5d04d7044122f"
  },
  "corpus": {
   "byDomain": {
-   "banking": 30,
-   "books_comics": 18,
-   "browser": 32,
-   "calendar": 16,
-   "camera": 16,
-   "cloud_storage": 24,
+   "banking": 54,
+   "books_comics": 38,
+   "browser": 34,
+   "calendar": 40,
+   "camera": 27,
+   "cloud_storage": 32,
    "dating": 6,
-   "device_tools": 64,
-   "dialer_contacts": 19,
+   "device_tools": 88,
+   "dialer_contacts": 20,
    "email": 27,
-   "files_dev_admin": 40,
-   "fitness_sports": 20,
+   "files_dev_admin": 64,
+   "fitness_sports": 33,
    "flights_hotels_auto": 14,
    "food_delivery_dining": 19,
-   "games_action_rpg": 29,
-   "games_casual_puzzle": 18,
-   "general_assistant": 22,
+   "games_action_rpg": 53,
+   "games_casual_puzzle": 42,
+   "general_assistant": 32,
    "groceries_deals": 13,
-   "investing_crypto": 33,
-   "learning_education": 28,
-   "maps_navigation": 28,
-   "medical_wellness": 18,
-   "messaging": 30,
+   "investing_crypto": 55,
+   "learning_education": 41,
+   "maps_navigation": 52,
+   "medical_wellness": 42,
+   "messaging": 54,
    "music_streaming": 18,
-   "news": 32,
-   "notes_tasks": 37,
+   "news": 45,
+   "notes_tasks": 61,
    "office_docs_pdf": 8,
-   "password_auth": 40,
-   "payments_wallet": 19,
-   "photo_gallery_edit": 22,
+   "password_auth": 64,
+   "payments_wallet": 11,
+   "photo_gallery_edit": 46,
    "podcasts": 18,
-   "radio_audio_rec": 20,
-   "retail_marketplace": 34,
-   "smart_home_hardware": 25,
-   "social_feeds": 29,
+   "radio_audio_rec": 44,
+   "retail_marketplace": 36,
+   "smart_home_hardware": 49,
+   "social_feeds": 53,
    "transit_rideshare": 17,
-   "translation_reference": 17,
+   "translation_reference": 39,
    "video_meetings": 14,
    "video_streaming": 25,
-   "vpn_adblock": 43
-  },
-  "heldOutByDomain": {
-   "banking": 8,
-   "books_comics": 4,
-   "browser": 8,
-   "calendar": 4,
-   "camera": 4,
-   "cloud_storage": 6,
-   "dating": 2,
-   "device_tools": 16,
-   "dialer_contacts": 8,
-   "email": 8,
-   "files_dev_admin": 10,
-   "fitness_sports": 5,
-   "flights_hotels_auto": 4,
-   "food_delivery_dining": 5,
-   "games_action_rpg": 7,
-   "games_casual_puzzle": 4,
-   "general_assistant": 6,
-   "groceries_deals": 3,
-   "investing_crypto": 8,
-   "learning_education": 7,
-   "maps_navigation": 7,
-   "medical_wellness": 4,
-   "messaging": 9,
-   "music_streaming": 4,
-   "news": 8,
-   "notes_tasks": 11,
-   "office_docs_pdf": 3,
-   "password_auth": 10,
-   "payments_wallet": 5,
-   "photo_gallery_edit": 6,
-   "podcasts": 4,
-   "radio_audio_rec": 5,
-   "retail_marketplace": 8,
-   "smart_home_hardware": 6,
-   "social_feeds": 7,
-   "transit_rideshare": 4,
-   "translation_reference": 4,
-   "video_meetings": 5,
-   "video_streaming": 6,
-   "vpn_adblock": 11
+   "vpn_adblock": 67
   },
   "heldOutPackages": 254,
   "labelSources": {
    "alias-hint": 390,
    "alias-hint-override": 78,
    "alias-unhinted-audit": 104,
-   "fdroid-category": 410
+   "fdroid-audit": 17,
+   "fdroid-category": 906
   },
-  "totalPackages": 982,
-  "trainPackages": 728
+  "popularCandidatesAdded": 763,
+  "popularPackages": 2258,
+  "totalPackages": 1495,
+  "trainPackages": 1495
  },
- "heldOutEval": {
-  "ablations": {
-   "iconOnly": {
-    "coverage": 0,
-    "covered": 0,
-    "n": 254,
-    "note": "icon prior total cap 0.12 < margin threshold 2.0; abstains by construction",
-    "precision": 0
+ "lockedEvaluation": {
+  "base": {
+   "bucketCorrect": 87,
+   "bucketPrecision": 0.8208,
+   "bucketWilson95": [
+    0.7369,
+    0.8821
+   ],
+   "coverage": 0.2159,
+   "covered": 106,
+   "finance": {
+    "bucketCorrect": 18,
+    "bucketPrecision": 0.8182,
+    "bucketWilson95": [
+     0.6148,
+     0.9269
+    ],
+    "coverage": 0.275,
+    "covered": 22,
+    "leafCorrect": 5,
+    "leafPrecision": 0.2273,
+    "leafWilson95": [
+     0.1012,
+     0.4344
+    ],
+    "n": 80,
+    "wronglyShownAsFinance": 0
    },
-   "packageLabel": {
-    "coverage": 0.2165,
-    "covered": 55,
-    "n": 254,
-    "precision": 0.8909,
-    "purposeBucketPrecision": 0.9455
+   "leafCorrect": 71,
+   "leafPrecision": 0.6698,
+   "leafWilson95": [
+    0.5757,
+    0.752
+   ],
+   "n": 491,
+   "security": {
+    "bucketCorrect": 19,
+    "bucketPrecision": 0.9048,
+    "bucketWilson95": [
+     0.7109,
+     0.9735
+    ],
+    "coverage": 0.2625,
+    "covered": 21,
+    "leafCorrect": 19,
+    "leafPrecision": 0.9048,
+    "leafWilson95": [
+     0.7109,
+     0.9735
+    ],
+    "n": 80,
+    "wronglyShownAsFinance": 0
    },
-   "packageLabelDesc": {
-    "coverage": 0.5236,
-    "covered": 133,
-    "n": 254,
-    "precision": 0.9398,
-    "purposeBucketPrecision": 0.9774
-   },
-   "packageLabelDescPerm": {
-    "coverage": 0.5315,
-    "covered": 135,
-    "n": 254,
-    "precision": 0.9333,
-    "purposeBucketPrecision": 0.9778
-   },
-   "packageOnly": {
-    "coverage": 0.1457,
-    "covered": 37,
-    "n": 254,
-    "precision": 0.8649,
-    "purposeBucketPrecision": 0.8919
-   }
+   "wronglyShownAsFinance": 1
   },
-  "baselineV1": {
-   "coverage": 0.281,
-   "n": 146,
-   "note": "0.116.0 suggest-only classifier, 18 canonical buckets, catalog-hint ground truth; not the same label space or split, shown for scale",
-   "precision": 0.854
-  },
-  "bySource": {
-   "app-aliases": {
-    "coverage": 0.6196,
-    "covered": 101,
-    "n": 163,
-    "precision": 0.9604,
-    "purposeBucketPrecision": 0.9901
-   },
-   "fdroid": {
-    "coverage": 0.3736,
-    "covered": 34,
-    "n": 91,
-    "precision": 0.8529,
-    "purposeBucketPrecision": 0.9412
-   }
-  },
-  "marginThreshold": 2.0,
-  "overall": {
-   "coverage": 0.5315,
-   "covered": 135,
-   "n": 254,
-   "precision": 0.9333,
-   "purposeBucketPrecision": 0.9778
-  },
-  "perDomain": {
-   "banking": {
-    "correct": 0,
-    "covered": 1,
-    "n": 8
-   },
-   "books_comics": {
-    "correct": 0,
-    "covered": 0,
-    "n": 4
-   },
-   "browser": {
-    "correct": 6,
-    "covered": 7,
-    "n": 8
-   },
-   "calendar": {
-    "correct": 3,
+  "primaryRegime": "packageLabelPermissions",
+  "record": "category-locked-eval-v3.json",
+  "retrained": {
+   "bucketCorrect": 47,
+   "bucketPrecision": 0.7231,
+   "bucketWilson95": [
+    0.6042,
+    0.8171
+   ],
+   "coverage": 0.1324,
+   "covered": 65,
+   "finance": {
+    "bucketCorrect": 2,
+    "bucketPrecision": 0.6667,
+    "bucketWilson95": [
+     0.2077,
+     0.9385
+    ],
+    "coverage": 0.0375,
     "covered": 3,
-    "n": 4
+    "leafCorrect": 2,
+    "leafPrecision": 0.6667,
+    "leafWilson95": [
+     0.2077,
+     0.9385
+    ],
+    "n": 80,
+    "wronglyShownAsFinance": 0
    },
-   "camera": {
-    "correct": 0,
-    "covered": 0,
-    "n": 4
+   "leafCorrect": 45,
+   "leafPrecision": 0.6923,
+   "leafWilson95": [
+    0.572,
+    0.7911
+   ],
+   "n": 491,
+   "security": {
+    "bucketCorrect": 16,
+    "bucketPrecision": 0.8889,
+    "bucketWilson95": [
+     0.672,
+     0.969
+    ],
+    "coverage": 0.225,
+    "covered": 18,
+    "leafCorrect": 16,
+    "leafPrecision": 0.8889,
+    "leafWilson95": [
+     0.672,
+     0.969
+    ],
+    "n": 80,
+    "wronglyShownAsFinance": 0
    },
-   "cloud_storage": {
-    "correct": 2,
-    "covered": 2,
-    "n": 6
-   },
-   "dating": {
-    "correct": 0,
-    "covered": 0,
-    "n": 2
-   },
-   "device_tools": {
-    "correct": 15,
+   "wronglyShownAsFinance": 1
+  },
+  "shipGate": {
+   "bucketPrecisionNotLower": false,
+   "bucketWilsonLowerAtLeast085": false,
+   "coverageHigher": false,
+   "old254BucketNotBelowBase": true,
+   "pgpNoNewWrongBucket": true,
+   "shipNewModel": false,
+   "wrongFinanceNotMore": true
+  },
+  "shipped": "popular-table growth only; base model retained"
+ },
+ "note": "D29-15 classifier provenance. Locked test v3 was frozen before retraining and is never read by training; its one-time evaluation is recorded separately. Old 254 rows are a regression check only. Real packages only in popular-apps; synthetic augmentation is train-only. No raw description prose ships.",
+ "oldHeldOutRegression": {
+  "allFeatures": {
+   "bucketCorrect": 208,
+   "bucketPrecision": 1.0,
+   "bucketWilson95": [
+    0.9819,
+    1.0
+   ],
+   "coverage": 0.8189,
+   "covered": 208,
+   "finance": {
+    "bucketCorrect": 15,
+    "bucketPrecision": 1.0,
+    "bucketWilson95": [
+     0.7961,
+     1.0
+    ],
+    "coverage": 0.7143,
     "covered": 15,
-    "n": 16
+    "leafCorrect": 14,
+    "leafPrecision": 0.9333,
+    "leafWilson95": [
+     0.7018,
+     0.9881
+    ],
+    "n": 21,
+    "wronglyShownAsFinance": 0
    },
-   "dialer_contacts": {
-    "correct": 4,
-    "covered": 4,
-    "n": 8
+   "leafCorrect": 207,
+   "leafPrecision": 0.9952,
+   "leafWilson95": [
+    0.9733,
+    0.9992
+   ],
+   "n": 254,
+   "security": {
+    "bucketCorrect": 21,
+    "bucketPrecision": 1.0,
+    "bucketWilson95": [
+     0.8454,
+     1.0
+    ],
+    "coverage": 1.0,
+    "covered": 21,
+    "leafCorrect": 21,
+    "leafPrecision": 1.0,
+    "leafWilson95": [
+     0.8454,
+     1.0
+    ],
+    "n": 21,
+    "wronglyShownAsFinance": 0
    },
-   "email": {
-    "correct": 8,
-    "covered": 8,
-    "n": 8
+   "wronglyShownAsFinance": 0
+  },
+  "packageLabel": {
+   "bucketCorrect": 206,
+   "bucketPrecision": 1.0,
+   "bucketWilson95": [
+    0.9817,
+    1.0
+   ],
+   "coverage": 0.811,
+   "covered": 206,
+   "finance": {
+    "bucketCorrect": 15,
+    "bucketPrecision": 1.0,
+    "bucketWilson95": [
+     0.7961,
+     1.0
+    ],
+    "coverage": 0.7143,
+    "covered": 15,
+    "leafCorrect": 14,
+    "leafPrecision": 0.9333,
+    "leafWilson95": [
+     0.7018,
+     0.9881
+    ],
+    "n": 21,
+    "wronglyShownAsFinance": 0
    },
-   "files_dev_admin": {
-    "correct": 5,
-    "covered": 5,
-    "n": 10
+   "leafCorrect": 205,
+   "leafPrecision": 0.9951,
+   "leafWilson95": [
+    0.973,
+    0.9991
+   ],
+   "n": 254,
+   "security": {
+    "bucketCorrect": 21,
+    "bucketPrecision": 1.0,
+    "bucketWilson95": [
+     0.8454,
+     1.0
+    ],
+    "coverage": 1.0,
+    "covered": 21,
+    "leafCorrect": 21,
+    "leafPrecision": 1.0,
+    "leafWilson95": [
+     0.8454,
+     1.0
+    ],
+    "n": 21,
+    "wronglyShownAsFinance": 0
    },
-   "fitness_sports": {
-    "correct": 2,
-    "covered": 2,
-    "n": 5
+   "wronglyShownAsFinance": 0
+  },
+  "packageLabelPermissions": {
+   "bucketCorrect": 208,
+   "bucketPrecision": 1.0,
+   "bucketWilson95": [
+    0.9819,
+    1.0
+   ],
+   "coverage": 0.8189,
+   "covered": 208,
+   "finance": {
+    "bucketCorrect": 15,
+    "bucketPrecision": 1.0,
+    "bucketWilson95": [
+     0.7961,
+     1.0
+    ],
+    "coverage": 0.7143,
+    "covered": 15,
+    "leafCorrect": 14,
+    "leafPrecision": 0.9333,
+    "leafWilson95": [
+     0.7018,
+     0.9881
+    ],
+    "n": 21,
+    "wronglyShownAsFinance": 0
    },
-   "flights_hotels_auto": {
-    "correct": 3,
-    "covered": 3,
-    "n": 4
+   "leafCorrect": 207,
+   "leafPrecision": 0.9952,
+   "leafWilson95": [
+    0.9733,
+    0.9992
+   ],
+   "n": 254,
+   "security": {
+    "bucketCorrect": 21,
+    "bucketPrecision": 1.0,
+    "bucketWilson95": [
+     0.8454,
+     1.0
+    ],
+    "coverage": 1.0,
+    "covered": 21,
+    "leafCorrect": 21,
+    "leafPrecision": 1.0,
+    "leafWilson95": [
+     0.8454,
+     1.0
+    ],
+    "n": 21,
+    "wronglyShownAsFinance": 0
    },
-   "food_delivery_dining": {
-    "correct": 1,
-    "covered": 1,
-    "n": 5
-   },
-   "games_action_rpg": {
-    "correct": 0,
-    "covered": 0,
-    "n": 7
-   },
-   "games_casual_puzzle": {
-    "correct": 0,
-    "covered": 0,
-    "n": 4
-   },
-   "general_assistant": {
-    "correct": 1,
-    "covered": 1,
-    "n": 6
-   },
-   "groceries_deals": {
-    "correct": 0,
-    "covered": 1,
-    "n": 3
-   },
-   "investing_crypto": {
-    "correct": 5,
-    "covered": 5,
-    "n": 8
-   },
-   "learning_education": {
-    "correct": 4,
-    "covered": 5,
-    "n": 7
-   },
-   "maps_navigation": {
-    "correct": 5,
-    "covered": 5,
-    "n": 7
-   },
-   "medical_wellness": {
-    "correct": 0,
-    "covered": 0,
-    "n": 4
-   },
-   "messaging": {
-    "correct": 2,
-    "covered": 2,
-    "n": 9
-   },
-   "music_streaming": {
-    "correct": 4,
-    "covered": 4,
-    "n": 4
-   },
-   "news": {
-    "correct": 6,
-    "covered": 6,
-    "n": 8
-   },
-   "notes_tasks": {
-    "correct": 9,
-    "covered": 10,
-    "n": 11
-   },
-   "office_docs_pdf": {
-    "correct": 0,
-    "covered": 1,
-    "n": 3
-   },
-   "password_auth": {
-    "correct": 8,
-    "covered": 8,
-    "n": 10
-   },
-   "payments_wallet": {
-    "correct": 2,
-    "covered": 2,
-    "n": 5
-   },
-   "photo_gallery_edit": {
-    "correct": 2,
-    "covered": 3,
-    "n": 6
-   },
-   "podcasts": {
-    "correct": 2,
-    "covered": 2,
-    "n": 4
-   },
-   "radio_audio_rec": {
-    "correct": 2,
-    "covered": 2,
-    "n": 5
-   },
-   "retail_marketplace": {
-    "correct": 8,
-    "covered": 8,
-    "n": 8
-   },
-   "smart_home_hardware": {
-    "correct": 4,
-    "covered": 4,
-    "n": 6
-   },
-   "social_feeds": {
-    "correct": 0,
-    "covered": 0,
-    "n": 7
-   },
-   "transit_rideshare": {
-    "correct": 1,
-    "covered": 2,
-    "n": 4
-   },
-   "translation_reference": {
-    "correct": 0,
-    "covered": 0,
-    "n": 4
-   },
-   "video_meetings": {
-    "correct": 0,
-    "covered": 1,
-    "n": 5
-   },
-   "video_streaming": {
-    "correct": 5,
-    "covered": 5,
-    "n": 6
-   },
-   "vpn_adblock": {
-    "correct": 7,
-    "covered": 7,
-    "n": 11
-   }
+   "wronglyShownAsFinance": 0
   }
  },
- "note": "DW-6 classifier provenance. Real packages only in popular-apps and held-out; synthetic augmentation is train-only. No raw description prose ships: F-Droid summaries were distilled to token weights/fixtures. F-Droid package metadata (name, categories, summary) comes from the official index; per-package licences vary and are recorded in the index, not here. Manifest-role and icon weights are deterministic tables / a bounded prior, not measured data.",
  "sources": {
   "appAliases": {
    "packages": 572,
@@ -392,216 +369,246 @@
    "synthetic": true
   },
   "fdroidIndex": {
-   "bytes": 80177794,
+   "bytes": 81248751,
    "eligibleByDomain": {
-    "banking": 88,
-    "books_comics": 47,
-    "browser": 19,
-    "calendar": 83,
-    "camera": 38,
-    "cloud_storage": 29,
-    "device_tools": 645,
-    "dialer_contacts": 9,
-    "email": 21,
-    "files_dev_admin": 246,
-    "fitness_sports": 36,
+    "banking": 43,
+    "books_comics": 32,
+    "browser": 14,
+    "calendar": 68,
+    "camera": 23,
+    "cloud_storage": 20,
+    "device_tools": 596,
+    "dialer_contacts": 10,
+    "email": 12,
+    "files_dev_admin": 221,
+    "fitness_sports": 25,
     "food_delivery_dining": 10,
-    "games_action_rpg": 131,
-    "games_casual_puzzle": 285,
-    "general_assistant": 32,
-    "groceries_deals": 13,
+    "games_action_rpg": 113,
+    "games_casual_puzzle": 240,
+    "general_assistant": 22,
+    "groceries_deals": 12,
     "investing_crypto": 34,
-    "learning_education": 36,
-    "maps_navigation": 181,
-    "medical_wellness": 107,
-    "messaging": 55,
-    "news": 39,
-    "notes_tasks": 215,
-    "password_auth": 91,
-    "payments_wallet": 49,
-    "photo_gallery_edit": 99,
-    "podcasts": 17,
-    "radio_audio_rec": 50,
-    "retail_marketplace": 18,
-    "smart_home_hardware": 49,
-    "social_feeds": 68,
+    "learning_education": 25,
+    "maps_navigation": 146,
+    "medical_wellness": 93,
+    "messaging": 39,
+    "news": 25,
+    "notes_tasks": 191,
+    "password_auth": 72,
+    "payments_wallet": 4,
+    "photo_gallery_edit": 78,
+    "podcasts": 12,
+    "radio_audio_rec": 36,
+    "retail_marketplace": 14,
+    "smart_home_hardware": 36,
+    "social_feeds": 50,
     "transit_rideshare": 10,
-    "translation_reference": 49,
+    "translation_reference": 34,
     "video_meetings": 9,
-    "vpn_adblock": 86
+    "vpn_adblock": 51
    },
-   "selectedPackages": 410,
-   "selection": "fine category maps to exactly one domain, English name+summary, not in alias catalog, per-domain cap 12 by stable package hash",
-   "sha256": "3e3a9cade2fbf1b9d3e99a8137dad5627220bdd4f09918d9bbd321ca7e57e8ff",
+   "fetchedDate": "2026-12-29",
+   "selectedPackages": 923,
+   "selection": "fine category maps to exactly one domain; Wallet split and broad Security only by per-package audit; English name+summary; not in alias catalog; locked-test developers excluded; training cap 36/domain by stable hash; popular then filled audited-security first to the 64 KB cap",
+   "sha256": "c93fdba11e2c45be8677086e3b191931b7ba567133255398bb0905796e1d6ab5",
    "url": "https://f-droid.org/repo/index-v2.json"
+  },
+  "lockedTest": {
+   "developersExcluded": 491,
+   "path": "app/src/testDikcizDebug/resources/category-test-v3.json",
+   "readByTraining": false
   }
  },
  "split": {
   "developerGrouped": true,
-  "heldOutFractionTarget": 0.25,
+  "lockedTestDeveloperDisjoint": true,
+  "oldHeldOutRole": "regression only",
   "seed": "drawer-dw6-v1",
   "syntheticInHeldOut": 0
  },
  "training": {
   "chosen": {
-   "cvCoverage": 0.5082,
-   "cvPrecision": 0.8514,
-   "l2": 0.001,
+   "cvBucketPrecision": 0.8506,
+   "cvCoverage": 0.2328,
+   "cvCovered": 348,
+   "cvLeafPrecision": 0.8161,
+   "cvN": 1495,
+   "l2": 0.01,
    "marginThreshold": 2.0
   },
   "cvCandidates": [
    {
-    "cvCoverage": 0.8338,
-    "cvPrecision": 0.7216,
-    "l2": 0.0003,
-    "marginThreshold": 0.5
-   },
-   {
-    "cvCoverage": 0.6951,
-    "cvPrecision": 0.7964,
-    "l2": 0.0003,
-    "marginThreshold": 1.0
-   },
-   {
-    "cvCoverage": 0.592,
-    "cvPrecision": 0.819,
-    "l2": 0.0003,
-    "marginThreshold": 1.5
-   },
-   {
-    "cvCoverage": 0.5137,
-    "cvPrecision": 0.8422,
-    "l2": 0.0003,
-    "marginThreshold": 2.0
-   },
-   {
-    "cvCoverage": 0.4327,
-    "cvPrecision": 0.8794,
-    "l2": 0.0003,
-    "marginThreshold": 2.5
-   },
-   {
-    "cvCoverage": 0.3846,
-    "cvPrecision": 0.8857,
-    "l2": 0.0003,
-    "marginThreshold": 3.0
-   },
-   {
-    "cvCoverage": 0.8338,
-    "cvPrecision": 0.7249,
+    "cvBucketPrecision": 0.5981,
+    "cvCoverage": 0.4843,
+    "cvCovered": 724,
+    "cvLeafPrecision": 0.5552,
+    "cvN": 1495,
     "l2": 0.001,
     "marginThreshold": 0.5
    },
    {
-    "cvCoverage": 0.7005,
-    "cvPrecision": 0.7922,
+    "cvBucketPrecision": 0.6797,
+    "cvCoverage": 0.3926,
+    "cvCovered": 587,
+    "cvLeafPrecision": 0.6354,
+    "cvN": 1495,
     "l2": 0.001,
     "marginThreshold": 1.0
    },
    {
-    "cvCoverage": 0.5934,
-    "cvPrecision": 0.8102,
+    "cvBucketPrecision": 0.7295,
+    "cvCoverage": 0.3338,
+    "cvCovered": 499,
+    "cvLeafPrecision": 0.6954,
+    "cvN": 1495,
     "l2": 0.001,
     "marginThreshold": 1.5
    },
    {
-    "cvCoverage": 0.5082,
-    "cvPrecision": 0.8514,
+    "cvBucketPrecision": 0.7788,
+    "cvCoverage": 0.2903,
+    "cvCovered": 434,
+    "cvLeafPrecision": 0.7488,
+    "cvN": 1495,
     "l2": 0.001,
     "marginThreshold": 2.0
    },
    {
-    "cvCoverage": 0.4162,
-    "cvPrecision": 0.8812,
+    "cvBucketPrecision": 0.8479,
+    "cvCoverage": 0.2375,
+    "cvCovered": 355,
+    "cvLeafPrecision": 0.8169,
+    "cvN": 1495,
     "l2": 0.001,
     "marginThreshold": 2.5
    },
    {
-    "cvCoverage": 0.3668,
-    "cvPrecision": 0.8839,
+    "cvBucketPrecision": 0.8878,
+    "cvCoverage": 0.2027,
+    "cvCovered": 303,
+    "cvLeafPrecision": 0.8581,
+    "cvN": 1495,
     "l2": 0.001,
     "marginThreshold": 3.0
    },
    {
-    "cvCoverage": 0.8187,
-    "cvPrecision": 0.7332,
+    "cvBucketPrecision": 0.5972,
+    "cvCoverage": 0.4849,
+    "cvCovered": 725,
+    "cvLeafPrecision": 0.5572,
+    "cvN": 1495,
     "l2": 0.003,
     "marginThreshold": 0.5
    },
    {
-    "cvCoverage": 0.6799,
-    "cvPrecision": 0.7838,
+    "cvBucketPrecision": 0.6857,
+    "cvCoverage": 0.3746,
+    "cvCovered": 560,
+    "cvLeafPrecision": 0.65,
+    "cvN": 1495,
     "l2": 0.003,
     "marginThreshold": 1.0
    },
    {
-    "cvCoverage": 0.5742,
-    "cvPrecision": 0.8182,
+    "cvBucketPrecision": 0.7479,
+    "cvCoverage": 0.3237,
+    "cvCovered": 484,
+    "cvLeafPrecision": 0.7107,
+    "cvN": 1495,
     "l2": 0.003,
     "marginThreshold": 1.5
    },
    {
-    "cvCoverage": 0.4821,
-    "cvPrecision": 0.849,
+    "cvBucketPrecision": 0.8005,
+    "cvCoverage": 0.2749,
+    "cvCovered": 411,
+    "cvLeafPrecision": 0.764,
+    "cvN": 1495,
     "l2": 0.003,
     "marginThreshold": 2.0
    },
    {
-    "cvCoverage": 0.3805,
-    "cvPrecision": 0.8917,
+    "cvBucketPrecision": 0.8584,
+    "cvCoverage": 0.2221,
+    "cvCovered": 332,
+    "cvLeafPrecision": 0.8313,
+    "cvN": 1495,
     "l2": 0.003,
     "marginThreshold": 2.5
    },
    {
-    "cvCoverage": 0.2734,
-    "cvPrecision": 0.8995,
+    "cvBucketPrecision": 0.9137,
+    "cvCoverage": 0.186,
+    "cvCovered": 278,
+    "cvLeafPrecision": 0.8885,
+    "cvN": 1495,
     "l2": 0.003,
     "marginThreshold": 3.0
    },
    {
-    "cvCoverage": 0.7679,
-    "cvPrecision": 0.7406,
+    "cvBucketPrecision": 0.6079,
+    "cvCoverage": 0.4589,
+    "cvCovered": 686,
+    "cvLeafPrecision": 0.5714,
+    "cvN": 1495,
     "l2": 0.01,
     "marginThreshold": 0.5
    },
    {
-    "cvCoverage": 0.6168,
-    "cvPrecision": 0.7996,
+    "cvBucketPrecision": 0.7042,
+    "cvCoverage": 0.3505,
+    "cvCovered": 524,
+    "cvLeafPrecision": 0.6756,
+    "cvN": 1495,
     "l2": 0.01,
     "marginThreshold": 1.0
    },
    {
-    "cvCoverage": 0.4835,
-    "cvPrecision": 0.8438,
+    "cvBucketPrecision": 0.7832,
+    "cvCoverage": 0.287,
+    "cvCovered": 429,
+    "cvLeafPrecision": 0.7506,
+    "cvN": 1495,
     "l2": 0.01,
     "marginThreshold": 1.5
    },
    {
-    "cvCoverage": 0.3352,
-    "cvPrecision": 0.8484,
+    "cvBucketPrecision": 0.8506,
+    "cvCoverage": 0.2328,
+    "cvCovered": 348,
+    "cvLeafPrecision": 0.8161,
+    "cvN": 1495,
     "l2": 0.01,
     "marginThreshold": 2.0
    },
    {
-    "cvCoverage": 0.2335,
-    "cvPrecision": 0.8824,
+    "cvBucketPrecision": 0.9081,
+    "cvCoverage": 0.1819,
+    "cvCovered": 272,
+    "cvLeafPrecision": 0.8934,
+    "cvN": 1495,
     "l2": 0.01,
     "marginThreshold": 2.5
    },
    {
-    "cvCoverage": 0.1662,
-    "cvPrecision": 0.9256,
+    "cvBucketPrecision": 0.9307,
+    "cvCoverage": 0.1545,
+    "cvCovered": 231,
+    "cvLeafPrecision": 0.9177,
+    "cvN": 1495,
     "l2": 0.01,
     "marginThreshold": 3.0
    }
   ],
-  "epochs": 80,
+  "cvRegime": "packageLabelPermissions",
+  "descriptionDropout": 0.85,
+  "epochs": 40,
   "learningRate": 0.5,
   "model": "multinomial logistic regression, sparse binary features, pure Python",
   "pruning": {
-   "keptFeatures": 2832,
-   "prunedFeatures": 2320,
-   "vocabularyFeatures": 5152
+   "keptFeatures": 2567,
+   "prunedFeatures": 4106,
+   "vocabularyFeatures": 6673
   },
   "quantScale": 256,
   "seed": 20261228

@@ -89,9 +89,19 @@ class DikcizCategoryClassifierGuardTest {
                                 bucket(verdict.domain) ==
                                 "Security & Privacy",
                         )
-                        assertFalse(
+                        // Only the audited popular table may
+                        // auto-assign an encryption name, and
+                        // only to Security (OpenKeychain,
+                        // D29-15); the lexicon route itself
+                        // stays suggest-only.
+                        assertTrue(
                             "$where auto-assigns: $verdict",
-                            verdict.tier.autoAssignEligible,
+                            !verdict.tier.autoAssignEligible ||
+                                (verdict.tier ==
+                                    DikcizCategoryTierV2
+                                        .EXACT_POPULAR_APP &&
+                                    bucket(verdict.domain) ==
+                                    "Security & Privacy"),
                         )
                     }
                 }

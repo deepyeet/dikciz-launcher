@@ -54,6 +54,19 @@ nav_order: 10
 
 ### Changed
 
+- **Known-app category table grew; classifier model
+  unchanged.** The audited popular-app table now covers
+  2,258 packages (was 982), filled to its existing
+  64 KB cap with audited encryption, password, 2FA and
+  VPN apps first (including OpenKeychain), then other
+  eligible F-Droid packages. A retrained keyword model
+  was measured once on a locked, developer-disjoint
+  491-row test set frozen before training and did not
+  beat the shipped model (package+label+permissions
+  coverage 65/491 vs 106/491, bucket precision
+  47/65 vs 87/106), so it was not shipped; the raw
+  result is recorded in the test resources.
+
 - **Phone-only refusals say where to go.** A refused gate,
   bridge, data-surface, remote-access, tsnet, policy or Root
   change now names the Frecency Settings page on the phone.

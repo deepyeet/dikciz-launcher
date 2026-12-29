@@ -1,0 +1,693 @@
+{
+ "arms": {
+  "base": {
+   "allFeatures": {
+    "bucketCorrect": 126,
+    "bucketPrecision": 0.8344,
+    "bucketWilson95": [
+     0.767,
+     0.8853
+    ],
+    "coverage": 0.3075,
+    "covered": 151,
+    "finance": {
+     "bucketCorrect": 20,
+     "bucketPrecision": 0.7407,
+     "bucketWilson95": [
+      0.5532,
+      0.8683
+     ],
+     "coverage": 0.3375,
+     "covered": 27,
+     "leafCorrect": 6,
+     "leafPrecision": 0.2222,
+     "leafWilson95": [
+      0.1061,
+      0.4076
+     ],
+     "n": 80,
+     "wronglyShownAsFinance": 0
+    },
+    "leafCorrect": 108,
+    "leafPrecision": 0.7152,
+    "leafWilson95": [
+     0.6386,
+     0.7812
+    ],
+    "n": 491,
+    "security": {
+     "bucketCorrect": 29,
+     "bucketPrecision": 0.9355,
+     "bucketWilson95": [
+      0.7928,
+      0.9821
+     ],
+     "coverage": 0.3875,
+     "covered": 31,
+     "leafCorrect": 29,
+     "leafPrecision": 0.9355,
+     "leafWilson95": [
+      0.7928,
+      0.9821
+     ],
+     "n": 80,
+     "wronglyShownAsFinance": 0
+    },
+    "wronglyShownAsFinance": 1
+   },
+   "packageLabel": {
+    "bucketCorrect": 86,
+    "bucketPrecision": 0.789,
+    "bucketWilson95": [
+     0.7032,
+     0.8551
+    ],
+    "coverage": 0.222,
+    "covered": 109,
+    "finance": {
+     "bucketCorrect": 17,
+     "bucketPrecision": 0.7391,
+     "bucketWilson95": [
+      0.5353,
+      0.8745
+     ],
+     "coverage": 0.2875,
+     "covered": 23,
+     "leafCorrect": 5,
+     "leafPrecision": 0.2174,
+     "leafWilson95": [
+      0.0966,
+      0.419
+     ],
+     "n": 80,
+     "wronglyShownAsFinance": 0
+    },
+    "leafCorrect": 71,
+    "leafPrecision": 0.6514,
+    "leafWilson95": [
+     0.5581,
+     0.7343
+    ],
+    "n": 491,
+    "security": {
+     "bucketCorrect": 18,
+     "bucketPrecision": 0.8571,
+     "bucketWilson95": [
+      0.6536,
+      0.9502
+     ],
+     "coverage": 0.2625,
+     "covered": 21,
+     "leafCorrect": 18,
+     "leafPrecision": 0.8571,
+     "leafWilson95": [
+      0.6536,
+      0.9502
+     ],
+     "n": 80,
+     "wronglyShownAsFinance": 0
+    },
+    "wronglyShownAsFinance": 1
+   },
+   "packageLabelPermissions": {
+    "bucketCorrect": 87,
+    "bucketPrecision": 0.8208,
+    "bucketWilson95": [
+     0.7369,
+     0.8821
+    ],
+    "coverage": 0.2159,
+    "covered": 106,
+    "finance": {
+     "bucketCorrect": 18,
+     "bucketPrecision": 0.8182,
+     "bucketWilson95": [
+      0.6148,
+      0.9269
+     ],
+     "coverage": 0.275,
+     "covered": 22,
+     "leafCorrect": 5,
+     "leafPrecision": 0.2273,
+     "leafWilson95": [
+      0.1012,
+      0.4344
+     ],
+     "n": 80,
+     "wronglyShownAsFinance": 0
+    },
+    "leafCorrect": 71,
+    "leafPrecision": 0.6698,
+    "leafWilson95": [
+     0.5757,
+     0.752
+    ],
+    "n": 491,
+    "security": {
+     "bucketCorrect": 19,
+     "bucketPrecision": 0.9048,
+     "bucketWilson95": [
+      0.7109,
+      0.9735
+     ],
+     "coverage": 0.2625,
+     "covered": 21,
+     "leafCorrect": 19,
+     "leafPrecision": 0.9048,
+     "leafWilson95": [
+      0.7109,
+      0.9735
+     ],
+     "n": 80,
+     "wronglyShownAsFinance": 0
+    },
+    "wronglyShownAsFinance": 1
+   }
+  },
+  "new": {
+   "allFeatures": {
+    "bucketCorrect": 47,
+    "bucketPrecision": 0.7231,
+    "bucketWilson95": [
+     0.6042,
+     0.8171
+    ],
+    "coverage": 0.1324,
+    "covered": 65,
+    "finance": {
+     "bucketCorrect": 2,
+     "bucketPrecision": 0.6667,
+     "bucketWilson95": [
+      0.2077,
+      0.9385
+     ],
+     "coverage": 0.0375,
+     "covered": 3,
+     "leafCorrect": 2,
+     "leafPrecision": 0.6667,
+     "leafWilson95": [
+      0.2077,
+      0.9385
+     ],
+     "n": 80,
+     "wronglyShownAsFinance": 0
+    },
+    "leafCorrect": 45,
+    "leafPrecision": 0.6923,
+    "leafWilson95": [
+     0.572,
+     0.7911
+    ],
+    "n": 491,
+    "security": {
+     "bucketCorrect": 16,
+     "bucketPrecision": 0.8889,
+     "bucketWilson95": [
+      0.672,
+      0.969
+     ],
+     "coverage": 0.225,
+     "covered": 18,
+     "leafCorrect": 16,
+     "leafPrecision": 0.8889,
+     "leafWilson95": [
+      0.672,
+      0.969
+     ],
+     "n": 80,
+     "wronglyShownAsFinance": 0
+    },
+    "wronglyShownAsFinance": 1
+   },
+   "packageLabel": {
+    "bucketCorrect": 46,
+    "bucketPrecision": 0.7188,
+    "bucketWilson95": [
+     0.5987,
+     0.8141
+    ],
+    "coverage": 0.1303,
+    "covered": 64,
+    "finance": {
+     "bucketCorrect": 2,
+     "bucketPrecision": 0.6667,
+     "bucketWilson95": [
+      0.2077,
+      0.9385
+     ],
+     "coverage": 0.0375,
+     "covered": 3,
+     "leafCorrect": 2,
+     "leafPrecision": 0.6667,
+     "leafWilson95": [
+      0.2077,
+      0.9385
+     ],
+     "n": 80,
+     "wronglyShownAsFinance": 0
+    },
+    "leafCorrect": 44,
+    "leafPrecision": 0.6875,
+    "leafWilson95": [
+     0.5661,
+     0.7877
+    ],
+    "n": 491,
+    "security": {
+     "bucketCorrect": 16,
+     "bucketPrecision": 0.8889,
+     "bucketWilson95": [
+      0.672,
+      0.969
+     ],
+     "coverage": 0.225,
+     "covered": 18,
+     "leafCorrect": 16,
+     "leafPrecision": 0.8889,
+     "leafWilson95": [
+      0.672,
+      0.969
+     ],
+     "n": 80,
+     "wronglyShownAsFinance": 0
+    },
+    "wronglyShownAsFinance": 1
+   },
+   "packageLabelPermissions": {
+    "bucketCorrect": 47,
+    "bucketPrecision": 0.7231,
+    "bucketWilson95": [
+     0.6042,
+     0.8171
+    ],
+    "coverage": 0.1324,
+    "covered": 65,
+    "finance": {
+     "bucketCorrect": 2,
+     "bucketPrecision": 0.6667,
+     "bucketWilson95": [
+      0.2077,
+      0.9385
+     ],
+     "coverage": 0.0375,
+     "covered": 3,
+     "leafCorrect": 2,
+     "leafPrecision": 0.6667,
+     "leafWilson95": [
+      0.2077,
+      0.9385
+     ],
+     "n": 80,
+     "wronglyShownAsFinance": 0
+    },
+    "leafCorrect": 45,
+    "leafPrecision": 0.6923,
+    "leafWilson95": [
+     0.572,
+     0.7911
+    ],
+    "n": 491,
+    "security": {
+     "bucketCorrect": 16,
+     "bucketPrecision": 0.8889,
+     "bucketWilson95": [
+      0.672,
+      0.969
+     ],
+     "coverage": 0.225,
+     "covered": 18,
+     "leafCorrect": 16,
+     "leafPrecision": 0.8889,
+     "leafWilson95": [
+      0.672,
+      0.969
+     ],
+     "n": 80,
+     "wronglyShownAsFinance": 0
+    },
+    "wronglyShownAsFinance": 1
+   }
+  }
+ },
+ "baseMarginThreshold": 2.0,
+ "lockedRows": 491,
+ "lockedRowsSha256": "24f4ebe1ac5634973cb38d59811a003d926cf087aaa82ec9d32457c33851de6d",
+ "newMarginThreshold": 2.0,
+ "note": "One-time locked evaluation (D29-15). Popular masked, D29-2 guards on both arms. Per-bucket Wilson intervals are wide at these counts; read counts, not just rates.",
+ "old254Regression": {
+  "base": {
+   "allFeatures": {
+    "bucketCorrect": 132,
+    "bucketPrecision": 0.9778,
+    "bucketWilson95": [
+     0.9367,
+     0.9924
+    ],
+    "coverage": 0.5315,
+    "covered": 135,
+    "finance": {
+     "bucketCorrect": 8,
+     "bucketPrecision": 1.0,
+     "bucketWilson95": [
+      0.6756,
+      1.0
+     ],
+     "coverage": 0.381,
+     "covered": 8,
+     "leafCorrect": 7,
+     "leafPrecision": 0.875,
+     "leafWilson95": [
+      0.5291,
+      0.9776
+     ],
+     "n": 21,
+     "wronglyShownAsFinance": 0
+    },
+    "leafCorrect": 126,
+    "leafPrecision": 0.9333,
+    "leafWilson95": [
+     0.8782,
+     0.9645
+    ],
+    "n": 254,
+    "security": {
+     "bucketCorrect": 15,
+     "bucketPrecision": 1.0,
+     "bucketWilson95": [
+      0.7961,
+      1.0
+     ],
+     "coverage": 0.7143,
+     "covered": 15,
+     "leafCorrect": 15,
+     "leafPrecision": 1.0,
+     "leafWilson95": [
+      0.7961,
+      1.0
+     ],
+     "n": 21,
+     "wronglyShownAsFinance": 0
+    },
+    "wronglyShownAsFinance": 0
+   },
+   "packageLabel": {
+    "bucketCorrect": 56,
+    "bucketPrecision": 0.9492,
+    "bucketWilson95": [
+     0.8608,
+     0.9826
+    ],
+    "coverage": 0.2323,
+    "covered": 59,
+    "finance": {
+     "bucketCorrect": 5,
+     "bucketPrecision": 1.0,
+     "bucketWilson95": [
+      0.5655,
+      1.0
+     ],
+     "coverage": 0.2381,
+     "covered": 5,
+     "leafCorrect": 4,
+     "leafPrecision": 0.8,
+     "leafWilson95": [
+      0.3755,
+      0.9638
+     ],
+     "n": 21,
+     "wronglyShownAsFinance": 0
+    },
+    "leafCorrect": 53,
+    "leafPrecision": 0.8983,
+    "leafWilson95": [
+     0.7954,
+     0.9526
+    ],
+    "n": 254,
+    "security": {
+     "bucketCorrect": 6,
+     "bucketPrecision": 1.0,
+     "bucketWilson95": [
+      0.6097,
+      1.0
+     ],
+     "coverage": 0.2857,
+     "covered": 6,
+     "leafCorrect": 5,
+     "leafPrecision": 0.8333,
+     "leafWilson95": [
+      0.4365,
+      0.9699
+     ],
+     "n": 21,
+     "wronglyShownAsFinance": 0
+    },
+    "wronglyShownAsFinance": 1
+   },
+   "packageLabelPermissions": {
+    "bucketCorrect": 54,
+    "bucketPrecision": 0.9474,
+    "bucketWilson95": [
+     0.8563,
+     0.9819
+    ],
+    "coverage": 0.2244,
+    "covered": 57,
+    "finance": {
+     "bucketCorrect": 5,
+     "bucketPrecision": 1.0,
+     "bucketWilson95": [
+      0.5655,
+      1.0
+     ],
+     "coverage": 0.2381,
+     "covered": 5,
+     "leafCorrect": 4,
+     "leafPrecision": 0.8,
+     "leafWilson95": [
+      0.3755,
+      0.9638
+     ],
+     "n": 21,
+     "wronglyShownAsFinance": 0
+    },
+    "leafCorrect": 51,
+    "leafPrecision": 0.8947,
+    "leafWilson95": [
+     0.7888,
+     0.9509
+    ],
+    "n": 254,
+    "security": {
+     "bucketCorrect": 6,
+     "bucketPrecision": 1.0,
+     "bucketWilson95": [
+      0.6097,
+      1.0
+     ],
+     "coverage": 0.2857,
+     "covered": 6,
+     "leafCorrect": 5,
+     "leafPrecision": 0.8333,
+     "leafWilson95": [
+      0.4365,
+      0.9699
+     ],
+     "n": 21,
+     "wronglyShownAsFinance": 0
+    },
+    "wronglyShownAsFinance": 1
+   }
+  },
+  "new": {
+   "allFeatures": {
+    "bucketCorrect": 208,
+    "bucketPrecision": 1.0,
+    "bucketWilson95": [
+     0.9819,
+     1.0
+    ],
+    "coverage": 0.8189,
+    "covered": 208,
+    "finance": {
+     "bucketCorrect": 15,
+     "bucketPrecision": 1.0,
+     "bucketWilson95": [
+      0.7961,
+      1.0
+     ],
+     "coverage": 0.7143,
+     "covered": 15,
+     "leafCorrect": 14,
+     "leafPrecision": 0.9333,
+     "leafWilson95": [
+      0.7018,
+      0.9881
+     ],
+     "n": 21,
+     "wronglyShownAsFinance": 0
+    },
+    "leafCorrect": 207,
+    "leafPrecision": 0.9952,
+    "leafWilson95": [
+     0.9733,
+     0.9992
+    ],
+    "n": 254,
+    "security": {
+     "bucketCorrect": 21,
+     "bucketPrecision": 1.0,
+     "bucketWilson95": [
+      0.8454,
+      1.0
+     ],
+     "coverage": 1.0,
+     "covered": 21,
+     "leafCorrect": 21,
+     "leafPrecision": 1.0,
+     "leafWilson95": [
+      0.8454,
+      1.0
+     ],
+     "n": 21,
+     "wronglyShownAsFinance": 0
+    },
+    "wronglyShownAsFinance": 0
+   },
+   "packageLabel": {
+    "bucketCorrect": 206,
+    "bucketPrecision": 1.0,
+    "bucketWilson95": [
+     0.9817,
+     1.0
+    ],
+    "coverage": 0.811,
+    "covered": 206,
+    "finance": {
+     "bucketCorrect": 15,
+     "bucketPrecision": 1.0,
+     "bucketWilson95": [
+      0.7961,
+      1.0
+     ],
+     "coverage": 0.7143,
+     "covered": 15,
+     "leafCorrect": 14,
+     "leafPrecision": 0.9333,
+     "leafWilson95": [
+      0.7018,
+      0.9881
+     ],
+     "n": 21,
+     "wronglyShownAsFinance": 0
+    },
+    "leafCorrect": 205,
+    "leafPrecision": 0.9951,
+    "leafWilson95": [
+     0.973,
+     0.9991
+    ],
+    "n": 254,
+    "security": {
+     "bucketCorrect": 21,
+     "bucketPrecision": 1.0,
+     "bucketWilson95": [
+      0.8454,
+      1.0
+     ],
+     "coverage": 1.0,
+     "covered": 21,
+     "leafCorrect": 21,
+     "leafPrecision": 1.0,
+     "leafWilson95": [
+      0.8454,
+      1.0
+     ],
+     "n": 21,
+     "wronglyShownAsFinance": 0
+    },
+    "wronglyShownAsFinance": 0
+   },
+   "packageLabelPermissions": {
+    "bucketCorrect": 208,
+    "bucketPrecision": 1.0,
+    "bucketWilson95": [
+     0.9819,
+     1.0
+    ],
+    "coverage": 0.8189,
+    "covered": 208,
+    "finance": {
+     "bucketCorrect": 15,
+     "bucketPrecision": 1.0,
+     "bucketWilson95": [
+      0.7961,
+      1.0
+     ],
+     "coverage": 0.7143,
+     "covered": 15,
+     "leafCorrect": 14,
+     "leafPrecision": 0.9333,
+     "leafWilson95": [
+      0.7018,
+      0.9881
+     ],
+     "n": 21,
+     "wronglyShownAsFinance": 0
+    },
+    "leafCorrect": 207,
+    "leafPrecision": 0.9952,
+    "leafWilson95": [
+     0.9733,
+     0.9992
+    ],
+    "n": 254,
+    "security": {
+     "bucketCorrect": 21,
+     "bucketPrecision": 1.0,
+     "bucketWilson95": [
+      0.8454,
+      1.0
+     ],
+     "coverage": 1.0,
+     "covered": 21,
+     "leafCorrect": 21,
+     "leafPrecision": 1.0,
+     "leafWilson95": [
+      0.8454,
+      1.0
+     ],
+     "n": 21,
+     "wronglyShownAsFinance": 0
+    },
+    "wronglyShownAsFinance": 0
+   }
+  }
+ },
+ "pgpFixturePredictions": {
+  "base": [
+   "password_auth",
+   "password_auth",
+   "password_auth",
+   "password_auth",
+   "device_tools"
+  ],
+  "new": [
+   "password_auth",
+   "password_auth",
+   "password_auth",
+   "password_auth",
+   "password_auth"
+  ]
+ },
+ "shipGate": {
+  "bucketPrecisionNotLower": false,
+  "bucketWilsonLowerAtLeast085": false,
+  "coverageHigher": false,
+  "old254BucketNotBelowBase": true,
+  "pgpNoNewWrongBucket": true,
+  "shipNewModel": false,
+  "wrongFinanceNotMore": true
+ },
+ "version": 3
+}

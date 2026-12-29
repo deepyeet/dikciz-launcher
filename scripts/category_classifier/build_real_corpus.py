@@ -778,6 +778,92 @@ def build_corpus(fdroid_index_path):
     return train, held_out, provenance
 
 
+
+LOCKED_DEVELOPERS_PATH = (
+    pathlib.Path(__file__).resolve().parent
+    / "locked-developers-v3.json"
+)
+TRAINING_FDROID_PER_DOMAIN_CAP = 36
+
+
+def locked_developers():
+    """Locked-test developer groups (never the rows)."""
+    if not LOCKED_DEVELOPERS_PATH.is_file():
+        return frozenset()
+    data = json.loads(
+        LOCKED_DEVELOPERS_PATH.read_text(encoding="utf-8"))
+    return frozenset(data["developers"])
+
+
+def build_training_corpus(fdroid_index_path):
+    """Alias + expanded F-Droid training rows (D29-15).
+
+    Locked-test developers are excluded entirely. The
+    old 254-row held-out set is a regression check only
+    now, so its packages may train. Also returns every
+    other eligible F-Droid row (locked developers
+    excluded) as popular-table candidates, audited
+    encryption/password/2FA/VPN rows first.
+    """
+    excluded = locked_developers()
+    alias_rows = [
+        row for row in load_alias_corpus()
+        if developer_group(row["packageName"]) not in excluded
+    ]
+    alias_packages = {
+        row["packageName"].lower() for row in alias_rows
+    }
+    fdroid_rows, fdroid_provenance = load_fdroid_corpus(
+        fdroid_index_path, alias_packages,
+        cap=TRAINING_FDROID_PER_DOMAIN_CAP,
+        exclude_developers=excluded,
+    )
+    all_fdroid, _ = load_fdroid_corpus(
+        fdroid_index_path, alias_packages, cap=1000000,
+        exclude_developers=excluded,
+    )
+    training_packages = {
+        row["packageName"].lower()
+        for row in alias_rows + fdroid_rows
+    }
+    candidates = [
+        row for row in all_fdroid
+        if row["packageName"].lower() not in training_packages
+    ]
+
+    def priority(row):
+        audited = row["packageName"] in AUDITED_SECURITY_PACKAGES
+        security = row["domain"] in ("password_auth", "vpn_adblock")
+        return (
+            0 if audited else 1 if security else 2,
+            _stable_hash(
+                SPLIT_SEED + ":popular:" + row["packageName"]),
+        )
+
+    candidates.sort(key=priority)
+    rows = alias_rows + fdroid_rows
+    seen = set()
+    for row in rows:
+        lower = row["packageName"].lower()
+        if lower in seen:
+            raise ValueError(
+                "duplicate package: " + row["packageName"])
+        seen.add(lower)
+    provenance = {
+        "aliasPackages": len(alias_rows),
+        "fdroidPackages": len(fdroid_rows),
+        "totalPackages": len(rows),
+        "popularCandidates": len(candidates),
+        "lockedDevelopersExcluded": len(excluded),
+        "fdroid": fdroid_provenance,
+        "byDomain": dict(sorted(collections.Counter(
+            row["domain"] for row in rows).items())),
+        "labelSources": dict(sorted(collections.Counter(
+            row["labelSource"] for row in rows).items())),
+    }
+    return rows, candidates, provenance
+
+
 if __name__ == "__main__":
     import sys
     if len(sys.argv) != 2:
