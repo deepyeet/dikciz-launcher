@@ -146,6 +146,7 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_config_seed result migratedCategoriesWidgets` | DW-1 |
 | `frecency_launcher_catalogue result widgetTypes` | DW-1 |
 | `frecency_appearance_get result organization` | D29-12 |
+| `frecency_appearance_get result backBehavior` | D30-1 |
 
 The D29-10 review applied the two D29-10 rows ahead of capture: only the `frecency_shell` and `frecency_shell_stream` sections of `docs/command-reference.md` (and the matching `docs/token-permissions.md` sections) were taken from a fresh generator run, so no document still calls root the default. D29-12 took only the description paragraphs of `frecency_appearance_get` and `frecency_appearance_set` (`appearanceGet`/`appearanceSet` in the permission reference); their schemas and cell tables stay as captured, so the `mode` and `drawer` scope rows are still pending. Every other row is still pending.
 

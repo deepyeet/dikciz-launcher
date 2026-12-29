@@ -38,6 +38,8 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import org.fossify.home.R
 import org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration
+import org.fossify.home.dikciz.drawer.DikcizDrawerNavigation
+import org.fossify.home.dikciz.drawer.DrawerBackMode
 import org.fossify.home.dikciz.drawer.DrawerAdapter
 import org.fossify.home.dikciz.drawer.DrawerAdapterCallbacks
 import org.fossify.home.dikciz.drawer.DrawerBackAction
@@ -309,6 +311,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private var dismissVelocity: VelocityTracker? = null
     /** D29-4: the keyboard was up when this gesture started. */
     private var imeVisibleAtDown = false
+    private var categoryOpenAtDown = false
+    private var filterActiveAtDown = false
+    private var gestureFilterOpenAtDown = false
     /** D29-4: this gesture put the keyboard away; it owns the rest. */
     private var keyboardDragClaimed = false
     /** D29-4: the owner opened this drawer (not MCP, a job, a script). */
@@ -392,6 +397,17 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
      */
     var drawerOrganization: DikcizDrawerOrganization =
         DikcizDrawerOrganization()
+
+    /** D30-1 Back/swipe behaviour; effective mode, live-applied. */
+    var drawerNavigation: DikcizDrawerNavigation =
+        DikcizDrawerNavigation()
+
+    val backMode: DrawerBackMode
+        get() = drawerNavigation.effectiveBackBehavior
+
+    fun applyDrawerNavigation(navigation: DikcizDrawerNavigation) {
+        drawerNavigation = navigation
+    }
     var lastUsedMsByPackage: Map<String, Long> = emptyMap()
     var firstInstallMsByPackage: Map<String, Long> = emptyMap()
 
@@ -1533,7 +1549,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
     /** Predictive Back peek only when Back will close the drawer. */
     fun willCloseOnBack(): Boolean =
-        isOpen && DrawerBackPolicy.willCloseDrawer(currentBackState())
+        isOpen && DrawerBackPolicy.willCloseDrawer(
+            currentBackState(), backMode,
+        )
 
     /**
      * DW-4: execute one hierarchical Back step. Every layer
@@ -1542,7 +1560,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
      */
     fun handleBackStep(): DrawerBackAction {
         if (!isOpen) return DrawerBackAction.Ignore
-        val action = DrawerBackPolicy.resolve(currentBackState())
+        val action = DrawerBackPolicy.resolve(currentBackState(), backMode)
         when (action) {
             DrawerBackAction.Ignore,
             DrawerBackAction.CloseDrawer,
@@ -2293,6 +2311,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 dismissDragging = false
                 keyboardDragClaimed = false
                 imeVisibleAtDown = isImeActive()
+                categoryOpenAtDown = openedCategoryKey != null
+                filterActiveAtDown = activeFilter != DrawerChip.All
+                gestureFilterOpenAtDown = gestureScrub != null
                 dismissStartedAtListTop = isListAtTop() ||
                     event.y < listTopInDrawer()
                 dismissVelocity?.recycle()
@@ -2326,6 +2347,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 listAtTopAtDown = dismissStartedAtListTop,
                 deltaY = dy,
                 touchSlop = slop,
+                mode = backMode,
+                hasOpenedCategoryItem = categoryOpenAtDown,
+                hasActiveFilter = filterActiveAtDown,
+                gestureFilterOpen = gestureFilterOpenAtDown,
             )
         ) {
             DrawerDragOwner.Keyboard -> {
@@ -2345,6 +2370,18 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 } else {
                     false
                 }
+            }
+            DrawerDragOwner.LayerStep -> {
+                // Layered like Back inside category/filter/
+                // scrub: one step, rest of gesture consumed.
+                keyboardDragClaimed = true
+                parent?.requestDisallowInterceptTouchEvent(true)
+                if (handleBackStep() ==
+                    DrawerBackAction.CloseDrawer
+                ) {
+                    onCloseRequested?.invoke()
+                }
+                true
             }
             DrawerDragOwner.List, null -> false
         }
@@ -2435,6 +2472,38 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
      * field focused the arrows move the marked row (Enter
      * launches it, through the field's editor action).
      */
+    /**
+     * D30-1, API <33: with no overlay Back callback the IME
+     * would steal Back at the drawer top. In one-press mode
+     * at the top (no category/filter/scrub) consume
+     * ACTION_DOWN and close; repeats are consumed and
+     * ignored, ACTION_UP is consumed so nothing else also
+     * handles it. Layered mode and sub-views pass through:
+     * the IME/activity ladder applies there.
+     */
+    override fun dispatchKeyEventPreIme(event: KeyEvent): Boolean {
+        if (!isOpen ||
+            event.keyCode != KeyEvent.KEYCODE_BACK ||
+            !DrawerBackPolicy.consumePreImeBack(
+                android.os.Build.VERSION.SDK_INT,
+                currentBackState(),
+                backMode,
+            )
+        ) {
+            return super.dispatchKeyEventPreIme(event)
+        }
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> {
+                if (event.repeatCount == 0 && !isClosing) {
+                    onCloseRequested?.invoke()
+                }
+            }
+            KeyEvent.ACTION_UP -> Unit
+            else -> return super.dispatchKeyEventPreIme(event)
+        }
+        return true
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && handleKey(event.keyCode)) {
             consumedKeys.add(event.keyCode)

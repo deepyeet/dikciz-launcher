@@ -82,6 +82,7 @@ class SettingsMcpParityTest {
             "appearanceSet" to (
                 DikcizAppearanceCodec.KEYS.map { "mode.$it" } +
                     DikcizDrawerCodec.KEYS.map { "drawer.$it" } +
+                    listOf("drawer.backBehavior") +
                     DikcizDrawerLayoutKeys.KEYS.map { "drawer.organization.$it" } +
                     // themeFile is refused, so it is not a field.
                     listOf("widgetDefault", "background")

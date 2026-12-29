@@ -129,7 +129,8 @@
     "frecency_config_seed result migratedCategoriesWidgets",
     "frecency_launcher_catalogue result widgetTypes",
     "frecency_appearance_get result organization",
-    "frecency_frecency_explain shadowEval coldStartPrior"
+    "frecency_frecency_explain shadowEval coldStartPrior",
+    "frecency_appearance_get result backBehavior"
   ],
   "units": {
     "description:frecency_appearance_set": {
@@ -575,6 +576,10 @@
     "description:frecency_shell_stream": {
       "unit": "D29-10",
       "discoveryChange": "discovery change: frecency_shell_stream and command argument descriptions corrected from root-by-default to app sandbox by default and name the phone-only Root gate"
+    },
+    "frecency_appearance_get result backBehavior": {
+      "unit": "D30-1",
+      "discoveryChange": "answer-only: appearanceGet scope=drawer document/effective backBehavior (one_press|layered); descriptions of frecency_appearance_get/frecency_appearance_set name it, no input-schema property, cell or grant added"
     }
   }
 }

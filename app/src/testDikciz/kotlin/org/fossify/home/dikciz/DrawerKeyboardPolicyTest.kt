@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import org.fossify.home.dikciz.drawer.DrawerBackMode
 import org.fossify.home.dikciz.drawer.DrawerDragOwner
 import org.fossify.home.dikciz.drawer.DrawerDragPolicy
 import org.fossify.home.dikciz.drawer.DrawerKeyboardAction
@@ -123,7 +124,7 @@ class DrawerKeyboardPolicyTest {
 
     @Test
     fun `drag starting with the keyboard up belongs to the keyboard`() {
-        // Even at the list top, where it used to dismiss the drawer.
+        // Layered mode: even at the list top.
         assertEquals(
             DrawerDragOwner.Keyboard,
             DrawerDragPolicy.owner(
@@ -131,6 +132,7 @@ class DrawerKeyboardPolicyTest {
                 listAtTopAtDown = true,
                 deltaY = 40f,
                 touchSlop = 16,
+                mode = DrawerBackMode.Layered,
             ),
         )
         assertEquals(
@@ -140,7 +142,58 @@ class DrawerKeyboardPolicyTest {
                 listAtTopAtDown = false,
                 deltaY = 40f,
                 touchSlop = 16,
+                mode = DrawerBackMode.Layered,
             ),
+        )
+    }
+
+    @Test
+    fun `one-press swipe closes at top and layers in sub-views`() {
+        fun owner(
+            ime: Boolean,
+            top: Boolean,
+            category: Boolean = false,
+            filter: Boolean = false,
+            scrub: Boolean = false,
+        ) = DrawerDragPolicy.owner(
+            imeVisibleAtDown = ime,
+            listAtTopAtDown = top,
+            deltaY = 40f,
+            touchSlop = 16,
+            mode = DrawerBackMode.OnePress,
+            hasOpenedCategoryItem = category,
+            hasActiveFilter = filter,
+            gestureFilterOpen = scrub,
+        )
+        // Top level: closes all, keyboard up or not.
+        assertEquals(DrawerDragOwner.Dismiss, owner(ime = true, top = true))
+        assertEquals(DrawerDragOwner.Dismiss, owner(ime = false, top = true))
+        assertEquals(DrawerDragOwner.List, owner(ime = true, top = false))
+        // Category/filter: keyboard steals, then one layer step.
+        assertEquals(
+            DrawerDragOwner.Keyboard,
+            owner(ime = true, top = true, category = true),
+        )
+        assertEquals(
+            DrawerDragOwner.LayerStep,
+            owner(ime = false, top = true, category = true),
+        )
+        assertEquals(
+            DrawerDragOwner.Keyboard,
+            owner(ime = true, top = false, filter = true),
+        )
+        assertEquals(
+            DrawerDragOwner.LayerStep,
+            owner(ime = false, top = true, filter = true),
+        )
+        assertEquals(
+            DrawerDragOwner.List,
+            owner(ime = false, top = false, filter = true),
+        )
+        // Scrub cancels first, like Back, even with keyboard up.
+        assertEquals(
+            DrawerDragOwner.LayerStep,
+            owner(ime = true, top = true, scrub = true),
         )
     }
 

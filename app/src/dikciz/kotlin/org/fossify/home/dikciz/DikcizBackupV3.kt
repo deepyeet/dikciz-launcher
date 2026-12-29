@@ -546,7 +546,11 @@ internal object DikcizBackupV3 {
                 "home", selectKeys(home, SHARE_HOME_KEYS),
             )
         }
-        for (key in listOf("chrome", "gestures", "appearance", "drawer")) {
+        // drawerNavigation is an enum preference only (D30-1).
+        for (key in listOf(
+            "chrome", "gestures", "appearance", "drawer",
+            "drawerNavigation",
+        )) {
             if (launcher.has(key)) {
                 selectedLauncher.put(key, launcher.opt(key))
             }

@@ -401,6 +401,16 @@ internal object SettingsRegistry {
             kind = RowKind.CHOICE,
             configKey = "drawerOrganization.gestureFilterMode",
         ),
+        SettingsRow(
+            id = "settings:item:drawer-back-behavior",
+            screen = SettingsScreenId.SEARCH_PREDICTIONS,
+            section = R.string.dikciz_settings_section_search,
+            title = R.string.dikciz_settings_drawer_back_behavior,
+            summary = R.string
+                .dikciz_settings_drawer_back_behavior_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "drawerNavigation.backBehavior",
+        ),
         switchRow(
             "settings:item:drawer-open-keyboard",
             SettingsScreenId.SEARCH_PREDICTIONS,

@@ -29,6 +29,7 @@ internal object SettingsKeywords {
         "settings:item:drawer-app-sort" to "sort apps smart alphabetical recent installed drawer",
         "settings:item:drawer-category-order" to "sort categories order smart custom count drawer",
         "settings:item:drawer-gesture-filter" to "gesture filter jump hold swipe thumb drawer",
+        "settings:item:drawer-back-behavior" to "back swipe down close exit one press layered keyboard drawer",
         "settings:new-install-boost" to "new app boost ranking",
         "settings:catalog-aliases" to "everyday words aliases search",
         "settings:themes" to "dark light theme colour color",

@@ -595,6 +595,52 @@ internal fun DikcizHomeActivity.showDrawerGestureFilterPicker(
 }
 
 /**
+ * D30-1: Back/swipe choice. The explicit choice is written
+ * even when it is the one-press default, so a later default
+ * change never silently flips an owner who chose it.
+ */
+internal fun DikcizHomeActivity.showDrawerBackBehaviorPicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
+    showKitChoiceSheet(
+        title = getString(
+            R.string.dikciz_settings_drawer_back_behavior,
+        ),
+        options = listOf(
+            org.fossify.home.dikciz.drawer.DrawerBackMode.OnePress to
+                getString(
+                    R.string
+                        .dikciz_settings_drawer_back_behavior_one_press,
+                ),
+            org.fossify.home.dikciz.drawer.DrawerBackMode.Layered to
+                getString(
+                    R.string
+                        .dikciz_settings_drawer_back_behavior_layered,
+                ),
+        ),
+        current = homeConfiguration?.drawerNavigation
+            ?.effectiveBackBehavior
+            ?: org.fossify.home.dikciz.drawer.DrawerBackMode.OnePress,
+        subtitleNote = getString(
+            R.string
+                .dikciz_settings_drawer_back_behavior_one_press_detail,
+        ) + "\n" + getString(
+            R.string
+                .dikciz_settings_drawer_back_behavior_layered_detail,
+        ),
+        settingsBack = settingsBack,
+    ) { choice ->
+        updateConfiguration {
+            it.copy(
+                drawerNavigation = it.drawerNavigation.copy(
+                    backBehavior = choice,
+                ),
+            )
+        }
+    }
+}
+
+/**
  * PL-3.5: mixed pictures get a soft dark gradient
  * behind the lowest part and the labels; the tone
  * itself is installed into the palette by

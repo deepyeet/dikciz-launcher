@@ -157,8 +157,9 @@ class Pl10MotionBackSmallWideTest {
 
     @Test
     fun drawerPeekOnlyWhenBackWillCloseIt() {
-        // DW-4: a query layer means Back clears text, so the
-        // predictive peek must not lean the drawer out.
+        // D30-1 one-press (default): a query at the top still
+        // closes, so the peek leans out. Layered: a query
+        // layer means Back clears text, no peek.
         val (activity, _) = hostActivity()
         val view = DikcizAppDrawerView(activity)
         layout(view, activity, 412, 915)
@@ -167,6 +168,14 @@ class Pl10MotionBackSmallWideTest {
         assertTrue(view.willCloseOnBack())
         view.searchInput.setText("aur")
         Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(view.willCloseOnBack())
+        view.applyDrawerNavigation(
+            org.fossify.home.dikciz.drawer.DikcizDrawerNavigation(
+                backBehavior =
+                    org.fossify.home.dikciz.drawer
+                        .DrawerBackMode.Layered,
+            ),
+        )
         assertFalse(view.willCloseOnBack())
         view.setBackProgress(1f)
         assertEquals(1f, view.openProgress, 0.001f)

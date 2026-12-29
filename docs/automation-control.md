@@ -680,7 +680,10 @@ the schemas.
 Typed settings and diagnostics commands. Settings: `loggingGet`/`loggingSet`,
 `limitsGet`/`limitsSet`, `appearanceGet`/`appearanceSet`
 (`scope`: `widgetDefault`, `background`, `themeFile`, `mode`, `drawer`; `drawer` also carries the six
-[drawer layout keys](configuration.md) as `organization`),
+[drawer layout keys](configuration.md) as `organization` and `backBehavior`
+(`one_press` default or `layered`; absent preserves, `null` clears to unset,
+`clear: true` resets it with the drawer options and cannot combine with a
+document)),
 `controlPortsGet`/`controlPortsSet`, and `tsnetSet`. (The `scriptManage`/`scriptAuthorityManage` commands were removed with the script runtime in 0.97.0.)
 Diagnostics: `launcherLogsTail`, `crashLogs`, `tsnetStatus`,
 `listenerStatus`, and `diagnosticsBundle`.

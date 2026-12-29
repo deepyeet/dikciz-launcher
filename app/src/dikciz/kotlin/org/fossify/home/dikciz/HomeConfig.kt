@@ -54,6 +54,12 @@ internal data class HomeConfiguration(
     // behaviour (alphabetical sort, custom category order).
     val drawerOrganization: DikcizDrawerOrganization =
         DikcizDrawerOrganization(),
+    // D30-1 drawer Back/swipe (launcher.drawerNavigation):
+    // sibling namespace older builds copy verbatim; absent
+    // means one-press exit at the drawer top.
+    val drawerNavigation:
+        org.fossify.home.dikciz.drawer.DikcizDrawerNavigation =
+        org.fossify.home.dikciz.drawer.DikcizDrawerNavigation(),
     // P1.5 quarantine tiers (spec v2.1 Decision 1). Empty/null on a
     // clean load; the clean expanded document never contains these.
     val quarantinedPages: List<QuarantinedPage> = emptyList(),

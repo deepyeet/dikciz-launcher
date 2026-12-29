@@ -10,8 +10,12 @@ package org.fossify.home.dikciz.drawer
  * out for a Back that merely peels a layer.
  *
  * Order (after the overlay host has handled menus/dialogs/
- * sheets): closing no-op, gesture filter, IME, query, scopes,
- * opened category item, active filter, close.
+ * sheets): closing no-op and gesture filter always first.
+ * Layered then peels IME, query, scopes, opened category
+ * item, active filter, close. OnePress (D30-1, default)
+ * closes in one press at the drawer top even with IME,
+ * query or scopes up, and peels the same ladder only
+ * inside an opened category item or an active filter.
  */
 internal data class DrawerBackState(
     val isClosing: Boolean = false,
@@ -36,9 +40,17 @@ internal enum class DrawerBackAction {
 }
 
 internal object DrawerBackPolicy {
-    fun resolve(state: DrawerBackState): DrawerBackAction = when {
+    fun resolve(
+        state: DrawerBackState,
+        mode: DrawerBackMode = DrawerBackMode.OnePress,
+    ): DrawerBackAction = when {
         state.isClosing -> DrawerBackAction.Ignore
+        // Mid-scrub Back always cancels the scrub, both modes.
         state.gestureFilterOpen -> DrawerBackAction.DismissGestureFilter
+        mode == DrawerBackMode.OnePress &&
+            !state.hasOpenedCategoryItem &&
+            !state.hasActiveFilter ->
+            DrawerBackAction.CloseDrawer
         state.imeVisible -> DrawerBackAction.HideKeyboard
         state.hasQuery -> DrawerBackAction.ClearQuery
         state.scopesExpanded -> DrawerBackAction.CollapseScopes
@@ -47,6 +59,24 @@ internal object DrawerBackPolicy {
         else -> DrawerBackAction.CloseDrawer
     }
 
-    fun willCloseDrawer(state: DrawerBackState): Boolean =
-        resolve(state) == DrawerBackAction.CloseDrawer
+    fun willCloseDrawer(
+        state: DrawerBackState,
+        mode: DrawerBackMode = DrawerBackMode.OnePress,
+    ): Boolean = resolve(state, mode) == DrawerBackAction.CloseDrawer
+
+    /**
+     * D30-1 API <33: no overlay Back callback, so the IME
+     * would steal Back. Consume it pre-IME only for
+     * one-press at the drawer top; layered and sub-views
+     * keep the IME/activity ladder.
+     */
+    fun consumePreImeBack(
+        sdkInt: Int,
+        state: DrawerBackState,
+        mode: DrawerBackMode,
+    ): Boolean = sdkInt < 33 &&
+        mode == DrawerBackMode.OnePress &&
+        !state.gestureFilterOpen &&
+        !state.hasOpenedCategoryItem &&
+        !state.hasActiveFilter
 }

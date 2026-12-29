@@ -3472,6 +3472,10 @@ internal fun DikcizHomeActivity.appearanceGetAutomation(
                 "document",
                 with(org.fossify.home.dikciz.drawer.DikcizDrawerCodec) {
                     configuration.drawer.toJson()
+                }.apply {
+                    configuration.drawerNavigation.backBehavior?.let {
+                        put("backBehavior", it.persistedValue)
+                    }
                 }.put(
                     DikcizDrawerLayoutKeys.ORGANIZATION_KEY,
                     DikcizDrawerLayoutKeys.storedJson(configuration),
@@ -3482,6 +3486,10 @@ internal fun DikcizHomeActivity.appearanceGetAutomation(
                 with(org.fossify.home.dikciz.drawer.DikcizDrawerCodec) {
                     configuration.drawer.effectiveJson()
                 }.put(
+                    "backBehavior",
+                    configuration.drawerNavigation
+                        .effectiveBackBehavior.persistedValue,
+                ).put(
                     DikcizDrawerLayoutKeys.ORGANIZATION_KEY,
                     DikcizDrawerLayoutKeys.effectiveJson(configuration),
                 ),
@@ -3538,16 +3546,43 @@ internal fun DikcizHomeActivity.appearanceSetAutomation(
     if (!clear && requested == null) {
         throw automationFailure("document or clear=true is required")
     }
+    // D30-1: clear resets drawer + drawerNavigation and
+    // cannot be combined with any document (drawer scope).
+    if (clear && scope == "drawer" && requested != null) {
+        throw automationFailure(
+            "clear=true cannot be combined with document",
+        )
+    }
     // D29-12: `organization` is split off and validated before
     // anything changes; the drawer codec never sees it.
     val organization = requested?.takeIf {
         scope == "drawer" && it.has(DikcizDrawerLayoutKeys.ORGANIZATION_KEY)
     }
-    if (clear && organization != null) {
-        throw automationFailure(
-            "clear=true cannot be combined with document.${DikcizDrawerLayoutKeys.ORGANIZATION_KEY}",
-        )
-    }
+    // D30-1: `backBehavior` is split off likewise. Absent
+    // preserves, null clears to the unset default, a string
+    // must be one_press|layered; anything else refuses the
+    // whole request before anything changes.
+    val backBehaviorPresent = scope == "drawer" &&
+        requested?.has("backBehavior") == true
+    val backBehaviorEdit:
+        org.fossify.home.dikciz.drawer.DrawerBackMode? =
+        if (!backBehaviorPresent) {
+            null
+        } else if (requested!!.isNull("backBehavior")) {
+            null
+        } else {
+            val raw = requested.opt("backBehavior") as? String
+                ?: throw automationFailure(
+                    "document.backBehavior must be one_press, " +
+                        "layered or null",
+                )
+            org.fossify.home.dikciz.drawer.DrawerBackMode
+                .fromPersistedValue(raw)
+                ?: throw automationFailure(
+                    "document.backBehavior must be one_press, " +
+                        "layered or null",
+                )
+        }
     val organizationEdit = organization?.let {
         try {
             DikcizDrawerLayoutKeys.parsePatch(it.get(DikcizDrawerLayoutKeys.ORGANIZATION_KEY))
@@ -3555,10 +3590,15 @@ internal fun DikcizHomeActivity.appearanceSetAutomation(
             throw automationFailure(exception.message.orEmpty(), cause = exception)
         }
     }
-    val document = if (organization == null) {
+    val document = if (organization == null &&
+        !backBehaviorPresent
+    ) {
         requested
     } else {
-        JSONObject(organization.toString()).apply { remove(DikcizDrawerLayoutKeys.ORGANIZATION_KEY) }
+        JSONObject(requested.toString()).apply {
+            remove(DikcizDrawerLayoutKeys.ORGANIZATION_KEY)
+            remove("backBehavior")
+        }
     }
     val (_, updated) = t4Mutate(command, "appearanceSet:$scope") {
         configuration ->
@@ -3665,6 +3705,16 @@ internal fun DikcizHomeActivity.appearanceSetAutomation(
                 },
             )
             "drawer" -> (organizationEdit?.invoke(configuration) ?: configuration).copy(
+                drawerNavigation = when {
+                    clear ->
+                        org.fossify.home.dikciz.drawer
+                            .DikcizDrawerNavigation()
+                    backBehaviorPresent -> configuration
+                        .drawerNavigation.copy(
+                            backBehavior = backBehaviorEdit,
+                        )
+                    else -> configuration.drawerNavigation
+                },
                 drawer = if (clear) {
                     org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration()
                 } else {

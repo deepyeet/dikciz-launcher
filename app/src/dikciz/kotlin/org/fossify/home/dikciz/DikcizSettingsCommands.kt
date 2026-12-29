@@ -109,7 +109,7 @@ internal object DikcizSettingsCommands {
             "Read appearance by scope: widgetDefault (default widget " +
                 "style), background (launcher background), mode " +
                 "(light/dark/system, reduceMotion, haptics, iconSize small|standard|large, iconShape system|circle|roundedSquare|square, themedIcons, labelLines 1|2), drawer " +
-                "(layout grid|list, openKeyboard, showSuggestions, searchHidden, and organization with " +
+                "(layout grid|list, openKeyboard, showSuggestions, searchHidden, backBehavior one_press|layered, and organization with " +
                 "browseMode, categoryPresentation, sectionCollapseMode, withinCategorySort, categoryOrder, " +
                 "gestureFilterMode as enum values only; null in document means never chosen and " +
                 "effective shows what applies), themeFile " +
@@ -129,13 +129,17 @@ internal object DikcizSettingsCommands {
                 "object ({color #RRGGBB, wallpaper file name, fit crop|fit|stretch, dim 0-80} for " +
                 "scope=background; fit and dim act on the wallpaper file), or {mode light|dark|system, reduceMotion, " +
                 "haptics, iconSize, iconShape, themedIcons, labelLines} for scope=mode, " +
-                "or {layout grid|list, openKeyboard, showSuggestions, searchHidden, organization} " +
+                "or {layout grid|list, openKeyboard, showSuggestions, searchHidden, backBehavior, organization} " +
                 "for scope=drawer. organization takes only browseMode, categoryPresentation, " +
                 "sectionCollapseMode, withinCategorySort, categoryOrder and gestureFilterMode (values " +
                 "as appearanceGet returns them): a missing key is unchanged, null means never chosen, " +
                 "any other key or value refuses the whole request, and it files no app. " +
-                "clear=true resets the scope to factory defaults; it leaves organization values and " +
-                "cannot be combined with organization. scope=themeFile is " +
+                "backBehavior is one_press (default: Back/swipe closes from the drawer top in one " +
+                "press, layered inside a category/filter) or layered (step through keyboard, query, " +
+                "scopes, category, filter): absent preserves it, null clears it to the unset default. " +
+                "clear=true resets the scope to factory defaults (drawer also resets backBehavior); " +
+                "it leaves organization values and cannot be combined with document for scope=drawer. " +
+                "scope=themeFile is " +
                 "refused: theme-file write has no undo pre-image this " +
                 "tranche. Optional expectedConfigRevision CAS; " +
                 "undo-journalled.",

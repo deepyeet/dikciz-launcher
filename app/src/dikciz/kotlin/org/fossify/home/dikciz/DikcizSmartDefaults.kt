@@ -82,6 +82,8 @@ internal object DikcizSmartDefaults {
         "drawerOrganization.categoryOrder",
         "drawerOrganization.gestureFilterMode",
         "categoryOrganization.drawerBrowseMode",
+        // D30-1 owner preference: classified Leave, never flipped.
+        "drawerNavigation.backBehavior",
     )
 
     fun apply(

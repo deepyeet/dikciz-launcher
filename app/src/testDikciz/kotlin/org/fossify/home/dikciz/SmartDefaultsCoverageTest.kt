@@ -1,6 +1,7 @@
 package org.fossify.home.dikciz
 
 import org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration
+import org.fossify.home.dikciz.drawer.DikcizDrawerNavigation
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,7 +35,16 @@ class SmartDefaultsCoverageTest {
                         it.name != "Companion" && !it.isSynthetic
                 }
                 .map { "drawerOrganization." + it.name }
-        for (id in frecencyBooleans + drawerBooleans + orgNullable) {
+        val navigationNullable =
+            DikcizDrawerNavigation::class.java
+                .declaredFields
+                .filter {
+                    !it.type.isPrimitive &&
+                        it.name != "Companion" && !it.isSynthetic
+                }
+                .map { "drawerNavigation." + it.name }
+        for (id in frecencyBooleans + drawerBooleans + orgNullable +
+            navigationNullable) {
             assertTrue(
                 "unclassified smart-defaults row: $id",
                 id in classified,

@@ -316,7 +316,7 @@ class DrawerLayoutMcpTest {
         for (inner in listOf<Any>(organization("categoryOrder" to "count"), organization(), JSONObject.NULL)) {
             val request = setRequest(JSONObject().put("organization", inner)).put("clear", true)
             val message = refusal(send(ownerToken, request))
-            assertTrue(message, message.contains("organization"))
+            assertTrue(message, message.contains("document"))
             assertEquals(before, revision())
         }
         result(send(ownerToken, JSONObject().put("type", "appearanceSet").put("scope", "drawer").put("clear", true)))
@@ -324,6 +324,114 @@ class DrawerLayoutMcpTest {
         assertEquals("grouped", stored().getString("browseMode"))
         assertEquals("smart", stored().getString("categoryOrder"))
         assertFalse(result(send(ownerToken, getRequest())).getJSONObject("document").has("layout"))
+    }
+
+    @Test
+    fun `backBehavior absent preserves null clears explicit writes`() {
+        fun documentOf() = result(send(ownerToken, getRequest()))
+            .getJSONObject("document")
+        fun effectiveOf() = result(send(ownerToken, getRequest()))
+            .getJSONObject("effective")
+        // Unset: omitted from document, one_press effective.
+        assertFalse(documentOf().has("backBehavior"))
+        assertEquals("one_press", effectiveOf().getString("backBehavior"))
+        assertFalse(
+            document().getJSONObject("launcher")
+                .has("drawerNavigation"),
+        )
+        // Explicit layered writes the sibling namespace.
+        result(
+            send(
+                ownerToken,
+                setRequest(JSONObject().put("backBehavior", "layered")),
+            ),
+        )
+        assertEquals("layered", documentOf().getString("backBehavior"))
+        assertEquals("layered", effectiveOf().getString("backBehavior"))
+        val nav = document().getJSONObject("launcher")
+            .getJSONObject("drawerNavigation")
+        assertEquals(1, nav.getInt("version"))
+        assertEquals("layered", nav.getString("backBehavior"))
+        // Absent preserves it across another drawer write.
+        result(
+            send(
+                ownerToken,
+                setRequest(JSONObject().put("layout", "list")),
+            ),
+        )
+        assertEquals("layered", documentOf().getString("backBehavior"))
+        // Explicit one_press is written, not omitted.
+        result(
+            send(
+                ownerToken,
+                setRequest(JSONObject().put("backBehavior", "one_press")),
+            ),
+        )
+        assertEquals("one_press", documentOf().getString("backBehavior"))
+        assertTrue(
+            document().getJSONObject("launcher")
+                .has("drawerNavigation"),
+        )
+        // Invalid values refuse whole request, nothing applied.
+        val before = revision()
+        for (bad in listOf<Any>("sideways", "", 3, true, JSONArray())) {
+            refusal(
+                send(
+                    ownerToken,
+                    setRequest(
+                        JSONObject().put("layout", "grid")
+                            .put("backBehavior", bad),
+                    ),
+                ),
+            )
+            assertEquals(before, revision())
+        }
+        // Null clears to unset default; namespace omitted again.
+        result(
+            send(
+                ownerToken,
+                setRequest(
+                    JSONObject().put("backBehavior", JSONObject.NULL),
+                ),
+            ),
+        )
+        assertFalse(documentOf().has("backBehavior"))
+        assertEquals("one_press", effectiveOf().getString("backBehavior"))
+        assertFalse(
+            document().getJSONObject("launcher")
+                .has("drawerNavigation"),
+        )
+        // clear resets drawer + navigation, keeps organization,
+        // and clear+document is refused.
+        result(
+            send(
+                ownerToken,
+                setRequest(
+                    JSONObject().put("backBehavior", "layered").put(
+                        "organization",
+                        organization("categoryOrder" to "smart"),
+                    ),
+                ),
+            ),
+        )
+        refusal(
+            send(
+                ownerToken,
+                setRequest(JSONObject().put("backBehavior", "one_press"))
+                    .put("clear", true),
+            ),
+        )
+        assertEquals("layered", documentOf().getString("backBehavior"))
+        result(
+            send(
+                ownerToken,
+                JSONObject().put("type", "appearanceSet")
+                    .put("scope", "drawer").put("clear", true),
+            ),
+        )
+        assertFalse(documentOf().has("backBehavior"))
+        assertEquals("one_press", effectiveOf().getString("backBehavior"))
+        assertEquals("smart", stored().getString("categoryOrder"))
     }
 
     @Test

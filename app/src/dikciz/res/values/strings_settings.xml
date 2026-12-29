@@ -60,6 +60,12 @@
     <string name="dikciz_settings_drawer_gesture_filter_subtitle">Hold-and-swipe filtering from the bottom of the app list</string>
     <string name="dikciz_settings_drawer_gesture_filter_filter">Filter</string>
     <string name="dikciz_settings_drawer_gesture_filter_jump">Jump</string>
+    <string name="dikciz_settings_drawer_back_behavior">Back and swipe in app list</string>
+    <string name="dikciz_settings_drawer_back_behavior_subtitle">How Back and swipe down leave the app list</string>
+    <string name="dikciz_settings_drawer_back_behavior_one_press">One press at top (default)</string>
+    <string name="dikciz_settings_drawer_back_behavior_one_press_detail">Back or swipe down closes the app list from the top even when the keyboard is open; inside a category or filter, Back steps up first</string>
+    <string name="dikciz_settings_drawer_back_behavior_layered">Step through layers</string>
+    <string name="dikciz_settings_drawer_back_behavior_layered_detail">Back closes keyboard, query, scopes, category and filter one step at a time; swipe down hides the keyboard first</string>
     <string name="dikciz_settings_drawer_open_keyboard">Open keyboard with app list</string>
     <string name="dikciz_settings_drawer_open_keyboard_subtitle">Raise the keyboard automatically after the app list opens</string>
     <string name="dikciz_settings_drawer_show_suggestions">Show suggested row</string>

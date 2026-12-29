@@ -1336,6 +1336,18 @@ internal class FrecencySettingsHost(
                     R.string.dikciz_settings_drawer_gesture_filter_jump
             },
         )
+        "settings:item:drawer-back-behavior" -> activity.getString(
+            when (
+                configuration.drawerNavigation.effectiveBackBehavior
+            ) {
+                org.fossify.home.dikciz.drawer.DrawerBackMode.OnePress ->
+                    R.string
+                        .dikciz_settings_drawer_back_behavior_one_press
+                org.fossify.home.dikciz.drawer.DrawerBackMode.Layered ->
+                    R.string
+                        .dikciz_settings_drawer_back_behavior_layered
+            },
+        )
         "settings:item:ranking-preset" ->
             DikcizRankingSettings.presetLabel(activity, configuration.frecency.preset)
         "settings:item:ranking-weight-launch" ->
@@ -1863,6 +1875,8 @@ internal class FrecencySettingsHost(
                 activity.showDrawerCategoryOrderPicker(back)
             "settings:item:drawer-gesture-filter" ->
                 activity.showDrawerGestureFilterPicker(back)
+            "settings:item:drawer-back-behavior" ->
+                activity.showDrawerBackBehaviorPicker(back)
             "settings:item:ranking-preset" ->
                 activity.showRankingPresetPicker(back)
             "settings:item:ranking-weight-launch" ->
@@ -2937,6 +2951,7 @@ internal class FrecencySettingsHost(
             "settings:item:drawer-app-sort",
             "settings:item:drawer-category-order",
             "settings:item:drawer-gesture-filter",
+            "settings:item:drawer-back-behavior",
             "settings:item:ranking-preset",
             "settings:item:ranking-weight-launch",
             "settings:item:ranking-weight-foreground",

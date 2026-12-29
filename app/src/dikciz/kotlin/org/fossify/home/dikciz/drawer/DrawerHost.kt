@@ -578,6 +578,11 @@ internal class DrawerHost(
         view.drawerOrganization =
             configuration?.drawerOrganization
                 ?: DikcizDrawerOrganization()
+        view.applyDrawerNavigation(
+            configuration?.drawerNavigation
+                ?: org.fossify.home.dikciz.drawer
+                    .DikcizDrawerNavigation(),
+        )
         view.hiddenApplications = hiddenApps
         publishWarmKeyInputs()
         // DW-12 + D29-4: search-only wiring (aliases, extra
@@ -766,6 +771,13 @@ internal class DrawerHost(
     fun applyDrawerConfiguration(configuration: DikcizDrawerConfiguration) {
         view.applyDrawerConfiguration(configuration)
         schedulePrewarm()
+    }
+
+    fun applyDrawerNavigation(
+        navigation: org.fossify.home.dikciz.drawer
+            .DikcizDrawerNavigation,
+    ) {
+        view.applyDrawerNavigation(navigation)
     }
 
     fun onFrecencyUpdated() {
@@ -1002,6 +1014,9 @@ internal class DrawerHost(
             view.drawerOrganization = it
         }
         activity.homeConfiguration?.drawer?.let(view::applyDrawerConfiguration)
+        activity.homeConfiguration?.drawerNavigation?.let(
+            view::applyDrawerNavigation,
+        )
         refreshCategoryPill()
         applySavedBrowseMode()
         if (!deferSearchOnly) {

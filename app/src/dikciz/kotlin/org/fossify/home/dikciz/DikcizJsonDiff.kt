@@ -279,6 +279,9 @@ internal object DikcizConfigDiff {
         // D29-8: the smart-defaults stamp is carried across
         // undo/replace, never part of the privilege diff, or
         // a scoped caller could no longer undo its own edit.
+        // D30-1: drawerNavigation deliberately gets no such
+        // carve-out; rolling it back is hard-privilege and
+        // needs owner/config authority.
         val launcherKeys = (fromLauncher.keys().asSequence() + toLauncher.keys().asSequence())
             .toSet() - setOf(
                 "home", "chrome",
