@@ -407,7 +407,9 @@ internal class FrecencySettingsHost(
             return
         }
         stack.clear()
-        if (screen == SettingsScreenId.LEARNED) {
+        if (screen == SettingsScreenId.LEARNED ||
+            screen == SettingsScreenId.RANKING
+        ) {
             stack.open(SettingsScreenId.SEARCH_PREDICTIONS)
         }
         stack.open(screen)
@@ -1333,6 +1335,59 @@ internal class FrecencySettingsHost(
                     R.string.dikciz_settings_drawer_gesture_filter_jump
             },
         )
+        "settings:item:ranking-preset" ->
+            DikcizRankingSettings.presetLabel(activity, configuration.frecency.preset)
+        "settings:item:ranking-weight-launch" ->
+            DikcizRankingSettings.formatNumber(configuration.frecency.weights.frequency)
+        "settings:item:ranking-weight-foreground" ->
+            DikcizRankingSettings.formatNumber(configuration.frecency.weights.foreground)
+        "settings:item:ranking-weight-recency" ->
+            DikcizRankingSettings.formatNumber(configuration.frecency.weights.recency)
+        "settings:item:ranking-weight-search" ->
+            DikcizRankingSettings.formatNumber(configuration.frecency.weights.search)
+        "settings:item:ranking-half-life" -> activity.getString(
+            R.string.dikciz_settings_ranking_days_value,
+            DikcizRankingSettings.formatNumber(configuration.frecency.halfLifeDays),
+        )
+        "settings:item:ranking-window" -> activity.getString(
+            R.string.dikciz_settings_ranking_days_value,
+            configuration.frecency.windowDays.toString(),
+        )
+        "settings:item:ranking-hysteresis" -> {
+            val explicit = configuration.frecency.hysteresisMargin
+            if (explicit != null) {
+                DikcizRankingSettings.formatNumber(explicit)
+            } else {
+                activity.getString(
+                    R.string.dikciz_settings_ranking_preset_value,
+                    DikcizRankingSettings.formatNumber(
+                        configuration.frecency.preset.hysteresisMargin,
+                    ),
+                )
+            }
+        }
+        "settings:item:ranking-churn" -> {
+            val explicit = configuration.frecency.churnBudgetPerDay
+            if (explicit != null) {
+                explicit.toString()
+            } else {
+                activity.getString(
+                    R.string.dikciz_settings_ranking_preset_value,
+                    configuration.frecency.preset.churnBudgetPerDay.toString(),
+                )
+            }
+        }
+        "settings:item:ranking-freeze-start" ->
+            configuration.frecency.freezeStartedAtEpochMilliseconds
+                ?.let(DikcizRankingSettings::formatTimestamp)
+                ?: activity.getString(R.string.dikciz_settings_ranking_off)
+        "settings:item:ranking-freeze-end" ->
+            configuration.frecency.freezeUntilEpochMilliseconds
+                ?.let(DikcizRankingSettings::formatTimestamp)
+                ?: activity.getString(R.string.dikciz_settings_ranking_off)
+        "settings:item:ranking-freeze-label" ->
+            configuration.frecency.freezeLabel
+                ?: activity.getString(R.string.dikciz_settings_ranking_none)
         else -> gestureFor(row.id)?.let { gesture ->
             gestureTargetLabel(
                 configuration.gestures.mapping(gesture).action,
@@ -1782,6 +1837,32 @@ internal class FrecencySettingsHost(
                 activity.showDrawerCategoryOrderPicker(back)
             "settings:item:drawer-gesture-filter" ->
                 activity.showDrawerGestureFilterPicker(back)
+            "settings:item:ranking-preset" ->
+                activity.showRankingPresetPicker(back)
+            "settings:item:ranking-weight-launch" ->
+                activity.showRankingWeightSheet(RankingWeightField.Launch)
+            "settings:item:ranking-weight-foreground" ->
+                activity.showRankingWeightSheet(RankingWeightField.Foreground)
+            "settings:item:ranking-weight-recency" ->
+                activity.showRankingWeightSheet(RankingWeightField.Recency)
+            "settings:item:ranking-weight-search" ->
+                activity.showRankingWeightSheet(RankingWeightField.Search)
+            "settings:item:ranking-half-life" ->
+                activity.showRankingHalfLifeSheet()
+            "settings:item:ranking-window" ->
+                activity.showRankingWindowSheet()
+            "settings:item:ranking-hysteresis" ->
+                activity.showRankingHysteresisSheet()
+            "settings:item:ranking-churn" ->
+                activity.showRankingChurnSheet()
+            "settings:item:ranking-freeze-start" ->
+                activity.showRankingFreezeWindowSheet(focusEnd = false)
+            "settings:item:ranking-freeze-end" ->
+                activity.showRankingFreezeWindowSheet(focusEnd = true)
+            "settings:item:ranking-freeze-label" ->
+                activity.showRankingFreezeLabelSheet()
+            "settings:item:ranking-reset" ->
+                activity.confirmResetRanking(back)
             "settings:item:search-providers" ->
                 activity.showSearchProvidersSheet()
             "settings:appearance:widget" ->
@@ -2811,6 +2892,7 @@ internal class FrecencySettingsHost(
             "settings:item:undo",
             "settings:item:signing-cert",
             "settings:item:reset-learned",
+            "settings:item:ranking-reset",
             "settings:safe-mode",
             "settings:reset",
         )
@@ -2818,6 +2900,7 @@ internal class FrecencySettingsHost(
         private val DESTRUCTIVE_ROW_IDS = setOf(
             "settings:reset",
             "settings:item:reset-learned",
+            "settings:item:ranking-reset",
         )
 
         private val VALUE_CHOICE_ROW_IDS = setOf(
@@ -2832,6 +2915,18 @@ internal class FrecencySettingsHost(
             "settings:item:drawer-app-sort",
             "settings:item:drawer-category-order",
             "settings:item:drawer-gesture-filter",
+            "settings:item:ranking-preset",
+            "settings:item:ranking-weight-launch",
+            "settings:item:ranking-weight-foreground",
+            "settings:item:ranking-weight-recency",
+            "settings:item:ranking-weight-search",
+            "settings:item:ranking-half-life",
+            "settings:item:ranking-window",
+            "settings:item:ranking-hysteresis",
+            "settings:item:ranking-churn",
+            "settings:item:ranking-freeze-start",
+            "settings:item:ranking-freeze-end",
+            "settings:item:ranking-freeze-label",
             "settings:item:search-providers",
             "settings:themes",
             "settings:item:appearance-mode",

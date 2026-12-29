@@ -173,6 +173,28 @@ class Pl7SettingsPictureTest : UiStageTest() {
         fontScale = 2.0f,
     )
 
+    @Test
+    fun settingsRankingDark() = settingsPicture(
+        name = "264-settings-ranking-dark",
+        screen = SettingsScreenId.RANKING,
+        mode = UiMode.Dark,
+    )
+
+    @Test
+    fun settingsRankingLight() = settingsPicture(
+        name = "265-settings-ranking-light",
+        screen = SettingsScreenId.RANKING,
+        mode = UiMode.Light,
+    )
+
+    @Test
+    fun settingsRankingFont13() = settingsPicture(
+        name = "266-settings-ranking-font-1-3",
+        screen = SettingsScreenId.RANKING,
+        mode = UiMode.Dark,
+        fontScale = 1.3f,
+    )
+
     private fun settingsPicture(
         name: String,
         screen: SettingsScreenId,

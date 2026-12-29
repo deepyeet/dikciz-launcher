@@ -319,7 +319,7 @@ class SettingsMcpParityTest {
         assertEquals(PHONE_ONLY_ROWS, rows.ofKind("phoneOnly"))
         assertEquals(MCP_ONLY_KEYS, keys.ofKind("mcpOnly"))
         assertEquals(
-            PENDING_RANKING_PAGE.map { "frecency.$it" }.toSet(),
+            emptySet<String>(),
             keys.ofKind("mcpOnly", "D29-13"),
         )
         assertEquals(
@@ -419,11 +419,6 @@ class SettingsMcpParityTest {
             "audit.retention",
             "eventJournal.retention",
             "policy.document",
-        )
-        val PENDING_RANKING_PAGE = setOf(
-            "preset", "weights", "halfLifeDays", "windowDays", "hysteresisMargin",
-            "churnBudgetPerDay", "freezeStartedAtEpochMilliseconds",
-            "freezeUntilEpochMilliseconds", "freezeLabel",
         )
         val PENDING_APP_RULES_PAGE = setOf(
             "tempPins", "boosts", "exclusions", "aliases", "tags", "notes",

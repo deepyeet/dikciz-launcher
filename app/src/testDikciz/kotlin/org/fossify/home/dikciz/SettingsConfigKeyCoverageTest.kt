@@ -114,6 +114,7 @@ class SettingsConfigKeyCoverageTest {
             "frecency.pins" to "settings:item:learned-pinned",
             "frecency.demotions" to "settings:item:learned-demoted",
             "frecency.dontLearn" to "settings:item:learned-not-learned",
+            "frecency.weights" to "settings:item:ranking-weight-launch",
             "profiles.profiles" to "settings:item:profiles",
         )
     }

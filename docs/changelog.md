@@ -11,6 +11,15 @@ nav_order: 10
 
 ### Added
 
+- **Ranking page in Settings.** **Settings > Search and
+  predictions > Ranking** exposes the frecency ranking
+  parameters previously reachable only over `frecencyUpdate`:
+  preset, launch/foreground/recency/search-selection weights,
+  decay half-life, history window, hysteresis margin, daily
+  churn budget, ranking freeze (start, end, label), and
+  **Reset ranking to defaults**. Every change validates and
+  saves through the same codec bounds and undo journal as
+  `frecencyUpdate`.
 - **Drawer layout over MCP.** `appearanceGet` and
   `appearanceSet` with `scope: drawer` now carry an inner
   `organization` object with six layout keys: `browseMode`,
