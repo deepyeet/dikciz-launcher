@@ -660,13 +660,13 @@ internal class DikcizGraphWiring(
             return
         }
         val tail = rows.takeLast(MAX_BOOTSTRAP_LAUNCHES)
-        if (existing != null &&
-            tail.none { it is GraphBootstrapRow.Launch }
-        ) {
+        if (existing != null && tail.isEmpty()) {
             // Empty log: the old graph stays (nothing
             // better to build from) and the marker is
             // not written, so a later non-empty log can
-            // still rebuild.
+            // still rebuild. A log of only Break rows is
+            // not empty: it rebuilds to an empty graph,
+            // or invented links would stay shown forever.
             graph = existing
             rebuildPending = false
             graphBootstrapped = true
@@ -679,6 +679,17 @@ internal class DikcizGraphWiring(
         }
         val engine = DikcizAppGraphEngine()
         engine.updateBlockedKeys(blocked)
+        // Replay mutates the live session state; if the
+        // rebuilt graph is not adopted (superseded, or
+        // the write fails over an existing graph), the
+        // session must stay with the graph that remains.
+        val recentBefore = recentStarts.toList()
+        val sessionEndedBefore = sessionEnded
+        fun restoreSession() {
+            recentStarts.clear()
+            recentStarts.addAll(recentBefore)
+            sessionEnded = sessionEndedBefore
+        }
         replayRows(engine, tail)
         pruneGraphEngine(engine)
         // Replace the file atomically (tmp + rename in
@@ -690,12 +701,10 @@ internal class DikcizGraphWiring(
             storesReplacing || resetPending()
         if (superseded) {
             if (existing != null) graph = existing
+            restoreSession()
             return
         }
-        val wrote = if (tail.any {
-                it is GraphBootstrapRow.Launch
-            }
-        ) {
+        val wrote = if (tail.isNotEmpty()) {
             runCatching {
                 files.writeGraph(engine.serialize(nowMs))
             }.isSuccess
@@ -709,6 +718,7 @@ internal class DikcizGraphWiring(
             if (existing != null) {
                 graph = existing
                 rebuildPending = true
+                restoreSession()
             } else {
                 graph = engine
                 graphDirty = true

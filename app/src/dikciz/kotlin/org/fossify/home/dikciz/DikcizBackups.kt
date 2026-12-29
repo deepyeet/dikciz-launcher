@@ -334,6 +334,17 @@ internal object DikcizBackups {
                 DikcizBackupRestore.applyHistory(
                     session.filesDir, stage,
                 )
+                // D29-7: the restored graph may predate the
+                // replay fix (invented links). The marker
+                // describes this phone's graph file, and
+                // history restore just replaced that file,
+                // so the one-time rebuild is owed again
+                // from the restored launch log.
+                session.context?.let { context ->
+                    DikcizInstallState.setGraphReplayVersion(
+                        context, 0,
+                    )
+                }
             }
             DikcizBackupRestore.crashPoint("afterHistory")
             if (v3 != null && v3.documents.isNotEmpty()) {

@@ -639,6 +639,46 @@ class DikcizGraphWiringTest {
     }
 
     @Test
+    fun rebuildAllBreakLogDropsOldGraphAndMarks() {
+        // A log whose rows all break (hidden, unmapped,
+        // dual-profile) is not an empty log: keeping the
+        // old graph would show its invented links until
+        // some later launch happened to rebuild.
+        val files = FakeFiles()
+        val seed = wiring(files)
+        seed.applyFlags(GraphFlags(true, false, true), t0)
+        launch(seed, a, t0)
+        launch(seed, b, t0 + 60_000)
+        seed.flush(t0 + 120_000)
+        val seeded = files.graph
+        var marks = 0
+        val wiring = wiring(
+            files,
+            log = listOf(
+                GraphBootstrapRow.Break,
+                GraphBootstrapRow.Break,
+            ),
+            replayVersion = { 0 },
+            markReplayed = { marks += 1; true },
+        )
+        wiring.applyFlags(
+            GraphFlags(true, false, true), t0 + 180_000,
+        )
+        assertEquals(1, marks)
+        assertTrue(files.graph != seeded)
+        val follow = wiring.surfaceFollow(
+            a, 0L, mapOf("com.example.beta" to b),
+            t0 + 180_000,
+        )!!
+        assertEquals(
+            0.0,
+            follow.evidenceByPackage
+                .getValue("com.example.beta"),
+            0.0,
+        )
+    }
+
+    @Test
     fun rebuildCrashBeforeMarkerRepeatsSafely() {
         val files = FakeFiles()
         val seed = wiring(files)
