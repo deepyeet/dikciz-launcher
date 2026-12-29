@@ -1040,24 +1040,47 @@ internal object DikcizShadowEval {
                 prior, nowMilliseconds, configuration,
                 blockedPackages = blockedPackages,
             )
+            val affinities = affinities(
+                prior, nowMilliseconds, base.keys)
+            return base.entries.map { (packageName, score) ->
+                packageName to score + GRAPH_SHADOW_WEIGHT *
+                    (affinities[packageName] ?: 0.0)
+            }.sortedWith(
+                compareByDescending<Pair<String, Double>> { it.second }
+                    .thenBy { it.first },
+            ).map { it.first }
+        }
+
+        /**
+         * Graph affinity per candidate package for this
+         * prior (D29-16 cold harness). Blocked candidates
+         * read 0 and are never lifted.
+         */
+        fun affinities(
+            prior: List<DikcizLaunchEvent>,
+            nowMilliseconds: Long,
+            candidates: Collection<String>,
+        ): Map<String, Double> {
+            sync(prior)
             val anchor = dikcizFreshAnchorPackage(
                 prior, nowMilliseconds, blockedPackages,
             )
             val background = coOpenPackages(
                 prior, nowMilliseconds, anchor,
             )
-            return base.entries.map { (packageName, score) ->
-                val affinity = engine.graphAffinity(
-                    candidate = shadowKey(packageName),
-                    anchor = anchor?.let { shadowKey(it) },
-                    background = background.map { shadowKey(it) },
-                    nowMs = nowMilliseconds,
-                )
-                packageName to score + GRAPH_SHADOW_WEIGHT * affinity
-            }.sortedWith(
-                compareByDescending<Pair<String, Double>> { it.second }
-                    .thenBy { it.first },
-            ).map { it.first }
+            return candidates.associateWith { packageName ->
+                if (packageName in blockedPackages) {
+                    0.0
+                } else {
+                    engine.graphAffinity(
+                        candidate = shadowKey(packageName),
+                        anchor = anchor?.let { shadowKey(it) },
+                        background =
+                            background.map { shadowKey(it) },
+                        nowMs = nowMilliseconds,
+                    )
+                }
+            }
         }
 
         private fun sync(prior: List<DikcizLaunchEvent>) {
@@ -1158,6 +1181,184 @@ internal object DikcizShadowEval {
             const val FINGERPRINT_SEED = -3750763034362895579L
             const val FINGERPRINT_PRIME = 1099511628211L
         }
+    }
+
+    /** One visible catalogue app for the cold harness. */
+    data class ColdApp(val packageName: String, val label: String)
+
+    /** Totals for one slice/arm/candidate-kind cell. */
+    data class ColdTotals(
+        val n: Int = 0,
+        val covered: Int = 0,
+        val hitAt1: Int = 0,
+        val hitAt3: Int = 0,
+    ) {
+        fun toJson(): JSONObject = JSONObject()
+            .put("n", n)
+            .put("covered", covered)
+            .put("coverage", if (n == 0) 0.0 else covered.toDouble() / n)
+            .put("hitAt1", if (n == 0) 0.0 else hitAt1.toDouble() / n)
+            .put("hitAt3", if (n == 0) 0.0 else hitAt3.toDouble() / n)
+            .put("hitAt1Count", hitAt1)
+            .put("hitAt3Count", hitAt3)
+    }
+
+    /**
+     * Cold-start shadow harness (D29-16): replay from
+     * event 0, slices by earlier learnable events
+     * (0, 1-4, 5-19, 20+), three arms (noGraph,
+     * learnedOnly, learnedPlusPrior) and production
+     * candidate lists only: the real local matcher for
+     * the first one/two letters of the started app's
+     * label, and a 16-app surface list. An app the
+     * matcher would not return cannot be a hit.
+     * Blocked (hidden/don't-learn) apps are never
+     * candidates, targets or counted; their launches
+     * stay tail-clear markers. Totals only, no app
+     * names. Synthetic fixture numbers prove the tool
+     * works, not that the prior helps.
+     */
+    fun coldStart(
+        events: List<DikcizLaunchEvent>,
+        catalogue: List<ColdApp>,
+        priorProvider: DikcizSemanticLinkProvider,
+        blockedPackages: Set<String> = emptySet(),
+        configuration: DikcizFrecencyConfiguration =
+            DikcizFrecencyConfiguration(),
+    ): Map<String, Map<String, Map<String, ColdTotals>>> {
+        val visible = catalogue
+            .filter { it.packageName !in blockedPackages }
+            .distinctBy { it.packageName }
+        val labelOf = visible.associate {
+            it.packageName to it.label
+        }
+        val learned = GraphRanker(
+            blockedPackages = blockedPackages,
+            configuration = configuration,
+        )
+        val withPrior = GraphRanker(
+            semanticProvider = priorProvider,
+            blockedPackages = blockedPackages,
+            configuration = configuration,
+        )
+        val slices = listOf("0", "1-4", "5-19", "20+")
+        val arms = listOf("noGraph", "learnedOnly", "learnedPlusPrior")
+        val kinds = listOf("search1", "search2", "surface")
+        val totals = slices.associateWith {
+            arms.associateWith {
+                kinds.associateWith { ColdTotals() }.toMutableMap()
+            }
+        }
+        val searchCache = mutableMapOf<String, List<ColdApp>>()
+        fun searchCandidates(prefix: String): List<ColdApp> =
+            searchCache.getOrPut(prefix) {
+                val prepared =
+                    DikcizFuzzySearch.PreparedQuery(prefix)
+                visible.filter {
+                    prepared.appScore(it.label, it.packageName) != null
+                }
+            }
+        val sorted = events.sortedBy { it.timestampMilliseconds }
+        val prior = mutableListOf<DikcizLaunchEvent>()
+        var priorLearnable = 0
+        for (event in sorted) {
+            val blocked = event.packageName in blockedPackages
+            if (!blocked) {
+                val slice = when {
+                    priorLearnable == 0 -> "0"
+                    priorLearnable < 5 -> "1-4"
+                    priorLearnable < 20 -> "5-19"
+                    else -> "20+"
+                }
+                val now = event.timestampMilliseconds
+                val base = defaultScores(
+                    prior, now, configuration,
+                    blockedPackages = blockedPackages,
+                )
+                val candidatePackages = visible.map { it.packageName }
+                val learnedAffinity = learned.affinities(
+                    prior, now, candidatePackages)
+                val priorAffinity = withPrior.affinities(
+                    prior, now, candidatePackages)
+                fun armScore(arm: String, packageName: String): Double {
+                    val affinity = when (arm) {
+                        "learnedOnly" ->
+                            learnedAffinity[packageName] ?: 0.0
+                        "learnedPlusPrior" ->
+                            priorAffinity[packageName] ?: 0.0
+                        else -> 0.0
+                    }
+                    return (base[packageName] ?: 0.0) +
+                        GRAPH_SHADOW_WEIGHT * affinity
+                }
+                val label = labelOf[event.packageName] ?: ""
+                val letters = label.filter { it.isLetterOrDigit() }
+                val candidateLists = mapOf(
+                    "search1" to if (letters.isEmpty()) {
+                        emptyList()
+                    } else {
+                        searchCandidates(letters.take(1).lowercase())
+                    },
+                    "search2" to if (letters.length < 2) {
+                        emptyList()
+                    } else {
+                        searchCandidates(letters.take(2).lowercase())
+                    },
+                    "surface" to visible,
+                )
+                for (arm in arms) {
+                    for (kind in kinds) {
+                        val ranked = candidateLists.getValue(kind)
+                            .map { it.packageName }
+                            .sortedWith(
+                                compareByDescending<String> {
+                                    armScore(arm, it)
+                                }.thenBy { it },
+                            )
+                            .let {
+                                if (kind == "surface") it.take(16)
+                                else it
+                            }
+                        val rank = ranked.indexOf(event.packageName)
+                        val cell = totals.getValue(slice)
+                            .getValue(arm).getValue(kind)
+                        totals.getValue(slice).getValue(arm)[kind] =
+                            ColdTotals(
+                                n = cell.n + 1,
+                                covered = cell.covered +
+                                    if (rank >= 0) 1 else 0,
+                                hitAt1 = cell.hitAt1 +
+                                    if (rank == 0) 1 else 0,
+                                hitAt3 = cell.hitAt3 +
+                                    if (rank in 0 until 3) 1 else 0,
+                            )
+                    }
+                }
+            }
+            prior += event
+            if (!blocked) priorLearnable += 1
+        }
+        return totals
+    }
+
+    fun coldStartJson(
+        result: Map<String, Map<String, Map<String, ColdTotals>>>,
+    ): JSONObject {
+        val slicesJson = JSONObject()
+        for ((slice, arms) in result) {
+            val armsJson = JSONObject()
+            for ((arm, kinds) in arms) {
+                val kindsJson = JSONObject()
+                for ((kind, cell) in kinds) {
+                    kindsJson.put(kind, cell.toJson())
+                }
+                armsJson.put(arm, kindsJson)
+            }
+            slicesJson.put(slice, armsJson)
+        }
+        return JSONObject()
+            .put("basis", "hand-written prior, shadow only")
+            .put("slices", slicesJson)
     }
 
     /**

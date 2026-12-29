@@ -41,3 +41,21 @@ internal interface DikcizSemanticLinkProvider {
             }
     }
 }
+
+/**
+ * A semantic provider whose value is a prior, blended
+ * by the engine with the D29-16 formula instead of the
+ * 0.85/0.15 semantic blend: the prior may only lift the
+ * learned affinity, never lower it, and its share fades
+ * as the anchor's outgoing evidence grows. Shadow-only
+ * until the owner turns it on.
+ */
+internal interface DikcizPriorBlendProvider :
+    DikcizSemanticLinkProvider {
+    fun blendedAffinity(
+        contextKeys: List<String>,
+        candidateKey: String,
+        learned: Double,
+        outgoingEvidence: Double,
+    ): Double
+}

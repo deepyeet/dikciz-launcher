@@ -296,6 +296,7 @@ test-tooling-native-python: ## Native: pytest suites, search corpus, discipline,
 	@$(PYTHON) scripts/check-ui-kit.py
 	@$(PYTHON) scripts/check-app-aliases.py
 	@$(PYTHON) scripts/check-category-model.py
+	@$(PYTHON) scripts/check-graph-prior.py
 	@$(PYTHON) scripts/gen-semantic-settings-inventory.py --check
 test-tooling-native-node: ## Native: widget-js harness (D29-5 removed the JS scorer and its parity checks)
 	@$(NODE) --test tests/widget-js/frecency-apps.test.mjs

@@ -54,6 +54,16 @@ nav_order: 10
 
 ### Changed
 
+- **Graph cold-start prior measured in shadow only.**
+  A hand-written domain transition table (not learned
+  behaviour) is now scored in the existing shadow
+  evaluation from event 0, in slices of earlier
+  history, against no-graph and learned-only arms on
+  real search/surface candidate lists. It changes no
+  live ranking, label, category or backup, and stays
+  off unless the owner turns it on after seeing
+  real-phone numbers.
+
 - **Known-app category table grew; classifier model
   unchanged.** The audited popular-app table now covers
   2,258 packages (was 982), filled to its existing

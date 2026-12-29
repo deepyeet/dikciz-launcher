@@ -2928,11 +2928,44 @@ internal fun DikcizHomeActivity.frecencyExplainAutomation(command: DikcizAutomat
                 blockedPackages = shadowBlocked,
             )
         }
+        // D29-16 cold-start prior arm: totals per slice
+        // only, domains from the audited popular table
+        // only (never model guesses), broken/absent
+        // asset fails closed to learned-only. Shadow
+        // only; no live ranking, label or category use.
+        val priorProvider = DikcizDomainPriorProvider.parse(
+            runCatching {
+                applicationContext.assets
+                    .open(DikcizDomainPriorProvider.ASSET_PATH)
+                    .bufferedReader().use { it.readText() }
+            }.getOrNull(),
+        ) { packageName ->
+            categoryModel().popular[packageName]
+        }
+        val coldCatalogue = launchableApps()
+            .filter {
+                it.component.packageName !in shadowBlocked
+            }
+            .distinctBy { it.component.packageName }
+            .map {
+                DikcizShadowEval.ColdApp(
+                    it.component.packageName, it.label)
+            }
         DikcizShadowEval.replay(
             shadowEvents,
             rankAt = baseline,
             blockedPackages = shadowBlocked,
         ).toJson().put(
+            "coldStartPrior",
+            DikcizShadowEval.coldStartJson(
+                DikcizShadowEval.coldStart(
+                    events = shadowEvents,
+                    catalogue = coldCatalogue,
+                    priorProvider = priorProvider,
+                    blockedPackages = shadowBlocked,
+                ),
+            ),
+        ).put(
             "pairedCandidates",
             JSONObject()
                 .put(

@@ -723,6 +723,11 @@
       "location": "assets/categories",
       "name": "classifier-model-v1.json",
       "reason": "bundled classifier asset (DW-6), not a store"
+    },
+    {
+      "location": "assets/graph",
+      "name": "domain-prior-v1.json",
+      "reason": "bundled hand-written shadow prior asset (D29-16), not a store"
     }
   ],
   "keying": "rows keyed by (location, name); same name in two locations is two stores; path spellings of one store are one row"

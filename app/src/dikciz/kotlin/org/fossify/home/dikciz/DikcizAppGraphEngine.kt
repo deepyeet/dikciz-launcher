@@ -348,6 +348,24 @@ internal class DikcizAppGraphEngine(
         } else {
             0.0
         }
+        val provider = semanticProvider
+        if (provider is DikcizPriorBlendProvider) {
+            // D29-16 prior blend: never below learned.
+            val blended = try {
+                provider.blendedAffinity(
+                    context, candidate, phase1,
+                    anchor?.let { outgoingEvidence(it, nowMs) }
+                        ?: 0.0,
+                )
+            } catch (ignored: RuntimeException) {
+                phase1
+            }
+            return if (blended.isFinite()) {
+                blended.coerceIn(phase1, 1.0)
+            } else {
+                phase1
+            }
+        }
         return (SEMANTIC_PHASE1_SHARE * phase1 +
             SEMANTIC_SHARE * safeSemantic).coerceIn(0.0, 1.0)
     }
@@ -446,6 +464,18 @@ internal class DikcizAppGraphEngine(
         anchor: String,
         nowMs: Long,
     ): Double = decayedNextWeight(anchor, candidate, nowMs)
+
+    /**
+     * Decayed outgoing 1-hop evidence of [source]
+     * (D29-16 prior share input). Reading only.
+     */
+    fun outgoingEvidence(source: String, nowMs: Long): Double {
+        if (!isLearnable(source)) return 0.0
+        val targets = outEdges[source] ?: return 0.0
+        return targets.values.sumOf {
+            decayed(it.nextWeight, it, nowMs)
+        }
+    }
 
     /** Decayed 2-hop weight `source -> target` (explain/tests). */
     fun decayedAfter2Weight(
