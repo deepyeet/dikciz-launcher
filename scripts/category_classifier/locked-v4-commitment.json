@@ -1,0 +1,38 @@
+{
+ "acceptableSecondaryRows": 11,
+ "adaptation": "Plan Stage A N=800 at ~57/bucket was measured infeasible with lawful dual-source labels (consensus-only Shopping 0, Food 5 after exclusions). Cap 50/bucket, one row per developer, scarce buckets take their whole eligible pool; a-only tier fills scarce buckets, B-disagreement excluded. Macro reporting; per-bucket CIs diagnostic.",
+ "attemptCap": {
+  "contingencyCiZ": 2.2414,
+  "maxLockedAttempts": 2,
+  "primaryCiZ": 1.96
+ },
+ "bucketCounts": {
+  "Communication": 31,
+  "Finance": 50,
+  "Food & Dining": 21,
+  "Games": 50,
+  "Health & Fitness": 50,
+  "Media": 50,
+  "Photos & Camera": 31,
+  "Productivity": 50,
+  "Reading & Learning": 50,
+  "Security & Privacy": 27,
+  "Shopping": 50,
+  "Social": 50,
+  "Travel & Transit": 50,
+  "Utilities & Control": 50
+ },
+ "createdDate": "2026-12-29",
+ "labelTiers": {
+  "a-only": 315,
+  "consensus": 284,
+  "consensus-bucket": 11
+ },
+ "nRows": 610,
+ "nonLatinRows": 91,
+ "sealedFileSha256": "68dfdf858251d7f3f09b776874bd737e7edecdcdc88ef2e66e796457d2c5bb81",
+ "sealedRowsSha256": "1bb1d64afe37b4e67492e91fd0d6ef549467eed791f7720ee93186b042820903",
+ "seed": "cl4-benchmarks-v4a",
+ "stage": "A",
+ "version": 4
+}

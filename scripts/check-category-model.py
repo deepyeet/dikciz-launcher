@@ -476,6 +476,90 @@ def main():
                         ["Pass Wallet"], "Unknown", "") is None,
           "unknown Pass Wallet must be ambiguous, not Finance")
 
+    # CL-4: sealed v4a commitment (no locked rows in
+    # git), phone sets, Dev-CV firewall.
+    commitment_path = (ROOT / "scripts/category_classifier"
+                       / "locked-v4-commitment.json")
+    check(commitment_path.is_file(),
+          "locked-v4-commitment.json missing")
+    if commitment_path.is_file():
+        commitment = json.loads(
+            commitment_path.read_text(encoding="utf-8"))
+        devs_v4 = json.loads((
+            ROOT / "scripts/category_classifier"
+            / "locked-developers-v4.json").read_text(
+                encoding="utf-8"))["developers"]
+        check(devs_v4 == sorted(set(devs_v4)),
+              "locked-developers-v4 not sorted unique")
+        check(commitment["nRows"] == len(devs_v4),
+              "commitment nRows != locked developers "
+              "(one row per developer)")
+        check(sum(commitment["bucketCounts"].values())
+              == commitment["nRows"],
+              "commitment bucketCounts do not sum to nRows")
+        check(len(commitment["bucketCounts"]) == 14,
+              "commitment must cover all 14 buckets")
+        check(commitment["nonLatinRows"] >= 80,
+              "locked non-Latin rows < 80")
+        check(commitment["acceptableSecondaryRows"]
+              <= 0.15 * commitment["nRows"],
+              "acceptable secondary rows > 15%")
+        check(len(commitment["sealedFileSha256"]) == 64
+              and len(commitment["sealedRowsSha256"]) == 64,
+              "commitment SHA-256 malformed")
+        sealed_in_repo = list(ROOT.rglob("category-test-v4*.json"))
+        check(not sealed_in_repo,
+              f"sealed locked rows inside repo: {sealed_in_repo}")
+        phone = json.loads((
+            ROOT / "app/src/testDikcizDebug/resources"
+            / "category-phone-sets-v1.json").read_text(
+                encoding="utf-8"))["rows"]
+        check(len(phone) == 700,
+              f"phone sets {len(phone)} rows != 700")
+        personas = {}
+        for row in phone:
+            personas.setdefault(row["persona"], []).append(row)
+        check(len(personas) == 5, "phone personas != 5")
+        for persona, part in personas.items():
+            tail = [row for row in part if row["tail"]]
+            check(len(part) == 140,
+                  f"{persona} {len(part)} rows != 140")
+            check(len(tail) >= 0.40 * len(part),
+                  f"{persona} tail < 40%")
+            check(all(row["packageName"] not in apps
+                      for row in tail),
+                  f"{persona} tail row in popular-apps")
+        dev_cv = json.loads((
+            ROOT / "app/src/testDikcizDebug/resources"
+            / "category-dev-cv-v1.json").read_text(
+                encoding="utf-8"))["rows"]
+        check(len(dev_cv) == 2200,
+              f"dev-cv {len(dev_cv)} rows != 2200")
+        check({row["fold"] for row in dev_cv} == {0, 1, 2, 3, 4},
+              "dev-cv folds != 0..4")
+        locked_dev_set = set(devs_v4)
+        check(not any(
+            row["developerGroup"] in locked_dev_set
+            for row in dev_cv if row["source"] != "S0-aliases"),
+            "dev-cv overlaps locked developers")
+        check(not any(
+            developer_group(row["packageName"]) in locked_dev_set
+            for row in phone if row["tail"]),
+            "phone tail overlaps locked developers")
+        v23_packages = set()
+        for fixture, key in [
+                ("category-eval-v2.json", "heldOut"),
+                ("category-test-v3.json", "rows")]:
+            data = json.loads((
+                ROOT / "app/src/testDikcizDebug/resources"
+                / fixture).read_text(encoding="utf-8"))
+            v23_packages |= {row["packageName"].lower()
+                             for row in data[key]}
+        check(not any(
+            row["packageName"].lower() in v23_packages
+            for row in dev_cv if row["source"] != "S0-aliases"),
+            "dev-cv overlaps v2/v3 packages")
+
     if errors:
         for error in errors[:50]:
             print(f"FAIL {error}")
