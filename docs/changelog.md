@@ -7,6 +7,77 @@ nav_order: 10
 
 # Changelog
 
+## [0.119.0] - 2026-12-30
+
+### Added
+
+- **One press out of the app list.** Back, Escape or a
+  swipe down at the top of the app list now closes it
+  in one press, even with the keyboard open, search
+  text typed or scopes expanded. Inside an opened
+  category or an active filter, Back still steps up
+  one layer at a time, and a gesture-filter scrub is
+  always cancelled first. **Settings > Search and
+  predictions > App list Back** can restore the old
+  step-through-layers behaviour for Back, Escape and
+  swipe down. The choice is stored in a new
+  `launcher.drawerNavigation` section that 0.115.0 to
+  0.118.0 keep verbatim and ignore, so going back
+  does not lose it. Automation reads and writes it
+  through the existing `appearanceGet` /
+  `appearanceSet` drawer scope as `backBehavior`
+  (`one_press` or `layered`); this enlarges what
+  those existing grant cells reach, with no new tool,
+  cell, grant or permission.
+- **Ranking page covers all six weights.**
+  **Settings > Search and predictions > Ranking** now
+  also exposes the notification and burst weights,
+  completing the six frecency weights. The
+  notification weight counts only while Notification
+  access is on and defaults to 0.
+
+### Changed
+
+- **Provider widgets honour their style.** Android
+  app widgets now draw the frame, background,
+  padding and corner radius their style asks for
+  instead of being clipped to a fixed radius, are
+  dimmed once when disabled, and the widget picker
+  shows the Android 12+ `previewLayout` where the
+  provider offers one.
+- **HTML widgets draw one frame.** The native frame
+  owns the background, border and radius, so a
+  translucent widget background shows the wallpaper
+  through; palette colours keep their alpha in CSS,
+  app icons render through the native icon pipeline
+  with the current appearance, and bundled widget
+  chips follow the theme instead of hardcoded dark
+  colours. The grouped Frequent widget reserves room
+  for its cluster label chip and rail gutter, so
+  row-one labels are no longer clipped.
+- **Filter map tidied.** Holding Filter no longer
+  draws a floating label pill over the map bands;
+  the status pill at the top names the current
+  sector and count, the panel stays below the filter
+  pill at large font sizes, and the landscape list
+  no longer overlaps the search bar.
+
+### Fixed
+
+- **Smart-features undo is exact.** Undoing
+  **Turn on all** now restores the exact prior
+  smart-defaults state, including a declined or
+  absent stamp, refuses if that state changed since
+  confirming, and refreshes agent cards and drawer
+  inputs.
+- Android Lint is back to zero errors on the Dikciz
+  build, including accessibility delegates that
+  could crash on Android 8 to 9 and genuinely unused
+  resources removed.
+- The packaged Tasker bridge guide now documents the
+  market-package action, the no-receiver result and
+  how `taskerList` reports globals.
+
 ## [0.118.0] - 2026-12-29
 
 ### Added
