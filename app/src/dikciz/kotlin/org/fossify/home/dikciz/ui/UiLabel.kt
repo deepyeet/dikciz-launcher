@@ -7,6 +7,7 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.widget.TextView
+import androidx.appcompat.widget.AppCompatTextView
 
 /** Which fitting stage a label landed on (plan 1.8). */
 internal enum class UiLabelStage {
@@ -64,7 +65,7 @@ internal fun TextView.uiWallpaperShadow(onWallpaper: Boolean = true) {
  * stop away (P-9). Height reserves the lines the surface
  * allows, from the font's own measurements.
  */
-internal class UiLabel(context: Context) : TextView(context) {
+internal class UiLabel(context: Context) : AppCompatTextView(context) {
     private var allowSecondLine: Boolean = true
     private var labelSizeSp: Float = UiTypeRole.Label.sizeSp
 

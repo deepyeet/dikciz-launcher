@@ -457,7 +457,13 @@ internal fun DikcizHomeActivity.showAppGroupContents(
         val entries = ordered.map { app ->
             val icon = appIconCache.icon(app.targetKey(), iconPx)
                 ?: appIconCache.packageIcon(app.component.packageName, iconPx)
-                ?: checkNotNull(getDrawable(android.R.drawable.sym_def_app_icon))
+                ?: checkNotNull(
+                    androidx.appcompat.content.res.AppCompatResources
+                        .getDrawable(
+                            this,
+                            android.R.drawable.sym_def_app_icon,
+                        ),
+                )
             org.fossify.home.dikciz.folders.FolderPanelView.MemberEntry(
                 app = app,
                 component = app.component.flattenToShortString(),

@@ -9,6 +9,7 @@ import android.text.TextUtils
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.View
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
@@ -142,6 +143,8 @@ internal class DikcizDockView @JvmOverloads constructor(
     private val renderedIdentityByKey = mutableMapOf<String, DikcizDockRenderIdentity>()
     private var currentCellWidthPx: Int = 0
     private val snapRunnable = Runnable { snapToWholeIcon() }
+    private var touchDownX = 0f
+    private var touchDownY = 0f
 
     init {
         isHorizontalScrollBarEnabled = false
@@ -176,9 +179,27 @@ internal class DikcizDockView @JvmOverloads constructor(
         return super.onInterceptTouchEvent(ev)
     }
 
+    override fun performClick(): Boolean = super.performClick()
+
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         trackFinger(ev)
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            touchDownX = ev.x
+            touchDownY = ev.y
+        }
         val handled = super.onTouchEvent(ev)
+        if (ev.actionMasked == MotionEvent.ACTION_UP) {
+            val slop = ViewConfiguration.get(context)
+                .scaledTouchSlop
+            if (kotlin.math.abs(ev.x - touchDownX) <= slop &&
+                kotlin.math.abs(ev.y - touchDownY) <= slop
+            ) {
+                // A tap on the bar itself (cells handle their
+                // own clicks): report it as a click for
+                // accessibility services.
+                performClick()
+            }
+        }
         if (ev.actionMasked == MotionEvent.ACTION_UP ||
             ev.actionMasked == MotionEvent.ACTION_CANCEL
         ) {

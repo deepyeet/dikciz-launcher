@@ -358,7 +358,8 @@ internal class WidgetPickerView(
                 createWidgetCard(
                     entry = newFolderEntry,
                     preview = null,
-                    fallbackIcon = context.getDrawable(UiIcon.Folder.drawableRes)?.mutate()?.apply {
+                    fallbackIcon = androidx.appcompat.content.res.AppCompatResources
+                        .getDrawable(context, UiIcon.Folder.drawableRes)?.mutate()?.apply {
                         setTint(UiTheme.current.accent)
                     },
                     sizeText = WidgetSpanEstimator.sizeText(appSpan),

@@ -112,6 +112,7 @@ internal class UiModeTiles(context: Context) : LinearLayout(context) {
 
     private class Sample(context: Context, private val mode: UiMode) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val whole = RectF()
 
         init {
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -119,7 +120,7 @@ internal class UiModeTiles(context: Context) : LinearLayout(context) {
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val whole = RectF(0f, 0f, width.toFloat(), height.toFloat())
+            whole.set(0f, 0f, width.toFloat(), height.toFloat())
             drawScreen(canvas, whole, UiPalette.default(mode == UiMode.Dark))
             if (mode == UiMode.System) {
                 canvas.save()

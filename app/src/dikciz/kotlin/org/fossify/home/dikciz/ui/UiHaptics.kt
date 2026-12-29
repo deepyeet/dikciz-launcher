@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz.ui
 
+import android.annotation.SuppressLint
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -24,6 +25,10 @@ internal enum class UiHaptic {
  * permission is needed.
  */
 internal object UiHaptics {
+    // Every API 30/34 constant is guarded by the sdkInt
+    // parameter (kept as a parameter so unit tests can pin
+    // the fallback table); lint cannot see through it.
+    @SuppressLint("InlinedApi")
     fun constantFor(haptic: UiHaptic, sdkInt: Int): Int = when (haptic) {
         UiHaptic.MenuOpens -> HapticFeedbackConstants.LONG_PRESS
         UiHaptic.DragBegins ->

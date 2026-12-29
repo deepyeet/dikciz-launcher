@@ -265,6 +265,7 @@
         <activity
             android:name=".dikciz.DikcizPinRequestActivity"
             android:enableOnBackInvokedCallback="true"
+            tools:targetApi="33"
             android:autoRemoveFromRecents="true"
             android:excludeFromRecents="true"
             android:exported="true"
@@ -348,7 +349,6 @@
             android:name=".dikciz.DikcizDictationActivity"
             android:exported="false"
             android:excludeFromRecents="true"
-            android:label="@string/dikciz_app_name"
             android:theme="@style/LauncherTheme" />
         <provider
             android:name="androidx.core.content.FileProvider"

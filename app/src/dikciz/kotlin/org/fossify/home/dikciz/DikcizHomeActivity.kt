@@ -9474,9 +9474,12 @@ class DikcizHomeActivity : Activity() {
                 NO_PADDING,
             )
             applyUiType(UiTypeRole.Row, color = textColor)
-            compoundDrawableTintList =
-                android.content.res.ColorStateList.valueOf(
-                    textColor,
+            androidx.core.widget.TextViewCompat
+                .setCompoundDrawableTintList(
+                    this,
+                    android.content.res.ColorStateList.valueOf(
+                        textColor,
+                    ),
                 )
             text = label
             setOnClickListener { onSelected() }

@@ -6,16 +6,7 @@
     <color name="dikciz_brand_cheese">#7A5900</color>
     <color name="dikciz_brand_wordmark">#1B1B1F</color>
     <color name="dikciz_control_border">#717277</color>
-    <color name="dikciz_destructive_foreground">#BE0A21</color>
-    <color name="dikciz_drawer_background">#F8F9FF</color>
-    <color name="dikciz_drawer_surface">#EDEDF3</color>
     <color name="dikciz_foreground">#1B1B1F</color>
     <color name="dikciz_muted_foreground">#515257</color>
-    <color name="dikciz_pressed_overlay">#447A5900</color>
-    <color name="dikciz_grid_guide">#595ea8ff</color>
-    <color name="dikciz_resize_rejected">#ff6b6b</color>
-    <color name="dikciz_resize_point">#5ea8ff</color>
     <color name="dikciz_widget_background">#EDEDF3</color>
-    <color name="dikciz_widget_border">#D0D1D7</color>
-    <color name="dikciz_widget_disabled_background">#E1E2E8</color>
 </resources>

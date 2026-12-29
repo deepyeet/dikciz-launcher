@@ -46,10 +46,12 @@ LINT_XML = ROOT / "app/lint.xml"
 # categories (257 dikcizDebug + 1 core-only
 # NotificationPermission, see app/lint-baseline.xml).
 # Lower these as findings are fixed; never raise.
+# D30-8: 253 -> 150 (55 active errors fixed in code,
+# 103 dead entries pruned, core NotificationPermission kept).
 PINNED_COUNTS = {
     "AccessibilityFocus": 2,
     "BatteryLife": 1,
-    "ClickableViewAccessibility": 10,
+    "ClickableViewAccessibility": 5,
     "ContentDescription": 1,
     "CustomSplashScreen": 1,
     "DataExtractionRules": 1,
@@ -63,7 +65,7 @@ PINNED_COUNTS = {
     "MissingPermission": 1,
     "NestedWeights": 1,
     "NotificationPermission": 1,
-    "NewApi": 14,
+    "NewApi": 13,
     "NotifyDataSetChanged": 2,
     "ObsoleteSdkInt": 8,
     "Overdraw": 1,
@@ -73,8 +75,8 @@ PINNED_COUNTS = {
     "SdCardPath": 15,
     "StaticFieldLeak": 3,
     "UnusedAttribute": 3,
-    "UnusedResources": 53,
-    "UseCompatLoadingForDrawables": 52,
+    "UnusedResources": 7,
+    "UseCompatLoadingForDrawables": 1,
     "UseRequiresApi": 4,
     "UseSwitchCompatOrMaterialCode": 0,
 }

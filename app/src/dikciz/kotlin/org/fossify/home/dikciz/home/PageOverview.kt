@@ -342,7 +342,8 @@ internal class PageMiniPreviewView(
     private val detailPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val diamondPath = Path()
     private val lockMark by lazy {
-        context.getDrawable(UiIcon.Lock.drawableRes)?.mutate()
+        androidx.appcompat.content.res.AppCompatResources
+            .getDrawable(context, UiIcon.Lock.drawableRes)?.mutate()
     }
     private val rect = RectF()
     private val emptyDash by lazy {
@@ -958,6 +959,11 @@ internal class PageOverviewView(
         return container
     }
 
+    // Tap falls through (listener returns false) to the
+    // target's OnClickListener, which performClick would
+    // double-fire; this listener only arms the long-press
+    // drag, and card accessibility actions cover TalkBack.
+    @SuppressLint("ClickableViewAccessibility")
     private fun installDragTouch(
         target: View,
         page: HomePage,

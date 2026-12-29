@@ -15,6 +15,8 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.appcompat.content.res.AppCompatResources
+import androidx.appcompat.widget.AppCompatTextView
 import org.fossify.home.R
 
 /**
@@ -24,7 +26,7 @@ import org.fossify.home.R
  */
 
 /** Selected chip uses accentContainer; quiet otherwise. */
-internal class UiChip(context: Context) : TextView(context) {
+internal class UiChip(context: Context) : AppCompatTextView(context) {
     var selected: Boolean = false
         private set
 
@@ -95,7 +97,7 @@ internal fun uiSectionHeading(
 }
 
 /** Small count badge; a dot when count is null. */
-internal class UiBadge(context: Context) : TextView(context) {
+internal class UiBadge(context: Context) : AppCompatTextView(context) {
     init {
         gravity = Gravity.CENTER
     }
@@ -351,7 +353,7 @@ internal class UiMark(context: Context) : View(context) {
             corner,
             paint,
         )
-        val check = context.getDrawable(UiIcon.Check.drawableRes)
+        val check = AppCompatResources.getDrawable(context, UiIcon.Check.drawableRes)
             ?.mutate() ?: return
         val size = uiDp(CHECK_DP)
         val left = (width - size) / 2

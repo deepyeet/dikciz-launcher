@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.view.Gravity
-import android.widget.Button
+import androidx.appcompat.widget.AppCompatButton
 
 /** Button kinds (plan 1.7): filled, quiet, text, delete. */
 internal enum class UiButtonKind {
@@ -20,7 +20,7 @@ internal enum class UiButtonKind {
  * button; its text is the verb ("Uninstall"), never
  * "Continue". Height follows the text with a 48dp floor.
  */
-internal class UiButton(context: Context) : Button(context) {
+internal class UiButton(context: Context) : AppCompatButton(context) {
     var kind: UiButtonKind = UiButtonKind.Quiet
         private set
 

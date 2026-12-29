@@ -526,7 +526,6 @@
     <string name="dikciz_category_badge_manifest">Manifest</string>
     <string name="dikciz_category_badge_co_used">Co-used</string>
     <string name="dikciz_category_badge_similar">Similar</string>
-    <string name="dikciz_category_pinned">Pinned \u2014 suggestions will not change this</string>
     <string name="dikciz_category_unpin">Unpin / Allow suggestions</string>
     <string name="dikciz_category_pin">Pin this membership</string>
     <string name="dikciz_category_unpinned">%1$s unpinned from %2$s</string>

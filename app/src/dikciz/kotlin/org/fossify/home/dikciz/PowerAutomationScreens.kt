@@ -323,6 +323,9 @@ internal fun DikcizHomeActivity.stopAllAutomation() {
 }
 
 /** Where the home really is: a private install has nothing under /sdcard. */
+// Display text only: the canonical /sdcard name for a shared
+// install; a private install shows its real private path.
+@android.annotation.SuppressLint("SdCardPath")
 private fun DikcizHomeActivity.shownHomeFolder(): String =
     if (DikcizInstallState.storagePlace(this) == DikcizStoragePlace.Private) {
         homeConfigStore.configurationDirectory.absolutePath

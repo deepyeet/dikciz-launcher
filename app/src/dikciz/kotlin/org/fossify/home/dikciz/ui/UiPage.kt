@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz.ui
 
+import android.annotation.SuppressLint
 import android.app.Dialog
 import android.content.Context
 import android.content.ContextWrapper
@@ -131,6 +132,10 @@ internal class UiPage(
         super.onStop()
     }
 
+    // API 33+ Back arrives via the OnBackInvokedCallback
+    // registered in onStart(); this override is only the
+    // pre-33 dispatch path.
+    @SuppressLint("GestureBackNavigation")
     @Deprecated("Android calls this for system Back on every version")
     override fun onBackPressed() {
         invokeBack()

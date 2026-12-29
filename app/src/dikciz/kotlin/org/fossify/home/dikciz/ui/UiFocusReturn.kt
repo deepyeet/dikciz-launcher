@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz.ui
 
+import android.annotation.SuppressLint
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
@@ -16,6 +17,10 @@ internal object UiFocusReturn {
     fun current(root: View): View? = accessibilityFocusIn(root) ?: root.findFocus()
 
     /** Put both focuses back on [view], if it is still on screen. */
+    // Intentional: restoring TalkBack focus to where it was
+    // before a layer opened is the point of this helper;
+    // requestFocus alone returns to nothing with TalkBack on.
+    @SuppressLint("AccessibilityFocus")
     fun to(view: View) {
         if (!view.isAttachedToWindow || !view.isShown) return
         view.requestFocus()

@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import android.annotation.SuppressLint
 import android.Manifest
 import android.content.Context
 import android.content.SharedPreferences
@@ -140,6 +141,10 @@ internal object DikcizInstallState {
         record(context, Environment.getExternalStorageDirectory(), hasAllFilesAccess(context))
     }
 
+    // commit(), not apply(): the first-boot storage-place
+    // decision must be on disk before anything opens storage,
+    // so a kill cannot re-decide from different evidence.
+    @SuppressLint("ApplySharedPref")
     fun record(context: Context, sharedStorageRoot: File, allFilesAccess: Boolean) {
         val preferences = preferences(context)
         if (preferences.contains(KEY_PLACE)) return

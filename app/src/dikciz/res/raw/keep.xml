@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shortcut labels are referenced only from
+     src/dikciz/templates/dikciz_shortcuts.xml, which the
+     build expands per variant; lint cannot see that use. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/dikciz_shortcut_search,@string/dikciz_shortcut_search_long,@string/dikciz_shortcut_settings,@string/dikciz_shortcut_settings_long" />

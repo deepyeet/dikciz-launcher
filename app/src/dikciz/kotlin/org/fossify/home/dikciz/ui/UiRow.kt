@@ -344,6 +344,8 @@ internal class UiSwitchView(context: Context) : View(context) {
     private var thumbOn: Int = Color.WHITE
     private var thumbOff: Int = Color.DKGRAY
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val track = RectF()
+    private val frame = RectF()
 
     fun configure(palette: UiPalette, checked: Boolean) {
         trackOn = palette.accent
@@ -371,7 +373,7 @@ internal class UiSwitchView(context: Context) : View(context) {
         super.onDraw(canvas)
         val trackHeight = uiDp(32).toFloat()
         val top = (height - trackHeight) / 2f
-        val track = RectF(0f, top, width.toFloat(), top + trackHeight)
+        track.set(0f, top, width.toFloat(), top + trackHeight)
         paint.color = if (checked) trackOn else trackOff
         canvas.drawRoundRect(
             track,
@@ -394,7 +396,8 @@ internal class UiSwitchView(context: Context) : View(context) {
     /** Off has a 2dp frame inside the track edge (thumbOff). */
     private fun drawOffFrame(canvas: Canvas, track: RectF) {
         val stroke = uiDp(2).toFloat()
-        val frame = RectF(track).apply { inset(stroke / 2f, stroke / 2f) }
+        frame.set(track)
+        frame.inset(stroke / 2f, stroke / 2f)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = stroke
         paint.color = thumbOff

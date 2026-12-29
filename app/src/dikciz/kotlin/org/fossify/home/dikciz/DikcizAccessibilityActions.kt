@@ -1,9 +1,9 @@
 package org.fossify.home.dikciz
 
-import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import org.fossify.home.R
@@ -94,15 +94,20 @@ internal object DikcizAccessibilityActions {
         standsFor: StandsFor? = null,
     ) {
         require(actions.size <= ACTION_IDS.size) { "too many actions: ${actions.size}" }
-        val existing = view.accessibilityDelegate
+        // ViewCompat, not view.accessibilityDelegate: the
+        // platform getter/setter need API 29, minSdk is 26.
+        val existing = ViewCompat.getAccessibilityDelegate(view)
         val chained = (existing as? AppActionsDelegate)?.chained
             ?: existing
-        view.accessibilityDelegate = AppActionsDelegate(
-            chained = chained,
-            actions = actions.mapIndexed { index, (label, action) ->
-                Triple(ACTION_IDS[index], label, action)
-            },
-            standsFor = standsFor,
+        ViewCompat.setAccessibilityDelegate(
+            view,
+            AppActionsDelegate(
+                chained = chained,
+                actions = actions.mapIndexed { index, (label, action) ->
+                    Triple(ACTION_IDS[index], label, action)
+                },
+                standsFor = standsFor,
+            ),
         )
     }
 
@@ -117,13 +122,22 @@ internal object DikcizAccessibilityActions {
      * acts for it. Touch and performClick are unchanged.
      */
     fun quiet(view: View) {
-        val existing = view.accessibilityDelegate
-        if (existing !is QuietDelegate) view.accessibilityDelegate = QuietDelegate(existing)
+        val existing = ViewCompat.getAccessibilityDelegate(view)
+        if (existing !is QuietDelegate) {
+            ViewCompat.setAccessibilityDelegate(
+                view, QuietDelegate(existing),
+            )
+        }
     }
 
-    private class QuietDelegate(private val chained: View.AccessibilityDelegate?) : View.AccessibilityDelegate() {
+    private class QuietDelegate(
+        private val chained: AccessibilityDelegateCompat?,
+    ) : AccessibilityDelegateCompat() {
 
-        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+        override fun onInitializeAccessibilityNodeInfo(
+            host: View,
+            info: AccessibilityNodeInfoCompat,
+        ) {
             if (chained != null) {
                 chained.onInitializeAccessibilityNodeInfo(host, info)
             } else {
@@ -132,9 +146,15 @@ internal object DikcizAccessibilityActions {
             info.isClickable = false
             info.isLongClickable = false
             info.isFocusable = false
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.isScreenReaderFocusable = false
-            info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
-            info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_LONG_CLICK)
+            info.isScreenReaderFocusable = false
+            info.removeAction(
+                AccessibilityNodeInfoCompat
+                    .AccessibilityActionCompat.ACTION_CLICK,
+            )
+            info.removeAction(
+                AccessibilityNodeInfoCompat
+                    .AccessibilityActionCompat.ACTION_LONG_CLICK,
+            )
         }
 
         override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean =
@@ -153,14 +173,14 @@ internal object DikcizAccessibilityActions {
     )
 
     private class AppActionsDelegate(
-        val chained: View.AccessibilityDelegate?,
+        val chained: AccessibilityDelegateCompat?,
         private val actions: List<Triple<Int, String, (() -> Boolean)?>>,
         private val standsFor: StandsFor?,
-    ) : View.AccessibilityDelegate() {
+    ) : AccessibilityDelegateCompat() {
 
         override fun onInitializeAccessibilityNodeInfo(
             host: View,
-            info: AccessibilityNodeInfo,
+            info: AccessibilityNodeInfoCompat,
         ) {
             if (chained != null) {
                 chained.onInitializeAccessibilityNodeInfo(host, info)
@@ -170,19 +190,23 @@ internal object DikcizAccessibilityActions {
             for ((actionId, label, action) in actions) {
                 if (action != null || host.isLongClickable) {
                     info.addAction(
-                        AccessibilityNodeInfo.AccessibilityAction(
-                            actionId,
-                            label,
-                        ),
+                        AccessibilityNodeInfoCompat
+                            .AccessibilityActionCompat(
+                                actionId,
+                                label,
+                            ),
                     )
                 }
             }
             standsFor?.let { inner ->
                 if (inner.clickTarget()?.hasOnClickListeners() == true) {
                     info.isClickable = true
-                    info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+                    info.addAction(
+                        AccessibilityNodeInfoCompat
+                            .AccessibilityActionCompat.ACTION_CLICK,
+                    )
                 }
-                inner.state()?.let { AccessibilityNodeInfoCompat.wrap(info).stateDescription = it }
+                inner.state()?.let { info.stateDescription = it }
             }
         }
 

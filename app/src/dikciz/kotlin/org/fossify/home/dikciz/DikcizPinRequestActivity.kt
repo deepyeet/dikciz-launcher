@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
@@ -122,6 +123,9 @@ internal class DikcizPinRequestActivity : Activity() {
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean =
         if (keyCode == android.view.KeyEvent.KEYCODE_ESCAPE) handleSheetBack() else super.onKeyDown(keyCode, event)
 
+    // API 33+ Back arrives via registerBackCallback(); this
+    // override is only the pre-33 dispatch path.
+    @SuppressLint("GestureBackNavigation")
     @Deprecated("Android 12 and earlier still dispatch Back through this override.")
     override fun onBackPressed() {
         if (!handleSheetBack()) {

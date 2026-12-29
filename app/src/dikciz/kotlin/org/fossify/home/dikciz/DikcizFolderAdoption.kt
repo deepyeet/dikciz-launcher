@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import android.annotation.SuppressLint
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -24,6 +25,10 @@ internal object DikcizFolderAdoption {
     private const val PERMISSION_REQUEST_CODE = 7801
 
     /** The folder the adopt screen names. */
+    // Display text: /sdcard/Frecency is the canonical name
+    // the owner sees in file managers and docs; the real
+    // path is resolved by HomeConfigStore, never from this.
+    @SuppressLint("SdCardPath")
     fun folderPath(): String = "/sdcard/" + HomeConfigStore.CONFIGURATION_DIRECTORY_NAME
 
     fun decide(granted: Boolean, tree: SharedTreeState): AdoptOutcome {

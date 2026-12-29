@@ -333,7 +333,10 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         // its controls and swallow scrim touches until gone.
         disableTree(entry.card)
         entry.container.setOnClickListener(null)
-        entry.container.setOnTouchListener { _, _ -> true }
+        // Clickable but not focusable: swallows scrim
+        // touches until gone without a TalkBack stop.
+        entry.container.isClickable = true
+        entry.container.isFocusable = false
         // A message above a closing sheet moves down.
         requestLayout()
         val finish = {
@@ -806,6 +809,9 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
                         dismiss(entry)
                     } else if (UiMotion.reducedMotion(context) || delta <= 0f) {
                         view.translationY = 0f
+                        if (event.actionMasked == MotionEvent.ACTION_UP) {
+                            view.performClick()
+                        }
                     } else {
                         val travel = view.height.takeIf { it > 0 }?.toFloat()
                             ?: uiDp(SHEET_DISMISS_DP).toFloat().coerceAtLeast(1f)
