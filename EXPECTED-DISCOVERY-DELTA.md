@@ -2,6 +2,8 @@
 
 Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capture: 196 tools, 354 registry cells. The captured file is unchanged until the post-install capture; this list is the complete expected difference, with no remainder in either direction.
 
+Capture procedure: `docs/discovery-capture-runbook.md`. The JVM synthetic dump must not be used to close this delta.
+
 ## List A — capture-visible
 
 ### New tool / command type
