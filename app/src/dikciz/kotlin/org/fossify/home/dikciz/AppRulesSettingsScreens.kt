@@ -481,6 +481,8 @@ internal object DikcizAppRulesSettings {
 internal fun DikcizHomeActivity.applyAppRulesPatch(
     patch: JSONObject,
     undoMessage: CharSequence? = null,
+    onApplied: () -> Unit = {},
+    onUndone: () -> Unit = {},
 ): Result<DikcizFrecencyConfiguration> {
     val before = homeConfiguration?.frecency
         ?: return Result.failure(HomeConfigException(getString(R.string.dikciz_config_update_failed)))
@@ -515,10 +517,13 @@ internal fun DikcizHomeActivity.applyAppRulesPatch(
     configureLauncherControl()
     refreshDock(userInitiated = true)
     settingsHostHolder?.refreshIfOpen()
+    onApplied()
     if (!undoMessage.isNullOrBlank()) {
         val reverse = DikcizAppRulesSettings.reversePatch(before, patch)
         DikcizMessages.showUndo(this, undoMessage) {
-            applyAppRulesPatch(reverse, undoMessage = null)
+            if (applyAppRulesPatch(reverse, undoMessage = null).isSuccess) {
+                onUndone()
+            }
         }
     }
     return Result.success(updated)
@@ -532,8 +537,10 @@ internal fun DikcizHomeActivity.showAppRulesListSheet(section: AppRuleSection) {
     }
     val hPad = uiDp(UiSize.SCREEN_MARGIN_DP)
     val iconPx = uiDp(UiSize.ICON_LIST_DP)
+    var listDismissed = false
 
     fun renderList() {
+        if (listDismissed) return
         column.removeAllViews()
         val frecency = homeConfiguration?.frecency ?: return
         val launchable = launchableApps().associateBy { it.component.packageName }
@@ -568,6 +575,7 @@ internal fun DikcizHomeActivity.showAppRulesListSheet(section: AppRuleSection) {
                                 packageName = pkg,
                                 isHiddenReveal = false,
                                 onSaved = { renderList() },
+                                onUndone = { renderList() },
                             )
                         },
                     ),
@@ -589,6 +597,7 @@ internal fun DikcizHomeActivity.showAppRulesListSheet(section: AppRuleSection) {
                             packageName = chosenPkg,
                             isHiddenReveal = false,
                             onSaved = { renderList() },
+                            onUndone = { renderList() },
                         )
                     }
                 },
@@ -602,7 +611,10 @@ internal fun DikcizHomeActivity.showAppRulesListSheet(section: AppRuleSection) {
         host = host,
         title = getString(section.titleRes),
         content = column,
-        onDismiss = { publishAutomationUIRendered() },
+        onDismiss = {
+            listDismissed = true
+            publishAutomationUIRendered()
+        },
     )
 }
 
@@ -667,6 +679,7 @@ internal fun DikcizHomeActivity.showAppRuleEditorSheet(
     packageName: String,
     isHiddenReveal: Boolean = false,
     onSaved: () -> Unit = {},
+    onUndone: () -> Unit = {},
 ) {
     val frecency = homeConfiguration?.frecency ?: return
     if (!isHiddenReveal && DikcizAppRulesSettings.isHidden(frecency, packageName)) {
@@ -680,15 +693,18 @@ internal fun DikcizHomeActivity.showAppRuleEditorSheet(
         preferredPinKey = app?.serializedTargetKey,
     )
 
-    var dismissEditor: () -> Unit = {}
+    var dismissOnCancel: () -> Unit = {}
+    var dismissOnSave: () -> Unit = {}
     val editorView = buildAppRuleEditorView(
         label = label,
         before = before,
-        onCancel = { dismissEditor() },
+        isHiddenReveal = isHiddenReveal,
+        onCancel = { dismissOnCancel() },
         onSaveSuccess = {
-            dismissEditor()
+            dismissOnSave()
             onSaved()
         },
+        onUndone = onUndone,
     )
 
     if (isHiddenReveal) {
@@ -696,7 +712,11 @@ internal fun DikcizHomeActivity.showAppRuleEditorSheet(
             getString(R.string.dikciz_settings_app_rules_editor_title, label),
             editorView,
         )
-        dismissEditor = { dialog.dismiss() }
+        // Cancel (and no-op Save) returns to Hidden apps via popSettingsBack();
+        // Save dismisses the dialog stack so the generic inline Undo message
+        // renders visibly in overlayHost without being covered by Hidden apps.
+        dismissOnCancel = { dialog.cancel() }
+        dismissOnSave = { dialog.dismiss() }
         showActiveDialog(
             dialog,
             hiddenPackage = packageName,
@@ -709,7 +729,12 @@ internal fun DikcizHomeActivity.showAppRuleEditorSheet(
 
     val host = overlayHostOrNull() ?: return
     var sheetEntry: UiOverlayHost.Entry? = null
-    dismissEditor = { sheetEntry?.let { host.dismiss(it) } }
+    val dismissSheet = {
+        sheetEntry?.let { host.dismiss(it) }
+        Unit
+    }
+    dismissOnCancel = dismissSheet
+    dismissOnSave = dismissSheet
     sheetEntry = UiSheet.show(
         host = host,
         title = getString(R.string.dikciz_settings_app_rules_editor_title, label),
@@ -723,8 +748,10 @@ internal fun DikcizHomeActivity.showAppRuleEditorSheet(
 private fun DikcizHomeActivity.buildAppRuleEditorView(
     label: String,
     before: AppRuleSnapshot,
+    isHiddenReveal: Boolean,
     onCancel: () -> Unit,
     onSaveSuccess: () -> Unit,
+    onUndone: () -> Unit,
 ): LinearLayout {
     val hPad = uiDp(UiSize.SCREEN_MARGIN_DP)
     val vGap = uiDp(UiSize.spacingDp[2])
@@ -778,9 +805,11 @@ private fun DikcizHomeActivity.buildAppRuleEditorView(
         )
     }
 
+    val initialTempPinExpiryText =
+        before.tempPinExpiresAt?.let(DikcizRankingSettings::formatTimestamp).orEmpty()
     val tempPinExpiryField = UiField(this).configure(
         label = getString(R.string.dikciz_settings_app_rules_field_temp_pin_expiry),
-        value = before.tempPinExpiresAt?.let(DikcizRankingSettings::formatTimestamp).orEmpty(),
+        value = initialTempPinExpiryText,
         hint = getString(R.string.dikciz_settings_ranking_freeze_hint),
         inputType = InputType.TYPE_CLASS_TEXT,
     )
@@ -867,20 +896,26 @@ private fun DikcizHomeActivity.buildAppRuleEditorView(
 
             val expiryRaw = tempPinExpiryField.input.text.toString().trim()
             val trayRaw = tempPinTrayField.input.text.toString().trim()
-            val expiryMs = if (expiryRaw.isEmpty()) {
-                if (trayRaw.isNotEmpty()) {
-                    tempPinExpiryField.setError(
-                        getString(R.string.dikciz_settings_app_rules_temp_pin_needs_expiry),
-                    )
-                    return@create
+            val expiryMs = when {
+                expiryRaw.isEmpty() -> {
+                    if (trayRaw.isNotEmpty()) {
+                        tempPinExpiryField.setError(
+                            getString(R.string.dikciz_settings_app_rules_temp_pin_needs_expiry),
+                        )
+                        return@create
+                    }
+                    null
                 }
-                null
-            } else {
-                DikcizRankingSettings.parseTimestamp(expiryRaw) ?: run {
-                    tempPinExpiryField.setError(
-                        getString(R.string.dikciz_settings_ranking_freeze_invalid_time),
-                    )
-                    return@create
+                before.tempPinExpiresAt != null && expiryRaw == initialTempPinExpiryText -> {
+                    before.tempPinExpiresAt
+                }
+                else -> {
+                    DikcizRankingSettings.parseTimestamp(expiryRaw) ?: run {
+                        tempPinExpiryField.setError(
+                            getString(R.string.dikciz_settings_ranking_freeze_invalid_time),
+                        )
+                        return@create
+                    }
                 }
             }
             val trayValue = if (expiryMs != null && trayRaw.isNotEmpty()) trayRaw else null
@@ -929,13 +964,20 @@ private fun DikcizHomeActivity.buildAppRuleEditorView(
                 onCancel()
                 return@create
             }
+            val hideLabelInMessage =
+                isHiddenReveal || DikcizAppRulesSettings.isHidden(current, before.packageName)
+            val undoMessage = if (hideLabelInMessage) {
+                getString(R.string.dikciz_settings_app_rules_saved_generic)
+            } else {
+                getString(R.string.dikciz_settings_app_rules_saved, label)
+            }
             val error = applyAppRulesPatch(
                 patch = patch,
-                undoMessage = getString(R.string.dikciz_settings_app_rules_saved, label),
+                undoMessage = undoMessage,
+                onApplied = onSaveSuccess,
+                onUndone = onUndone,
             ).exceptionOrNull()?.message
-            if (error == null) {
-                onSaveSuccess()
-            } else {
+            if (error != null) {
                 assignAppRuleError(
                     error = error,
                     tempPinField = tempPinExpiryField,
@@ -1000,6 +1042,7 @@ private fun DikcizHomeActivity.showNamedQueryListSheet(kind: NamedQueryKind) {
         orientation = LinearLayout.VERTICAL
     }
     val hPad = uiDp(UiSize.SCREEN_MARGIN_DP)
+    var listDismissed = false
 
     fun readItems(): List<Pair<String, String>> {
         val frecency = homeConfiguration?.frecency ?: return emptyList()
@@ -1010,6 +1053,7 @@ private fun DikcizHomeActivity.showNamedQueryListSheet(kind: NamedQueryKind) {
     }
 
     fun renderList() {
+        if (listDismissed) return
         column.removeAllViews()
         val items = readItems()
         if (items.isEmpty()) {
@@ -1031,6 +1075,7 @@ private fun DikcizHomeActivity.showNamedQueryListSheet(kind: NamedQueryKind) {
                                 kind = kind,
                                 existingIndex = index,
                                 onSaved = { renderList() },
+                                onUndone = { renderList() },
                             )
                         },
                     ),
@@ -1051,6 +1096,7 @@ private fun DikcizHomeActivity.showNamedQueryListSheet(kind: NamedQueryKind) {
                         kind = kind,
                         existingIndex = null,
                         onSaved = { renderList() },
+                        onUndone = { renderList() },
                     )
                 },
             )
@@ -1063,7 +1109,10 @@ private fun DikcizHomeActivity.showNamedQueryListSheet(kind: NamedQueryKind) {
         host = host,
         title = getString(kind.listTitleRes),
         content = column,
-        onDismiss = { publishAutomationUIRendered() },
+        onDismiss = {
+            listDismissed = true
+            publishAutomationUIRendered()
+        },
     )
 }
 
@@ -1071,6 +1120,7 @@ private fun DikcizHomeActivity.showNamedQueryEditorSheet(
     kind: NamedQueryKind,
     existingIndex: Int?,
     onSaved: () -> Unit,
+    onUndone: () -> Unit,
 ) {
     val host = overlayHostOrNull() ?: return
     val frecency = homeConfiguration?.frecency ?: return
@@ -1145,11 +1195,13 @@ private fun DikcizHomeActivity.showNamedQueryEditorSheet(
                 val error = applyAppRulesPatch(
                     patch = buildNamedPatch(list),
                     undoMessage = getString(R.string.dikciz_settings_app_rules_deleted, removed.first),
+                    onApplied = {
+                        sheetEntry?.let { host.dismiss(it) }
+                        onSaved()
+                    },
+                    onUndone = onUndone,
                 ).exceptionOrNull()?.message
-                if (error == null) {
-                    sheetEntry?.let { host.dismiss(it) }
-                    onSaved()
-                } else {
+                if (error != null) {
                     nameField.setError(error)
                 }
             },
@@ -1187,14 +1239,18 @@ private fun DikcizHomeActivity.showNamedQueryEditorSheet(
             val error = applyAppRulesPatch(
                 patch = buildNamedPatch(list),
                 undoMessage = getString(R.string.dikciz_settings_app_rules_saved, name),
+                onApplied = {
+                    sheetEntry?.let { host.dismiss(it) }
+                    onSaved()
+                },
+                onUndone = onUndone,
             ).exceptionOrNull()?.message
-            if (error == null) {
-                sheetEntry?.let { host.dismiss(it) }
-                onSaved()
-            } else if (query.isEmpty()) {
-                queryField.setError(error)
-            } else {
-                nameField.setError(error)
+            if (error != null) {
+                if (query.isEmpty()) {
+                    queryField.setError(error)
+                } else {
+                    nameField.setError(error)
+                }
             }
         },
         dismisses = false,

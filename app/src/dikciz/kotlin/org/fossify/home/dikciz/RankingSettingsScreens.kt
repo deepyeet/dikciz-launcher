@@ -421,17 +421,19 @@ internal fun DikcizHomeActivity.showRankingFreezeWindowSheet(focusEnd: Boolean) 
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { bottomMargin = vGap },
     )
+    val initialStartMs = frecency.freezeStartedAtEpochMilliseconds
+    val initialEndMs = frecency.freezeUntilEpochMilliseconds
+    val initialStartText = initialStartMs?.let(DikcizRankingSettings::formatTimestamp).orEmpty()
+    val initialEndText = initialEndMs?.let(DikcizRankingSettings::formatTimestamp).orEmpty()
     val startField = UiField(this).configure(
         label = getString(R.string.dikciz_settings_ranking_freeze_start),
-        value = frecency.freezeStartedAtEpochMilliseconds
-            ?.let(DikcizRankingSettings::formatTimestamp).orEmpty(),
+        value = initialStartText,
         hint = getString(R.string.dikciz_settings_ranking_freeze_hint),
         inputType = InputType.TYPE_CLASS_TEXT,
     )
     val endField = UiField(this).configure(
         label = getString(R.string.dikciz_settings_ranking_freeze_end),
-        value = frecency.freezeUntilEpochMilliseconds
-            ?.let(DikcizRankingSettings::formatTimestamp).orEmpty(),
+        value = initialEndText,
         hint = getString(R.string.dikciz_settings_ranking_freeze_hint),
         inputType = InputType.TYPE_CLASS_TEXT,
     )
@@ -491,21 +493,25 @@ internal fun DikcizHomeActivity.showRankingFreezeWindowSheet(focusEnd: Boolean) 
             endField.setError(null)
             val startRaw = startField.input.text.toString().trim()
             val endRaw = endField.input.text.toString().trim()
-            val startMs = if (startRaw.isEmpty()) {
-                null
-            } else {
-                DikcizRankingSettings.parseTimestamp(startRaw) ?: run {
+            val startMs = when {
+                startRaw.isEmpty() -> null
+                initialStartMs != null && startRaw == initialStartText -> initialStartMs
+                else -> DikcizRankingSettings.parseTimestamp(startRaw) ?: run {
                     startField.setError(getString(R.string.dikciz_settings_ranking_freeze_invalid_time))
                     return@create
                 }
             }
-            val endMs = if (endRaw.isEmpty()) {
-                null
-            } else {
-                DikcizRankingSettings.parseTimestamp(endRaw) ?: run {
+            val endMs = when {
+                endRaw.isEmpty() -> null
+                initialEndMs != null && endRaw == initialEndText -> initialEndMs
+                else -> DikcizRankingSettings.parseTimestamp(endRaw) ?: run {
                     endField.setError(getString(R.string.dikciz_settings_ranking_freeze_invalid_time))
                     return@create
                 }
+            }
+            if (startMs == initialStartMs && endMs == initialEndMs) {
+                sheetEntry?.let { host.dismiss(it) }
+                return@create
             }
             val error = applyRankingPatch(DikcizRankingSettings.freezeWindowPatch(startMs, endMs))
                 .exceptionOrNull()?.message

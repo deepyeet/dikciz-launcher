@@ -76,6 +76,7 @@ class RankingSettingsTest : UiStageTest() {
     fun restoreGlobals() {
         UiHomeScenes.reset()
         applyFontScale(1.0f)
+        org.robolectric.util.ReflectionHelpers.setField(DikcizUndo, "journal", null)
     }
 
     private fun idle() {
@@ -633,5 +634,50 @@ class RankingSettingsTest : UiStageTest() {
                 row.contentDescription.isNullOrBlank(),
             )
         }
+    }
+
+    @Test
+    fun freezeWindowPreservesUntouchedExactMillisAndSameMinuteBounds() {
+        // Both bounds fall in the same minute with non-zero seconds/milliseconds.
+        val exactStart = 1_767_000_010_123L
+        val exactEnd = 1_767_000_045_678L
+        assertTrue(exactStart % 60_000L != 0L)
+        assertTrue(exactEnd % 60_000L != 0L)
+
+        val activity = launchRankingActivity { cfg ->
+            cfg.copy(
+                frecency = cfg.frecency.copy(
+                    freezeStartedAtEpochMilliseconds = exactStart,
+                    freezeUntilEpochMilliseconds = exactEnd,
+                ),
+            )
+        }
+        val overlay = checkNotNull(activity.overlayHostOrNull())
+
+        // 1. No-op Save on same-minute freeze bounds must succeed and preserve both exact timestamps.
+        checkNotNull(activity.automationViews["settings:item:ranking-freeze-start"]).performClick()
+        idle()
+        clickButton(overlay, activity.getString(R.string.dikciz_settings_save))
+        assertFalse("Unchanged same-minute freeze bounds must not be rejected", overlay.hasModal)
+        assertEquals(exactStart, activity.homeConfiguration!!.frecency.freezeStartedAtEpochMilliseconds)
+        assertEquals(exactEnd, activity.homeConfiguration!!.frecency.freezeUntilEpochMilliseconds)
+
+        // 2. Editing only the end timestamp must preserve the untouched start timestamp verbatim.
+        checkNotNull(activity.automationViews["settings:item:ranking-freeze-end"]).performClick()
+        idle()
+        val freezeFields = findViews(overlay, UiField::class.java)
+        assertEquals(2, freezeFields.size)
+        freezeFields[1].input.setText("2027-01-05 18:00")
+        clickButton(overlay, activity.getString(R.string.dikciz_settings_save))
+        assertFalse("Valid end edit should dismiss freeze sheet", overlay.hasModal)
+        assertEquals(
+            "Untouched freeze start must keep exact milliseconds",
+            exactStart,
+            activity.homeConfiguration!!.frecency.freezeStartedAtEpochMilliseconds,
+        )
+        assertEquals(
+            DikcizRankingSettings.parseTimestamp("2027-01-05 18:00"),
+            activity.homeConfiguration!!.frecency.freezeUntilEpochMilliseconds,
+        )
     }
 }

@@ -31,6 +31,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.shadows.ShadowEnvironment
+import org.robolectric.shadows.ShadowToast
 
 /**
  * D29-14: App rules page in Settings — registry, search, parity,
@@ -86,7 +87,7 @@ class AppRulesSettingsTest : UiStageTest() {
         configure: (HomeConfiguration) -> HomeConfiguration = { it },
     ): DikcizHomeActivity {
         var captured: DikcizHomeActivity? = null
-        UiHomeScenes.build(
+        val root = UiHomeScenes.build(
             context,
             UiHomeScene(
                 configure = configure,
@@ -103,7 +104,13 @@ class AppRulesSettingsTest : UiStageTest() {
                 },
             ),
         )
-        return checkNotNull(captured)
+        val activity = checkNotNull(captured)
+        activity.findViewById<ViewGroup>(android.R.id.content)?.let { content ->
+            if (root.parent == null) {
+                content.addView(root)
+            }
+        }
+        return activity
     }
 
     private fun <T : View> findViews(root: View, clazz: Class<T>): List<T> {
@@ -933,6 +940,240 @@ class AppRulesSettingsTest : UiStageTest() {
             "Editor sheet TalkBack gaps",
             emptyList<String>(),
             A11yRoute.gaps("app-rules-editor", editorStops),
+        )
+    }
+
+    @Test
+    fun hiddenAppSaveDoesNotLeakLabelAndSupportsInlineUndo() {
+        val hiddenPkg = "example.invented.app1"
+        val activity = launchAppRulesActivity { cfg ->
+            cfg.copy(
+                frecency = cfg.frecency.copy(
+                    hidden = listOf(hiddenPkg),
+                    notes = mapOf(hiddenPkg to "initial hidden note"),
+                ),
+            )
+        }
+        val hiddenLabel = activity.launchableApps()
+            .firstOrNull { it.component.packageName == hiddenPkg }?.label ?: hiddenPkg
+        ShadowToast.reset()
+
+        val hiddenRow = checkNotNull(activity.automationViews["settings:item:app-rules-hidden"])
+        hiddenRow.performClick()
+        idle()
+
+        val rulesLinkId = "${DikcizHomeActivity.SEMANTIC_HIDDEN_APP_UNHIDE_PREFIX}rules:0"
+        checkNotNull(activity.automationViews[rulesLinkId]).performClick()
+        idle()
+        val editorDialog = checkNotNull(activity.activeDialog)
+        assertTrue(editorDialog.isShowing)
+        assertTrue(activity.activeDialogReferencesHidden)
+
+        // Update the hidden app's note and Save.
+        val editorRoot = checkNotNull(editorDialog.window?.decorView)
+        fieldByLabel(editorRoot, context.getString(R.string.dikciz_settings_app_rules_field_note))
+            .input.setText("Updated hidden note")
+        clickButton(editorRoot, context.getString(R.string.dikciz_settings_save))
+
+        assertEquals(
+            "Updated hidden note",
+            checkNotNull(activity.homeConfiguration).frecency.notes[hiddenPkg],
+        )
+        assertNull("Protected dialog should close so inline Undo is visible", activity.activeDialog)
+        assertFalse(activity.activeDialogReferencesHidden)
+
+        assertEquals(
+            "Hidden-app save must not fall back to an unprotected Toast: ${ShadowToast.getTextOfLatestToast()}",
+            0,
+            ShadowToast.shownToastCount(),
+        )
+        val overlay = checkNotNull(activity.overlayHostOrNull())
+        val overlayTexts = findViews(overlay, TextView::class.java)
+            .map { it.text?.toString().orEmpty() }
+        assertFalse(
+            "Hidden-app save message must not leak app label '$hiddenLabel': $overlayTexts",
+            overlayTexts.any { hiddenLabel in it || hiddenPkg in it },
+        )
+        assertTrue(
+            "Expected generic 'Saved rules' message in overlayHost: $overlayTexts",
+            overlayTexts.any { it == "Saved rules" },
+        )
+
+        // Inline Undo button in overlayHost restores the hidden app's previous note.
+        clickButton(overlay, "Undo")
+        assertEquals(
+            "initial hidden note",
+            checkNotNull(activity.homeConfiguration).frecency.notes[hiddenPkg],
+        )
+    }
+
+    @Test
+    fun hiddenAppEditorCancelReturnsToHiddenAppsDialog() {
+        val hiddenPkg = "example.invented.app1"
+        val activity = launchAppRulesActivity { cfg ->
+            cfg.copy(frecency = cfg.frecency.copy(hidden = listOf(hiddenPkg)))
+        }
+        checkNotNull(activity.automationViews["settings:item:app-rules-hidden"]).performClick()
+        idle()
+        val rulesLinkId = "${DikcizHomeActivity.SEMANTIC_HIDDEN_APP_UNHIDE_PREFIX}rules:0"
+        checkNotNull(activity.automationViews[rulesLinkId]).performClick()
+        idle()
+
+        val editorRoot = checkNotNull(checkNotNull(activity.activeDialog).window?.decorView)
+        clickButton(editorRoot, context.getString(R.string.dikciz_dialog_cancel))
+        assertTrue(
+            "Cancel on hidden-app rule editor should return to Hidden apps dialog",
+            activity.activeDialog?.isShowing == true,
+        )
+        assertNotNull(
+            "Hidden apps dialog should expose its rule link after Cancel",
+            activity.automationViews[rulesLinkId],
+        )
+    }
+
+    @Test
+    fun unchangedTempPinPreservesExactMillisOnNoOpAndUnrelatedEdit() {
+        val pkg = "example.invented.app0"
+        val comp = UiHomeScenes.component(0)
+        // Non-zero seconds and milliseconds, as written by Project tray.
+        val exactExpiry = 1_900_000_045_678L
+        assertTrue(exactExpiry % 60_000L != 0L)
+
+        val activity = launchAppRulesActivity { cfg ->
+            cfg.copy(
+                frecency = cfg.frecency.copy(
+                    tempPins = listOf(DikcizTempPin(comp, exactExpiry, "trip")),
+                ),
+            )
+        }
+        val initialFrecency = checkNotNull(activity.homeConfiguration).frecency
+        val journalBefore = DikcizUndo.attach(activity.filesDir).entries().size
+
+        // 1. No-op Save must neither truncate tempPin nor write a spurious config/undo entry.
+        activity.showAppRuleEditorSheet(pkg, isHiddenReveal = false)
+        idle()
+        val overlay = checkNotNull(activity.overlayHostOrNull())
+        clickButton(overlay, context.getString(R.string.dikciz_settings_save))
+        assertEquals(
+            exactExpiry,
+            checkNotNull(activity.homeConfiguration).frecency.tempPins.single().expiresAtEpochMilliseconds,
+        )
+        assertEquals(
+            "No-op Save must not record a spurious undo entry",
+            journalBefore,
+            DikcizUndo.attach(activity.filesDir).entries().size,
+        )
+
+        // 2. Editing an unrelated field (note) must preserve exactExpiry and match single-field frecencyUpdate.
+        activity.showAppRuleEditorSheet(pkg, isHiddenReveal = false)
+        idle()
+        fieldByLabel(overlay, context.getString(R.string.dikciz_settings_app_rules_field_note))
+            .input.setText("Only note changed")
+        clickButton(overlay, context.getString(R.string.dikciz_settings_save))
+
+        val afterUi = checkNotNull(activity.homeConfiguration).frecency
+        assertEquals("Only note changed", afterUi.notes[pkg])
+        assertEquals(exactExpiry, afterUi.tempPins.single().expiresAtEpochMilliseconds)
+
+        val expectedMcp = DikcizFrecencyCodec.applyPatch(
+            initialFrecency,
+            JSONObject().put("notes", JSONObject().put(pkg, "Only note changed")),
+            "patch",
+        )
+        assertEquals(expectedMcp.toJson().toString(), afterUi.toJson().toString())
+    }
+
+    @Test
+    fun inlineUndoRefreshesOpenListSheetsForNamedQueriesAndAppRules() {
+        val pkg = "example.invented.app0"
+        val activity = launchAppRulesActivity { cfg ->
+            cfg.copy(
+                frecency = cfg.frecency.copy(
+                    boosts = mapOf(pkg to 2.0),
+                    smartGroups = listOf(DikcizSmartGroup("Work", "tag:work")),
+                    savedSearches = listOf(DikcizSavedSearch("Inbox", "mail")),
+                ),
+            )
+        }
+        val appLabel = activity.launchableApps()
+            .firstOrNull { it.component.packageName == pkg }?.label ?: pkg
+        val overlay = checkNotNull(activity.overlayHostOrNull())
+
+        // 1. Smart groups: delete -> inline Undo must restore row in still-open list sheet.
+        checkNotNull(activity.automationViews["settings:item:app-rules-smart-groups"]).performClick()
+        idle()
+        rowByTitle(overlay, "Work").performClick()
+        idle()
+        clickButton(overlay, context.getString(R.string.dikciz_settings_app_rules_delete))
+        assertTrue(checkNotNull(activity.homeConfiguration).frecency.smartGroups.isEmpty())
+        assertFalse(
+            "Deleted smart group should disappear from open list sheet",
+            findViews(overlay, TextView::class.java).any { it.text?.toString() == "Work" },
+        )
+        clickButton(overlay, "Undo")
+        assertEquals(
+            listOf(DikcizSmartGroup("Work", "tag:work")),
+            checkNotNull(activity.homeConfiguration).frecency.smartGroups,
+        )
+        assertTrue(
+            "Undone smart-group delete must refresh the open list sheet",
+            findViews(overlay, TextView::class.java).any { it.text?.toString() == "Work" },
+        )
+
+        // 2. Smart groups: add -> inline Undo must remove stale row from open list sheet.
+        clickButton(overlay, context.getString(R.string.dikciz_settings_app_rules_smart_group_add))
+        fieldByLabel(overlay, context.getString(R.string.dikciz_settings_app_rules_query_name))
+            .input.setText("Trip")
+        fieldByLabel(overlay, context.getString(R.string.dikciz_settings_app_rules_query_text))
+            .input.setText("tag:trip")
+        clickButton(overlay, context.getString(R.string.dikciz_settings_save))
+        assertTrue(findViews(overlay, TextView::class.java).any { it.text?.toString() == "Trip" })
+        clickButton(overlay, "Undo")
+        assertEquals(1, checkNotNull(activity.homeConfiguration).frecency.smartGroups.size)
+        assertFalse(
+            "Undone smart-group add must remove the stale row from the open list sheet",
+            findViews(overlay, TextView::class.java).any { it.text?.toString() == "Trip" },
+        )
+        overlay.handleBack()
+        idle()
+
+        // 3. Saved searches: delete -> inline Undo refreshes open list sheet.
+        checkNotNull(activity.automationViews["settings:item:app-rules-saved-searches"]).performClick()
+        idle()
+        rowByTitle(overlay, "Inbox").performClick()
+        idle()
+        clickButton(overlay, context.getString(R.string.dikciz_settings_app_rules_delete))
+        assertTrue(checkNotNull(activity.homeConfiguration).frecency.savedSearches.isEmpty())
+        clickButton(overlay, "Undo")
+        assertEquals(
+            listOf(DikcizSavedSearch("Inbox", "mail")),
+            checkNotNull(activity.homeConfiguration).frecency.savedSearches,
+        )
+        assertTrue(
+            "Undone saved-search delete must refresh the open list sheet",
+            findViews(overlay, TextView::class.java).any { it.text?.toString() == "Inbox" },
+        )
+        overlay.handleBack()
+        idle()
+
+        // 4. App rules list sheet: clear boost -> inline Undo restores app row in open list sheet.
+        checkNotNull(activity.automationViews["settings:item:app-rules-boosts"]).performClick()
+        idle()
+        rowByTitle(overlay, appLabel).performClick()
+        idle()
+        fieldByLabel(overlay, context.getString(R.string.dikciz_settings_app_rules_field_boost))
+            .input.setText("")
+        clickButton(overlay, context.getString(R.string.dikciz_settings_save))
+        assertTrue(checkNotNull(activity.homeConfiguration).frecency.boosts.isEmpty())
+        assertFalse(
+            "Cleared boost should remove app from open Boosts list sheet",
+            findViews(overlay, TextView::class.java).any { it.text?.toString() == appLabel },
+        )
+        clickButton(overlay, "Undo")
+        assertEquals(2.0, checkNotNull(activity.homeConfiguration).frecency.boosts[pkg])
+        assertTrue(
+            "Undone app-rule edit must refresh the open App rules list sheet",
+            findViews(overlay, TextView::class.java).any { it.text?.toString() == appLabel },
         )
     }
 }
