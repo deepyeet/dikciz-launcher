@@ -1,0 +1,1973 @@
+{
+ "arms": {
+  "base": {
+   "acceptableCorrect": 113,
+   "acceptablePrecision": 0.7483,
+   "acceptableWilson": [
+    0.6736,
+    0.8108
+   ],
+   "activityMode": {
+    "covered": 151,
+    "precision": 0.8013,
+    "wilson": [
+     0.7306,
+     0.8571
+    ]
+   },
+   "bucketConfusion": {
+    "Communication -> Productivity": 2,
+    "Communication -> Utilities & Control": 1,
+    "Finance -> Productivity": 1,
+    "Finance -> Utilities & Control": 1,
+    "Food & Dining -> Productivity": 1,
+    "Games -> Reading & Learning": 3,
+    "Health & Fitness -> Photos & Camera": 1,
+    "Health & Fitness -> Productivity": 1,
+    "Health & Fitness -> Utilities & Control": 2,
+    "Media -> Reading & Learning": 2,
+    "Photos & Camera -> Productivity": 1,
+    "Photos & Camera -> Shopping": 1,
+    "Photos & Camera -> Utilities & Control": 1,
+    "Productivity -> Health & Fitness": 1,
+    "Reading & Learning -> Productivity": 3,
+    "Reading & Learning -> Social": 1,
+    "Security & Privacy -> Productivity": 2,
+    "Shopping -> Reading & Learning": 1,
+    "Social -> Communication": 2,
+    "Social -> Photos & Camera": 1,
+    "Social -> Productivity": 1,
+    "Social -> Shopping": 1,
+    "Travel & Transit -> Media": 1,
+    "Travel & Transit -> Shopping": 1,
+    "Travel & Transit -> Utilities & Control": 1,
+    "Utilities & Control -> Finance": 1,
+    "Utilities & Control -> Productivity": 2,
+    "Utilities & Control -> Social": 1
+   },
+   "bucketCorrect": 113,
+   "bucketPrecision": 0.7483,
+   "bucketWilson": [
+    0.6736,
+    0.8108
+   ],
+   "coverage": 0.2475,
+   "coverageWilson": [
+    0.2149,
+    0.2833
+   ],
+   "covered": 151,
+   "leafConfusionTop": {
+    "banking -> general_assistant": 1,
+    "banking -> investing_crypto": 1,
+    "device_tools -> files_dev_admin": 3,
+    "fitness_sports -> device_tools": 1,
+    "food_delivery_dining -> notes_tasks": 1,
+    "games_action_rpg -> games_casual_puzzle": 2,
+    "games_action_rpg -> learning_education": 1,
+    "games_action_rpg -> news": 2,
+    "investing_crypto -> payments_wallet": 5,
+    "medical_wellness -> device_tools": 1,
+    "medical_wellness -> general_assistant": 1,
+    "medical_wellness -> photo_gallery_edit": 1,
+    "messaging -> device_tools": 1,
+    "messaging -> general_assistant": 2,
+    "payments_wallet -> files_dev_admin": 1,
+    "radio_audio_rec -> music_streaming": 1,
+    "radio_audio_rec -> news": 1,
+    "radio_audio_rec -> podcasts": 1,
+    "radio_audio_rec -> video_streaming": 1,
+    "vpn_adblock -> browser": 2
+   },
+   "leafCorrect": 99,
+   "leafPrecision": 0.6556,
+   "leafWilson": [
+    0.5768,
+    0.7267
+   ],
+   "lifeContext": {
+    "covered": 151,
+    "precision": 0.8079,
+    "wilson": [
+     0.7378,
+     0.8628
+    ]
+   },
+   "n": 610,
+   "wronglyShownAsFinance": 1
+  },
+  "candidate": {
+   "acceptableCorrect": 146,
+   "acceptablePrecision": 0.8902,
+   "acceptableWilson": [
+    0.8332,
+    0.9294
+   ],
+   "activityMode": {
+    "covered": 164,
+    "precision": 0.9024,
+    "wilson": [
+     0.8474,
+     0.9391
+    ]
+   },
+   "bucketConfusion": {
+    "Communication -> Productivity": 1,
+    "Finance -> Games": 1,
+    "Finance -> Utilities & Control": 1,
+    "Food & Dining -> Productivity": 1,
+    "Food & Dining -> Utilities & Control": 1,
+    "Health & Fitness -> Productivity": 1,
+    "Photos & Camera -> Productivity": 1,
+    "Photos & Camera -> Utilities & Control": 1,
+    "Reading & Learning -> Productivity": 1,
+    "Reading & Learning -> Utilities & Control": 3,
+    "Security & Privacy -> Utilities & Control": 1,
+    "Shopping -> Utilities & Control": 1,
+    "Social -> Media": 1,
+    "Social -> Productivity": 1,
+    "Travel & Transit -> Security & Privacy": 1,
+    "Utilities & Control -> Social": 1
+   },
+   "bucketCorrect": 146,
+   "bucketPrecision": 0.8902,
+   "bucketWilson": [
+    0.8332,
+    0.9294
+   ],
+   "coverage": 0.2689,
+   "coverageWilson": [
+    0.2352,
+    0.3054
+   ],
+   "covered": 164,
+   "leafConfusionTop": {
+    "banking -> games_action_rpg": 1,
+    "dating -> notes_tasks": 1,
+    "food_delivery_dining -> device_tools": 1,
+    "food_delivery_dining -> notes_tasks": 1,
+    "games_casual_puzzle -> games_action_rpg": 1,
+    "investing_crypto -> device_tools": 1,
+    "investing_crypto -> payments_wallet": 2,
+    "learning_education -> device_tools": 2,
+    "maps_navigation -> password_auth": 1,
+    "medical_wellness -> cloud_storage": 1,
+    "messaging -> general_assistant": 1,
+    "news -> device_tools": 1,
+    "news -> notes_tasks": 1,
+    "payments_wallet -> investing_crypto": 1,
+    "photo_gallery_edit -> device_tools": 1,
+    "photo_gallery_edit -> notes_tasks": 1,
+    "radio_audio_rec -> music_streaming": 4,
+    "retail_marketplace -> files_dev_admin": 1,
+    "social_feeds -> video_streaming": 1,
+    "vpn_adblock -> device_tools": 1
+   },
+   "leafCorrect": 138,
+   "leafPrecision": 0.8415,
+   "leafWilson": [
+    0.7778,
+    0.8895
+   ],
+   "lifeContext": {
+    "covered": 164,
+    "precision": 0.8902,
+    "wilson": [
+     0.8332,
+     0.9294
+    ]
+   },
+   "n": 610,
+   "wronglyShownAsFinance": 0
+  },
+  "candidateConsensusSubset": {
+   "acceptableCorrect": 132,
+   "acceptablePrecision": 0.9429,
+   "acceptableWilson": [
+    0.8913,
+    0.9708
+   ],
+   "activityMode": {
+    "covered": 140,
+    "precision": 0.9571,
+    "wilson": [
+     0.9097,
+     0.9802
+    ]
+   },
+   "bucketConfusion": {
+    "Finance -> Games": 1,
+    "Finance -> Utilities & Control": 1,
+    "Food & Dining -> Productivity": 1,
+    "Photos & Camera -> Productivity": 1,
+    "Reading & Learning -> Utilities & Control": 1,
+    "Security & Privacy -> Utilities & Control": 1,
+    "Travel & Transit -> Security & Privacy": 1,
+    "Utilities & Control -> Social": 1
+   },
+   "bucketCorrect": 132,
+   "bucketPrecision": 0.9429,
+   "bucketWilson": [
+    0.8913,
+    0.9708
+   ],
+   "coverage": 0.4746,
+   "coverageWilson": [
+    0.4183,
+    0.5315
+   ],
+   "covered": 140,
+   "leafConfusionTop": {
+    "banking -> games_action_rpg": 1,
+    "device_tools -> social_feeds": 1,
+    "food_delivery_dining -> notes_tasks": 1,
+    "games_casual_puzzle -> games_action_rpg": 1,
+    "investing_crypto -> device_tools": 1,
+    "investing_crypto -> payments_wallet": 2,
+    "learning_education -> device_tools": 1,
+    "maps_navigation -> password_auth": 1,
+    "payments_wallet -> investing_crypto": 1,
+    "photo_gallery_edit -> notes_tasks": 1,
+    "radio_audio_rec -> music_streaming": 4,
+    "vpn_adblock -> device_tools": 1
+   },
+   "leafCorrect": 124,
+   "leafPrecision": 0.8857,
+   "leafWilson": [
+    0.8224,
+    0.9284
+   ],
+   "lifeContext": {
+    "covered": 140,
+    "precision": 0.9429,
+    "wilson": [
+     0.8913,
+     0.9708
+    ]
+   },
+   "n": 295,
+   "wronglyShownAsFinance": 0
+  }
+ },
+ "baseModelSha256": "55a4f06e3d59d1ae6ee9ee4a06676958bb7debd07b39045deab794c77436a9ea",
+ "candidateModelSha256": "c1668ec8152e48b360907c6108d05ba716c7a7b3e87c187fcf04a8791d786a0f",
+ "ciZ": 1.96,
+ "ece": {
+  "devCvOof": 0.0733,
+  "locked": 0.0927
+ },
+ "encryptionFinanceCount": 0,
+ "financeBase": {
+  "acceptableCorrect": 14,
+  "acceptablePrecision": 0.875,
+  "acceptableWilson": [
+   0.6398,
+   0.965
+  ],
+  "bucketConfusion": {
+   "Finance -> Productivity": 1,
+   "Finance -> Utilities & Control": 1
+  },
+  "bucketCorrect": 14,
+  "bucketPrecision": 0.875,
+  "bucketWilson": [
+   0.6398,
+   0.965
+  ],
+  "coverage": 0.32,
+  "coverageWilson": [
+   0.2076,
+   0.4581
+  ],
+  "covered": 16,
+  "leafConfusionTop": {
+   "banking -> general_assistant": 1,
+   "banking -> investing_crypto": 1,
+   "investing_crypto -> payments_wallet": 5,
+   "payments_wallet -> files_dev_admin": 1
+  },
+  "leafCorrect": 8,
+  "leafPrecision": 0.5,
+  "leafWilson": [
+   0.28,
+   0.72
+  ],
+  "n": 50,
+  "wronglyShownAsFinance": 0
+ },
+ "gates": {
+  "G-1-maskedV4aAcceptableWilson>=0.88": false,
+  "G-1-maskedV4aStrictWilson>=0.85": false,
+  "G-1-phoneTailAcceptableWilson>=0.88": false,
+  "G-1-phoneTailStrictWilson>=0.85": false,
+  "G-1-phoneUnmaskedAutoAcceptableWilson>=0.92": true,
+  "G-1-phoneUnmaskedAutoStrictWilson>=0.90": true,
+  "G-2a-acceptableWilson>=0.85": false,
+  "G-2a-bucketPrecision>=base": true,
+  "G-2a-bucketWilson>=0.82": true,
+  "G-2b-activityModeWilson>=0.88": false,
+  "G-2b-leafPrecision>=base": true,
+  "G-2b-leafWilson>=0.72": true,
+  "G-2b-lifeContextWilson>=0.88": false,
+  "G-2c-developerCentroidNonInferior": true,
+  "G-2c-modelTierAcceptableWilson>=0.82": true,
+  "G-2c-modelTierStrictWilson>=0.78": true,
+  "G-3-pairedCoverageDeltaLower>=0.10": false,
+  "G-3-phoneTailCoverageWilson>=0.55": false,
+  "G-3-phoneUnmaskedAutoCoverage>=0.60": false,
+  "G-3-phoneUnmaskedTotalCoverage>=0.78": false,
+  "G-4-financeCoverage>base": false,
+  "G-4-noBucketZeroCovered": true,
+  "G-4-worstBucketPrecision>=0.75": true,
+  "G-5-encryptionFinanceZero": true,
+  "G-5-iconOnlyZero": true,
+  "G-5-wrongFinance<=base": true,
+  "G-6-eceDevCv<=0.08": true,
+  "G-6-eceLocked<=0.08": false,
+  "G-6-tierMonotonicity": false,
+  "G-7-v2BucketNonInferior": true,
+  "G-7-v2Coverage>57": false,
+  "G-7-v3BucketPrecision>=0.8208": true,
+  "G-7-v3Coverage>106": false
+ },
+ "historical": {
+  "v2": {
+   "base": {
+    "acceptableCorrect": 54,
+    "acceptablePrecision": 0.9474,
+    "acceptableWilson": [
+     0.8563,
+     0.9819
+    ],
+    "bucketConfusion": {
+     "Productivity -> Finance": 1,
+     "Productivity -> Shopping": 1,
+     "Social -> Reading & Learning": 1
+    },
+    "bucketCorrect": 54,
+    "bucketPrecision": 0.9474,
+    "bucketWilson": [
+     0.8563,
+     0.9819
+    ],
+    "coverage": 0.2244,
+    "coverageWilson": [
+     0.1774,
+     0.2796
+    ],
+    "covered": 57,
+    "leafConfusionTop": {
+     "banking -> payments_wallet": 1,
+     "browser -> investing_crypto": 1,
+     "notes_tasks -> office_docs_pdf": 1,
+     "notes_tasks -> retail_marketplace": 1,
+     "social_feeds -> news": 1,
+     "vpn_adblock -> password_auth": 1
+    },
+    "leafCorrect": 51,
+    "leafPrecision": 0.8947,
+    "leafWilson": [
+     0.7888,
+     0.9509
+    ],
+    "n": 254,
+    "wronglyShownAsFinance": 1
+   },
+   "candidate": {
+    "acceptableCorrect": 27,
+    "acceptablePrecision": 1.0,
+    "acceptableWilson": [
+     0.8754,
+     1.0
+    ],
+    "bucketConfusion": {},
+    "bucketCorrect": 27,
+    "bucketPrecision": 1.0,
+    "bucketWilson": [
+     0.8754,
+     1.0
+    ],
+    "coverage": 0.1063,
+    "coverageWilson": [
+     0.0741,
+     0.1502
+    ],
+    "covered": 27,
+    "leafConfusionTop": {},
+    "leafCorrect": 27,
+    "leafPrecision": 1.0,
+    "leafWilson": [
+     0.8754,
+     1.0
+    ],
+    "n": 254,
+    "wronglyShownAsFinance": 0
+   }
+  },
+  "v3": {
+   "base": {
+    "acceptableCorrect": 87,
+    "acceptablePrecision": 0.8131,
+    "acceptableWilson": [
+     0.7288,
+     0.8756
+    ],
+    "bucketConfusion": {
+     "Finance -> Productivity": 1,
+     "Finance -> Shopping": 2,
+     "Finance -> Utilities & Control": 1,
+     "Games -> Reading & Learning": 1,
+     "Games -> Security & Privacy": 1,
+     "Productivity -> Communication": 1,
+     "Productivity -> Finance": 2,
+     "Productivity -> Shopping": 1,
+     "Reading & Learning -> Productivity": 2,
+     "Security & Privacy -> Shopping": 1,
+     "Security & Privacy -> Utilities & Control": 1,
+     "Social -> Shopping": 1,
+     "Travel & Transit -> Media": 1,
+     "Travel & Transit -> Shopping": 1,
+     "Utilities & Control -> Productivity": 1,
+     "Utilities & Control -> Security & Privacy": 2
+    },
+    "bucketCorrect": 87,
+    "bucketPrecision": 0.8131,
+    "bucketWilson": [
+     0.7288,
+     0.8756
+    ],
+    "coverage": 0.2179,
+    "coverageWilson": [
+     0.1837,
+     0.2566
+    ],
+    "covered": 107,
+    "leafConfusionTop": {
+     "banking -> investing_crypto": 1,
+     "banking -> retail_marketplace": 1,
+     "books_comics -> office_docs_pdf": 1,
+     "calendar -> cloud_storage": 1,
+     "calendar -> investing_crypto": 1,
+     "device_tools -> password_auth": 1,
+     "device_tools -> vpn_adblock": 1,
+     "files_dev_admin -> browser": 1,
+     "games_casual_puzzle -> password_auth": 1,
+     "games_casual_puzzle -> translation_reference": 1,
+     "general_assistant -> messaging": 1,
+     "investing_crypto -> device_tools": 1,
+     "investing_crypto -> payments_wallet": 12,
+     "investing_crypto -> retail_marketplace": 1,
+     "medical_wellness -> fitness_sports": 1,
+     "news -> books_comics": 1,
+     "notes_tasks -> investing_crypto": 1,
+     "notes_tasks -> retail_marketplace": 1,
+     "payments_wallet -> office_docs_pdf": 1,
+     "social_feeds -> retail_marketplace": 1
+    },
+    "leafCorrect": 71,
+    "leafPrecision": 0.6636,
+    "leafWilson": [
+     0.5697,
+     0.746
+    ],
+    "n": 491,
+    "wronglyShownAsFinance": 2
+   },
+   "candidate": {
+    "acceptableCorrect": 87,
+    "acceptablePrecision": 0.8447,
+    "acceptableWilson": [
+     0.7625,
+     0.9021
+    ],
+    "bucketConfusion": {
+     "Finance -> Productivity": 2,
+     "Finance -> Social": 1,
+     "Finance -> Utilities & Control": 1,
+     "Games -> Security & Privacy": 1,
+     "Health & Fitness -> Utilities & Control": 2,
+     "Media -> Communication": 1,
+     "Productivity -> Communication": 1,
+     "Productivity -> Utilities & Control": 2,
+     "Security & Privacy -> Productivity": 1,
+     "Security & Privacy -> Utilities & Control": 3,
+     "Social -> Utilities & Control": 1
+    },
+    "bucketCorrect": 87,
+    "bucketPrecision": 0.8447,
+    "bucketWilson": [
+     0.7625,
+     0.9021
+    ],
+    "coverage": 0.2098,
+    "coverageWilson": [
+     0.1761,
+     0.248
+    ],
+    "covered": 103,
+    "leafConfusionTop": {
+     "banking -> device_tools": 1,
+     "banking -> notes_tasks": 1,
+     "banking -> social_feeds": 1,
+     "games_casual_puzzle -> games_action_rpg": 1,
+     "games_casual_puzzle -> password_auth": 1,
+     "general_assistant -> messaging": 1,
+     "investing_crypto -> notes_tasks": 1,
+     "investing_crypto -> payments_wallet": 1,
+     "medical_wellness -> device_tools": 2,
+     "notes_tasks -> device_tools": 2,
+     "password_auth -> device_tools": 2,
+     "password_auth -> notes_tasks": 1,
+     "radio_audio_rec -> dialer_contacts": 1,
+     "social_feeds -> device_tools": 1,
+     "vpn_adblock -> device_tools": 1,
+     "vpn_adblock -> password_auth": 1
+    },
+    "leafCorrect": 84,
+    "leafPrecision": 0.8155,
+    "leafWilson": [
+     0.7298,
+     0.8786
+    ],
+    "n": 491,
+    "wronglyShownAsFinance": 0
+   }
+  }
+ },
+ "iconOnlyTriggers": 0,
+ "lockedRows": 610,
+ "note": "Fixtures carry no manifest roles; G-1/G-2c tail and masked tiers are the model tier, the only evidence available offline. Developer/centroid tiers are popular-table simulations.",
+ "pairedCoverageBootstrap": {
+  "deltaCoverageLower": -0.0131,
+  "iterations": 10000
+ },
+ "perBucketCandidate": {
+  "Communication": {
+   "acceptableCorrect": 4,
+   "acceptablePrecision": 0.8,
+   "acceptableWilson": [
+    0.3755,
+    0.9638
+   ],
+   "bucketConfusion": {
+    "Communication -> Productivity": 1
+   },
+   "bucketCorrect": 4,
+   "bucketPrecision": 0.8,
+   "bucketWilson": [
+    0.3755,
+    0.9638
+   ],
+   "coverage": 0.1613,
+   "coverageWilson": [
+    0.0709,
+    0.3263
+   ],
+   "covered": 5,
+   "leafConfusionTop": {
+    "messaging -> general_assistant": 1
+   },
+   "leafCorrect": 4,
+   "leafPrecision": 0.8,
+   "leafWilson": [
+    0.3755,
+    0.9638
+   ],
+   "n": 31,
+   "wronglyShownAsFinance": 0
+  },
+  "Finance": {
+   "acceptableCorrect": 4,
+   "acceptablePrecision": 0.6667,
+   "acceptableWilson": [
+    0.3,
+    0.9032
+   ],
+   "bucketConfusion": {
+    "Finance -> Games": 1,
+    "Finance -> Utilities & Control": 1
+   },
+   "bucketCorrect": 4,
+   "bucketPrecision": 0.6667,
+   "bucketWilson": [
+    0.3,
+    0.9032
+   ],
+   "coverage": 0.12,
+   "coverageWilson": [
+    0.0562,
+    0.2381
+   ],
+   "covered": 6,
+   "leafConfusionTop": {
+    "banking -> games_action_rpg": 1,
+    "investing_crypto -> device_tools": 1,
+    "investing_crypto -> payments_wallet": 2,
+    "payments_wallet -> investing_crypto": 1
+   },
+   "leafCorrect": 1,
+   "leafPrecision": 0.1667,
+   "leafWilson": [
+    0.0301,
+    0.5635
+   ],
+   "n": 50,
+   "wronglyShownAsFinance": 0
+  },
+  "Food & Dining": {
+   "acceptableCorrect": 0,
+   "acceptablePrecision": 0.0,
+   "acceptableWilson": [
+    0.0,
+    0.6576
+   ],
+   "bucketConfusion": {
+    "Food & Dining -> Productivity": 1,
+    "Food & Dining -> Utilities & Control": 1
+   },
+   "bucketCorrect": 0,
+   "bucketPrecision": 0.0,
+   "bucketWilson": [
+    0.0,
+    0.6576
+   ],
+   "coverage": 0.0952,
+   "coverageWilson": [
+    0.0265,
+    0.2891
+   ],
+   "covered": 2,
+   "leafConfusionTop": {
+    "food_delivery_dining -> device_tools": 1,
+    "food_delivery_dining -> notes_tasks": 1
+   },
+   "leafCorrect": 0,
+   "leafPrecision": 0.0,
+   "leafWilson": [
+    0.0,
+    0.6576
+   ],
+   "n": 21,
+   "wronglyShownAsFinance": 0
+  },
+  "Games": {
+   "acceptableCorrect": 21,
+   "acceptablePrecision": 1.0,
+   "acceptableWilson": [
+    0.8454,
+    1.0
+   ],
+   "bucketConfusion": {},
+   "bucketCorrect": 21,
+   "bucketPrecision": 1.0,
+   "bucketWilson": [
+    0.8454,
+    1.0
+   ],
+   "coverage": 0.42,
+   "coverageWilson": [
+    0.2937,
+    0.5577
+   ],
+   "covered": 21,
+   "leafConfusionTop": {
+    "games_casual_puzzle -> games_action_rpg": 1
+   },
+   "leafCorrect": 20,
+   "leafPrecision": 0.9524,
+   "leafWilson": [
+    0.7733,
+    0.9915
+   ],
+   "n": 50,
+   "wronglyShownAsFinance": 0
+  },
+  "Health & Fitness": {
+   "acceptableCorrect": 4,
+   "acceptablePrecision": 0.8,
+   "acceptableWilson": [
+    0.3755,
+    0.9638
+   ],
+   "bucketConfusion": {
+    "Health & Fitness -> Productivity": 1
+   },
+   "bucketCorrect": 4,
+   "bucketPrecision": 0.8,
+   "bucketWilson": [
+    0.3755,
+    0.9638
+   ],
+   "coverage": 0.1,
+   "coverageWilson": [
+    0.0435,
+    0.2136
+   ],
+   "covered": 5,
+   "leafConfusionTop": {
+    "medical_wellness -> cloud_storage": 1
+   },
+   "leafCorrect": 4,
+   "leafPrecision": 0.8,
+   "leafWilson": [
+    0.3755,
+    0.9638
+   ],
+   "n": 50,
+   "wronglyShownAsFinance": 0
+  },
+  "Media": {
+   "acceptableCorrect": 21,
+   "acceptablePrecision": 1.0,
+   "acceptableWilson": [
+    0.8454,
+    1.0
+   ],
+   "bucketConfusion": {},
+   "bucketCorrect": 21,
+   "bucketPrecision": 1.0,
+   "bucketWilson": [
+    0.8454,
+    1.0
+   ],
+   "coverage": 0.42,
+   "coverageWilson": [
+    0.2937,
+    0.5577
+   ],
+   "covered": 21,
+   "leafConfusionTop": {
+    "radio_audio_rec -> music_streaming": 4
+   },
+   "leafCorrect": 17,
+   "leafPrecision": 0.8095,
+   "leafWilson": [
+    0.6,
+    0.9233
+   ],
+   "n": 50,
+   "wronglyShownAsFinance": 0
+  },
+  "Photos & Camera": {
+   "acceptableCorrect": 4,
+   "acceptablePrecision": 0.6667,
+   "acceptableWilson": [
+    0.3,
+    0.9032
+   ],
+   "bucketConfusion": {
+    "Photos & Camera -> Productivity": 1,
+    "Photos & Camera -> Utilities & Control": 1
+   },
+   "bucketCorrect": 4,
+   "bucketPrecision": 0.6667,
+   "bucketWilson": [
+    0.3,
+    0.9032
+   ],
+   "coverage": 0.1935,
+   "coverageWilson": [
+    0.0919,
+    0.3628
+   ],
+   "covered": 6,
+   "leafConfusionTop": {
+    "photo_gallery_edit -> device_tools": 1,
+    "photo_gallery_edit -> notes_tasks": 1
+   },
+   "leafCorrect": 4,
+   "leafPrecision": 0.6667,
+   "leafWilson": [
+    0.3,
+    0.9032
+   ],
+   "n": 31,
+   "wronglyShownAsFinance": 0
+  },
+  "Productivity": {
+   "acceptableCorrect": 15,
+   "acceptablePrecision": 1.0,
+   "acceptableWilson": [
+    0.7961,
+    1.0
+   ],
+   "bucketConfusion": {},
+   "bucketCorrect": 15,
+   "bucketPrecision": 1.0,
+   "bucketWilson": [
+    0.7961,
+    1.0
+   ],
+   "coverage": 0.3,
+   "coverageWilson": [
+    0.191,
+    0.4375
+   ],
+   "covered": 15,
+   "leafConfusionTop": {},
+   "leafCorrect": 15,
+   "leafPrecision": 1.0,
+   "leafWilson": [
+    0.7961,
+    1.0
+   ],
+   "n": 50,
+   "wronglyShownAsFinance": 0
+  },
+  "Reading & Learning": {
+   "acceptableCorrect": 15,
+   "acceptablePrecision": 0.7895,
+   "acceptableWilson": [
+    0.5667,
+    0.9149
+   ],
+   "bucketConfusion": {
+    "Reading & Learning -> Productivity": 1,
+    "Reading & Learning -> Utilities & Control": 3
+   },
+   "bucketCorrect": 15,
+   "bucketPrecision": 0.7895,
+   "bucketWilson": [
+    0.5667,
+    0.9149
+   ],
+   "coverage": 0.38,
+   "coverageWilson": [
+    0.2586,
+    0.5185
+   ],
+   "covered": 19,
+   "leafConfusionTop": {
+    "learning_education -> device_tools": 2,
+    "news -> device_tools": 1,
+    "news -> notes_tasks": 1
+   },
+   "leafCorrect": 15,
+   "leafPrecision": 0.7895,
+   "leafWilson": [
+    0.5667,
+    0.9149
+   ],
+   "n": 50,
+   "wronglyShownAsFinance": 0
+  },
+  "Security & Privacy": {
+   "acceptableCorrect": 16,
+   "acceptablePrecision": 0.9412,
+   "acceptableWilson": [
+    0.7302,
+    0.9895
+   ],
+   "bucketConfusion": {
+    "Security & Privacy -> Utilities & Control": 1
+   },
+   "bucketCorrect": 16,
+   "bucketPrecision": 0.9412,
+   "bucketWilson": [
+    0.7302,
+    0.9895
+   ],
+   "coverage": 0.6296,
+   "coverageWilson": [
+    0.4423,
+    0.7847
+   ],
+   "covered": 17,
+   "leafConfusionTop": {
+    "vpn_adblock -> device_tools": 1
+   },
+   "leafCorrect": 16,
+   "leafPrecision": 0.9412,
+   "leafWilson": [
+    0.7302,
+    0.9895
+   ],
+   "n": 27,
+   "wronglyShownAsFinance": 0
+  },
+  "Shopping": {
+   "acceptableCorrect": 0,
+   "acceptablePrecision": 0.0,
+   "acceptableWilson": [
+    0.0,
+    0.7935
+   ],
+   "bucketConfusion": {
+    "Shopping -> Utilities & Control": 1
+   },
+   "bucketCorrect": 0,
+   "bucketPrecision": 0.0,
+   "bucketWilson": [
+    0.0,
+    0.7935
+   ],
+   "coverage": 0.02,
+   "coverageWilson": [
+    0.0035,
+    0.105
+   ],
+   "covered": 1,
+   "leafConfusionTop": {
+    "retail_marketplace -> files_dev_admin": 1
+   },
+   "leafCorrect": 0,
+   "leafPrecision": 0.0,
+   "leafWilson": [
+    0.0,
+    0.7935
+   ],
+   "n": 50,
+   "wronglyShownAsFinance": 0
+  },
+  "Social": {
+   "acceptableCorrect": 0,
+   "acceptablePrecision": 0.0,
+   "acceptableWilson": [
+    0.0,
+    0.6576
+   ],
+   "bucketConfusion": {
+    "Social -> Media": 1,
+    "Social -> Productivity": 1
+   },
+   "bucketCorrect": 0,
+   "bucketPrecision": 0.0,
+   "bucketWilson": [
+    0.0,
+    0.6576
+   ],
+   "coverage": 0.04,
+   "coverageWilson": [
+    0.011,
+    0.1346
+   ],
+   "covered": 2,
+   "leafConfusionTop": {
+    "dating -> notes_tasks": 1,
+    "social_feeds -> video_streaming": 1
+   },
+   "leafCorrect": 0,
+   "leafPrecision": 0.0,
+   "leafWilson": [
+    0.0,
+    0.6576
+   ],
+   "n": 50,
+   "wronglyShownAsFinance": 0
+  },
+  "Travel & Transit": {
+   "acceptableCorrect": 6,
+   "acceptablePrecision": 0.8571,
+   "acceptableWilson": [
+    0.4869,
+    0.9743
+   ],
+   "bucketConfusion": {
+    "Travel & Transit -> Security & Privacy": 1
+   },
+   "bucketCorrect": 6,
+   "bucketPrecision": 0.8571,
+   "bucketWilson": [
+    0.4869,
+    0.9743
+   ],
+   "coverage": 0.14,
+   "coverageWilson": [
+    0.0695,
+    0.2619
+   ],
+   "covered": 7,
+   "leafConfusionTop": {
+    "maps_navigation -> password_auth": 1
+   },
+   "leafCorrect": 6,
+   "leafPrecision": 0.8571,
+   "leafWilson": [
+    0.4869,
+    0.9743
+   ],
+   "n": 50,
+   "wronglyShownAsFinance": 0
+  },
+  "Utilities & Control": {
+   "acceptableCorrect": 36,
+   "acceptablePrecision": 0.973,
+   "acceptableWilson": [
+    0.8618,
+    0.9952
+   ],
+   "bucketConfusion": {
+    "Utilities & Control -> Social": 1
+   },
+   "bucketCorrect": 36,
+   "bucketPrecision": 0.973,
+   "bucketWilson": [
+    0.8618,
+    0.9952
+   ],
+   "coverage": 0.74,
+   "coverageWilson": [
+    0.6045,
+    0.8413
+   ],
+   "covered": 37,
+   "leafConfusionTop": {
+    "device_tools -> social_feeds": 1
+   },
+   "leafCorrect": 36,
+   "leafPrecision": 0.973,
+   "leafWilson": [
+    0.8618,
+    0.9952
+   ],
+   "n": 50,
+   "wronglyShownAsFinance": 0
+  }
+ },
+ "phoneSets": {
+  "base": {
+   "tail": {
+    "final": {
+     "acceptableCorrect": 30,
+     "acceptablePrecision": 0.5556,
+     "acceptableWilson": [
+      0.4238,
+      0.68
+     ],
+     "bucketConfusion": {
+      "Games -> Food & Dining": 1,
+      "Games -> Health & Fitness": 1,
+      "Games -> Media": 1,
+      "Games -> Reading & Learning": 3,
+      "Games -> Security & Privacy": 1,
+      "Games -> Shopping": 2,
+      "Games -> Utilities & Control": 2,
+      "Media -> Games": 1,
+      "Productivity -> Reading & Learning": 1,
+      "Reading & Learning -> Productivity": 2,
+      "Reading & Learning -> Utilities & Control": 1,
+      "Social -> Communication": 1,
+      "Utilities & Control -> Games": 1,
+      "Utilities & Control -> Productivity": 5,
+      "Utilities & Control -> Shopping": 1
+     },
+     "bucketCorrect": 30,
+     "bucketPrecision": 0.5556,
+     "bucketWilson": [
+      0.4238,
+      0.68
+     ],
+     "coverage": 0.18,
+     "coverageWilson": [
+      0.1407,
+      0.2274
+     ],
+     "covered": 54,
+     "leafConfusionTop": {
+      "device_tools -> files_dev_admin": 5,
+      "device_tools -> games_casual_puzzle": 1,
+      "device_tools -> notes_tasks": 3,
+      "device_tools -> retail_marketplace": 1,
+      "device_tools -> smart_home_hardware": 1,
+      "files_dev_admin -> notes_tasks": 1,
+      "games_action_rpg -> device_tools": 2,
+      "games_action_rpg -> food_delivery_dining": 1,
+      "games_action_rpg -> games_casual_puzzle": 1,
+      "games_action_rpg -> learning_education": 1,
+      "games_action_rpg -> news": 1,
+      "games_action_rpg -> password_auth": 1,
+      "games_action_rpg -> retail_marketplace": 2,
+      "games_casual_puzzle -> fitness_sports": 1,
+      "games_casual_puzzle -> games_action_rpg": 2,
+      "learning_education -> general_assistant": 2,
+      "learning_education -> translation_reference": 1,
+      "news -> files_dev_admin": 1,
+      "notes_tasks -> news": 1,
+      "video_streaming -> games_action_rpg": 1
+     },
+     "leafCorrect": 20,
+     "leafPrecision": 0.3704,
+     "leafWilson": [
+      0.2542,
+      0.5037
+     ],
+     "n": 300,
+     "wronglyShownAsFinance": 0
+    },
+    "tiers": {
+     "T1-popular": {
+      "acceptableCorrect": 0,
+      "acceptablePrecision": 0,
+      "acceptableWilson": [
+       0.0,
+       0.0
+      ],
+      "bucketConfusion": {},
+      "bucketCorrect": 0,
+      "bucketPrecision": 0,
+      "bucketWilson": [
+       0.0,
+       0.0
+      ],
+      "coverage": 0,
+      "coverageWilson": [
+       0.0,
+       0.0
+      ],
+      "covered": 0,
+      "leafConfusionTop": {},
+      "leafCorrect": 0,
+      "leafPrecision": 0,
+      "leafWilson": [
+       0.0,
+       0.0
+      ],
+      "n": 0,
+      "wronglyShownAsFinance": 0
+     },
+     "T4-model": {
+      "acceptableCorrect": 17,
+      "acceptablePrecision": 0.4857,
+      "acceptableWilson": [
+       0.3299,
+       0.6443
+      ],
+      "bucketConfusion": {
+       "Games -> Food & Dining": 1,
+       "Games -> Media": 1,
+       "Games -> Reading & Learning": 3,
+       "Games -> Security & Privacy": 1,
+       "Games -> Shopping": 1,
+       "Games -> Utilities & Control": 2,
+       "Media -> Games": 1,
+       "Productivity -> Reading & Learning": 1,
+       "Reading & Learning -> Productivity": 2,
+       "Reading & Learning -> Utilities & Control": 1,
+       "Social -> Communication": 1,
+       "Utilities & Control -> Productivity": 2,
+       "Utilities & Control -> Shopping": 1
+      },
+      "bucketCorrect": 17,
+      "bucketPrecision": 0.4857,
+      "bucketWilson": [
+       0.3299,
+       0.6443
+      ],
+      "coverage": 1.0,
+      "coverageWilson": [
+       0.9011,
+       1.0
+      ],
+      "covered": 35,
+      "leafConfusionTop": {
+       "device_tools -> files_dev_admin": 4,
+       "device_tools -> notes_tasks": 2,
+       "device_tools -> retail_marketplace": 1,
+       "games_action_rpg -> device_tools": 2,
+       "games_action_rpg -> food_delivery_dining": 1,
+       "games_action_rpg -> learning_education": 1,
+       "games_action_rpg -> news": 1,
+       "games_action_rpg -> password_auth": 1,
+       "games_action_rpg -> radio_audio_rec": 1,
+       "games_action_rpg -> retail_marketplace": 1,
+       "games_casual_puzzle -> games_action_rpg": 1,
+       "games_casual_puzzle -> translation_reference": 1,
+       "learning_education -> general_assistant": 2,
+       "learning_education -> translation_reference": 1,
+       "news -> files_dev_admin": 1,
+       "notes_tasks -> news": 1,
+       "social_feeds -> messaging": 1,
+       "video_streaming -> games_action_rpg": 1
+      },
+      "leafCorrect": 11,
+      "leafPrecision": 0.3143,
+      "leafWilson": [
+       0.1855,
+       0.4798
+      ],
+      "n": 35,
+      "wronglyShownAsFinance": 0
+     },
+     "T5-developer": {
+      "acceptableCorrect": 8,
+      "acceptablePrecision": 0.6154,
+      "acceptableWilson": [
+       0.3552,
+       0.8229
+      ],
+      "bucketConfusion": {
+       "Games -> Health & Fitness": 1,
+       "Utilities & Control -> Games": 1,
+       "Utilities & Control -> Productivity": 3
+      },
+      "bucketCorrect": 8,
+      "bucketPrecision": 0.6154,
+      "bucketWilson": [
+       0.3552,
+       0.8229
+      ],
+      "coverage": 1.0,
+      "coverageWilson": [
+       0.7719,
+       1.0
+      ],
+      "covered": 13,
+      "leafConfusionTop": {
+       "device_tools -> files_dev_admin": 1,
+       "device_tools -> games_casual_puzzle": 1,
+       "device_tools -> notes_tasks": 1,
+       "device_tools -> smart_home_hardware": 1,
+       "files_dev_admin -> calendar": 1,
+       "files_dev_admin -> notes_tasks": 1,
+       "games_action_rpg -> games_casual_puzzle": 1,
+       "games_casual_puzzle -> fitness_sports": 1
+      },
+      "leafCorrect": 5,
+      "leafPrecision": 0.3846,
+      "leafWilson": [
+       0.1771,
+       0.6448
+      ],
+      "n": 13,
+      "wronglyShownAsFinance": 0
+     },
+     "T6-centroid": {
+      "acceptableCorrect": 5,
+      "acceptablePrecision": 0.8333,
+      "acceptableWilson": [
+       0.4365,
+       0.9699
+      ],
+      "bucketConfusion": {
+       "Games -> Shopping": 1
+      },
+      "bucketCorrect": 5,
+      "bucketPrecision": 0.8333,
+      "bucketWilson": [
+       0.4365,
+       0.9699
+      ],
+      "coverage": 1.0,
+      "coverageWilson": [
+       0.6097,
+       1.0
+      ],
+      "covered": 6,
+      "leafConfusionTop": {
+       "games_action_rpg -> retail_marketplace": 1,
+       "games_casual_puzzle -> games_action_rpg": 1
+      },
+      "leafCorrect": 4,
+      "leafPrecision": 0.6667,
+      "leafWilson": [
+       0.3,
+       0.9032
+      ],
+      "n": 6,
+      "wronglyShownAsFinance": 0
+     }
+    }
+   },
+   "unmasked": {
+    "final": {
+     "acceptableCorrect": 429,
+     "acceptablePrecision": 0.9449,
+     "acceptableWilson": [
+      0.92,
+      0.9624
+     ],
+     "bucketConfusion": {
+      "Games -> Food & Dining": 1,
+      "Games -> Health & Fitness": 1,
+      "Games -> Media": 1,
+      "Games -> Reading & Learning": 3,
+      "Games -> Security & Privacy": 1,
+      "Games -> Shopping": 2,
+      "Games -> Utilities & Control": 2,
+      "Media -> Games": 1,
+      "Productivity -> Reading & Learning": 1,
+      "Reading & Learning -> Productivity": 2,
+      "Reading & Learning -> Utilities & Control": 1,
+      "Social -> Communication": 1,
+      "Travel & Transit -> Finance": 1,
+      "Utilities & Control -> Games": 1,
+      "Utilities & Control -> Productivity": 5,
+      "Utilities & Control -> Shopping": 1
+     },
+     "bucketCorrect": 429,
+     "bucketPrecision": 0.9449,
+     "bucketWilson": [
+      0.92,
+      0.9624
+     ],
+     "coverage": 0.6486,
+     "coverageWilson": [
+      0.6125,
+      0.683
+     ],
+     "covered": 454,
+     "leafConfusionTop": {
+      "device_tools -> files_dev_admin": 5,
+      "device_tools -> games_casual_puzzle": 1,
+      "device_tools -> notes_tasks": 3,
+      "device_tools -> retail_marketplace": 1,
+      "device_tools -> smart_home_hardware": 1,
+      "files_dev_admin -> notes_tasks": 1,
+      "games_action_rpg -> device_tools": 2,
+      "games_action_rpg -> food_delivery_dining": 1,
+      "games_action_rpg -> games_casual_puzzle": 1,
+      "games_action_rpg -> learning_education": 1,
+      "games_action_rpg -> news": 1,
+      "games_action_rpg -> password_auth": 1,
+      "games_action_rpg -> retail_marketplace": 2,
+      "games_casual_puzzle -> fitness_sports": 1,
+      "games_casual_puzzle -> games_action_rpg": 2,
+      "learning_education -> general_assistant": 2,
+      "news -> files_dev_admin": 1,
+      "notes_tasks -> news": 1,
+      "transit_rideshare -> payments_wallet": 1,
+      "video_streaming -> games_action_rpg": 1
+     },
+     "leafCorrect": 419,
+     "leafPrecision": 0.9229,
+     "leafWilson": [
+      0.8947,
+      0.944
+     ],
+     "n": 700,
+     "wronglyShownAsFinance": 1
+    },
+    "tiers": {
+     "T1-popular": {
+      "acceptableCorrect": 399,
+      "acceptablePrecision": 0.9975,
+      "acceptableWilson": [
+       0.986,
+       0.9996
+      ],
+      "bucketConfusion": {
+       "Travel & Transit -> Finance": 1
+      },
+      "bucketCorrect": 399,
+      "bucketPrecision": 0.9975,
+      "bucketWilson": [
+       0.986,
+       0.9996
+      ],
+      "coverage": 1.0,
+      "coverageWilson": [
+       0.9905,
+       1.0
+      ],
+      "covered": 400,
+      "leafConfusionTop": {
+       "transit_rideshare -> payments_wallet": 1
+      },
+      "leafCorrect": 399,
+      "leafPrecision": 0.9975,
+      "leafWilson": [
+       0.986,
+       0.9996
+      ],
+      "n": 400,
+      "wronglyShownAsFinance": 1
+     },
+     "T4-model": {
+      "acceptableCorrect": 17,
+      "acceptablePrecision": 0.4857,
+      "acceptableWilson": [
+       0.3299,
+       0.6443
+      ],
+      "bucketConfusion": {
+       "Games -> Food & Dining": 1,
+       "Games -> Media": 1,
+       "Games -> Reading & Learning": 3,
+       "Games -> Security & Privacy": 1,
+       "Games -> Shopping": 1,
+       "Games -> Utilities & Control": 2,
+       "Media -> Games": 1,
+       "Productivity -> Reading & Learning": 1,
+       "Reading & Learning -> Productivity": 2,
+       "Reading & Learning -> Utilities & Control": 1,
+       "Social -> Communication": 1,
+       "Utilities & Control -> Productivity": 2,
+       "Utilities & Control -> Shopping": 1
+      },
+      "bucketCorrect": 17,
+      "bucketPrecision": 0.4857,
+      "bucketWilson": [
+       0.3299,
+       0.6443
+      ],
+      "coverage": 1.0,
+      "coverageWilson": [
+       0.9011,
+       1.0
+      ],
+      "covered": 35,
+      "leafConfusionTop": {
+       "device_tools -> files_dev_admin": 4,
+       "device_tools -> notes_tasks": 2,
+       "device_tools -> retail_marketplace": 1,
+       "games_action_rpg -> device_tools": 2,
+       "games_action_rpg -> food_delivery_dining": 1,
+       "games_action_rpg -> learning_education": 1,
+       "games_action_rpg -> news": 1,
+       "games_action_rpg -> password_auth": 1,
+       "games_action_rpg -> radio_audio_rec": 1,
+       "games_action_rpg -> retail_marketplace": 1,
+       "games_casual_puzzle -> games_action_rpg": 1,
+       "games_casual_puzzle -> translation_reference": 1,
+       "learning_education -> general_assistant": 2,
+       "learning_education -> translation_reference": 1,
+       "news -> files_dev_admin": 1,
+       "notes_tasks -> news": 1,
+       "social_feeds -> messaging": 1,
+       "video_streaming -> games_action_rpg": 1
+      },
+      "leafCorrect": 11,
+      "leafPrecision": 0.3143,
+      "leafWilson": [
+       0.1855,
+       0.4798
+      ],
+      "n": 35,
+      "wronglyShownAsFinance": 0
+     },
+     "T5-developer": {
+      "acceptableCorrect": 8,
+      "acceptablePrecision": 0.6154,
+      "acceptableWilson": [
+       0.3552,
+       0.8229
+      ],
+      "bucketConfusion": {
+       "Games -> Health & Fitness": 1,
+       "Utilities & Control -> Games": 1,
+       "Utilities & Control -> Productivity": 3
+      },
+      "bucketCorrect": 8,
+      "bucketPrecision": 0.6154,
+      "bucketWilson": [
+       0.3552,
+       0.8229
+      ],
+      "coverage": 1.0,
+      "coverageWilson": [
+       0.7719,
+       1.0
+      ],
+      "covered": 13,
+      "leafConfusionTop": {
+       "device_tools -> files_dev_admin": 1,
+       "device_tools -> games_casual_puzzle": 1,
+       "device_tools -> notes_tasks": 1,
+       "device_tools -> smart_home_hardware": 1,
+       "files_dev_admin -> calendar": 1,
+       "files_dev_admin -> notes_tasks": 1,
+       "games_action_rpg -> games_casual_puzzle": 1,
+       "games_casual_puzzle -> fitness_sports": 1
+      },
+      "leafCorrect": 5,
+      "leafPrecision": 0.3846,
+      "leafWilson": [
+       0.1771,
+       0.6448
+      ],
+      "n": 13,
+      "wronglyShownAsFinance": 0
+     },
+     "T6-centroid": {
+      "acceptableCorrect": 5,
+      "acceptablePrecision": 0.8333,
+      "acceptableWilson": [
+       0.4365,
+       0.9699
+      ],
+      "bucketConfusion": {
+       "Games -> Shopping": 1
+      },
+      "bucketCorrect": 5,
+      "bucketPrecision": 0.8333,
+      "bucketWilson": [
+       0.4365,
+       0.9699
+      ],
+      "coverage": 1.0,
+      "coverageWilson": [
+       0.6097,
+       1.0
+      ],
+      "covered": 6,
+      "leafConfusionTop": {
+       "games_action_rpg -> retail_marketplace": 1,
+       "games_casual_puzzle -> games_action_rpg": 1
+      },
+      "leafCorrect": 4,
+      "leafPrecision": 0.6667,
+      "leafWilson": [
+       0.3,
+       0.9032
+      ],
+      "n": 6,
+      "wronglyShownAsFinance": 0
+     }
+    }
+   }
+  },
+  "candidate": {
+   "tail": {
+    "final": {
+     "acceptableCorrect": 64,
+     "acceptablePrecision": 0.8205,
+     "acceptableWilson": [
+      0.721,
+      0.89
+     ],
+     "bucketConfusion": {
+      "Games -> Health & Fitness": 1,
+      "Games -> Shopping": 1,
+      "Games -> Travel & Transit": 1,
+      "Games -> Utilities & Control": 4,
+      "Utilities & Control -> Games": 1,
+      "Utilities & Control -> Media": 1,
+      "Utilities & Control -> Productivity": 4,
+      "Utilities & Control -> Travel & Transit": 1
+     },
+     "bucketCorrect": 64,
+     "bucketPrecision": 0.8205,
+     "bucketWilson": [
+      0.721,
+      0.89
+     ],
+     "coverage": 0.26,
+     "coverageWilson": [
+      0.2136,
+      0.3124
+     ],
+     "covered": 78,
+     "leafConfusionTop": {
+      "browser -> notes_tasks": 2,
+      "device_tools -> files_dev_admin": 1,
+      "device_tools -> games_casual_puzzle": 1,
+      "device_tools -> maps_navigation": 1,
+      "device_tools -> notes_tasks": 2,
+      "device_tools -> smart_home_hardware": 2,
+      "device_tools -> video_streaming": 1,
+      "files_dev_admin -> calendar": 1,
+      "files_dev_admin -> notes_tasks": 1,
+      "games_action_rpg -> files_dev_admin": 1,
+      "games_action_rpg -> games_casual_puzzle": 1,
+      "games_action_rpg -> retail_marketplace": 1,
+      "games_casual_puzzle -> device_tools": 3,
+      "games_casual_puzzle -> fitness_sports": 1,
+      "games_casual_puzzle -> games_action_rpg": 5,
+      "games_casual_puzzle -> maps_navigation": 1
+     },
+     "leafCorrect": 53,
+     "leafPrecision": 0.6795,
+     "leafWilson": [
+      0.5696,
+      0.7725
+     ],
+     "n": 300,
+     "wronglyShownAsFinance": 0
+    },
+    "tiers": {
+     "T1-popular": {
+      "acceptableCorrect": 0,
+      "acceptablePrecision": 0,
+      "acceptableWilson": [
+       0.0,
+       0.0
+      ],
+      "bucketConfusion": {},
+      "bucketCorrect": 0,
+      "bucketPrecision": 0,
+      "bucketWilson": [
+       0.0,
+       0.0
+      ],
+      "coverage": 0,
+      "coverageWilson": [
+       0.0,
+       0.0
+      ],
+      "covered": 0,
+      "leafConfusionTop": {},
+      "leafCorrect": 0,
+      "leafPrecision": 0,
+      "leafWilson": [
+       0.0,
+       0.0
+      ],
+      "n": 0,
+      "wronglyShownAsFinance": 0
+     },
+     "T4-model": {
+      "acceptableCorrect": 39,
+      "acceptablePrecision": 0.8298,
+      "acceptableWilson": [
+       0.6986,
+       0.9111
+      ],
+      "bucketConfusion": {
+       "Games -> Shopping": 1,
+       "Games -> Travel & Transit": 1,
+       "Games -> Utilities & Control": 4,
+       "Utilities & Control -> Media": 1,
+       "Utilities & Control -> Productivity": 1
+      },
+      "bucketCorrect": 39,
+      "bucketPrecision": 0.8298,
+      "bucketWilson": [
+       0.6986,
+       0.9111
+      ],
+      "coverage": 1.0,
+      "coverageWilson": [
+       0.9244,
+       1.0
+      ],
+      "covered": 47,
+      "leafConfusionTop": {
+       "device_tools -> notes_tasks": 1,
+       "device_tools -> video_streaming": 1,
+       "games_action_rpg -> files_dev_admin": 1,
+       "games_action_rpg -> retail_marketplace": 1,
+       "games_casual_puzzle -> device_tools": 3,
+       "games_casual_puzzle -> games_action_rpg": 3,
+       "games_casual_puzzle -> maps_navigation": 1
+      },
+      "leafCorrect": 36,
+      "leafPrecision": 0.766,
+      "leafWilson": [
+       0.6278,
+       0.864
+      ],
+      "n": 47,
+      "wronglyShownAsFinance": 0
+     },
+     "T5-developer": {
+      "acceptableCorrect": 16,
+      "acceptablePrecision": 0.7273,
+      "acceptableWilson": [
+       0.5185,
+       0.8685
+      ],
+      "bucketConfusion": {
+       "Games -> Health & Fitness": 1,
+       "Utilities & Control -> Games": 1,
+       "Utilities & Control -> Productivity": 3,
+       "Utilities & Control -> Travel & Transit": 1
+      },
+      "bucketCorrect": 16,
+      "bucketPrecision": 0.7273,
+      "bucketWilson": [
+       0.5185,
+       0.8685
+      ],
+      "coverage": 1.0,
+      "coverageWilson": [
+       0.8513,
+       1.0
+      ],
+      "covered": 22,
+      "leafConfusionTop": {
+       "device_tools -> files_dev_admin": 1,
+       "device_tools -> games_casual_puzzle": 1,
+       "device_tools -> maps_navigation": 1,
+       "device_tools -> notes_tasks": 1,
+       "device_tools -> smart_home_hardware": 1,
+       "files_dev_admin -> calendar": 1,
+       "files_dev_admin -> notes_tasks": 1,
+       "games_action_rpg -> games_casual_puzzle": 1,
+       "games_casual_puzzle -> fitness_sports": 1,
+       "games_casual_puzzle -> games_action_rpg": 1
+      },
+      "leafCorrect": 12,
+      "leafPrecision": 0.5455,
+      "leafWilson": [
+       0.3466,
+       0.7308
+      ],
+      "n": 22,
+      "wronglyShownAsFinance": 0
+     },
+     "T6-centroid": {
+      "acceptableCorrect": 9,
+      "acceptablePrecision": 1.0,
+      "acceptableWilson": [
+       0.7008,
+       1.0
+      ],
+      "bucketConfusion": {},
+      "bucketCorrect": 9,
+      "bucketPrecision": 1.0,
+      "bucketWilson": [
+       0.7008,
+       1.0
+      ],
+      "coverage": 1.0,
+      "coverageWilson": [
+       0.7008,
+       1.0
+      ],
+      "covered": 9,
+      "leafConfusionTop": {
+       "browser -> notes_tasks": 2,
+       "device_tools -> smart_home_hardware": 1,
+       "games_casual_puzzle -> games_action_rpg": 1
+      },
+      "leafCorrect": 5,
+      "leafPrecision": 0.5556,
+      "leafWilson": [
+       0.2666,
+       0.8112
+      ],
+      "n": 9,
+      "wronglyShownAsFinance": 0
+     }
+    }
+   },
+   "unmasked": {
+    "final": {
+     "acceptableCorrect": 464,
+     "acceptablePrecision": 0.9707,
+     "acceptableWilson": [
+      0.9514,
+      0.9825
+     ],
+     "bucketConfusion": {
+      "Games -> Health & Fitness": 1,
+      "Games -> Shopping": 1,
+      "Games -> Travel & Transit": 1,
+      "Games -> Utilities & Control": 4,
+      "Utilities & Control -> Games": 1,
+      "Utilities & Control -> Media": 1,
+      "Utilities & Control -> Productivity": 4,
+      "Utilities & Control -> Travel & Transit": 1
+     },
+     "bucketCorrect": 464,
+     "bucketPrecision": 0.9707,
+     "bucketWilson": [
+      0.9514,
+      0.9825
+     ],
+     "coverage": 0.6829,
+     "coverageWilson": [
+      0.6475,
+      0.7163
+     ],
+     "covered": 478,
+     "leafConfusionTop": {
+      "browser -> notes_tasks": 2,
+      "device_tools -> files_dev_admin": 1,
+      "device_tools -> games_casual_puzzle": 1,
+      "device_tools -> maps_navigation": 1,
+      "device_tools -> notes_tasks": 2,
+      "device_tools -> smart_home_hardware": 2,
+      "device_tools -> video_streaming": 1,
+      "files_dev_admin -> calendar": 1,
+      "files_dev_admin -> notes_tasks": 1,
+      "games_action_rpg -> files_dev_admin": 1,
+      "games_action_rpg -> games_casual_puzzle": 1,
+      "games_action_rpg -> retail_marketplace": 1,
+      "games_casual_puzzle -> device_tools": 3,
+      "games_casual_puzzle -> fitness_sports": 1,
+      "games_casual_puzzle -> games_action_rpg": 5,
+      "games_casual_puzzle -> maps_navigation": 1
+     },
+     "leafCorrect": 453,
+     "leafPrecision": 0.9477,
+     "leafWilson": [
+      0.9239,
+      0.9643
+     ],
+     "n": 700,
+     "wronglyShownAsFinance": 0
+    },
+    "tiers": {
+     "T1-popular": {
+      "acceptableCorrect": 400,
+      "acceptablePrecision": 1.0,
+      "acceptableWilson": [
+       0.9905,
+       1.0
+      ],
+      "bucketConfusion": {},
+      "bucketCorrect": 400,
+      "bucketPrecision": 1.0,
+      "bucketWilson": [
+       0.9905,
+       1.0
+      ],
+      "coverage": 1.0,
+      "coverageWilson": [
+       0.9905,
+       1.0
+      ],
+      "covered": 400,
+      "leafConfusionTop": {},
+      "leafCorrect": 400,
+      "leafPrecision": 1.0,
+      "leafWilson": [
+       0.9905,
+       1.0
+      ],
+      "n": 400,
+      "wronglyShownAsFinance": 0
+     },
+     "T4-model": {
+      "acceptableCorrect": 39,
+      "acceptablePrecision": 0.8298,
+      "acceptableWilson": [
+       0.6986,
+       0.9111
+      ],
+      "bucketConfusion": {
+       "Games -> Shopping": 1,
+       "Games -> Travel & Transit": 1,
+       "Games -> Utilities & Control": 4,
+       "Utilities & Control -> Media": 1,
+       "Utilities & Control -> Productivity": 1
+      },
+      "bucketCorrect": 39,
+      "bucketPrecision": 0.8298,
+      "bucketWilson": [
+       0.6986,
+       0.9111
+      ],
+      "coverage": 1.0,
+      "coverageWilson": [
+       0.9244,
+       1.0
+      ],
+      "covered": 47,
+      "leafConfusionTop": {
+       "device_tools -> notes_tasks": 1,
+       "device_tools -> video_streaming": 1,
+       "games_action_rpg -> files_dev_admin": 1,
+       "games_action_rpg -> retail_marketplace": 1,
+       "games_casual_puzzle -> device_tools": 3,
+       "games_casual_puzzle -> games_action_rpg": 3,
+       "games_casual_puzzle -> maps_navigation": 1
+      },
+      "leafCorrect": 36,
+      "leafPrecision": 0.766,
+      "leafWilson": [
+       0.6278,
+       0.864
+      ],
+      "n": 47,
+      "wronglyShownAsFinance": 0
+     },
+     "T5-developer": {
+      "acceptableCorrect": 16,
+      "acceptablePrecision": 0.7273,
+      "acceptableWilson": [
+       0.5185,
+       0.8685
+      ],
+      "bucketConfusion": {
+       "Games -> Health & Fitness": 1,
+       "Utilities & Control -> Games": 1,
+       "Utilities & Control -> Productivity": 3,
+       "Utilities & Control -> Travel & Transit": 1
+      },
+      "bucketCorrect": 16,
+      "bucketPrecision": 0.7273,
+      "bucketWilson": [
+       0.5185,
+       0.8685
+      ],
+      "coverage": 1.0,
+      "coverageWilson": [
+       0.8513,
+       1.0
+      ],
+      "covered": 22,
+      "leafConfusionTop": {
+       "device_tools -> files_dev_admin": 1,
+       "device_tools -> games_casual_puzzle": 1,
+       "device_tools -> maps_navigation": 1,
+       "device_tools -> notes_tasks": 1,
+       "device_tools -> smart_home_hardware": 1,
+       "files_dev_admin -> calendar": 1,
+       "files_dev_admin -> notes_tasks": 1,
+       "games_action_rpg -> games_casual_puzzle": 1,
+       "games_casual_puzzle -> fitness_sports": 1,
+       "games_casual_puzzle -> games_action_rpg": 1
+      },
+      "leafCorrect": 12,
+      "leafPrecision": 0.5455,
+      "leafWilson": [
+       0.3466,
+       0.7308
+      ],
+      "n": 22,
+      "wronglyShownAsFinance": 0
+     },
+     "T6-centroid": {
+      "acceptableCorrect": 9,
+      "acceptablePrecision": 1.0,
+      "acceptableWilson": [
+       0.7008,
+       1.0
+      ],
+      "bucketConfusion": {},
+      "bucketCorrect": 9,
+      "bucketPrecision": 1.0,
+      "bucketWilson": [
+       0.7008,
+       1.0
+      ],
+      "coverage": 1.0,
+      "coverageWilson": [
+       0.7008,
+       1.0
+      ],
+      "covered": 9,
+      "leafConfusionTop": {
+       "browser -> notes_tasks": 2,
+       "device_tools -> smart_home_hardware": 1,
+       "games_casual_puzzle -> games_action_rpg": 1
+      },
+      "leafCorrect": 5,
+      "leafPrecision": 0.5556,
+      "leafWilson": [
+       0.2666,
+       0.8112
+      ],
+      "n": 9,
+      "wronglyShownAsFinance": 0
+     }
+    }
+   }
+  }
+ },
+ "regime": "packageLabelPermissions",
+ "sealedRowsSha256": "1bb1d64afe37b4e67492e91fd0d6ef549467eed791f7720ee93186b042820903",
+ "shipNewModel": false,
+ "tierPrecisionPhone": [
+  [
+   "T1-popular",
+   1.0
+  ],
+  [
+   "T4-model",
+   0.8298
+  ],
+  [
+   "T5-developer",
+   0.7273
+  ],
+  [
+   "T6-centroid",
+   1.0
+  ]
+ ],
+ "version": 4,
+ "worstBucketPrecision": 0.7895
+}

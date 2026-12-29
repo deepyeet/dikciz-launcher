@@ -16,9 +16,9 @@ nav_order: 10
   (tier and bucket totals, auto-eligible and abstained
   counts, median classify time) computed on-device.
   No package names or app labels are included. The
-  dec29 classifier candidate model and popular table
-  ship only if the sealed CL-13 gates pass; until then
-  the previously shipped model remains the fallback.
+  dec29 classifier candidate did not pass the sealed
+  CL-13 gates, so the previously shipped model and
+  popular table remain in place.
 
 ## [0.118.0] - 2026-12-29
 
