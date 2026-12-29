@@ -3334,6 +3334,40 @@
    "permissions": [
     "CAMERA"
    ]
+  },
+  {
+   "description": "offline sync",
+   "features": [
+    "char:##g",
+    "char:##l",
+    "char:#go",
+    "char:#le",
+    "char:c##",
+    "char:er#",
+    "char:ett",
+    "char:got",
+    "char:hic",
+    "char:ic#",
+    "char:let",
+    "char:oth",
+    "char:r##",
+    "char:ter",
+    "char:thi",
+    "char:tte",
+    "desc:offline",
+    "desc:sync",
+    "label:gothic",
+    "label:letter",
+    "perm:CAMERA",
+    "pkg:astral",
+    "pkg:example"
+   ],
+   "mainActivityClass": "com.example.astral.MainActivity",
+   "name": "Gothic 𐍈 Letter",
+   "packageName": "com.example.astral",
+   "permissions": [
+    "CAMERA"
+   ]
   }
  ],
  "version": 1

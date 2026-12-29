@@ -63,7 +63,10 @@ _MAIN_SUFFIXES = (
 
 
 def _is_word_char(char):
-    return unicodedata.category(char)[0] in ("L", "N")
+    # BMP only, matching Kotlin Char iteration exactly;
+    # astral characters act as separators on both sides.
+    return ord(char) <= 0xFFFF and \
+        unicodedata.category(char)[0] in ("L", "N")
 
 
 def _words(text):

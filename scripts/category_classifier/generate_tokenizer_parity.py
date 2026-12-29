@@ -124,6 +124,7 @@ CASES = [
     ("com.example.yogaplan", "Yoga Plan", "com.example.yogaplan.YogaActivity"),
     ("com.example.recipereader", "Recipe Reader", "com.example.recipereader.RecipeActivity"),
     ("com.example.marketprice", "Market Price", "com.example.marketprice.PriceActivity"),
+    ("com.example.astral", "Gothic 𐍈 Letter", "com.example.astral.MainActivity"),
 ]
 
 
