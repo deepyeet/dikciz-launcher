@@ -199,18 +199,27 @@ internal enum class DikcizShellRoute(val persistedValue: String) {
                             true,
                             rootTimeout,
                             rootOutputCap,
+                            executionContext = DikcizShellExecutionContext(
+                                actor = command.actor,
+                                commandType = DikcizAutomationControlPlane.TYPE_SHELL,
+                                gateCheck = { DikcizRootGate.requireRoot(command.actor) },
+                                wrapRootGroup = true,
+                            ),
                         ),
                     )
                 }
                 App -> {
                     DikcizRootGate.attach(context)
-                    DikcizRootGate.requireAppShell(
-                        command.actor,
-                        DikcizRootGate.holdsRootGrant(
+                    val appGateCheck: () -> Unit = {
+                        DikcizRootGate.requireAppShell(
                             command.actor,
-                            DikcizAutomationControlPlane.TYPE_SHELL,
-                        ),
-                    )
+                            DikcizRootGate.holdsRootGrant(
+                                command.actor,
+                                DikcizAutomationControlPlane.TYPE_SHELL,
+                            ),
+                        )
+                    }
+                    appGateCheck()
                     ShellExecution(
                         route = route,
                         executionScope = DikcizPrivilegedShell.VALUE_APP_SANDBOX,
@@ -219,6 +228,12 @@ internal enum class DikcizShellRoute(val persistedValue: String) {
                             false,
                             timeoutMilliseconds,
                             maxOutputBytes,
+                            executionContext = DikcizShellExecutionContext(
+                                actor = command.actor,
+                                commandType = DikcizAutomationControlPlane.TYPE_SHELL,
+                                gateCheck = appGateCheck,
+                                wrapRootGroup = false,
+                            ),
                         ),
                     )
                 }

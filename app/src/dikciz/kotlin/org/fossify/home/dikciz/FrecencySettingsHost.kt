@@ -320,6 +320,9 @@ internal class FrecencySettingsHost(
      * today they are unreachable until that dialog is open.
      */
     fun activate(rowId: String): RowResult {
+        if (DikcizHomeActivity.isForceStopRealTouchSemanticId(rowId)) {
+            return RowResult.NotFound
+        }
         val row = SettingsRegistry.resolve(rowId)
             ?: return RowResult.NotFound
         if (!isOpen) return RowResult.NotFound

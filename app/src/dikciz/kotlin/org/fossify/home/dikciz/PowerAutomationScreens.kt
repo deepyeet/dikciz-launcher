@@ -63,78 +63,86 @@ internal fun DikcizHomeActivity.policyDialogButton(
     label: String,
     semanticID: String,
     action: () -> Unit,
-): Button {
+): Button = Button(this).apply {
+    text = label
+    contentDescription = label
+    armRealTouchClick(this, semanticID, action)
+}
+
+// Real-owner-touch arming calls view.performClick() on armed ACTION_UP and intentionally refuses synthetic/a11y clicks.
+@android.annotation.SuppressLint("ClickableViewAccessibility")
+internal fun DikcizHomeActivity.armRealTouchClick(
+    button: Button,
+    semanticID: String,
+    action: () -> Unit,
+) {
     var armedDownTime = -1L
-    return Button(this).apply {
-        text = label
-        contentDescription = label
-        setOnTouchListener { view, event ->
-            val pointer = event.actionIndex
-            val qualifies = DikcizAgentCards.isRealOwnerTouch(
-                action = event.actionMasked,
-                toolType = event.getToolType(pointer),
-                deviceId = event.deviceId,
-                source = event.source,
-                downTime = event.downTime,
-                eventTime = event.eventTime,
-                x = event.getX(pointer),
-                y = event.getY(pointer),
-                width = view.width,
-                height = view.height,
-            )
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN ->
-                    // B6 arming delay: a press that began
-                    // before the dialog had been visible for
-                    // the delay never arms the button.
-                    armedDownTime = if (
-                        qualifies &&
-                        DikcizBridges.securityDialogArmed(
-                            securityDialogShownAtUptime,
-                            event.downTime,
-                        )
-                    ) {
-                        event.downTime
-                    } else {
-                        -1L
-                    }
-                MotionEvent.ACTION_UP -> {
-                    if (!qualifies || armedDownTime != event.downTime) {
-                        armedDownTime = -1L
-                    } else {
-                        // Armed real touch: dispatch the
-                        // click ourselves and consume the
-                        // UP so it fires exactly once.
-                        view.isPressed = false
-                        view.performClick()
-                        return@setOnTouchListener true
-                    }
+    button.setOnTouchListener { view, event ->
+        val pointer = event.actionIndex
+        val qualifies = DikcizAgentCards.isRealOwnerTouch(
+            action = event.actionMasked,
+            toolType = event.getToolType(pointer),
+            deviceId = event.deviceId,
+            source = event.source,
+            downTime = event.downTime,
+            eventTime = event.eventTime,
+            x = event.getX(pointer),
+            y = event.getY(pointer),
+            width = view.width,
+            height = view.height,
+        )
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN ->
+                // B6 arming delay: a press that began
+                // before the dialog had been visible for
+                // the delay never arms the button.
+                armedDownTime = if (
+                    qualifies &&
+                    DikcizBridges.securityDialogArmed(
+                        securityDialogShownAtUptime,
+                        event.downTime,
+                    )
+                ) {
+                    event.downTime
+                } else {
+                    -1L
                 }
-                MotionEvent.ACTION_CANCEL -> armedDownTime = -1L
+            MotionEvent.ACTION_UP -> {
+                if (!qualifies || armedDownTime != event.downTime) {
+                    armedDownTime = -1L
+                } else {
+                    // Armed real touch: dispatch the
+                    // click ourselves and consume the
+                    // UP so it fires exactly once.
+                    view.isPressed = false
+                    view.performClick()
+                    return@setOnTouchListener true
+                }
             }
-            false
+            MotionEvent.ACTION_CANCEL -> armedDownTime = -1L
         }
-        setOnClickListener {
-            val armed = armedDownTime
-            armedDownTime = -1L
-            if (armed < 0L ||
-                SystemClock.uptimeMillis() - armed > 10_000L
-            ) {
-                // Refused clicks explain themselves: this
-                // surface only accepts a real finger touch on
-                // the phone, so automation, keyboard and
-                // accessibility activation cannot confirm a
-                // security change. Arming is unchanged.
-                DikcizMessages.show(this@policyDialogButton, R.string.dikciz_real_touch_required, long = true)
-                announceForAccessibility(
-                    getString(R.string.dikciz_real_touch_required),
-                )
-                return@setOnClickListener
-            }
-            action()
-        }
-        registerAutomationView(semanticID, this)
+        false
     }
+    button.setOnClickListener {
+        val armed = armedDownTime
+        armedDownTime = -1L
+        if (armed < 0L ||
+            SystemClock.uptimeMillis() - armed > 10_000L
+        ) {
+            // Refused clicks explain themselves: this
+            // surface only accepts a real finger touch on
+            // the phone, so automation, keyboard and
+            // accessibility activation cannot confirm a
+            // security change. Arming is unchanged.
+            DikcizMessages.show(this@armRealTouchClick, R.string.dikciz_real_touch_required, long = true)
+            button.announceForAccessibility(
+                getString(R.string.dikciz_real_touch_required),
+            )
+            return@setOnClickListener
+        }
+        action()
+    }
+    registerAutomationView(semanticID, button)
 }
 
 internal fun DikcizHomeActivity.showPolicySettings(focusConfirmationId: String? = null, settingsBack: SettingsBack = SettingsBack.Clear) {

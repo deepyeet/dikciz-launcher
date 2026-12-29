@@ -137,7 +137,7 @@ internal class DikcizShellStreams(
             terminate()
         }
 
-        private fun isGateAllowed(): Boolean = when (route) {
+        internal fun isGateAllowed(): Boolean = when (route) {
             DikcizShellRoute.Root -> rootAllowed() && DikcizRootGate.allowsRoot(actor)
             DikcizShellRoute.App -> DikcizRootGate.allowsAppShell(
                 actor,
@@ -414,6 +414,18 @@ internal class DikcizShellStreams(
         fun stopForRootOff() {
             activeStreams.values.forEach { stream ->
                 if (stream.route == DikcizShellRoute.Root || stream.startedByScoped) {
+                    stream.cancelAndTerminate(STATE_CANCELLED)
+                }
+            }
+        }
+
+        /** Turning Root on (B1): immediately cancel scoped App streams that fail `requireAppShell`. */
+        fun stopForRootOn() {
+            activeStreams.values.forEach { stream ->
+                if (stream.route == DikcizShellRoute.App &&
+                    stream.startedByScoped &&
+                    !stream.isGateAllowed()
+                ) {
                     stream.cancelAndTerminate(STATE_CANCELLED)
                 }
             }

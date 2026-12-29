@@ -153,6 +153,12 @@ internal object DikcizCommandJobs {
     const val KEY_STARTED_BY_SCOPED = "startedByScoped"
     const val KEY_OUTPUT_DROPPED = "outputDropped"
     const val KEY_OUTPUT_DROPPED_REASON = "outputDroppedReason"
+    private val ROOT_GATE_REFUSAL_CODES = setOf(
+        DikcizRootGate.ERROR_DISABLED,
+        DikcizRootGate.ERROR_SUSPENDED,
+        DikcizRootGate.ERROR_CORRUPT,
+        DikcizRootGate.ERROR_APP_SHELL_REFUSED,
+    )
 
     /**
      * Job id owning the current dispatch, from the actor lineage
@@ -207,6 +213,9 @@ internal object DikcizCommandJobs {
     }
     private var directory: File? = null
 
+    @Volatile
+    internal var persistForTest: ((JSONObject, File) -> Unit)? = null
+
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(TYPE_START, "frecency_job_start",
             "Persist and run one ordinary Frecency command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery and, for shell/termuxRun, the live redacted stdoutTail. Jobs cannot start other jobs, change remote authentication, or run taskerPersist (interactive owner-visible UI).",
@@ -239,9 +248,11 @@ internal object DikcizCommandJobs {
     @Suppress("TooGenericExceptionCaught")
     private fun initialize(context: Context, logger: DikcizLogger) {
         if (directory != null) return
+        DikcizRootGate.attach(context)
         val root = File(context.filesDir, "command-jobs")
         if (!root.isDirectory && !root.mkdirs()) DikcizNativeCommands.failure("job_storage_failed", "Cannot create command job storage")
         val loaded = LinkedHashMap<String, JSONObject>()
+        val rootOff = DikcizRootGate.state().phase != DikcizRootGate.Phase.On
         try {
             val files = root.listFiles()
                 ?: DikcizNativeCommands.failure("job_storage_failed", "Cannot read command job storage")
@@ -259,10 +270,21 @@ internal object DikcizCommandJobs {
                     DikcizNativeCommands.failure("job_storage_invalid", "A stored job has invalid metadata")
                 }
                 record.getBoolean(KEY_CANCEL)
+                var modified = false
                 if (record.getString(KEY_STATE) in setOf(STATE_RUNNING, STATE_QUEUED)) {
                     record.put(KEY_STATE, STATE_INTERRUPTED).put("outcomeKnown", false).put("finishedAtMilliseconds", System.currentTimeMillis())
-                    persist(record, root)
+                    modified = true
                     logger.warn("command_job_interrupted", mapOf("job_id" to id))
+                }
+                // D29-9 (B3): if a previous process died or failed to persist
+                // between saving Root-off and scrubbing jobs, scrub on load.
+                if (rootOff && isRootRouteJob(record) && hasUnscrubbedRootOutput(record)) {
+                    scrubRootOutputLocked(record)
+                    persistScrubbedOrDelete(record, root)
+                    modified = false
+                }
+                if (modified) {
+                    persist(record, root)
                 }
                 loaded[id] = record
             }
@@ -348,9 +370,15 @@ internal object DikcizCommandJobs {
                 )
                 synchronized(this) {
                     val response = reply.response
+                    val errorCode = if (response.optString("type") == "error") {
+                        response.optString("code")
+                    } else {
+                        ""
+                    }
                     record.put("response", response).put("outcomeKnown", true)
                         .put(KEY_STATE, if (response.optString("type") == "result") STATE_COMPLETED else STATE_FAILED)
                     if (record.optBoolean(KEY_OUTPUT_DROPPED) ||
+                        errorCode in ROOT_GATE_REFUSAL_CODES ||
                         (isRootRouteJob(record) && DikcizRootGate.state().phase != DikcizRootGate.Phase.On)
                     ) {
                         liveTails.remove(id)
@@ -388,8 +416,10 @@ internal object DikcizCommandJobs {
         val document = JSONObject(record.toString()).apply {
             remove(KEY_FINGERPRINT); remove(KEY_REQUEST)
         }
+        val rootOff = isRootRouteJob(record) &&
+            DikcizRootGate.state().phase != DikcizRootGate.Phase.On
         val state = record.getString(KEY_STATE)
-        if (state == STATE_QUEUED || state == STATE_RUNNING) {
+        if (!rootOff && (state == STATE_QUEUED || state == STATE_RUNNING)) {
             liveTails[id]?.let { buffer ->
                 document.put(KEY_STDOUT_TAIL, buffer.snapshotRedactedTail())
                     .put(KEY_STDOUT_TAIL_TRUNCATED, buffer.truncated())
@@ -406,6 +436,9 @@ internal object DikcizCommandJobs {
             if (id in tailUnsupportedJobs) {
                 document.put(KEY_TAIL_UNSUPPORTED_PLAY_TERMUX, true)
             }
+        }
+        if (rootOff) {
+            scrubRootOutputLocked(document)
         }
         return document
     }
@@ -436,7 +469,7 @@ internal object DikcizCommandJobs {
                             val loaded = JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8))
                             if (isRootRouteJob(loaded)) {
                                 scrubRootOutputLocked(loaded)
-                                persist(loaded, root)
+                                persistScrubbedOrDelete(loaded, root)
                             }
                         }
                     }
@@ -457,8 +490,44 @@ internal object DikcizCommandJobs {
             }
             if (isRoot) {
                 scrubRootOutputLocked(record)
-                runCatching { persist(record) }
+                persistScrubbedOrDelete(record, directory)
             }
+        }
+    }
+
+    /** Turning Root on (B1): drop live tails for scoped App jobs whose one-shots were killed. */
+    @Synchronized
+    fun cancelScopedAppForRootOn() {
+        records.values.forEach { record ->
+            val isScopedApp = record.optString(KEY_SHELL_ROUTE) == DikcizShellRoute.App.persistedValue &&
+                record.optBoolean(KEY_STARTED_BY_SCOPED, false)
+            if (isScopedApp) {
+                val state = record.optString(KEY_STATE)
+                if (state == STATE_QUEUED) {
+                    cancel(record)
+                }
+            }
+        }
+    }
+
+    private fun hasUnscrubbedRootOutput(record: JSONObject): Boolean {
+        if (!record.optBoolean(KEY_OUTPUT_DROPPED, false)) return true
+        if (record.has(KEY_STDOUT_TAIL)) return true
+        val result = record.optJSONObject("response")?.optJSONObject("result")
+        return result != null && (result.has("output") || result.has("events"))
+    }
+
+    // detekt: fail-closed scrub persistence - if saving the scrubbed job fails, delete the file so unscrubbed root output cannot survive on disk
+    @Suppress("TooGenericExceptionCaught")
+    private fun persistScrubbedOrDelete(record: JSONObject, root: File?) {
+        if (root == null) return
+        try {
+            persist(record, root)
+            // detekt: fail-closed scrub persistence - delete unscrubbed file on any save failure
+        } catch (_: Exception) {
+            val file = File(root, record.getString(KEY_JOB) + ".json")
+            runCatching { AtomicFile(file).delete() }
+            runCatching { file.delete() }
         }
     }
 
@@ -595,6 +664,10 @@ internal object DikcizCommandJobs {
         // unit-test seeded state, where AtomicFile is an Android
         // stub and persistence is not under test.
         if (root == null) return
+        persistForTest?.let { hook ->
+            hook(record, root)
+            return
+        }
         val bytes = record.toString().toByteArray(Charsets.UTF_8)
         if (bytes.size > MAXIMUM_RECORD_BYTES) DikcizNativeCommands.failure("job_result_too_large", "Job result exceeds retained record capacity")
         val file = AtomicFile(File(root, record.getString(KEY_JOB) + ".json"))
@@ -686,6 +759,7 @@ internal object DikcizCommandJobs {
         activeProcesses.clear()
         tailUnsupportedJobs.clear()
         directory = null
+        persistForTest = null
     }
 
     private fun text(description: String, maximum: Int) = JSONObject().put("type", "string").put("description", description).put("maxLength", maximum)

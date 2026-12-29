@@ -394,6 +394,12 @@ internal class DikcizAppActionRunner(
                 privilegedShell.run(
                     FORCE_STOP_COMMAND_PREFIX + packageName,
                     useRoot = true,
+                    executionContext = DikcizShellExecutionContext(
+                        actor = actor,
+                        commandType = DikcizAutomationControlPlane.TYPE_APP_ACTION,
+                        gateCheck = { DikcizRootGate.requireRoot(actor) },
+                        wrapRootGroup = true,
+                    ),
                 )
             }
         } catch (ignored: IOException) {

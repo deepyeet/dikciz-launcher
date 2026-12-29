@@ -186,8 +186,8 @@ private const val FIELD_TYPE = "type"
 
 internal class DikcizAutomationRuntime(
     private val context: Context,
+    private val homeConfigStore: HomeConfigStore = HomeConfigStore(context),
 ) {
-    private val homeConfigStore = HomeConfigStore(context)
     private val logger = DikcizLogger(LOG_TAG, homeConfigStore.logDirectory)
     private val privilegedShell = DikcizPrivilegedShell(
         rootAllowed = DikcizRootGate::isGateOn,
@@ -364,12 +364,14 @@ internal class DikcizAutomationRuntime(
         action: DikcizAutomationAction.AccessibilityAction,
     ): AutomationActionExecution {
         return try {
+            DikcizPrivilegedExecution.requireNotOwnForeground(actor)
             val result = DikcizAccessibilityAutomation.performAction(
                 snapshotID = action.snapshotID,
                 nodeID = action.nodeID,
                 actionName = action.action,
                 text = action.text,
                 actor = actor,
+                allowDikcizControl = actor.effective.isOwner,
                 allowDockLongClick = DikcizActorPipeline.mayReadUsage(actor),
             )
             AutomationActionExecution(configuration, result.getString(FIELD_OUTCOME))
@@ -386,6 +388,7 @@ internal class DikcizAutomationRuntime(
         action: DikcizAutomationAction.AccessibilityGesture,
     ): AutomationActionExecution {
         return try {
+            DikcizPrivilegedExecution.requireNotOwnForeground(actor)
             val result = DikcizAccessibilityAutomation.performGesture(
                 action.gesture,
                 actor = actor,
@@ -405,6 +408,7 @@ internal class DikcizAutomationRuntime(
         action: DikcizAutomationAction.AccessibilityGlobalAction,
     ): AutomationActionExecution {
         return try {
+            DikcizPrivilegedExecution.requireNotOwnForeground(actor)
             val result = DikcizAccessibilityAutomation.performGlobalAction(
                 action.action.persistedValue, actor,
             )

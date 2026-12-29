@@ -733,12 +733,16 @@ internal object DikcizAccessibilityAutomation {
             null
         }
 
+    @Volatile
+    internal var protectedForegroundPackageForTest: (() -> String?)? = null
+
     /**
      * The app in front, for refusals that protect the owner (policy
      * conditions, Frecency's own screens). The value never leaves
      * the device.
      */
     fun protectedForegroundPackage(): String? {
+        protectedForegroundPackageForTest?.let { return it() }
         val service = service ?: return null
         val root = runCatching { service.rootInActiveWindow }.getOrNull()
         if (root != null) {

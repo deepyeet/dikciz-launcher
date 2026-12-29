@@ -249,7 +249,8 @@ class RootSurfaceTest {
                 "job-app-unchecked",
             )
         }
-        // Root On -> execution under DikcizActor.job(id, preEpochOrigin) still suspends at execution time!
+        // Root On -> actually execute a job through DikcizCommandJobs + DikcizLocalCommands
+        // and verify execution-time gating under DikcizActor.job(id, origin) (N3).
         enableRootAt(1_760_000_000_000L)
         val preEpoch = scoped("9999999999999999", createdAt = 1_750_000_000_000L)
         val jobWrapped = DikcizActor.job("job-exec-1", preEpoch)
@@ -258,6 +259,82 @@ class RootSurfaceTest {
         }
         assertCode(DikcizRootGate.ERROR_SUSPENDED) {
             DikcizRootGate.requireAppShell(jobWrapped, holdsRootGrant = true)
+        }
+        val startedLatch = java.util.concurrent.CountDownLatch(1)
+        val releaseLatch = java.util.concurrent.CountDownLatch(1)
+        val observedActor = java.util.concurrent.atomic.AtomicReference<DikcizActor?>()
+        val testShell = DikcizPrivilegedShell(
+            rootAllowed = DikcizRootGate::isGateOn,
+            starter = recordingStarter("0\n"),
+        )
+        DikcizLocalCommands.attach(
+            "row03-test",
+            execute = { innerCmd, execActor, _, _, _ ->
+                observedActor.set(execActor)
+                startedLatch.countDown()
+                releaseLatch.await(3, TimeUnit.SECONDS)
+                try {
+                    val res = DikcizControlPlaneRuntime.runShell(
+                        DikcizAutomationCommand("shell", innerCmd, actor = execActor),
+                        shell = testShell,
+                        contextOverride = context,
+                    )
+                    JSONObject().put("type", "result").put("result", res).toString()
+                } catch (failure: DikcizAutomationRequestException) {
+                    JSONObject()
+                        .put("type", "error")
+                        .put("code", failure.code)
+                        .put("message", failure.message)
+                        .toString()
+                }
+            },
+            delivered = { _, _ -> },
+        )
+        try {
+            val freshActor = scoped("8888888888888888", createdAt = 1_760_000_000_001L)
+            val submitted = DikcizCommandJobs.execute(
+                context = context,
+                logger = logger,
+                type = DikcizCommandJobs.TYPE_START,
+                request = JSONObject()
+                    .put("idempotencyKey", "row03-exec-gate")
+                    .put(
+                        "command",
+                        JSONObject()
+                            .put("type", "shell")
+                            .put("command", "id")
+                            .put("root", true),
+                    ),
+                autoRequestPermissions = false,
+                access = freshActor.access,
+                actor = freshActor,
+            )
+            val jobId = submitted.getString("jobId")
+            assertTrue("job worker did not start", startedLatch.await(3, TimeUnit.SECONDS))
+            // Turn Root OFF before worker runs runShell -> execution-time gate refuses under job actor!
+            DikcizRootGate.turnOff(ownerUi())
+            releaseLatch.countDown()
+            val deadline = System.currentTimeMillis() + 3_000L
+            var jobStatus = JSONObject()
+            while (System.currentTimeMillis() < deadline) {
+                jobStatus = DikcizCommandJobs.execute(
+                    context = context,
+                    logger = logger,
+                    type = DikcizCommandJobs.TYPE_STATUS,
+                    request = JSONObject().put("jobId", jobId),
+                    autoRequestPermissions = false,
+                    access = freshActor.access,
+                    actor = freshActor,
+                )
+                if (jobStatus.getString("state") !in setOf("queued", "running")) break
+                Thread.sleep(25)
+            }
+            assertEquals(DikcizActorKind.Job, observedActor.get()?.kind)
+            assertEquals("8888888888888888", observedActor.get()?.effective?.label)
+            assertTrue("job did not reach terminal failure: $jobStatus", jobStatus.getString("state") == "failed")
+            assertTrue("zero su may run when gate turned off before execution", startedArgvs.isEmpty())
+        } finally {
+            DikcizLocalCommands.detach("row03-test")
         }
     }
 
@@ -370,7 +447,7 @@ class RootSurfaceTest {
             )
         }
         assertTrue(startedArgvs.isEmpty())
-        // Root on + post-epoch scoped caller -> succeeds via su am force-stop!
+        // Root on + post-epoch scoped caller -> succeeds via wrapped su am force-stop!
         val ok = runner.runForceStop(
             component,
             DikcizAppActionRunner.BACKEND_ROOT,
@@ -378,9 +455,13 @@ class RootSurfaceTest {
         )
         assertEquals(DikcizAppActionOutcome.FORCE_STOPPED, ok.outcome)
         assertEquals(DikcizAppActionRunner.BACKEND_ROOT, ok.backend)
-        assertEquals(
-            listOf(listOf("su", "-c", "am force-stop com.example.target")),
-            startedArgvs.toList(),
+        assertEquals(1, startedArgvs.size)
+        assertEquals("su", startedArgvs[0][0])
+        assertEquals("-c", startedArgvs[0][1])
+        assertTrue(
+            "expected wrapped setsid am force-stop, got ${startedArgvs[0][2]}",
+            startedArgvs[0][2].contains("/system/bin/setsid") &&
+                startedArgvs[0][2].contains("am force-stop com.example.target"),
         )
     }
 

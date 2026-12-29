@@ -5504,6 +5504,12 @@ class DikcizHomeActivity : Activity() {
                 "Policy dialog actions require a real owner touch",
             )
         }
+        if (isForceStopRealTouchSemanticId(semanticID)) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "App force-stop controls require a real owner touch",
+            )
+        }
     }
 
     /** Drop stale policy-dialog semantic views (dismiss/re-render). */
@@ -9804,19 +9810,22 @@ class DikcizHomeActivity : Activity() {
                 ),
             )
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-            .setPositiveButton(action.labelResourceID) { _, _ ->
-                runAppActionFromUI(application, action)
-            }
+            .setPositiveButton(action.labelResourceID, null)
             .create()
         dialog.setOnShowListener {
+            securityDialogShownAtUptime = SystemClock.uptimeMillis()
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let { confirmButton ->
-                registerAutomationView(SEMANTIC_APP_ACTION_CONFIRM, confirmButton)
+                armRealTouchClick(confirmButton, SEMANTIC_APP_ACTION_CONFIRM) {
+                    dialog.dismiss()
+                    runAppActionFromUI(application, action)
+                }
             }
             publishAutomationUIRendered()
         }
         showActiveDialog(
             dialog,
             hiddenPackage = application.component.packageName,
+            policyDialog = true,
         ) {
             clearAppActionAutomationViews()
             publishAutomationUIRendered()
@@ -12096,6 +12105,17 @@ class DikcizHomeActivity : Activity() {
         const val SEMANTIC_DRAWER_APP_PREFIX = "drawer:app:"
         const val SEMANTIC_DRAWER_CHIP_PREFIX = "drawer:chip:"
         const val SEMANTIC_DRAWER_APP_ACTIONS_PREFIX = "drawer:app-actions:"
+
+        /**
+         * D29-9 (B2): app-action and force-stop UI entry points require a real
+         * owner touch; semantic automation (`tap`, `longPress`, `sequence`,
+         * `activate`) must never drive owner-UI force-stop on behalf of a token.
+         */
+        internal fun isForceStopRealTouchSemanticId(semanticID: String): Boolean =
+            semanticID.startsWith(SEMANTIC_DRAWER_APP_ACTIONS_PREFIX) ||
+                semanticID == AppMenuSemanticIds.MORE ||
+                semanticID == AppMenuSemanticIds.more(AppMoreAction.FORCE_STOP) ||
+                semanticID == SEMANTIC_APP_ACTION_CONFIRM
         const val SEMANTIC_DRAWER_CLOSE = "drawer:close"
         const val SEMANTIC_DRAWER_EMPTY = "drawer:empty"
         const val SEMANTIC_DRAWER_SEARCH = "drawer:search"

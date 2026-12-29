@@ -27,7 +27,7 @@ internal object DikcizPrivilegedExecution {
         else -> DikcizNativeCommands.invalid()
     }
 
-    private fun requireNotOwnForeground(actor: DikcizActor?) {
+    internal fun requireNotOwnForeground(actor: DikcizActor?) {
         // Scoped actors cannot act in Frecency itself.
         val kind = actor?.effective?.kind
         if (kind in setOf(

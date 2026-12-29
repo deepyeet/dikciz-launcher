@@ -84,7 +84,19 @@ internal object DikcizRootGate {
         "busy",
         "resource temporarily unavailable",
     )
-    private val CLEAN_REFUSAL_EXIT_CODES = setOf(1, 13, 126, 127)
+    private val EXPLICIT_DENIAL_PATTERNS = listOf(
+        "permission denied",
+        "access denied",
+        "root denied",
+        "su denied",
+        "request denied",
+        "denied by",
+        "not allowed",
+        "user denied",
+        "rejected",
+    )
+    private const val EXIT_CODE_PERMISSION_DENIED = 13
+    private const val EXIT_CODE_GENERIC_ERROR = 1
     private val ROOT_SHELL_COMMANDS = setOf(
         DikcizAutomationControlPlane.TYPE_SHELL,
         DikcizShellStreams.TYPE_START,
@@ -124,6 +136,9 @@ internal object DikcizRootGate {
 
     @Volatile
     internal var clock: () -> Long = System::currentTimeMillis
+
+    @Volatile
+    internal var writeFileForTest: ((File, ByteArray) -> Unit)? = null
 
     fun attach(context: Context) {
         attachedContext = context.applicationContext ?: context
@@ -258,7 +273,12 @@ internal object DikcizRootGate {
         require(bytes.size <= MAXIMUM_DOCUMENT_BYTES) {
             "root gate document too large"
         }
-        DikcizAtomicFiles.write(target, bytes)
+        val writer = writeFileForTest
+        if (writer != null) {
+            writer(target, bytes)
+        } else {
+            DikcizAtomicFiles.write(target, bytes)
+        }
     }
 
     // ---- authorization (4.7.2) -----------------------------------
@@ -405,9 +425,11 @@ internal object DikcizRootGate {
     fun turnOn(actor: DikcizActor): State {
         requireDirectOwnerUi(actor)
         val gen: Long
+        val wasOn: Boolean
         synchronized(lock) {
             val current = loadOrCachedLocked()
             if (current.phase == Phase.Damaged) throw corruptError()
+            wasOn = current.phase == Phase.On
             // Write OffUnchecked BEFORE probing: if Frecency dies after
             // Magisk approves the prompt, state must not read NeverOn.
             val unchecked = State(Phase.OffUnchecked)
@@ -417,7 +439,7 @@ internal object DikcizRootGate {
             gen = ++transitionGeneration
         }
         val outcome = runProbe()
-        return synchronized(lock) {
+        val result = synchronized(lock) {
             if (transitionGeneration != gen) return@synchronized loadOrCachedLocked()
             val next = when (outcome) {
                 ProbeOutcome.RootGranted -> {
@@ -439,21 +461,35 @@ internal object DikcizRootGate {
             }
             next
         }
+        if (result.phase == Phase.On) {
+            stopForRootOn()
+        } else if (wasOn) {
+            stopAndPurgeForRootOff()
+        }
+        return result
     }
 
+    // detekt: fail-closed turnOff - persist errors still switch in-memory state off and purge before rethrowing
+    @Suppress("TooGenericExceptionCaught")
     fun turnOff(actor: DikcizActor): State {
         requireDirectOwnerUi(actor)
+        var saveFailure: Exception? = null
         val next = synchronized(lock) {
             val current = loadOrCachedLocked()
             if (current.phase == Phase.Damaged) throw corruptError()
             val unchecked = State(Phase.OffUnchecked)
-            saveLocked(unchecked)
             cached = unchecked
             cachedRootProbe = null
             transitionGeneration++
+            try {
+                saveLocked(unchecked)
+            } catch (exception: Exception) {
+                saveFailure = exception
+            }
             unchecked
         }
         stopAndPurgeForRootOff()
+        saveFailure?.let { throw it }
         return next
     }
 
@@ -530,17 +566,25 @@ internal object DikcizRootGate {
         }
     }
 
+    // detekt: fail-closed reset - persist errors still switch in-memory state off and purge before rethrowing
+    @Suppress("TooGenericExceptionCaught")
     fun reset(actor: DikcizActor): State {
         requireDirectOwnerUi(actor)
+        var saveFailure: Exception? = null
         val next = synchronized(lock) {
             val unchecked = State(Phase.OffUnchecked)
-            saveLocked(unchecked)
             cached = unchecked
             cachedRootProbe = null
             transitionGeneration++
+            try {
+                saveLocked(unchecked)
+            } catch (exception: Exception) {
+                saveFailure = exception
+            }
             unchecked
         }
         stopAndPurgeForRootOff()
+        saveFailure?.let { throw it }
         return next
     }
 
@@ -662,11 +706,19 @@ internal object DikcizRootGate {
         if (exitCode == 0) {
             return if (hasUidZero) ProbeOutcome.RootGranted else ProbeOutcome.Unclear
         }
-        if (exitCode in CLEAN_REFUSAL_EXIT_CODES) {
-            if (hasUidZero) return ProbeOutcome.Unclear
-            if (UNCLEAR_OUTPUT_HINTS.any { trimmed.contains(it, ignoreCase = true) }) {
-                return ProbeOutcome.Unclear
-            }
+        if (hasUidZero) return ProbeOutcome.Unclear
+        if (UNCLEAR_OUTPUT_HINTS.any { trimmed.contains(it, ignoreCase = true) }) {
+            return ProbeOutcome.Unclear
+        }
+        // D29-9 (B4): only exit 13 (EACCES) or exit 1 with explicit denial text
+        // counts as CleanNoRoot (NeverOn). Exits 126/127, empty exit 1,
+        // "Cannot execute", signals, and other outputs fail closed as Unclear.
+        if (exitCode == EXIT_CODE_PERMISSION_DENIED) {
+            return ProbeOutcome.CleanNoRoot
+        }
+        if (exitCode == EXIT_CODE_GENERIC_ERROR &&
+            EXPLICIT_DENIAL_PATTERNS.any { trimmed.contains(it, ignoreCase = true) }
+        ) {
             return ProbeOutcome.CleanNoRoot
         }
         return ProbeOutcome.Unclear
@@ -675,9 +727,16 @@ internal object DikcizRootGate {
     // ---- helpers -------------------------------------------------
 
     private fun stopAndPurgeForRootOff() {
+        DikcizPrivilegedShell.stopForRootOff()
         DikcizShellStreams.stopForRootOff()
         DikcizShellSessions.stopAndPurgeForRootOff()
         DikcizCommandJobs.purgeForRootOff(attachedContext)
+    }
+
+    private fun stopForRootOn() {
+        DikcizPrivilegedShell.stopForRootOn()
+        DikcizShellStreams.stopForRootOn()
+        DikcizCommandJobs.cancelScopedAppForRootOn()
     }
 
     private fun requireDirectOwnerUi(actor: DikcizActor) {
@@ -709,6 +768,12 @@ internal object DikcizRootGate {
             "Root access is off; the owner turns it on on the phone in $SETTINGS_LOCATION",
         )
 
+    internal fun appShellRefusedError(): DikcizAutomationRequestException =
+        DikcizAutomationRequestException(
+            ERROR_APP_SHELL_REFUSED,
+            "App-level shell is refused for scoped tokens while Root is off and unchecked, because Magisk may still allow Frecency; run Check in $SETTINGS_LOCATION",
+        )
+
     internal fun corruptError(): DikcizAutomationRequestException =
         DikcizAutomationRequestException(
             ERROR_CORRUPT,
@@ -730,6 +795,7 @@ internal object DikcizRootGate {
             probeStarter = DikcizPrivilegedShell.defaultProcessStarter
             probeTimeoutMilliseconds = DEFAULT_PROBE_TIMEOUT_MILLISECONDS
             clock = System::currentTimeMillis
+            writeFileForTest = null
         }
     }
 }
