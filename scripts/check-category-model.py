@@ -608,6 +608,62 @@ def main():
     check(len(INFORMATIVE_PERMISSIONS) == 22,
           "informative permissions != 22")
 
+    # CL-10: augmentation-v2 diversity + firewall, and
+    # CL-9/CL-10 ablations record completeness.
+    aug_path = (ROOT / "scripts/category_classifier"
+                / "augmentation-v2.json")
+    if aug_path.is_file():
+        import itertools as _it
+        import statistics as _stats
+        from tokenizer_v2 import tokens as _tokens
+        aug = json.loads(aug_path.read_text(encoding="utf-8"))
+        aug_rows = aug["rows"]
+        check(len(aug_rows) == 2000,
+              f"augmentation-v2 rows {len(aug_rows)} != 2000")
+        check(all(row.get("synthetic") is True
+                  for row in aug_rows),
+              "augmentation-v2 row not synthetic:true")
+        aug_packages = {row["packageName"].lower()
+                        for row in aug_rows}
+        check(all(pkg.startswith("synthetic.")
+                  for pkg in aug_packages),
+              "augmentation-v2 non-synthetic package")
+        check(not (aug_packages & {pkg.lower() for pkg in apps}),
+              "augmentation-v2 overlaps popular-apps")
+        check(not (aug_packages & {row["packageName"].lower()
+                                   for row in dev_cv}),
+              "augmentation-v2 overlaps Dev-CV")
+        check(not (aug_packages & {row["packageName"].lower()
+                                   for row in phone}),
+              "augmentation-v2 overlaps phone sets")
+        by_domain = {}
+        for row in aug_rows:
+            check(row["domain"] in DOMAINS,
+                  f"augmentation-v2 bad domain {row['domain']}")
+            by_domain.setdefault(row["domain"], []).append(
+                _tokens(row["name"])
+                | _tokens(row["description"]))
+        medians, maximum = [], 0.0
+        for sets in by_domain.values():
+            values = [len(a & b) / len(a | b)
+                      for a, b in _it.combinations(sets, 2)]
+            medians.append(_stats.median(values))
+            maximum = max(maximum, max(values))
+        check(_stats.median(medians) < 0.25,
+              "augmentation-v2 jaccard median >= 0.25")
+        check(maximum < 0.55,
+              "augmentation-v2 jaccard max >= 0.55")
+    ablations_path = (ROOT / ".testing/classifier-dec29"
+                      / "ablations.json")
+    if ablations_path.is_file():
+        ablations = json.loads(
+            ablations_path.read_text(encoding="utf-8"))
+        seen = {record["experiment"]
+                for record in ablations["records"]}
+        check(all(f"EXP-{i}" in seen for i in range(17)),
+              f"ablations.json missing experiments: {seen}")
+        check("finalConfig" in ablations["winners"],
+              "ablations.json has no finalConfig")
     # CL-7: default morpheme parity Kotlin <-> Python.
     from tokenizer_v2 import DEFAULT_MORPHEMES
     classifier_kt = (
