@@ -7,6 +7,19 @@ nav_order: 10
 
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Classifier diagnostics aggregate.** The diagnostics
+  bundle now carries anonymous category-classifier counts
+  (tier and bucket totals, auto-eligible and abstained
+  counts, median classify time) computed on-device.
+  No package names or app labels are included. The
+  dec29 classifier candidate model and popular table
+  ship only if the sealed CL-13 gates pass; until then
+  the previously shipped model remains the fallback.
+
 ## [0.118.0] - 2026-12-29
 
 ### Added

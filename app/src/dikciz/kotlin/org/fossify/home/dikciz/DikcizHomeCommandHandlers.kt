@@ -3877,6 +3877,42 @@ internal fun DikcizHomeActivity.diagnosticsBundleAutomation(
         DikcizDiagnosticsCommands.TYPE_LISTENER_STATUS,
         include = true,
     ) { appIconCache.stats() }
+    component(
+        "classifierAggregates",
+        DikcizDiagnosticsCommands.TYPE_LISTENER_STATUS,
+        include = true,
+    ) {
+        // CL-12: counts computed in-process; zero package
+        // names or labels leave the device. Basic signals
+        // only (no PackageManager extraction), hidden and
+        // dontLearn apps excluded.
+        val configuration = t4Configuration()
+        val blocked = configuration.frecency.hiddenPackages +
+            configuration.frecency.dontLearnPackages
+        val signals = launchableApps()
+            .filter {
+                it.component.packageName != packageName &&
+                    it.component.packageName !in blocked
+            }
+            .distinctBy { it.serializedTargetKey }
+            .map { app ->
+                DikcizAppClassifierSignals(
+                    packageName = app.component.packageName,
+                    label = app.label,
+                    mainActivityClass = app.component.className,
+                )
+            }
+        val aggregate = DikcizCategoryClassifierV2(
+            DikcizCategoryModelAssets.forCurrentThread(this),
+        ).summarizeAggregates(signals)
+        JSONObject()
+            .put("totalVisibleApps", aggregate.totalVisibleApps)
+            .put("tierCounts", JSONObject(aggregate.tierCounts))
+            .put("bucketCounts", JSONObject(aggregate.bucketCounts))
+            .put("autoEligibleCount", aggregate.autoEligibleCount)
+            .put("abstainedCount", aggregate.abstainedCount)
+            .put("medianClassifyMs", aggregate.medianClassifyMs)
+    }
     bundle.put("omitted", omitted)
     return DikcizDiagnosticsCommands.enforceBundleCap(bundle)
 }

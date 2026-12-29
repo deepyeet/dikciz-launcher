@@ -110,6 +110,9 @@ class DikcizCategoryClassifierV2EvalTest {
             iconWeights = model.iconWeights,
             iconCap = model.iconCap,
             megaVendors = model.megaVendors,
+            bucketTemperature = model.bucketTemperature,
+            minBucketProb = model.minBucketProb,
+            subwordMorphemes = model.subwordMorphemes,
         ),
     )
 
@@ -594,6 +597,104 @@ class DikcizCategoryClassifierV2EvalTest {
         val median = times[times.size / 2] / NANOS_PER_MILLI
         println("DW7 classify median ms: $median over ${times.size} calls")
         assertTrue("median ${median}ms", median < MEDIAN_BUDGET_MS)
+    }
+
+    /**
+     * CL-12 phone sets: 5 personas x 140, >=40% tail
+     * guaranteed out of the popular table. Reports
+     * masked / unmasked / tail views; structural
+     * asserts only here -- ship floors are the CL-13
+     * sealed gate, not tuned on these rows.
+     */
+    @Test
+    fun phoneSetsReportMaskedUnmaskedAndTail() {
+        val name =
+            "src/testDikcizDebug/resources/category-phone-sets-v1.json"
+        val text = listOf(File(name), File("app/$name"))
+            .first { it.isFile }.readText()
+        val rowsJson = JSONObject(text).getJSONArray("rows")
+        assertEquals(700, rowsJson.length())
+        data class PhoneRow(
+            val row: Row, val tail: Boolean, val persona: String,
+        )
+        val phone = (0 until rowsJson.length()).map { index ->
+            val json = rowsJson.getJSONObject(index)
+            val permissions = json.getJSONArray("permissions")
+            PhoneRow(
+                row = Row(
+                    signals = DikcizAppClassifierSignals(
+                        packageName = json.getString("packageName"),
+                        label = json.getString("name"),
+                        manifestFlags = DikcizManifestFlags(
+                            permissionBits = (0 until permissions.length())
+                                .map(permissions::getString).toSet(),
+                        ),
+                    ),
+                    truth = DikcizAppDomain.entries.first {
+                        it.persistedValue == json.getString("domain")
+                    },
+                    source = json.getString("bucket"),
+                ),
+                tail = json.getBoolean("tail"),
+                persona = json.getString("persona"),
+            )
+        }
+        assertEquals(5, phone.map { it.persona }.toSet().size)
+        phone.groupBy { it.persona }.forEach { (_, part) ->
+            assertEquals(140, part.size)
+            assertTrue(part.count { it.tail } >= 56)
+        }
+        val tail = phone.filter { it.tail }
+        assertTrue(
+            "tail rows must be out of the popular table",
+            tail.none {
+                it.row.signals.packageName in model.popular
+            },
+        )
+        val masked = masked()
+        fun report(label: String, part: List<PhoneRow>,
+                   verdict: (Row) -> DikcizCategoryVerdict) {
+            val result = score(part.map { it.row }) {
+                verdict(it).domain
+            }
+            val tiers = part.groupingBy {
+                verdict(it.row).tier
+            }.eachCount()
+            println("CL12 phone $label: $result tiers=$tiers")
+        }
+        report("masked", phone) { masked.appVerdict(it.signals) }
+        report("unmasked", phone) { classifier.appVerdict(it.signals) }
+        report("tail", tail) { classifier.appVerdict(it.signals) }
+        report("tail-masked", tail) { masked.appVerdict(it.signals) }
+    }
+
+    /** CL-12: aggregates carry counts, never identifiers. */
+    @Test
+    fun summarizeAggregatesCarriesNoIdentifiers() {
+        val signals = heldOut().map { it.signals }
+        val aggregate = classifier.summarizeAggregates(signals)
+        assertEquals(signals.size, aggregate.totalVisibleApps)
+        assertEquals(
+            signals.size, aggregate.tierCounts.values.sum(),
+        )
+        assertEquals(
+            aggregate.totalVisibleApps - aggregate.abstainedCount,
+            aggregate.bucketCounts.values.sum(),
+        )
+        val rendered = aggregate.toString()
+        signals.forEach { app ->
+            assertFalse(
+                "aggregate leaks ${app.packageName}",
+                app.packageName in rendered,
+            )
+            if (app.label.length > 3) {
+                assertFalse(
+                    "aggregate leaks label ${app.label}",
+                    app.label in rendered,
+                )
+            }
+        }
+        println("CL12 aggregate: $aggregate")
     }
 
     private companion object {

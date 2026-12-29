@@ -750,6 +750,50 @@ internal class DikcizCategoryClassifierV2(
         return DikcizCategoryVerdict.NONE
     }
 
+    /**
+     * CL-12 zero-transit aggregate: anonymous counts only.
+     * The result structurally cannot carry package names,
+     * labels or category titles -- tier names and Purpose
+     * bucket titles are the only strings. Callers must
+     * pass visible apps only (hidden/archived/dontLearn
+     * excluded by the caller, as everywhere else).
+     */
+    fun summarizeAggregates(
+        signals: List<DikcizAppClassifierSignals>,
+    ): DikcizClassifierAggregate {
+        val tierCounts = mutableMapOf<String, Int>()
+        val bucketCounts = mutableMapOf<String, Int>()
+        var autoEligible = 0
+        var abstained = 0
+        val timesMs = mutableListOf<Double>()
+        for (app in signals) {
+            val started = System.nanoTime()
+            val verdict = appVerdict(app)
+            timesMs += (System.nanoTime() - started) / 1_000_000.0
+            tierCounts.merge(verdict.tier.name, 1, Int::plus)
+            val domain = verdict.domain
+            if (domain == null) {
+                abstained++
+            } else {
+                bucketCounts.merge(bucket(domain), 1, Int::plus)
+                if (verdict.tier.autoAssignEligible) autoEligible++
+            }
+        }
+        timesMs.sort()
+        return DikcizClassifierAggregate(
+            totalVisibleApps = signals.size,
+            tierCounts = tierCounts,
+            bucketCounts = bucketCounts,
+            autoEligibleCount = autoEligible,
+            abstainedCount = abstained,
+            medianClassifyMs = if (timesMs.isEmpty()) {
+                0.0
+            } else {
+                timesMs[timesMs.size / 2]
+            },
+        )
+    }
+
     private fun verdict(
         tier: DikcizCategoryTierV2,
         domain: DikcizAppDomain,
@@ -870,3 +914,13 @@ internal class DikcizCategoryClassifierV2(
         private const val MINIMUM_VOTE_SHARE = 0.6
     }
 }
+
+/** Anonymous classifier counts for diagnostics (CL-12). */
+internal data class DikcizClassifierAggregate(
+    val totalVisibleApps: Int,
+    val tierCounts: Map<String, Int>,
+    val bucketCounts: Map<String, Int>,
+    val autoEligibleCount: Int,
+    val abstainedCount: Int,
+    val medianClassifyMs: Double,
+)
