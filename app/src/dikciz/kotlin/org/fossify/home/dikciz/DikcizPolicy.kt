@@ -2391,7 +2391,8 @@ internal object DikcizPolicy {
         if (actor.kind != DikcizActorKind.OwnerUi) {
             throw DikcizAutomationRequestException(
                 DikcizActorPipeline.ERROR_DENIED,
-                "policyConfirm is phone-UI only",
+                "policyConfirm is phone-UI only; open " +
+                    DikcizSettingsPolicy.phoneOnlyPage(TYPE_CONFIRM),
             )
         }
         if (decision !in setOf("approve", "deny")) {

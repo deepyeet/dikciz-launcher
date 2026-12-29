@@ -127,12 +127,13 @@
     "frecency_backup_restore result migratedCategoriesWidgets",
     "frecency_config_replace result migratedCategoriesWidgets",
     "frecency_config_seed result migratedCategoriesWidgets",
-    "frecency_launcher_catalogue result widgetTypes"
+    "frecency_launcher_catalogue result widgetTypes",
+    "frecency_appearance_get result organization"
   ],
   "units": {
     "description:frecency_appearance_set": {
-      "unit": "PL-9.4",
-      "discoveryChange": "discovery change: description of frecency_appearance_set names background fit and dim"
+      "unit": "PL-9.4/D29-12",
+      "discoveryChange": "discovery change: description of frecency_appearance_set names background fit and dim and the six scope=drawer organization layout keys"
     },
     "settings:gesture-action:<kind> IDs": {
       "unit": "PL-9.3",
@@ -483,8 +484,8 @@
       "discoveryChange": "answer-only; not a capture deviation"
     },
     "description:frecency_appearance_get": {
-      "unit": "PL-1.9/PL-4.2",
-      "discoveryChange": "discovery change: appearance scope=mode and scope=drawer cells (registry 351 to 355) and description"
+      "unit": "PL-1.9/PL-4.2/D29-12",
+      "discoveryChange": "discovery change: appearance scope=mode and scope=drawer cells (registry 351 to 355) and description; the description names the six scope=drawer organization layout keys"
     },
     "description:frecency_config_get": {
       "unit": "PL-2.5/PL-4.2",
@@ -557,6 +558,10 @@
     "frecency_launcher_catalogue result widgetTypes": {
       "unit": "DW-1",
       "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "frecency_appearance_get result organization": {
+      "unit": "D29-12",
+      "discoveryChange": "answer-only; not a capture deviation (appearanceGet scope=drawer organization, six layout enum values)"
     },
     "description:frecency_shell": {
       "unit": "D29-10",

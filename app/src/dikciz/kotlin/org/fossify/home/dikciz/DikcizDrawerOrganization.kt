@@ -446,6 +446,145 @@ internal object DikcizDrawerOrganizationCodec {
 }
 
 /**
+ * The drawer layout keys `appearanceGet` and `appearanceSet`
+ * expose as `document.organization` with `scope=drawer`
+ * (D29-12): how the drawer is laid out, and nothing that files,
+ * moves, creates or deletes. They live in two config objects, so
+ * one write edits both at once. `taxonomyAxis` and
+ * `autoCategorizeNewApps` are deliberately not here (they refile
+ * apps), and no count, name, pin or exclusion is ever read.
+ */
+internal object DikcizDrawerLayoutKeys {
+    const val ORGANIZATION_KEY = "organization"
+
+    private class LayoutKey<T : Any>(
+        val name: String,
+        private val values: List<T>,
+        private val persisted: (T) -> String,
+        private val stored: (HomeConfiguration) -> T?,
+        private val effective: (HomeConfiguration) -> T,
+        private val write: (HomeConfiguration, T?) -> HomeConfiguration,
+    ) {
+        fun storedValue(configuration: HomeConfiguration): Any =
+            stored(configuration)?.let(persisted) ?: JSONObject.NULL
+
+        fun effectiveValue(configuration: HomeConfiguration): String =
+            persisted(effective(configuration))
+
+        /** Parses first and returns the edit, so nothing changes on a bad value. */
+        fun edit(value: Any): (HomeConfiguration) -> HomeConfiguration {
+            if (value == JSONObject.NULL) return { write(it, null) }
+            val chosen = values.firstOrNull { persisted(it) == value }
+                ?: throw HomeConfigException(
+                    "document.$ORGANIZATION_KEY.$name must be null or one of " +
+                        values.joinToString("|", transform = persisted),
+                )
+            return { write(it, chosen) }
+        }
+    }
+
+    private fun HomeConfiguration.withDrawer(
+        change: DikcizDrawerOrganization.() -> DikcizDrawerOrganization,
+    ): HomeConfiguration = copy(drawerOrganization = drawerOrganization.change())
+
+    private val LAYOUT_KEYS: List<LayoutKey<*>> = listOf(
+        LayoutKey(
+            "browseMode",
+            DrawerBrowseMode.entries,
+            { it.persistedValue },
+            { it.categoryOrganization.drawerBrowseMode },
+            { it.categoryOrganization.effectiveDrawerBrowseMode },
+            { configuration, value ->
+                configuration.copy(
+                    categoryOrganization = configuration.categoryOrganization.copy(drawerBrowseMode = value),
+                )
+            },
+        ),
+        LayoutKey(
+            DikcizDrawerOrganizationCodec.CATEGORY_PRESENTATION_KEY,
+            DrawerCategoryPresentation.entries,
+            { it.persistedValue },
+            { it.drawerOrganization.categoryPresentation },
+            { it.drawerOrganization.effectiveCategoryPresentation },
+            { configuration, value -> configuration.withDrawer { copy(categoryPresentation = value) } },
+        ),
+        LayoutKey(
+            DikcizDrawerOrganizationCodec.SECTION_COLLAPSE_MODE_KEY,
+            DrawerSectionCollapseMode.entries,
+            { it.persistedValue },
+            { it.drawerOrganization.sectionCollapseMode },
+            { it.drawerOrganization.effectiveSectionCollapseMode },
+            { configuration, value -> configuration.withDrawer { copy(sectionCollapseMode = value) } },
+        ),
+        LayoutKey(
+            DikcizDrawerOrganizationCodec.WITHIN_CATEGORY_SORT_KEY,
+            DrawerAppSortMode.entries,
+            { it.persistedValue },
+            { it.drawerOrganization.withinCategorySort },
+            { it.drawerOrganization.effectiveWithinCategorySort },
+            { configuration, value -> configuration.withDrawer { copy(withinCategorySort = value) } },
+        ),
+        LayoutKey(
+            DikcizDrawerOrganizationCodec.CATEGORY_ORDER_KEY,
+            DrawerCategoryOrderMode.entries,
+            { it.persistedValue },
+            { it.drawerOrganization.categoryOrder },
+            { it.drawerOrganization.effectiveCategoryOrder },
+            { configuration, value -> configuration.withDrawer { copy(categoryOrder = value) } },
+        ),
+        LayoutKey(
+            DikcizDrawerOrganizationCodec.GESTURE_FILTER_MODE_KEY,
+            DrawerGestureFilterMode.entries,
+            { it.persistedValue },
+            { it.drawerOrganization.gestureFilterMode },
+            { it.drawerOrganization.effectiveGestureFilterMode },
+            { configuration, value -> configuration.withDrawer { copy(gestureFilterMode = value) } },
+        ),
+    )
+
+    val KEYS: List<String> = LAYOUT_KEYS.map { it.name }
+
+    /** Stored choices; JSON null means never chosen. */
+    fun storedJson(configuration: HomeConfiguration): JSONObject = JSONObject().apply {
+        LAYOUT_KEYS.forEach { put(it.name, it.storedValue(configuration)) }
+    }
+
+    fun effectiveJson(configuration: HomeConfiguration): JSONObject = JSONObject().apply {
+        LAYOUT_KEYS.forEach { put(it.name, it.effectiveValue(configuration)) }
+    }
+
+    /**
+     * Validate the whole `organization` object and return the
+     * single edit it asks for. A missing key is unchanged, null
+     * is never chosen, and anything else unknown refuses it all.
+     */
+    fun parsePatch(value: Any?): (HomeConfiguration) -> HomeConfiguration {
+        val patch = value as? JSONObject
+            ?: throw HomeConfigException("document.$ORGANIZATION_KEY must be an object")
+        val byName = LAYOUT_KEYS.associateBy { it.name }
+        val edits = patch.keys().asSequence().toList().map { name ->
+            val key = byName[name] ?: throw HomeConfigException(unknownKeyMessage(name))
+            key.edit(patch.get(name))
+        }
+        return { configuration -> edits.fold(configuration) { next, edit -> edit(next) } }
+    }
+
+    private fun unknownKeyMessage(name: String): String {
+        val message = "document.$ORGANIZATION_KEY has an unknown key: $name (allowed: " +
+            "${KEYS.joinToString(", ")})"
+        val refiles = name == DikcizDrawerOrganizationCodec.TAXONOMY_AXIS_KEY ||
+            name == DikcizDrawerOrganizationCodec.AUTO_CATEGORIZE_KEY
+        return if (refiles) {
+            "$message. It files apps, so it is not a layout key; change it on the phone in $APPS_PAGE"
+        } else {
+            message
+        }
+    }
+
+    private const val APPS_PAGE = "Frecency Settings, Apps"
+}
+
+/**
  * Positive/negative pin parity for manual category edits
  * (DW-5, invariant I-6), shared by the UI menus and MCP
  * `categoryManage` so the two surfaces cannot drift:

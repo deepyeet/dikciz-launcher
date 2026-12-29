@@ -3439,13 +3439,19 @@ internal fun DikcizHomeActivity.appearanceGetAutomation(
                 "document",
                 with(org.fossify.home.dikciz.drawer.DikcizDrawerCodec) {
                     configuration.drawer.toJson()
-                },
+                }.put(
+                    DikcizDrawerLayoutKeys.ORGANIZATION_KEY,
+                    DikcizDrawerLayoutKeys.storedJson(configuration),
+                ),
             )
             .put(
                 "effective",
                 with(org.fossify.home.dikciz.drawer.DikcizDrawerCodec) {
                     configuration.drawer.effectiveJson()
-                },
+                }.put(
+                    DikcizDrawerLayoutKeys.ORGANIZATION_KEY,
+                    DikcizDrawerLayoutKeys.effectiveJson(configuration),
+                ),
             )
             .put("configRevision", t4Revision(configuration))
         "themeFile" -> {
@@ -3495,9 +3501,31 @@ internal fun DikcizHomeActivity.appearanceSetAutomation(
         )
     }
     val clear = command.request.optBoolean("clear")
-    val document = command.request.optJSONObject("document")
-    if (!clear && document == null) {
+    val requested = command.request.optJSONObject("document")
+    if (!clear && requested == null) {
         throw automationFailure("document or clear=true is required")
+    }
+    // D29-12: `organization` is split off and validated before
+    // anything changes; the drawer codec never sees it.
+    val organization = requested?.takeIf {
+        scope == "drawer" && it.has(DikcizDrawerLayoutKeys.ORGANIZATION_KEY)
+    }
+    if (clear && organization != null) {
+        throw automationFailure(
+            "clear=true cannot be combined with document.${DikcizDrawerLayoutKeys.ORGANIZATION_KEY}",
+        )
+    }
+    val organizationEdit = organization?.let {
+        try {
+            DikcizDrawerLayoutKeys.parsePatch(it.get(DikcizDrawerLayoutKeys.ORGANIZATION_KEY))
+        } catch (exception: HomeConfigException) {
+            throw automationFailure(exception.message.orEmpty(), cause = exception)
+        }
+    }
+    val document = if (organization == null) {
+        requested
+    } else {
+        JSONObject(organization.toString()).apply { remove(DikcizDrawerLayoutKeys.ORGANIZATION_KEY) }
     }
     val (_, updated) = t4Mutate(command, "appearanceSet:$scope") {
         configuration ->
@@ -3603,7 +3631,7 @@ internal fun DikcizHomeActivity.appearanceSetAutomation(
                     }
                 },
             )
-            "drawer" -> configuration.copy(
+            "drawer" -> (organizationEdit?.invoke(configuration) ?: configuration).copy(
                 drawer = if (clear) {
                     org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration()
                 } else {
@@ -3680,7 +3708,8 @@ internal fun DikcizHomeActivity.tsnetSetAutomation(
     ) {
         throw DikcizAutomationRequestException(
             DikcizActorPipeline.ERROR_DENIED,
-            "enabling an unenrolled tsnet node is phone-only",
+            "enabling an unenrolled tsnet node is phone-only; open " +
+                DikcizSettingsPolicy.phoneOnlyPage(DikcizSettingsCommands.TYPE_TSNET_SET),
         )
     }
     DikcizTsnetNode.saveConfig(
@@ -4722,7 +4751,9 @@ private fun requirePhoneOnlySemantic(semanticID: String) {
     if (semanticID in PHONE_ONLY_SEMANTIC_IDS) {
         throw DikcizAutomationRequestException(
             DikcizActorPipeline.ERROR_DENIED,
-            "The remote password and listen address change only on the phone",
+            "The remote password and listen address change only on the phone, in " +
+                "${DikcizSettingsPolicy.phoneOnlyPage(DikcizSettingsCommands.TYPE_PORTS_SET)}, " +
+                "Remote access and Control ports",
         )
     }
     val ownerOnly = semanticID.startsWith(SEMANTIC_REMOTE_TOKENS_PREFIX) ||

@@ -42,7 +42,7 @@ internal object DikcizDrawerCodec {
     private const val OPEN_KEYBOARD_KEY = "openKeyboard"
     private const val SHOW_SUGGESTIONS_KEY = "showSuggestions"
     private const val SEARCH_HIDDEN_KEY = "searchHidden"
-    private val KEYS = setOf(
+    val KEYS = setOf(
         LAYOUT_KEY,
         OPEN_KEYBOARD_KEY,
         SHOW_SUGGESTIONS_KEY,

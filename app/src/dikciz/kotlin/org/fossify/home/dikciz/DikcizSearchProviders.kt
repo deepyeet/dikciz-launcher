@@ -1764,7 +1764,7 @@ internal object DikcizSearchProvidersCodec {
     private const val VERSION = 1
     private val KEYS = setOf("version", "providers")
     private val PROVIDER_KEYS = setOf("id", "kind", "enabled", "title")
-    private val PATCH_KEYS = setOf(
+    val PATCH_KEYS = setOf(
         "providers", "customActions", "fileRoots", "webSearchUrlTemplate",
     )
     private val CUSTOM_ACTION_KEYS = setOf(

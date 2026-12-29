@@ -35,7 +35,7 @@ internal object DikcizAppearanceCodec {
     private const val ICON_SHAPE_KEY = "iconShape"
     private const val THEMED_ICONS_KEY = "themedIcons"
     private const val LABEL_LINES_KEY = "labelLines"
-    private val KEYS = setOf(
+    val KEYS = setOf(
         MODE_KEY, REDUCE_MOTION_KEY, HAPTICS_KEY,
         ICON_SIZE_KEY, ICON_SHAPE_KEY, THEMED_ICONS_KEY,
         LABEL_LINES_KEY,

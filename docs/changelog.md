@@ -9,7 +9,30 @@ nav_order: 10
 
 ## Unreleased
 
+### Added
+
+- **Drawer layout over MCP.** `appearanceGet` and
+  `appearanceSet` with `scope: drawer` now carry an inner
+  `organization` object with six layout keys: `browseMode`,
+  `categoryPresentation`, `sectionCollapseMode`,
+  `withinCategorySort`, `categoryOrder` and
+  `gestureFilterMode`. **This enlarges what the pending
+  `appearanceGet(scope=drawer)` and
+  `appearanceSet(scope=drawer)` grant cells reach** (no new
+  cell, grant, command or input property): a reader sees
+  these six values and a writer can change them. Reads carry
+  no counts, names, pins or exclusions. A write takes only
+  these six, never `taxonomyAxis` or
+  `autoCategorizeNewApps`, refuses the whole request on
+  anything else, moves no app, and is one undo step.
+  `clear: true` still resets the drawer options only and
+  cannot be combined with `organization`.
+
 ### Changed
+
+- **Phone-only refusals say where to go.** A refused gate,
+  bridge, data-surface, remote-access, tsnet, policy or Root
+  change now names the Frecency Settings page on the phone.
 
 - **Holding Filter now shows the whole drawer, drawn
   small.** One full-width band per group, in the order the

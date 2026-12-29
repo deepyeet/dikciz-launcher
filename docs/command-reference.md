@@ -1590,7 +1590,7 @@ WebView invocation: `await frecency.command("appShortcuts", fields)`. `fields` m
 
 ## frecency_appearance_get
 
-Read appearance by scope: widgetDefault (default widget style), background (launcher background), themeFile (one theme document by themeId; explicit command.appearanceGet grant only, never bundle authority). launcher.read.v5 for the first two scopes.
+Read appearance by scope: widgetDefault (default widget style), background (launcher background), mode (light/dark/system, reduceMotion, haptics, iconSize small|standard|large, iconShape system|circle|roundedSquare|square, themedIcons, labelLines 1|2), drawer (layout grid|list, openKeyboard, showSuggestions, searchHidden, and organization with browseMode, categoryPresentation, sectionCollapseMode, withinCategorySort, categoryOrder, gestureFilterMode as enum values only; null in document means never chosen and effective shows what applies), themeFile (one theme document by themeId; explicit command.appearanceGet grant only, never bundle authority). launcher.read.v5 for the non-themeFile scopes.
 
 Ordinary command: `appearanceGet`. [Token scope definitions](token-permissions.md#appearanceget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -1652,7 +1652,7 @@ WebView invocation: `await frecency.command("appearanceGet", fields)`. `fields` 
 
 ## frecency_appearance_set
 
-Write appearance by scope: widgetDefault or background (launcher.edit.v6). document is the style/background object; clear=true resets background to none or the widget default style to factory. scope=themeFile is refused: theme-file write has no undo pre-image this tranche. Optional expectedConfigRevision CAS; undo-journalled.
+Write appearance by scope: widgetDefault, background, mode or drawer (launcher.edit.v6). document is the style/background object ({color #RRGGBB, wallpaper file name, fit crop|fit|stretch, dim 0-80} for scope=background; fit and dim act on the wallpaper file), or {mode light|dark|system, reduceMotion, haptics, iconSize, iconShape, themedIcons, labelLines} for scope=mode, or {layout grid|list, openKeyboard, showSuggestions, searchHidden, organization} for scope=drawer. organization takes only browseMode, categoryPresentation, sectionCollapseMode, withinCategorySort, categoryOrder and gestureFilterMode (values as appearanceGet returns them): a missing key is unchanged, null means never chosen, any other key or value refuses the whole request, and it files no app. clear=true resets the scope to factory defaults; it leaves organization values and cannot be combined with organization. scope=themeFile is refused: theme-file write has no undo pre-image this tranche. Optional expectedConfigRevision CAS; undo-journalled.
 
 Ordinary command: `appearanceSet`. [Token scope definitions](token-permissions.md#appearanceset). [Result envelope and task guides](developer-manual.md#result-contract).
 

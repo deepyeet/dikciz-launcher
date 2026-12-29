@@ -109,7 +109,10 @@ internal object DikcizSettingsCommands {
             "Read appearance by scope: widgetDefault (default widget " +
                 "style), background (launcher background), mode " +
                 "(light/dark/system, reduceMotion, haptics, iconSize small|standard|large, iconShape system|circle|roundedSquare|square, themedIcons, labelLines 1|2), drawer " +
-                "(layout grid|list, openKeyboard, showSuggestions, searchHidden), themeFile " +
+                "(layout grid|list, openKeyboard, showSuggestions, searchHidden, and organization with " +
+                "browseMode, categoryPresentation, sectionCollapseMode, withinCategorySort, categoryOrder, " +
+                "gestureFilterMode as enum values only; null in document means never chosen and " +
+                "effective shows what applies), themeFile " +
                 "(one theme document by themeId; explicit " +
                 "command.appearanceGet grant only, never bundle " +
                 "authority). launcher.read.v5 for the non-themeFile scopes.",
@@ -126,8 +129,13 @@ internal object DikcizSettingsCommands {
                 "object ({color #RRGGBB, wallpaper file name, fit crop|fit|stretch, dim 0-80} for " +
                 "scope=background; fit and dim act on the wallpaper file), or {mode light|dark|system, reduceMotion, " +
                 "haptics, iconSize, iconShape, themedIcons, labelLines} for scope=mode, " +
-                "or {layout grid|list, openKeyboard, showSuggestions, searchHidden} for scope=drawer; " +
-                "clear=true resets the scope to factory defaults. scope=themeFile is " +
+                "or {layout grid|list, openKeyboard, showSuggestions, searchHidden, organization} " +
+                "for scope=drawer. organization takes only browseMode, categoryPresentation, " +
+                "sectionCollapseMode, withinCategorySort, categoryOrder and gestureFilterMode (values " +
+                "as appearanceGet returns them): a missing key is unchanged, null means never chosen, " +
+                "any other key or value refuses the whole request, and it files no app. " +
+                "clear=true resets the scope to factory defaults; it leaves organization values and " +
+                "cannot be combined with organization. scope=themeFile is " +
                 "refused: theme-file write has no undo pre-image this " +
                 "tranche. Optional expectedConfigRevision CAS; " +
                 "undo-journalled.",
@@ -258,6 +266,8 @@ internal object DikcizSettingsCommands {
 
     val LOGGING_LEVELS = listOf("debug", "info", "warn", "error")
 
+    val LOGGING_KEYS = setOf("level", "retentionDays", "maxTotalBytes")
+
     fun loggingToJson(logging: DikcizLoggingConfiguration): JSONObject = JSONObject()
         .put("level", logging.level.persistedValue)
         .put("retentionDays", logging.retentionDays)
@@ -267,11 +277,7 @@ internal object DikcizSettingsCommands {
         current: DikcizLoggingConfiguration,
         fields: JSONObject,
     ): DikcizLoggingConfiguration {
-        requireOnlyKeys(
-            fields,
-            setOf("level", "retentionDays", "maxTotalBytes"),
-            "logging fields",
-        )
+        requireOnlyKeys(fields, LOGGING_KEYS, "logging fields")
         if (fields.length() == 0) invalid("logging fields must not be empty")
         fun intIn(name: String, fallback: Int, range: IntRange): Int {
             if (!fields.has(name)) return fallback

@@ -63,6 +63,23 @@ internal object DikcizSettingsPolicy {
     )
 
     /**
+     * The Settings page where the owner does, on the phone, what
+     * [type] refuses to anyone else (D29-12). Names match the page
+     * titles; refusals carry them so a caller can say where to go.
+     */
+    fun phoneOnlyPage(type: String): String {
+        val page = when (type) {
+            DikcizBridges.TYPE_UPDATE -> "Bridges"
+            DikcizPrivileged.TYPE_UPDATE -> "Accessibility, notifications and Shizuku"
+            DikcizDataSurface.TYPE_UPDATE -> "Data surface"
+            "tsnetSet" -> "Tsnet"
+            DikcizPolicy.TYPE_CONFIRM -> "Policy"
+            else -> null
+        }
+        return listOfNotNull("Frecency Settings", "Power and automation", page).joinToString(", ")
+    }
+
+    /**
      * Current-state facts the classifier needs for flip detection.
      * Supplied by the pipeline from live state; handlers re-check
      * inside their update locks against the state actually mutated,
@@ -145,7 +162,7 @@ internal object DikcizSettingsPolicy {
 
     // ---- bridges ----------------------------------------------------
 
-    private val BRIDGE_SECTION_KEYS = mapOf(
+    val BRIDGE_SECTION_KEYS = mapOf(
         "termux" to setOf("enabled", "allowedRoots"),
         "tasker" to setOf("enabled", "writeEnabled", "writePrefix"),
         "muse" to setOf("enabled", "deepLinkTemplate"),
@@ -215,6 +232,10 @@ internal object DikcizSettingsPolicy {
 
     private val PRIVILEGED_GATE_KEYS =
         setOf("accessibility", "notification", "shizuku")
+
+    /** Every key `privilegedUpdate.patch` may carry. */
+    val PRIVILEGED_PATCH_KEYS: Set<String> =
+        PRIVILEGED_GATE_KEYS + setOf("notificationPolicy", "reaffirmHolders", "reset")
     private val PRIVILEGED_NOTIFICATION_POLICY_KEYS = setOf(
         "defaultMode", "apps", "replyAllowedApps", "actionAllowedApps",
         "mediaAllowedApps", "importantWidgetAddresses",
@@ -225,6 +246,7 @@ internal object DikcizSettingsPolicy {
         if (patch.length() == 0) return FieldClass.Unknown
         var result = FieldClass.Admin
         for (key in patch.keys().asSequence()) {
+            if (key !in PRIVILEGED_PATCH_KEYS) return FieldClass.Unknown
             when (key) {
                 "reset" -> {
                     if (patch.opt("reset") !is Boolean) return FieldClass.Unknown
@@ -265,11 +287,17 @@ internal object DikcizSettingsPolicy {
 
     // ---- data surface -------------------------------------------------
 
+    /** Every key `dataSurfaceUpdate.patch` may carry. */
+    val DATA_SURFACE_PATCH_KEYS = setOf(
+        "reset", "enrolments", "widgetConsents", "fileIndex", "sensorTriggers",
+    )
+
     private fun classifyDataSurface(request: JSONObject): FieldClass {
         val patch = request.optJSONObject("patch") ?: return FieldClass.Unknown
         if (patch.length() == 0) return FieldClass.Unknown
         var result = FieldClass.Admin
         for (key in patch.keys().asSequence()) {
+            if (key !in DATA_SURFACE_PATCH_KEYS) return FieldClass.Unknown
             when (key) {
                 "reset" -> {
                     if (patch.opt("reset") !is Boolean) return FieldClass.Unknown

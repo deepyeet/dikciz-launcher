@@ -416,7 +416,8 @@ internal object DikcizDataSurfaceCommands {
                 "Enrolment, widget consent, file-index enablement/" +
                     "roots and reset are phone-only (owner UI); " +
                     "owner tokens may author file-index " +
-                    "limits only",
+                    "limits only; open " +
+                    DikcizSettingsPolicy.phoneOnlyPage(DikcizDataSurface.TYPE_UPDATE),
             )
         }
         if (patch.optBoolean("reset")) {

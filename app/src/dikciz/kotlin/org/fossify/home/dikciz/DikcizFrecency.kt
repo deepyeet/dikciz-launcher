@@ -1413,6 +1413,8 @@ internal object DikcizFrecencyCodec {
         NEW_INSTALL_BOOST_KEY, GRAPH_SEARCH_KEY,
         QUERY_PRIOR_KEY, GRAPH_SURFACES_KEY,
     )
+    /** The keys `frecencyUpdate` can patch (D29-12 parity table). */
+    val PATCH_KEYS: Set<String> = KEYS - VERSION_KEY
     private val WEIGHT_KEYS = setOf(
         "frequency", "recency", "foreground", "search", "notification",
         "burst",
@@ -1627,7 +1629,7 @@ internal object DikcizFrecencyCodec {
         patch: JSONObject,
         context: String,
     ): DikcizFrecencyConfiguration {
-        requireOnlyKeys(patch, KEYS - VERSION_KEY, context)
+        requireOnlyKeys(patch, PATCH_KEYS, context)
         if (patch.length() == 0) {
             throw HomeConfigException("$context must change at least one field")
         }

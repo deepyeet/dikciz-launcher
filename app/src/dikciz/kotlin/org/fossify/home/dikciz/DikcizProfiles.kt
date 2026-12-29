@@ -371,7 +371,7 @@ internal object DikcizProfilesCodec {
         "id", "title", "pageIds", "homePageId", "selectedPageId",
         "themeId", "dockMode", "dockCount", "gestureMappings",
     )
-    private val PATCH_KEYS = setOf(
+    val PATCH_KEYS = setOf(
         "upsert", "delete", "activeProfileId", "saveCurrentAs",
     )
 

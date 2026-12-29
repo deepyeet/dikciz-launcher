@@ -1063,7 +1063,8 @@ internal object DikcizBridgeCommands {
         if (actor?.kind != DikcizActorKind.OwnerUi) {
             throw DikcizAutomationRequestException(
                 DikcizActorPipeline.ERROR_DENIED,
-                "$what is phone-only (owner UI); owner tokens and jobs cannot do it",
+                "$what is phone-only (owner UI); owner tokens and jobs cannot do it; open " +
+                    DikcizSettingsPolicy.phoneOnlyPage(DikcizBridges.TYPE_UPDATE),
             )
         }
     }

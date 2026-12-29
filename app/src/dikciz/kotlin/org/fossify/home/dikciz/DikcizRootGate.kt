@@ -756,7 +756,8 @@ internal object DikcizRootGate {
         if (actor.kind != DikcizActorKind.OwnerUi || actor.origin != null) {
             throw DikcizAutomationRequestException(
                 DikcizActorPipeline.ERROR_DENIED,
-                "Root access control is phone-only (direct owner UI); tokens, jobs and wrapped actors cannot change it",
+                "Root access control is phone-only (direct owner UI); tokens, jobs and wrapped actors " +
+                    "cannot change it; open $SETTINGS_LOCATION",
             )
         }
     }

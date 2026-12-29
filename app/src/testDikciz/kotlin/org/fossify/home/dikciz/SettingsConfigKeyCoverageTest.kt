@@ -1,6 +1,5 @@
 package org.fossify.home.dikciz
 
-import org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,61 +16,6 @@ import org.junit.Test
  * a written reason fails this test immediately.
  */
 class SettingsConfigKeyCoverageTest {
-
-    private fun reflectDataClassFieldNames(clazz: Class<*>): List<String> {
-        val ctorCount = clazz.declaredConstructors
-            .filterNot { it.isSynthetic }
-            .maxOfOrNull { it.parameterCount }
-            ?: error("No constructor found on ${clazz.name}")
-        // Kotlin data classes emit component1()..componentN() matching the
-        // primary constructor parameters in order; declaredFields match in
-        // declaration order before static/companion fields.
-        val instanceFields = clazz.declaredFields
-            .filterNot { java.lang.reflect.Modifier.isStatic(it.modifiers) }
-            .filterNot { it.isSynthetic }
-            .filterNot { it.name.endsWith("\$delegate") }
-            .map { it.name }
-            .take(ctorCount)
-        assertTrue(
-            "Expected $ctorCount constructor fields on ${clazz.simpleName}, got $instanceFields",
-            instanceFields.size == ctorCount,
-        )
-        return instanceFields
-    }
-
-    private fun enumerateAllConfigKeys(): Set<String> {
-        val keys = linkedSetOf<String>()
-        val nested = mapOf<String, Class<*>>(
-            "limits" to DikcizLimits::class.java,
-            "logging" to DikcizLoggingConfiguration::class.java,
-            "nativeGrid" to DikcizNativeGrid::class.java,
-            "chrome" to DikcizChromeConfiguration::class.java,
-            "frecency" to DikcizFrecencyConfiguration::class.java,
-            "searchProviders" to DikcizSearchProvidersConfiguration::class.java,
-            "profiles" to DikcizProfilesConfiguration::class.java,
-            "categories" to DikcizCategoriesConfiguration::class.java,
-            "appearance" to DikcizAppearanceConfiguration::class.java,
-            "drawer" to DikcizDrawerConfiguration::class.java,
-            "categoryOrganization" to DikcizCategoryOrganization::class.java,
-            "drawerOrganization" to DikcizDrawerOrganization::class.java,
-        )
-        reflectDataClassFieldNames(HomeConfiguration::class.java).forEach { field ->
-            when {
-                field == "gestures" -> {
-                    DikcizGesture.entries.forEach { gesture ->
-                        keys += "gestures.${gesture.persistedValue}"
-                    }
-                }
-                field in nested -> {
-                    reflectDataClassFieldNames(nested.getValue(field)).forEach { child ->
-                        keys += "$field.$child"
-                    }
-                }
-                else -> keys += field
-            }
-        }
-        return keys
-    }
 
     private fun loadAllowlist(): Map<String, String> {
         val stream = javaClass.getResourceAsStream("/config-key-coverage-v1.json")
@@ -92,7 +36,7 @@ class SettingsConfigKeyCoverageTest {
             .forEach { row ->
                 val key = row.configKey!!
                 if (key == "limits") {
-                    reflectDataClassFieldNames(DikcizLimits::class.java).forEach { f ->
+                    ConfigKeyEnumeration.fieldNames(DikcizLimits::class.java).forEach { f ->
                         result["limits.$f"] = row.id
                     }
                 } else {
@@ -112,7 +56,7 @@ class SettingsConfigKeyCoverageTest {
 
     @Test
     fun everyConfigKeyHasRenderedSettingsRowOrWrittenReason() {
-        val allKeys = enumerateAllConfigKeys()
+        val allKeys = ConfigKeyEnumeration.allKeys()
         val backed = rowBackedKeys()
         val allowlist = loadAllowlist()
 

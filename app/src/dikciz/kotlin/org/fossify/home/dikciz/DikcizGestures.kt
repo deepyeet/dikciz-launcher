@@ -735,6 +735,7 @@ internal object DikcizGesturesCodec {
     const val GESTURES_KEY = "gestures"
     private const val VERSION = 1
     private val KEYS = setOf("version", "mappings")
+    val PATCH_KEYS = setOf("mappings")
     // "scriptId" stays parseable so legacy runScript mappings load
     // inert; new writes never emit it.
     private val ACTION_KEYS = setOf(
@@ -783,7 +784,7 @@ internal object DikcizGesturesCodec {
         patch: JSONObject,
         context: String,
     ): DikcizGesturesConfiguration {
-        DikcizStrictJson.requireOnlyKeys(patch, setOf("mappings"), context)
+        DikcizStrictJson.requireOnlyKeys(patch, PATCH_KEYS, context)
         val patchMappings = patch.opt("mappings") as? JSONObject
             ?: throw HomeConfigException("$context.mappings must be an object")
         if (patchMappings.length() == 0) {

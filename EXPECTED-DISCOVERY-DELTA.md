@@ -75,6 +75,7 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_gestures_get` | PL-4.3/PL-9.3 | discovery change: description of frecency_gestures_get (swipe-up precedence table; action kinds notifications, quickSettings, recentApps, lockScreen, homeMenu) |
 | `frecency_gestures_update` | PL-9.3 | discovery change: description of frecency_gestures_update names the five new action kinds |
 | `frecency_appearance_set` | PL-9.4 | discovery change: description of frecency_appearance_set names background fit and dim |
+| `frecency_appearance_get` / `frecency_appearance_set` | D29-12 | discovery change: descriptions name the six scope=drawer organization layout keys (free-form `document`; no input-schema property, cell or grant added) |
 | `frecency_add_widget` | DW-1 | discovery change: frecency_add_widget widgetType enum drops categories and the addWidget widgetType=categories registry cell is removed (registry 355 to 354); placed copies migrate to grouped drawer browsing |
 | `frecency_layout_apply` | DW-1 | discovery change: description of frecency_layout_apply widgetAdd drops categories |
 | `frecency_categories_list` | DW-1 | discovery change: description of frecency_categories_list renders in grouped drawer browsing, not the removed categories widget |
@@ -142,7 +143,8 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_config_replace result migratedCategoriesWidgets` | DW-1 |
 | `frecency_config_seed result migratedCategoriesWidgets` | DW-1 |
 | `frecency_launcher_catalogue result widgetTypes` | DW-1 |
+| `frecency_appearance_get result organization` | D29-12 |
 
-The D29-10 review applied the two D29-10 rows ahead of capture: only the `frecency_shell` and `frecency_shell_stream` sections of `docs/command-reference.md` (and the matching `docs/token-permissions.md` sections) were taken from a fresh generator run, so no document still calls root the default. Every other row is still pending.
+The D29-10 review applied the two D29-10 rows ahead of capture: only the `frecency_shell` and `frecency_shell_stream` sections of `docs/command-reference.md` (and the matching `docs/token-permissions.md` sections) were taken from a fresh generator run, so no document still calls root the default. D29-12 took only the description paragraphs of `frecency_appearance_get` and `frecency_appearance_set` (`appearanceGet`/`appearanceSet` in the permission reference); their schemas and cell tables stay as captured, so the `mode` and `drawer` scope rows are still pending. Every other row is still pending.
 
 At capture: review the live diff against List A only. Any List A difference not listed here, and any listed List A difference absent from the capture, is a finding. List B appearing in answers is expected and must not be treated as a capture deviation.

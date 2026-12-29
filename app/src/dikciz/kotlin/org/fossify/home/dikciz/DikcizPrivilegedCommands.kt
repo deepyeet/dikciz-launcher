@@ -332,7 +332,8 @@ internal object DikcizPrivilegedCommands {
             throw DikcizAutomationRequestException(
                 DikcizActorPipeline.ERROR_DENIED,
                 "$what is phone-only (owner UI); owner tokens and " +
-                    "jobs cannot do it",
+                    "jobs cannot do it; open " +
+                    DikcizSettingsPolicy.phoneOnlyPage(DikcizPrivileged.TYPE_UPDATE),
             )
         }
     }

@@ -184,14 +184,22 @@ internal object DikcizActorPipeline {
             if (derived == DikcizSettingsPolicy.FieldClass.Enrolment &&
                 actor.kind != DikcizActorKind.OwnerUi
             ) {
-                throw denied(type, "enrolment fields are phone-only (owner UI)")
+                throw denied(
+                    type,
+                    "enrolment fields are phone-only (owner UI); open " +
+                        DikcizSettingsPolicy.phoneOnlyPage(type),
+                )
             }
         }
         if (DikcizSettingsPolicy.isPhoneOnly(
                 type, canonicalRequest, DikcizSettingsPolicy.liveSnapshot(),
             ) && actor.kind != DikcizActorKind.OwnerUi
         ) {
-            throw denied(type, "this operation is phone-only (owner UI)")
+            throw denied(
+                type,
+                "this operation is phone-only (owner UI); open " +
+                    DikcizSettingsPolicy.phoneOnlyPage(type),
+            )
         }
         // Sensitive settings rows are owner-only/non-delegable:
         // explicit command.* grants are inert for scoped tokens and
