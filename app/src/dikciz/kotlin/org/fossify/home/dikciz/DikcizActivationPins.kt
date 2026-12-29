@@ -138,6 +138,9 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // D29-5 review: terminal fit shed and status
+            // re-fit, labels never clip in a short card.
+            "264016c772a9e0268509a5a8b9941fa92826675f2f3a9e4ed9c6c02c7076249d",
             // D29-5: no search bar, Filter as last tile,
             // label block follows font scale.
             "069fe84bdbfb1db83b3f104baab6ce75680046da66d7ea96290ea71bf195d241",

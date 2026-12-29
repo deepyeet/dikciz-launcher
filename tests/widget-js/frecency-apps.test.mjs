@@ -1051,8 +1051,10 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
 
 // --- D29-5 label geometry: labelBlockHeight follows the
 //     font scale, and total row height never exceeds the
-//     available height for card heights 150-700 at the
-//     scales owners actually pick.
+//     available height for card heights 80-700 at the
+//     scales owners actually pick. Below 150 the
+//     terminal shed (icon, then labels) is what keeps
+//     the one remaining row inside the card.
 {
     const match = script.match(
         /function labelBlockHeight\(fontScale, lines\) \{[^}]*\}/);
@@ -1075,7 +1077,7 @@ for (const fontScale of [1.0, 1.3, 2.0]) {
     w.sandbox.frecency = mockBridge(many);
     w.fireWindow("frecency-ready");
     await flush();
-    for (let height = 150; height <= 700; height += 25) {
+    for (let height = 80; height <= 700; height += 10) {
         w.card.clientHeight = height;
         w.fireWindow("frecency-state");
         const rowsMatch = w.byId.apps.style.gridTemplateRows
@@ -1108,6 +1110,31 @@ for (const fontScale of [1.0, 1.3, 2.0]) {
         assert.ok(labels(w).length <= rows * 4 - 1,
             "capacity reserves the Filter tile");
     }
+}
+
+// An explicit oversized icon in a short card at a large
+// font still fits one labelled row: the terminal shed
+// shrinks the icon rather than clipping the label.
+{
+    const many = Array.from({length: 40}, (_, i) => ({
+        label: "App " + i, component: "com.example.a" + i + "/.Main",
+        category: "All",
+    }));
+    const w = loadWidget({iconSizeDp: 96}, 2.0);
+    w.card.clientHeight = 150;
+    w.sandbox.frecency = mockBridge(many);
+    w.fireWindow("frecency-ready");
+    await flush();
+    const icon = Number(w.card.style["--icon"].replace("px", ""));
+    const rowsMatch = w.byId.apps.style.gridTemplateRows
+        .match(/repeat\((\d+),minmax\(calc\(var\(--icon\) \+ (\d+)px\)/);
+    assert.ok(rowsMatch, "rows template for explicit icon");
+    const total = Number(rowsMatch[1]) *
+        (icon + Number(rowsMatch[2])) +
+        (Number(rowsMatch[1]) - 1) * 14;
+    assert.ok(total <= 150 - 24,
+        "explicit icon row total " + total + " fits the card");
+    assert.ok(labels(w).length > 0, "labels survive the shed");
 }
 
 console.log("frecency-apps widget tests passed");

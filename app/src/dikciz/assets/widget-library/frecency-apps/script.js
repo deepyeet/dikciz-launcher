@@ -181,7 +181,8 @@
         // line, then icon size, then rows. A label is
         // never clipped by its row track.
         let labelLines = options.showLabels ? 2 : 0;
-        const labelBlock = () => options.showLabels
+        let showLabels = options.showLabels;
+        const labelBlock = () => showLabels
             ? labelBlockHeight(scale, labelLines) : 6;
         const rowHeight = icon => icon + labelBlock() + 14;
         const rowsFor = icon =>
@@ -202,6 +203,23 @@
             icon = 40;
             rows = rowsFor(icon);
         }
+        // Terminal shed: even one row must fit, or the
+        // label clips against the card. Shrink the icon
+        // to the height left (an explicit icon size
+        // included: never clip wins), and only when a
+        // label line itself cannot fit drop the labels,
+        // like the native widget's last rung.
+        if (rows < 1) {
+            icon = Math.max(16, available - labelBlock());
+            rows = rowsFor(icon);
+        }
+        if (rows < 1) {
+            showLabels = false;
+            labelLines = 0;
+            icon = Math.max(16,
+                Math.min(icon, available - labelBlock()));
+            rows = 1;
+        }
         rows = Math.max(1, rows);
         // The Filter tile is the last grid tile, so app
         // capacity is rows * cols - 1. A full-page cell
@@ -209,7 +227,7 @@
         // cap only guards the projection size.
         return {
             cols, rows, icon,
-            showLabels: options.showLabels,
+            showLabels,
             labelLines,
             labelBlock: labelBlock(),
             count: Math.min(gestureFiltered ? 96 : 64,
@@ -337,6 +355,10 @@
                     byId("status").textContent = "";
                 } catch (error) {
                     byId("status").textContent = "Could not open " + label + ".";
+                    // The status line owns height below the
+                    // grid; re-fit so it cannot squeeze the
+                    // last row's labels out of the card.
+                    render();
                 } finally {
                     button.disabled = false;
                 }
