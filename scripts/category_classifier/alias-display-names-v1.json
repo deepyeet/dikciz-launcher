@@ -1,0 +1,2294 @@
+{
+ "version": 1,
+ "note": "Factual public display names for the 572 app-aliases packages (CL-1). Sourced names from S3/S4 appfilter labels, then S1 F-Droid en-US name, then S2 Wikidata en label, whitespace-normalized. curated-audit: 47 well-known apps absent from S1-S4 name lists; names audited by the implementer, not source-derived. Training input only; not shipped.",
+ "names": {
+  "ai.character.app": {
+   "name": "Character.AI",
+   "source": "S3-lawnicons"
+  },
+  "ai.perplexity.app.android": {
+   "name": "Perplexity",
+   "source": "S3-lawnicons"
+  },
+  "ai.replika.app": {
+   "name": "Replika",
+   "source": "S3-lawnicons"
+  },
+  "ai.x.grok": {
+   "name": "Grok",
+   "source": "S3-lawnicons"
+  },
+  "app.organicmaps": {
+   "name": "Organic Maps",
+   "source": "S3-lawnicons"
+  },
+  "au.com.shiftyjelly.pocketcasts": {
+   "name": "Pocket Casts",
+   "source": "S3-lawnicons"
+  },
+  "ch.protonmail.android": {
+   "name": "Proton Mail",
+   "source": "S3-lawnicons"
+  },
+  "ch.protonvpn.android": {
+   "name": "Proton VPN",
+   "source": "S3-lawnicons"
+  },
+  "chat.simplex.app": {
+   "name": "SimpleX",
+   "source": "S3-lawnicons"
+  },
+  "cn.kuwo.player": {
+   "name": "Kuwo Music",
+   "source": "curated-audit"
+  },
+  "co.brainly": {
+   "name": "Brainly",
+   "source": "S3-lawnicons"
+  },
+  "co.hinge.app": {
+   "name": "Hinge",
+   "source": "S3-lawnicons"
+  },
+  "co.mangotechnologies.clickup": {
+   "name": "ClickUp",
+   "source": "S3-lawnicons"
+  },
+  "com.Funimation.FunimationNow": {
+   "name": "Funimation",
+   "source": "S3-lawnicons"
+  },
+  "com.HoYoverse.hkrpgoversea": {
+   "name": "Honkai: Star Rail",
+   "source": "S3-lawnicons"
+  },
+  "com.Slack": {
+   "name": "Slack",
+   "source": "S3-lawnicons"
+  },
+  "com.UCMobile.intl": {
+   "name": "UC Browser",
+   "source": "S3-lawnicons"
+  },
+  "com.aa.android": {
+   "name": "American Airlines",
+   "source": "S3-lawnicons"
+  },
+  "com.accuweather.android": {
+   "name": "AccuWeather",
+   "source": "S3-lawnicons"
+  },
+  "com.acorns.android": {
+   "name": "Acorns",
+   "source": "S3-lawnicons"
+  },
+  "com.actionlauncher.playstore": {
+   "name": "Action Launcher",
+   "source": "S3-lawnicons"
+  },
+  "com.activision.callofduty.shooter": {
+   "name": "Call of Duty",
+   "source": "S3-lawnicons"
+  },
+  "com.adguard.android": {
+   "name": "AdGuard",
+   "source": "S3-lawnicons"
+  },
+  "com.adguard.vpn": {
+   "name": "AdGuard VPN",
+   "source": "S3-lawnicons"
+  },
+  "com.adidas.app": {
+   "name": "adidas",
+   "source": "S3-lawnicons"
+  },
+  "com.adobe.lrmobile": {
+   "name": "Lightroom",
+   "source": "S3-lawnicons"
+  },
+  "com.adobe.reader": {
+   "name": "Adobe Acrobat Reader",
+   "source": "S3-lawnicons"
+  },
+  "com.adobe.scan.android": {
+   "name": "Adobe Scan",
+   "source": "S3-lawnicons"
+  },
+  "com.afklm.mobile.android.gomobile.klm": {
+   "name": "KLM",
+   "source": "S3-lawnicons"
+  },
+  "com.agilebits.onepassword": {
+   "name": "1Password",
+   "source": "S3-lawnicons"
+  },
+  "com.aimp.player": {
+   "name": "AIMP",
+   "source": "S3-lawnicons"
+  },
+  "com.airbnb.android": {
+   "name": "Airbnb",
+   "source": "S3-lawnicons"
+  },
+  "com.alaskaairlines.android": {
+   "name": "Alaska Hawaiian",
+   "source": "S3-lawnicons"
+  },
+  "com.alibaba.aliexpresshd": {
+   "name": "AliExpress",
+   "source": "S3-lawnicons"
+  },
+  "com.alltrails.alltrails": {
+   "name": "AllTrails",
+   "source": "S3-lawnicons"
+  },
+  "com.ally.MobileBanking": {
+   "name": "Ally",
+   "source": "S3-lawnicons"
+  },
+  "com.alphainventor.filemanager": {
+   "name": "File Manager Plus",
+   "source": "S3-lawnicons"
+  },
+  "com.amaze.filemanager": {
+   "name": "Amaze File Manager",
+   "source": "S3-lawnicons"
+  },
+  "com.amazon.avod.thirdpartyclient": {
+   "name": "Amazon Prime Video",
+   "source": "S3-lawnicons"
+  },
+  "com.amazon.clouddrive.photos": {
+   "name": "Amazon Photos",
+   "source": "S3-lawnicons"
+  },
+  "com.amazon.dee.app": {
+   "name": "Amazon Alexa",
+   "source": "S3-lawnicons"
+  },
+  "com.amazon.kindle": {
+   "name": "Amazon Kindle",
+   "source": "S3-lawnicons"
+  },
+  "com.amazon.mShop.android": {
+   "name": "Amazon Shopping",
+   "source": "curated-audit"
+  },
+  "com.amazon.mShop.android.shopping": {
+   "name": "Amazon Shopping",
+   "source": "S3-lawnicons"
+  },
+  "com.amazon.mp3": {
+   "name": "Amazon Music",
+   "source": "S3-lawnicons"
+  },
+  "com.americanexpress.android.acctsvcs.us": {
+   "name": "American Express (Amex)",
+   "source": "S3-lawnicons"
+  },
+  "com.amtrak.rider": {
+   "name": "Amtrak",
+   "source": "curated-audit"
+  },
+  "com.android.browser": {
+   "name": "Browser",
+   "source": "S3-lawnicons"
+  },
+  "com.android.chrome": {
+   "name": "Google Chrome",
+   "source": "S3-lawnicons"
+  },
+  "com.android.settings": {
+   "name": "Settings",
+   "source": "S3-lawnicons"
+  },
+  "com.android.vending": {
+   "name": "Google Play Store",
+   "source": "S3-lawnicons"
+  },
+  "com.anthropic.claude": {
+   "name": "Claude by Anthropic",
+   "source": "S3-lawnicons"
+  },
+  "com.anydesk.anydeskandroid": {
+   "name": "AnyDesk",
+   "source": "S3-lawnicons"
+  },
+  "com.anydo": {
+   "name": "Any.do",
+   "source": "S3-lawnicons"
+  },
+  "com.aol.mobile.aolapp": {
+   "name": "AOL",
+   "source": "S3-lawnicons"
+  },
+  "com.apple.android.music": {
+   "name": "Apple Music",
+   "source": "S3-lawnicons"
+  },
+  "com.apple.atve.androidtv.appletv": {
+   "name": "Apple TV",
+   "source": "S3-lawnicons"
+  },
+  "com.arlo.app": {
+   "name": "Arlo",
+   "source": "curated-audit"
+  },
+  "com.artifex.mupdf.viewer.app": {
+   "name": "MuPDF viewer",
+   "source": "S3-lawnicons"
+  },
+  "com.asana.app": {
+   "name": "Asana",
+   "source": "S3-lawnicons"
+  },
+  "com.aspiro.tidal": {
+   "name": "TIDAL",
+   "source": "S3-lawnicons"
+  },
+  "com.astrill.astrillvpn": {
+   "name": "Astrill VPN",
+   "source": "curated-audit"
+  },
+  "com.atlassian.android.jira.core": {
+   "name": "Jira",
+   "source": "S3-lawnicons"
+  },
+  "com.audible.application": {
+   "name": "Audible",
+   "source": "S3-lawnicons"
+  },
+  "com.august.luna": {
+   "name": "August",
+   "source": "curated-audit"
+  },
+  "com.authy.authy": {
+   "name": "Twilio Authy Authenticator",
+   "source": "S3-lawnicons"
+  },
+  "com.autonavi.minimap": {
+   "name": "Amap",
+   "source": "S3-lawnicons"
+  },
+  "com.avast.android.mobilesecurity": {
+   "name": "Avast Antivirus",
+   "source": "S3-lawnicons"
+  },
+  "com.avg.android.vpn": {
+   "name": "AVG Secure VPN",
+   "source": "curated-audit"
+  },
+  "com.azirevpn.android": {
+   "name": "AzireVPN",
+   "source": "curated-audit"
+  },
+  "com.babbel.mobile.android.en": {
+   "name": "Babbel",
+   "source": "S3-lawnicons"
+  },
+  "com.badoo.mobile": {
+   "name": "Badoo",
+   "source": "S3-lawnicons"
+  },
+  "com.baidu.BaiduMap": {
+   "name": "Baidu Maps",
+   "source": "S3-lawnicons"
+  },
+  "com.baidu.input": {
+   "name": "Baidu IME",
+   "source": "S3-lawnicons"
+  },
+  "com.bambuna.podcastaddict": {
+   "name": "Podcast Addict",
+   "source": "S3-lawnicons"
+  },
+  "com.bandcamp.android": {
+   "name": "Bandcamp",
+   "source": "S3-lawnicons"
+  },
+  "com.barclays.android.barclaysmobilebanking": {
+   "name": "Barclays Bank",
+   "source": "S3-lawnicons"
+  },
+  "com.basecamp.bc3": {
+   "name": "Basecamp",
+   "source": "S3-lawnicons"
+  },
+  "com.bbc.sounds": {
+   "name": "BBC Sounds",
+   "source": "S3-lawnicons"
+  },
+  "com.bbva.bbvacontigo": {
+   "name": "BBVA",
+   "source": "S3-lawnicons"
+  },
+  "com.beemdevelopment.aegis": {
+   "name": "Aegis Authenticator",
+   "source": "S3-lawnicons"
+  },
+  "com.beeper.android": {
+   "name": "Beeper",
+   "source": "S3-lawnicons"
+  },
+  "com.bereal.ft": {
+   "name": "BeReal.",
+   "source": "S3-lawnicons"
+  },
+  "com.bestbuy.android": {
+   "name": "Best Buy",
+   "source": "S3-lawnicons"
+  },
+  "com.betterment": {
+   "name": "Betterment",
+   "source": "S3-lawnicons"
+  },
+  "com.bilibili.app.in": {
+   "name": "BiliBili",
+   "source": "S3-lawnicons"
+  },
+  "com.binance.dev": {
+   "name": "Binance",
+   "source": "S3-lawnicons"
+  },
+  "com.bitdefender.security": {
+   "name": "Bitdefender Security",
+   "source": "S3-lawnicons"
+  },
+  "com.bitdefender.vpn": {
+   "name": "Bitdefender VPN",
+   "source": "curated-audit"
+  },
+  "com.bittorrent.client": {
+   "name": "BitTorrent",
+   "source": "S3-lawnicons"
+  },
+  "com.bloomberg.android.plus": {
+   "name": "Bloomberg",
+   "source": "S3-lawnicons"
+  },
+  "com.booking": {
+   "name": "Booking",
+   "source": "S3-lawnicons"
+  },
+  "com.box.android": {
+   "name": "Box",
+   "source": "S3-lawnicons"
+  },
+  "com.brave.browser": {
+   "name": "Brave",
+   "source": "S3-lawnicons"
+  },
+  "com.bumble.app": {
+   "name": "Bumble",
+   "source": "S3-lawnicons"
+  },
+  "com.bunq.android": {
+   "name": "bunq",
+   "source": "S3-lawnicons"
+  },
+  "com.buzzfeed.android": {
+   "name": "BuzzFeed",
+   "source": "curated-audit"
+  },
+  "com.callpod.android_apps.keeper": {
+   "name": "Keeper",
+   "source": "S3-lawnicons"
+  },
+  "com.calm.android": {
+   "name": "Calm",
+   "source": "S3-lawnicons"
+  },
+  "com.camerasideas.instashot": {
+   "name": "InShot",
+   "source": "S3-lawnicons"
+  },
+  "com.chase.sig.android": {
+   "name": "Chase",
+   "source": "S3-lawnicons"
+  },
+  "com.chegg": {
+   "name": "Chegg Study",
+   "source": "S3-lawnicons"
+  },
+  "com.chipotle.ordering": {
+   "name": "Chipotle",
+   "source": "S3-lawnicons"
+  },
+  "com.cisco.webex.meetings": {
+   "name": "Webex Meeting",
+   "source": "S3-lawnicons"
+  },
+  "com.citi.citimobile": {
+   "name": "Citibank",
+   "source": "S3-lawnicons"
+  },
+  "com.citymapper.app.release": {
+   "name": "Citymapper",
+   "source": "S3-lawnicons"
+  },
+  "com.cleanmaster.mguard": {
+   "name": "Clean Master",
+   "source": "curated-audit"
+  },
+  "com.cloudflare.onedotonedotonedotone": {
+   "name": "1.1.1.1",
+   "source": "S3-lawnicons"
+  },
+  "com.clubhouse.app": {
+   "name": "Clubhouse",
+   "source": "S3-lawnicons"
+  },
+  "com.cnn.mobile.android.phone": {
+   "name": "CNN",
+   "source": "S3-lawnicons"
+  },
+  "com.coinbase.android": {
+   "name": "Coinbase",
+   "source": "S3-lawnicons"
+  },
+  "com.costco.app.android": {
+   "name": "Costco",
+   "source": "S3-lawnicons"
+  },
+  "com.cpuid.cpu_z": {
+   "name": "CPU Z",
+   "source": "S3-lawnicons"
+  },
+  "com.creditkarma.mobile": {
+   "name": "Intuit Credit Karma",
+   "source": "S3-lawnicons"
+  },
+  "com.crunchyroll.crunchyroid": {
+   "name": "Crunchyroll",
+   "source": "S3-lawnicons"
+  },
+  "com.cxinventor.file.explorer": {
+   "name": "Cx File Explorer",
+   "source": "S3-lawnicons"
+  },
+  "com.dailymotion.dailymotion": {
+   "name": "Dailymotion",
+   "source": "S3-lawnicons"
+  },
+  "com.dashlane": {
+   "name": "Dashlane",
+   "source": "S3-lawnicons"
+  },
+  "com.deepl.mobiletranslator": {
+   "name": "DeepL",
+   "source": "S3-lawnicons"
+  },
+  "com.deepseek.chat": {
+   "name": "DeepSeek",
+   "source": "S3-lawnicons"
+  },
+  "com.delta.mobile.android": {
+   "name": "Fly Delta",
+   "source": "S3-lawnicons"
+  },
+  "com.didiglobal.passenger": {
+   "name": "DiDi",
+   "source": "S3-lawnicons"
+  },
+  "com.digipom.easyvoicerecorder.pro": {
+   "name": "Easy Voice Recorder",
+   "source": "S3-lawnicons"
+  },
+  "com.discord": {
+   "name": "Discord",
+   "source": "S3-lawnicons"
+  },
+  "com.discoverfinancial.mobile": {
+   "name": "Discover",
+   "source": "S3-lawnicons"
+  },
+  "com.disney.disneyplus": {
+   "name": "Disney+",
+   "source": "S3-lawnicons"
+  },
+  "com.dropbox.android": {
+   "name": "Dropbox",
+   "source": "S3-lawnicons"
+  },
+  "com.dts.freefireth": {
+   "name": "Free Fire",
+   "source": "S3-lawnicons"
+  },
+  "com.duckduckgo.mobile.android": {
+   "name": "DuckDuckGo",
+   "source": "S3-lawnicons"
+  },
+  "com.duolingo": {
+   "name": "Duolingo",
+   "source": "S3-lawnicons"
+  },
+  "com.duosecurity.duomobile": {
+   "name": "Duo",
+   "source": "S3-lawnicons"
+  },
+  "com.ea.gp.apexlegendsmobilefps": {
+   "name": "Apex Legends",
+   "source": "S3-lawnicons"
+  },
+  "com.ebay.mobile": {
+   "name": "eBay",
+   "source": "S3-lawnicons"
+  },
+  "com.ecobee.athenamobile": {
+   "name": "ecobee",
+   "source": "S3-lawnicons"
+  },
+  "com.economist.lamarr": {
+   "name": "The Economist",
+   "source": "S3-lawnicons"
+  },
+  "com.ecosia.android": {
+   "name": "Ecosia",
+   "source": "S3-lawnicons"
+  },
+  "com.emirates.ek.android": {
+   "name": "Emirates",
+   "source": "S3-lawnicons"
+  },
+  "com.epicgames.fortnite": {
+   "name": "Fortnite",
+   "source": "S3-lawnicons"
+  },
+  "com.eset.ems2.gp": {
+   "name": "ESET Mobile Security Antivirus",
+   "source": "S3-lawnicons"
+  },
+  "com.espn.score_center": {
+   "name": "ESPN",
+   "source": "S3-lawnicons"
+  },
+  "com.estrongs.android.pop": {
+   "name": "ES File Explorer",
+   "source": "S3-lawnicons"
+  },
+  "com.etoro.openbook": {
+   "name": "eToro",
+   "source": "S3-lawnicons"
+  },
+  "com.etrade.mobilepro.activity": {
+   "name": "E*TRADE",
+   "source": "S3-lawnicons"
+  },
+  "com.etsy.android": {
+   "name": "Etsy",
+   "source": "S3-lawnicons"
+  },
+  "com.evernote": {
+   "name": "Evernote",
+   "source": "S3-lawnicons"
+  },
+  "com.everydollar.android": {
+   "name": "EveryDollar",
+   "source": "curated-audit"
+  },
+  "com.expedia.bookings": {
+   "name": "Expedia",
+   "source": "S3-lawnicons"
+  },
+  "com.experian.android": {
+   "name": "Experian",
+   "source": "curated-audit"
+  },
+  "com.expressvpn.vpn": {
+   "name": "ExpressVPN",
+   "source": "S3-lawnicons"
+  },
+  "com.facebook.katana": {
+   "name": "Facebook",
+   "source": "S3-lawnicons"
+  },
+  "com.facebook.orca": {
+   "name": "HushMessenger settings",
+   "source": "S3-lawnicons"
+  },
+  "com.fastmail.app": {
+   "name": "Fastmail",
+   "source": "S3-lawnicons"
+  },
+  "com.fidelity.android": {
+   "name": "Fidelity",
+   "source": "S3-lawnicons"
+  },
+  "com.finalwire.aida64": {
+   "name": "AIDA64",
+   "source": "S3-lawnicons"
+  },
+  "com.fitbit.FitbitMobile": {
+   "name": "Fitbit",
+   "source": "S3-lawnicons"
+  },
+  "com.fitnow.loseit": {
+   "name": "Lose It!",
+   "source": "S3-lawnicons"
+  },
+  "com.fivemobile.thescore": {
+   "name": "theScore",
+   "source": "curated-audit"
+  },
+  "com.flickr.android": {
+   "name": "Flickr",
+   "source": "S3-lawnicons"
+  },
+  "com.flipkart.android": {
+   "name": "FlipKart",
+   "source": "S3-lawnicons"
+  },
+  "com.flyersoft.moonreader": {
+   "name": "Moon+ Reader",
+   "source": "S3-lawnicons"
+  },
+  "com.formagrid.airtable": {
+   "name": "Airtable",
+   "source": "S3-lawnicons"
+  },
+  "com.foxit.mobile.pdf.lite": {
+   "name": "Foxit",
+   "source": "S3-lawnicons"
+  },
+  "com.fsck.k9": {
+   "name": "K-9 Mail",
+   "source": "S3-lawnicons"
+  },
+  "com.ft.news": {
+   "name": "Financial Times",
+   "source": "S3-lawnicons"
+  },
+  "com.ftw_and_co.happn": {
+   "name": "happn",
+   "source": "S3-lawnicons"
+  },
+  "com.gaana": {
+   "name": "Gaana",
+   "source": "S3-lawnicons"
+  },
+  "com.garmin.android.apps.connectmobile": {
+   "name": "Garmin Connect",
+   "source": "S3-lawnicons"
+  },
+  "com.gau.go.launcherex": {
+   "name": "GO Launcher",
+   "source": "S3-lawnicons"
+  },
+  "com.gemini.android.app": {
+   "name": "Gemini",
+   "source": "S3-lawnicons"
+  },
+  "com.ghisler.android.TotalCommander": {
+   "name": "Total Commander",
+   "source": "S3-lawnicons"
+  },
+  "com.github.android": {
+   "name": "GitHub",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.GoogleCamera": {
+   "name": "Google Camera",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.authenticator2": {
+   "name": "Google Authenticator",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.bard": {
+   "name": "Google Gemini",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.books": {
+   "name": "Google Play Books",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.chromecast.app": {
+   "name": "Google Home",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.docs": {
+   "name": "Google Drive",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.docs.editors.docs": {
+   "name": "Google Docs",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.docs.editors.sheets": {
+   "name": "Google Sheets",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.docs.editors.slides": {
+   "name": "Google Slides",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.fitness": {
+   "name": "Google Fit",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.googlevoice": {
+   "name": "Google Voice",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.kids.familylink": {
+   "name": "Google Family Link",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.magazines": {
+   "name": "Google News",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.maps": {
+   "name": "Google Maps",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.messaging": {
+   "name": "Google Messages",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.nbu.files": {
+   "name": "Files by Google",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.nexuslauncher": {
+   "name": "Pixel Launcher",
+   "source": "S2-wikidata"
+  },
+  "com.google.android.apps.photos": {
+   "name": "Google Photos",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.podcasts": {
+   "name": "Google Podcasts",
+   "source": "curated-audit"
+  },
+  "com.google.android.apps.recorder": {
+   "name": "Recorder",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.tachyon": {
+   "name": "Google Meet",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.tasks": {
+   "name": "Google Tasks",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.translate": {
+   "name": "Google Translate",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.walletnfcrel": {
+   "name": "Google Wallet",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.weather": {
+   "name": "Google Weather",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.youtube.kids": {
+   "name": "YouTube Kids",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.apps.youtube.music": {
+   "name": "YouTube Music",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.calculator": {
+   "name": "Calculator",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.calendar": {
+   "name": "Google Calendar",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.contacts": {
+   "name": "Google Contacts",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.deskclock": {
+   "name": "Clock",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.dialer": {
+   "name": "Google Phone",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.gm": {
+   "name": "Gmail",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.inputmethod.latin": {
+   "name": "Gboard",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.keep": {
+   "name": "Google Keep",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.music": {
+   "name": "YouTube Music",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.play.games": {
+   "name": "Google Play Games",
+   "source": "S3-lawnicons"
+  },
+  "com.google.android.youtube": {
+   "name": "YouTube",
+   "source": "S3-lawnicons"
+  },
+  "com.grabtaxi.passenger": {
+   "name": "Grab",
+   "source": "S3-lawnicons"
+  },
+  "com.grailr.carrotweather": {
+   "name": "CARROT",
+   "source": "S3-lawnicons"
+  },
+  "com.grammarly.android.keyboard": {
+   "name": "Grammarly",
+   "source": "S3-lawnicons"
+  },
+  "com.grubhub.android": {
+   "name": "Grubhub",
+   "source": "S3-lawnicons"
+  },
+  "com.habitrpg.android.habitica": {
+   "name": "Habitica",
+   "source": "S3-lawnicons"
+  },
+  "com.hbo.hbonow": {
+   "name": "HBO Max",
+   "source": "S3-lawnicons"
+  },
+  "com.hellotalk": {
+   "name": "HelloTalk",
+   "source": "S2-wikidata"
+  },
+  "com.here.app.maps": {
+   "name": "HERE WeGo",
+   "source": "S3-lawnicons"
+  },
+  "com.hidemyass.hidemyassprovpn": {
+   "name": "HMA VPN",
+   "source": "curated-audit"
+  },
+  "com.hm.goe": {
+   "name": "H&M",
+   "source": "S3-lawnicons"
+  },
+  "com.hulu.plus": {
+   "name": "フールー",
+   "source": "S3-lawnicons"
+  },
+  "com.ibkr.gt.app": {
+   "name": "IBKR GlobalTrader",
+   "source": "S3-lawnicons"
+  },
+  "com.icedrive.app": {
+   "name": "Icedrive",
+   "source": "S3-lawnicons"
+  },
+  "com.ichi2.anki": {
+   "name": "AnkiDroid",
+   "source": "S3-lawnicons"
+  },
+  "com.immediasemi.android.blink": {
+   "name": "Blink Home Monitor",
+   "source": "S3-lawnicons"
+  },
+  "com.inditex.zara": {
+   "name": "Zara",
+   "source": "S3-lawnicons"
+  },
+  "com.ing.mobile": {
+   "name": "ING",
+   "source": "S3-lawnicons"
+  },
+  "com.innologica.inoreader": {
+   "name": "Inoreader",
+   "source": "S3-lawnicons"
+  },
+  "com.instacart.client": {
+   "name": "Instacart",
+   "source": "S3-lawnicons"
+  },
+  "com.instagram.android": {
+   "name": "Instagram",
+   "source": "S3-lawnicons"
+  },
+  "com.instagram.barcelona": {
+   "name": "Threads",
+   "source": "S3-lawnicons"
+  },
+  "com.intsig.camscanner": {
+   "name": "CamScanner",
+   "source": "S3-lawnicons"
+  },
+  "com.iqiyi.i18n": {
+   "name": "iQIYI",
+   "source": "S3-lawnicons"
+  },
+  "com.italki.app": {
+   "name": "italki",
+   "source": "curated-audit"
+  },
+  "com.ixolit.ipvanish": {
+   "name": "IPVanish VPN",
+   "source": "curated-audit"
+  },
+  "com.jb.gokeyboard": {
+   "name": "GO Keyboard Lite",
+   "source": "S3-lawnicons"
+  },
+  "com.jetblue.JetBlueAndroid": {
+   "name": "JetBlue",
+   "source": "curated-audit"
+  },
+  "com.jingdong.app.mall": {
+   "name": "JD",
+   "source": "S3-lawnicons"
+  },
+  "com.jrtstudio.AnotherMusicPlayer": {
+   "name": "Rocket Player",
+   "source": "curated-audit"
+  },
+  "com.jrummy.root.browserfree": {
+   "name": "Root Browser",
+   "source": "S3-lawnicons"
+  },
+  "com.kakao.talk": {
+   "name": "KakaoTalk",
+   "source": "S3-lawnicons"
+  },
+  "com.kakao.taxi": {
+   "name": "Kakao T",
+   "source": "S3-lawnicons"
+  },
+  "com.kaspersky.passwordmanager": {
+   "name": "Kaspersky Password Manager",
+   "source": "curated-audit"
+  },
+  "com.kayak.android": {
+   "name": "KAYAK",
+   "source": "S3-lawnicons"
+  },
+  "com.king.candycrushsaga": {
+   "name": "Candy Crush Saga",
+   "source": "S3-lawnicons"
+  },
+  "com.king.candycrushsodasaga": {
+   "name": "Candy Crush Soda Saga",
+   "source": "S2-wikidata"
+  },
+  "com.kiwibrowser.browser": {
+   "name": "Kiwi Browser",
+   "source": "S3-lawnicons"
+  },
+  "com.kraken.invest.app": {
+   "name": "Kraken",
+   "source": "S3-lawnicons"
+  },
+  "com.kugou.android": {
+   "name": "KuGou",
+   "source": "S3-lawnicons"
+  },
+  "com.kunzisoft.keepass.free": {
+   "name": "KeePassDX",
+   "source": "S3-lawnicons"
+  },
+  "com.lastpass.authenticator": {
+   "name": "LastPass Authenticator",
+   "source": "S3-lawnicons"
+  },
+  "com.lastpass.lpandroid": {
+   "name": "LastPass",
+   "source": "S3-lawnicons"
+  },
+  "com.lazada.android": {
+   "name": "Lazada",
+   "source": "S3-lawnicons"
+  },
+  "com.ledger.live": {
+   "name": "Ledger Live",
+   "source": "S3-lawnicons"
+  },
+  "com.linkedin.android": {
+   "name": "LinkedIn",
+   "source": "S3-lawnicons"
+  },
+  "com.lonelycatgames.Xplore": {
+   "name": "X-plore",
+   "source": "S3-lawnicons"
+  },
+  "com.lookout": {
+   "name": "F-Secure Mobile Security",
+   "source": "S3-lawnicons"
+  },
+  "com.lowes.android": {
+   "name": "Lowe's",
+   "source": "S3-lawnicons"
+  },
+  "com.lufthansa.android.lufthansa": {
+   "name": "Lufthansa",
+   "source": "curated-audit"
+  },
+  "com.mapquest.android.ace": {
+   "name": "MapQuest",
+   "source": "curated-audit"
+  },
+  "com.mapswithme.maps.pro": {
+   "name": "MAPS.ME",
+   "source": "S3-lawnicons"
+  },
+  "com.maxmpz.audioplayer": {
+   "name": "Poweramp Music Player",
+   "source": "S3-lawnicons"
+  },
+  "com.mcdonalds.app": {
+   "name": "McDonald's",
+   "source": "S3-lawnicons"
+  },
+  "com.media.bestrecorder.audiorecorder": {
+   "name": "Voice Recorder by quality apps",
+   "source": "S3-lawnicons"
+  },
+  "com.memrise.android.memrisecompanion": {
+   "name": "Memrise",
+   "source": "S3-lawnicons"
+  },
+  "com.mi.android.globalFileexplorer": {
+   "name": "HyperOS File Manager",
+   "source": "S3-lawnicons"
+  },
+  "com.mi.globalbrowser": {
+   "name": "Mi Browser",
+   "source": "S3-lawnicons"
+  },
+  "com.miHoYo.GenshinImpact": {
+   "name": "Genshin Impact",
+   "source": "S3-lawnicons"
+  },
+  "com.microblink.photomath": {
+   "name": "Photomath",
+   "source": "S3-lawnicons"
+  },
+  "com.microsoft.copilot": {
+   "name": "Microsoft Copilot",
+   "source": "S3-lawnicons"
+  },
+  "com.microsoft.emmx": {
+   "name": "Microsoft Edge",
+   "source": "S3-lawnicons"
+  },
+  "com.microsoft.launcher": {
+   "name": "Microsoft Launcher",
+   "source": "S3-lawnicons"
+  },
+  "com.microsoft.office.officehubrow": {
+   "name": "Microsoft 365 Copilot",
+   "source": "S3-lawnicons"
+  },
+  "com.microsoft.office.officelens": {
+   "name": "Microsoft Lens",
+   "source": "S3-lawnicons"
+  },
+  "com.microsoft.office.onenote": {
+   "name": "Microsoft OneNote",
+   "source": "S3-lawnicons"
+  },
+  "com.microsoft.office.outlook": {
+   "name": "Microsoft Outlook",
+   "source": "S3-lawnicons"
+  },
+  "com.microsoft.rdc.androidx": {
+   "name": "Windows",
+   "source": "S3-lawnicons"
+  },
+  "com.microsoft.skydrive": {
+   "name": "Microsoft OneDrive",
+   "source": "S3-lawnicons"
+  },
+  "com.microsoft.teams": {
+   "name": "Microsoft Teams",
+   "source": "S3-lawnicons"
+  },
+  "com.microsoft.todos": {
+   "name": "Microsoft To Do",
+   "source": "S3-lawnicons"
+  },
+  "com.microsoft.translator": {
+   "name": "Microsoft Translator",
+   "source": "S3-lawnicons"
+  },
+  "com.microsoft.xboxone.smartglass": {
+   "name": "Xbox",
+   "source": "S3-lawnicons"
+  },
+  "com.mint": {
+   "name": "Mint",
+   "source": "S3-lawnicons"
+  },
+  "com.miui.calculator": {
+   "name": "MIUI Calculator",
+   "source": "S3-lawnicons"
+  },
+  "com.miui.gallery": {
+   "name": "Gallery",
+   "source": "S3-lawnicons"
+  },
+  "com.miui.home": {
+   "name": "System Launcher",
+   "source": "curated-audit"
+  },
+  "com.miui.player": {
+   "name": "Mi Music",
+   "source": "S3-lawnicons"
+  },
+  "com.miui.securitycenter": {
+   "name": "HyperOS Security Manager",
+   "source": "S3-lawnicons"
+  },
+  "com.miui.weather2": {
+   "name": "Xiaomi Weather",
+   "source": "S3-lawnicons"
+  },
+  "com.mojang.minecraftpe": {
+   "name": "Minecraft",
+   "source": "S3-lawnicons"
+  },
+  "com.monday.monday": {
+   "name": "monday.com",
+   "source": "S3-lawnicons"
+  },
+  "com.moonactive.coinmaster": {
+   "name": "Coin Master",
+   "source": "S3-lawnicons"
+  },
+  "com.mx.browser": {
+   "name": "MX Browser",
+   "source": "curated-audit"
+  },
+  "com.mxtech.videoplayer.ad": {
+   "name": "MX Player",
+   "source": "S3-lawnicons"
+  },
+  "com.my.mail": {
+   "name": "myMail",
+   "source": "S3-lawnicons"
+  },
+  "com.myfitnesspal.android": {
+   "name": "MyFitnessPal",
+   "source": "S3-lawnicons"
+  },
+  "com.naver.whale": {
+   "name": "Naver Whale Browser",
+   "source": "S3-lawnicons"
+  },
+  "com.nbaimd.gametime.nba2011": {
+   "name": "National Basketball Association",
+   "source": "S2-wikidata"
+  },
+  "com.nest.android": {
+   "name": "Nest",
+   "source": "S3-lawnicons"
+  },
+  "com.netease.cloudmusic": {
+   "name": "NetEase Music",
+   "source": "S3-lawnicons"
+  },
+  "com.netflix.mediaclient": {
+   "name": "Netflix",
+   "source": "S3-lawnicons"
+  },
+  "com.newsblur": {
+   "name": "NewsBlur - News reader",
+   "source": "S1-fdroid"
+  },
+  "com.nexon.bluearchive": {
+   "name": "Blue Archive",
+   "source": "S3-lawnicons"
+  },
+  "com.nextcloud.client": {
+   "name": "Nextcloud",
+   "source": "S3-lawnicons"
+  },
+  "com.nhl.gc1112.free": {
+   "name": "NHL",
+   "source": "curated-audit"
+  },
+  "com.nianticlabs.pokemongo": {
+   "name": "Pokémon GO",
+   "source": "S3-lawnicons"
+  },
+  "com.nike.omega": {
+   "name": "Nike",
+   "source": "S3-lawnicons"
+  },
+  "com.nike.plusgps": {
+   "name": "Nike Run Club",
+   "source": "S3-lawnicons"
+  },
+  "com.nintendo.znca": {
+   "name": "Nintendo Switch",
+   "source": "S3-lawnicons"
+  },
+  "com.nordpass.android.app.password.manager": {
+   "name": "NordPass",
+   "source": "S3-lawnicons"
+  },
+  "com.nordvpn.android": {
+   "name": "NordVPN",
+   "source": "S3-lawnicons"
+  },
+  "com.northcube.sleepcycle": {
+   "name": "Sleep Cycle",
+   "source": "S3-lawnicons"
+  },
+  "com.notebloc.app": {
+   "name": "Notebloc",
+   "source": "S3-lawnicons"
+  },
+  "com.nytimes.android": {
+   "name": "The New York Times",
+   "source": "S3-lawnicons"
+  },
+  "com.offsec.nethunter": {
+   "name": "NetHunter",
+   "source": "curated-audit"
+  },
+  "com.okcupid.okcupid": {
+   "name": "OkCupid",
+   "source": "S2-wikidata"
+  },
+  "com.okta.android.auth": {
+   "name": "Okta Verify",
+   "source": "S3-lawnicons"
+  },
+  "com.oneplus.calculator": {
+   "name": "Calculator",
+   "source": "S3-lawnicons"
+  },
+  "com.oneplus.camera": {
+   "name": "Camera",
+   "source": "S3-lawnicons"
+  },
+  "com.oneplus.deskclock": {
+   "name": "Clock",
+   "source": "S3-lawnicons"
+  },
+  "com.oneplus.gallery": {
+   "name": "OnePlus Gallery",
+   "source": "S3-lawnicons"
+  },
+  "com.oneplus.security": {
+   "name": "OnePlus Security",
+   "source": "curated-audit"
+  },
+  "com.openai.chatgpt": {
+   "name": "ChatGPT",
+   "source": "S3-lawnicons"
+  },
+  "com.opentable": {
+   "name": "OpenTable",
+   "source": "S3-lawnicons"
+  },
+  "com.opera.browser": {
+   "name": "Opera",
+   "source": "S3-lawnicons"
+  },
+  "com.opera.mini.native": {
+   "name": "Opera Mini",
+   "source": "S3-lawnicons"
+  },
+  "com.ouraring.oura": {
+   "name": "Oura",
+   "source": "S3-lawnicons"
+  },
+  "com.overdrive.mobile.android.mediaconsole": {
+   "name": "OverDrive",
+   "source": "curated-audit"
+  },
+  "com.owncloud.android": {
+   "name": "ownCloud",
+   "source": "S3-lawnicons"
+  },
+  "com.pandora.android": {
+   "name": "Pandora",
+   "source": "S3-lawnicons"
+  },
+  "com.paypal.android.p2pmobile": {
+   "name": "PayPal",
+   "source": "S3-lawnicons"
+  },
+  "com.pcloud.pcloud": {
+   "name": "pCloud",
+   "source": "S3-lawnicons"
+  },
+  "com.peacocktv.peacockandroid": {
+   "name": "Peacock TV",
+   "source": "S3-lawnicons"
+  },
+  "com.philips.lighting.hue2": {
+   "name": "Philips Hue",
+   "source": "S3-lawnicons"
+  },
+  "com.pinterest": {
+   "name": "Pinterest",
+   "source": "S3-lawnicons"
+  },
+  "com.piriform.ccleaner": {
+   "name": "CCleaner",
+   "source": "S3-lawnicons"
+  },
+  "com.pizzahut.android": {
+   "name": "Pizza Hut",
+   "source": "curated-audit"
+  },
+  "com.plarium.raidlegends": {
+   "name": "Raid: Shadow Legends",
+   "source": "S2-wikidata"
+  },
+  "com.playrix.township": {
+   "name": "Township",
+   "source": "S2-wikidata"
+  },
+  "com.plexapp.android": {
+   "name": "Plex",
+   "source": "S3-lawnicons"
+  },
+  "com.podcast.podcasts": {
+   "name": "Podcast Player",
+   "source": "curated-audit"
+  },
+  "com.politico.android": {
+   "name": "POLITICO",
+   "source": "curated-audit"
+  },
+  "com.privateinternetaccess.android": {
+   "name": "Private Internet Access VPN",
+   "source": "S3-lawnicons"
+  },
+  "com.psiphon3.subscription": {
+   "name": "Psiphon Pro",
+   "source": "S3-lawnicons"
+  },
+  "com.public.app": {
+   "name": "Public Stocks",
+   "source": "S3-lawnicons"
+  },
+  "com.quad9.aegis": {
+   "name": "Quad9 Connect",
+   "source": "S1-fdroid"
+  },
+  "com.quillbot.mobile": {
+   "name": "QuillBot",
+   "source": "curated-audit"
+  },
+  "com.quizlet.quizletandroid": {
+   "name": "Quizlet",
+   "source": "S3-lawnicons"
+  },
+  "com.qwant.liberty": {
+   "name": "Qwant",
+   "source": "S2-wikidata"
+  },
+  "com.radio.fmradio": {
+   "name": "Radio FM",
+   "source": "S3-lawnicons"
+  },
+  "com.readdle.spark": {
+   "name": "Spark Mail",
+   "source": "S3-lawnicons"
+  },
+  "com.reddit.frontpage": {
+   "name": "Reddit",
+   "source": "S3-lawnicons"
+  },
+  "com.replit.app": {
+   "name": "Replit",
+   "source": "S3-lawnicons"
+  },
+  "com.resilio.sync": {
+   "name": "Resilio Sync",
+   "source": "S3-lawnicons"
+  },
+  "com.revolut.revolut": {
+   "name": "Revolut",
+   "source": "S3-lawnicons"
+  },
+  "com.ringapp": {
+   "name": "Ring",
+   "source": "S3-lawnicons"
+  },
+  "com.robinhood.android": {
+   "name": "Robinhood",
+   "source": "S3-lawnicons"
+  },
+  "com.roblox.client": {
+   "name": "Roblox",
+   "source": "S3-lawnicons"
+  },
+  "com.rome2rio.www.rome2rio": {
+   "name": "Rome2Rio",
+   "source": "S3-lawnicons"
+  },
+  "com.runtastic.android": {
+   "name": "adidas Running",
+   "source": "S3-lawnicons"
+  },
+  "com.ryanair.cheapflights": {
+   "name": "Ryanair",
+   "source": "S3-lawnicons"
+  },
+  "com.samsung.android.app.contacts": {
+   "name": "Samsung Contacts",
+   "source": "S3-lawnicons"
+  },
+  "com.samsung.android.app.notes": {
+   "name": "Samsung Notes",
+   "source": "S3-lawnicons"
+  },
+  "com.samsung.android.calendar": {
+   "name": "Calendar",
+   "source": "S3-lawnicons"
+  },
+  "com.samsung.android.dialer": {
+   "name": "Samsung Phone",
+   "source": "S3-lawnicons"
+  },
+  "com.samsung.android.email.provider": {
+   "name": "Samsung Email",
+   "source": "S3-lawnicons"
+  },
+  "com.samsung.android.honeyboard": {
+   "name": "Samsung Keyboard",
+   "source": "curated-audit"
+  },
+  "com.samsung.android.lool": {
+   "name": "Samsung Device Care",
+   "source": "S3-lawnicons"
+  },
+  "com.samsung.android.oneconnect": {
+   "name": "Samsung SmartThings",
+   "source": "S3-lawnicons"
+  },
+  "com.samsung.android.samsungpass": {
+   "name": "Samsung Pass",
+   "source": "S3-lawnicons"
+  },
+  "com.samsung.android.weather": {
+   "name": "Weather",
+   "source": "curated-audit"
+  },
+  "com.santander.app": {
+   "name": "Santander",
+   "source": "S3-lawnicons"
+  },
+  "com.schwab.mobile": {
+   "name": "Schwab Mobile",
+   "source": "curated-audit"
+  },
+  "com.scopely.monopolygo": {
+   "name": "Monopoly Go!",
+   "source": "S2-wikidata"
+  },
+  "com.seafile.seadroid2": {
+   "name": "Seafile",
+   "source": "S1-fdroid"
+  },
+  "com.server.auditor.ssh.client": {
+   "name": "Termius",
+   "source": "S3-lawnicons"
+  },
+  "com.shopee.id": {
+   "name": "Shopee",
+   "source": "S3-lawnicons"
+  },
+  "com.shopify.mobile": {
+   "name": "Shopify",
+   "source": "S3-lawnicons"
+  },
+  "com.siber.roboform": {
+   "name": "RoboForm",
+   "source": "S3-lawnicons"
+  },
+  "com.simplemobiletools.calculator": {
+   "name": "Simple Calculator",
+   "source": "S3-lawnicons"
+  },
+  "com.simplemobiletools.calendar.pro": {
+   "name": "Simple Calendar Pro",
+   "source": "S3-lawnicons"
+  },
+  "com.simplemobiletools.clock": {
+   "name": "Clock",
+   "source": "S3-lawnicons"
+  },
+  "com.simplemobiletools.contacts.pro": {
+   "name": "Simple Contacts Pro",
+   "source": "S3-lawnicons"
+  },
+  "com.simplemobiletools.notes.pro": {
+   "name": "Simple Notes Pro",
+   "source": "S3-lawnicons"
+  },
+  "com.sina.weibo": {
+   "name": "Weibo",
+   "source": "S3-lawnicons"
+  },
+  "com.skype.raider": {
+   "name": "Skype",
+   "source": "S2-wikidata"
+  },
+  "com.snapchat.android": {
+   "name": "Snapchat",
+   "source": "S3-lawnicons"
+  },
+  "com.sofascore.results": {
+   "name": "Sofascore",
+   "source": "S3-lawnicons"
+  },
+  "com.sofi.mobile": {
+   "name": "SoFi",
+   "source": "S3-lawnicons"
+  },
+  "com.sonelli.juicessh": {
+   "name": "JuiceSSH",
+   "source": "S3-lawnicons"
+  },
+  "com.sonyericsson.album": {
+   "name": "Sony Album",
+   "source": "S3-lawnicons"
+  },
+  "com.sonyericsson.organizer": {
+   "name": "Clock",
+   "source": "S3-lawnicons"
+  },
+  "com.sonyliv": {
+   "name": "Sony LIV",
+   "source": "S3-lawnicons"
+  },
+  "com.sophos.smsec": {
+   "name": "Sophos Intercept X",
+   "source": "S3-lawnicons"
+  },
+  "com.soundcloud.android": {
+   "name": "SoundCloud",
+   "source": "S3-lawnicons"
+  },
+  "com.southwestairlines.mobile": {
+   "name": "Southwest Airlines",
+   "source": "S3-lawnicons"
+  },
+  "com.speedsoftware.explorer": {
+   "name": "Explorer",
+   "source": "S3-lawnicons"
+  },
+  "com.splendapps.voicerec": {
+   "name": "Voice Recorder",
+   "source": "S3-lawnicons"
+  },
+  "com.spotify.music": {
+   "name": "Metrolist",
+   "source": "S3-lawnicons"
+  },
+  "com.squareup.cash": {
+   "name": "Cash App",
+   "source": "S3-lawnicons"
+  },
+  "com.standardnotes": {
+   "name": "Standard Notes",
+   "source": "S3-lawnicons"
+  },
+  "com.starbucks.mobilecard": {
+   "name": "Starbucks",
+   "source": "S3-lawnicons"
+  },
+  "com.starlingbank.android": {
+   "name": "Starling",
+   "source": "S3-lawnicons"
+  },
+  "com.startpage.app": {
+   "name": "Startpage",
+   "source": "S3-lawnicons"
+  },
+  "com.strava": {
+   "name": "Strava",
+   "source": "S3-lawnicons"
+  },
+  "com.strongvpn": {
+   "name": "StrongVPN",
+   "source": "curated-audit"
+  },
+  "com.supercell.clashofclans": {
+   "name": "Clash Of Clans",
+   "source": "S3-lawnicons"
+  },
+  "com.supercell.clashroyale": {
+   "name": "Clash Royale",
+   "source": "S3-lawnicons"
+  },
+  "com.surfshark.vpnclient.android": {
+   "name": "Surfshark",
+   "source": "S3-lawnicons"
+  },
+  "com.sygic.aura": {
+   "name": "Sygic",
+   "source": "S3-lawnicons"
+  },
+  "com.tacobell.ordering": {
+   "name": "Taco Bell",
+   "source": "S3-lawnicons"
+  },
+  "com.tailscale.ipn": {
+   "name": "Tailscale",
+   "source": "S3-lawnicons"
+  },
+  "com.taobao.taobao": {
+   "name": "Taobao",
+   "source": "S3-lawnicons"
+  },
+  "com.target.ui": {
+   "name": "Target",
+   "source": "S3-lawnicons"
+  },
+  "com.teamviewer.teamviewer.market.mobile": {
+   "name": "TeamViewer",
+   "source": "S3-lawnicons"
+  },
+  "com.tencent.ig": {
+   "name": "PUBG",
+   "source": "S3-lawnicons"
+  },
+  "com.tencent.mm": {
+   "name": "WeChat",
+   "source": "S3-lawnicons"
+  },
+  "com.tencent.mobileqq": {
+   "name": "QQ",
+   "source": "S3-lawnicons"
+  },
+  "com.tencent.qqlive": {
+   "name": "WeTV",
+   "source": "S3-lawnicons"
+  },
+  "com.tencent.qqmusic": {
+   "name": "QQMusic",
+   "source": "S3-lawnicons"
+  },
+  "com.termux": {
+   "name": "Termux",
+   "source": "S3-lawnicons"
+  },
+  "com.teslacoilsw.launcher": {
+   "name": "Nova Launcher",
+   "source": "S3-lawnicons"
+  },
+  "com.teslacoilsw.launcher.prime": {
+   "name": "Nova Launcher Prime",
+   "source": "S3-lawnicons"
+  },
+  "com.thomsonreuters.reuters": {
+   "name": "Reuters",
+   "source": "S3-lawnicons"
+  },
+  "com.ticktick.task": {
+   "name": "TickTick",
+   "source": "S3-lawnicons"
+  },
+  "com.tinder": {
+   "name": "Tinder",
+   "source": "S3-lawnicons"
+  },
+  "com.tmobile.services.nameid": {
+   "name": "T-Mobile Scam Shield",
+   "source": "S3-lawnicons"
+  },
+  "com.todoist": {
+   "name": "Todoist",
+   "source": "S3-lawnicons"
+  },
+  "com.tomtom.gplay.navapp": {
+   "name": "TomTom GO Expert",
+   "source": "S3-lawnicons"
+  },
+  "com.touchtype.swiftkey": {
+   "name": "Microsoft SwiftKey",
+   "source": "S3-lawnicons"
+  },
+  "com.tplink.iot": {
+   "name": "TP-Link Tapo",
+   "source": "S3-lawnicons"
+  },
+  "com.trailbehind.android.gaiagps.pro": {
+   "name": "Gaia GPS",
+   "source": "S3-lawnicons"
+  },
+  "com.transferwise.android": {
+   "name": "Wise",
+   "source": "S3-lawnicons"
+  },
+  "com.trello": {
+   "name": "Trello",
+   "source": "S3-lawnicons"
+  },
+  "com.trendmicro.tmmspersonal": {
+   "name": "Trend Micro Mobile Security",
+   "source": "curated-audit"
+  },
+  "com.tripadvisor.tripadvisor": {
+   "name": "Tripadvisor",
+   "source": "S3-lawnicons"
+  },
+  "com.truecaller": {
+   "name": "Truecaller",
+   "source": "S3-lawnicons"
+  },
+  "com.tumblr": {
+   "name": "Tumblr",
+   "source": "S3-lawnicons"
+  },
+  "com.tunnelbear.android": {
+   "name": "TunnelBear",
+   "source": "S3-lawnicons"
+  },
+  "com.tuya.smart": {
+   "name": "Tuya Smart",
+   "source": "S3-lawnicons"
+  },
+  "com.twitter.android": {
+   "name": "X",
+   "source": "S3-lawnicons"
+  },
+  "com.twofasapp": {
+   "name": "2FA Authenticator (2FAS)",
+   "source": "S3-lawnicons"
+  },
+  "com.udemy.android": {
+   "name": "Udemy",
+   "source": "S3-lawnicons"
+  },
+  "com.usaa.mobile.android.usaa": {
+   "name": "USAA",
+   "source": "S3-lawnicons"
+  },
+  "com.utorrent.client": {
+   "name": "uTorrent",
+   "source": "S3-lawnicons"
+  },
+  "com.vanguard": {
+   "name": "Vanguard",
+   "source": "S3-lawnicons"
+  },
+  "com.venmo": {
+   "name": "Venmo",
+   "source": "S3-lawnicons"
+  },
+  "com.viber.voip": {
+   "name": "Viber",
+   "source": "S3-lawnicons"
+  },
+  "com.vimeo.android.videoapp": {
+   "name": "Vimeo",
+   "source": "S3-lawnicons"
+  },
+  "com.vivaldi.browser": {
+   "name": "Vivaldi",
+   "source": "S3-lawnicons"
+  },
+  "com.vmware.view.client.android": {
+   "name": "VMware Horizon Client",
+   "source": "curated-audit"
+  },
+  "com.vsco.cam": {
+   "name": "VSCO",
+   "source": "S3-lawnicons"
+  },
+  "com.walmart.android": {
+   "name": "Walmart",
+   "source": "S3-lawnicons"
+  },
+  "com.waze": {
+   "name": "Waze",
+   "source": "S3-lawnicons"
+  },
+  "com.wbd.stream": {
+   "name": "HBO Max",
+   "source": "S3-lawnicons"
+  },
+  "com.wealthfront": {
+   "name": "Wealthfront",
+   "source": "curated-audit"
+  },
+  "com.wealthsimple.trade": {
+   "name": "Wealthsimple",
+   "source": "S3-lawnicons"
+  },
+  "com.weather.Weather": {
+   "name": "The Weather Channel",
+   "source": "S3-lawnicons"
+  },
+  "com.wendys.nutritiontool": {
+   "name": "Wendy's",
+   "source": "curated-audit"
+  },
+  "com.wf.wellsfargomobile": {
+   "name": "Wells Fargo",
+   "source": "S3-lawnicons"
+  },
+  "com.whatsapp": {
+   "name": "WhatsApp",
+   "source": "S3-lawnicons"
+  },
+  "com.whoop.android": {
+   "name": "WHOOP",
+   "source": "curated-audit"
+  },
+  "com.windscribe.vpn": {
+   "name": "Windscribe",
+   "source": "S3-lawnicons"
+  },
+  "com.windyty.android": {
+   "name": "Windy",
+   "source": "S3-lawnicons"
+  },
+  "com.wire": {
+   "name": "Wire",
+   "source": "S3-lawnicons"
+  },
+  "com.wireguard.android": {
+   "name": "Wireguard",
+   "source": "S3-lawnicons"
+  },
+  "com.withings.wiscale2": {
+   "name": "Withings Health Mate",
+   "source": "S3-lawnicons"
+  },
+  "com.wolfram.android.alpha": {
+   "name": "WolframAlpha Classic",
+   "source": "S3-lawnicons"
+  },
+  "com.wrike": {
+   "name": "Wrike",
+   "source": "S3-lawnicons"
+  },
+  "com.wunderground.android.weather": {
+   "name": "Weather Underground",
+   "source": "curated-audit"
+  },
+  "com.x8bit.bitwarden": {
+   "name": "Bitwarden",
+   "source": "S3-lawnicons"
+  },
+  "com.xodo.pdf.reader": {
+   "name": "Xodo",
+   "source": "S3-lawnicons"
+  },
+  "com.yahoo.mobile.client.android.mail": {
+   "name": "Yahoo! Mail",
+   "source": "S3-lawnicons"
+  },
+  "com.yahoo.mobile.client.android.weather": {
+   "name": "Yahoo! Weather",
+   "source": "S3-lawnicons"
+  },
+  "com.yandex.browser": {
+   "name": "Yandex Browser",
+   "source": "S3-lawnicons"
+  },
+  "com.yelp.android": {
+   "name": "Yelp",
+   "source": "S3-lawnicons"
+  },
+  "com.youku.phone": {
+   "name": "Youku",
+   "source": "S3-lawnicons"
+  },
+  "com.yubico.yubioath": {
+   "name": "Yubico Authenticator",
+   "source": "S3-lawnicons"
+  },
+  "com.zellepay.zelle": {
+   "name": "Zelle",
+   "source": "S3-lawnicons"
+  },
+  "com.zerotier.one": {
+   "name": "ZeroTier One",
+   "source": "S3-lawnicons"
+  },
+  "com.zhiliaoapp.musically": {
+   "name": "TikTok",
+   "source": "S3-lawnicons"
+  },
+  "com.zoho.mail": {
+   "name": "Zoho Mail",
+   "source": "S3-lawnicons"
+  },
+  "com.zoho.notebook": {
+   "name": "Zoho Notebook",
+   "source": "S3-lawnicons"
+  },
+  "com.zoho.vault": {
+   "name": "Zoho Vault",
+   "source": "curated-audit"
+  },
+  "com.zynga.words": {
+   "name": "Classic Words With Friends",
+   "source": "S3-lawnicons"
+  },
+  "cz.ackee.ventusky": {
+   "name": "Ventusky",
+   "source": "curated-audit"
+  },
+  "de.danoeh.antennapod": {
+   "name": "AntennaPod",
+   "source": "S3-lawnicons"
+  },
+  "de.flixbus.app": {
+   "name": "FlixBus",
+   "source": "S3-lawnicons"
+  },
+  "de.komoot.android": {
+   "name": "komoot",
+   "source": "S3-lawnicons"
+  },
+  "de.mobileconcepts.cyberghost": {
+   "name": "CyberGhost VPN",
+   "source": "S3-lawnicons"
+  },
+  "dnsfilter.android": {
+   "name": "personalDNSfilter",
+   "source": "S3-lawnicons"
+  },
+  "eu.faircode.email": {
+   "name": "FairEmail",
+   "source": "S3-lawnicons"
+  },
+  "exodusmovement.exodus": {
+   "name": "Exodus",
+   "source": "S3-lawnicons"
+  },
+  "flar2.devcheck": {
+   "name": "DevCheck",
+   "source": "S3-lawnicons"
+  },
+  "flipboard.app": {
+   "name": "Flipboard",
+   "source": "S3-lawnicons"
+  },
+  "fm.castbox.audiobook.radio.podcast": {
+   "name": "Castbox",
+   "source": "S3-lawnicons"
+  },
+  "im.vector.app": {
+   "name": "Element",
+   "source": "S3-lawnicons"
+  },
+  "in.startv.hotstar": {
+   "name": "JioHotstar",
+   "source": "S3-lawnicons"
+  },
+  "io.atomicwallet": {
+   "name": "Atomic Wallet",
+   "source": "S3-lawnicons"
+  },
+  "io.enpass.app": {
+   "name": "Enpass",
+   "source": "S3-lawnicons"
+  },
+  "io.filen.app": {
+   "name": "Filen",
+   "source": "S3-lawnicons"
+  },
+  "io.homeassistant.companion.android": {
+   "name": "Home Assistant",
+   "source": "S3-lawnicons"
+  },
+  "io.metamask": {
+   "name": "MetaMask",
+   "source": "S3-lawnicons"
+  },
+  "io.netbird.client": {
+   "name": "NetBird",
+   "source": "S3-lawnicons"
+  },
+  "io.strongapp.strong": {
+   "name": "Strong",
+   "source": "S3-lawnicons"
+  },
+  "is.xyz.mpv": {
+   "name": "mpv-android",
+   "source": "S3-lawnicons"
+  },
+  "jackpal.androidterm": {
+   "name": "Terminal Emulator",
+   "source": "S3-lawnicons"
+  },
+  "jp.gocro.smartnews.android": {
+   "name": "SmartNews",
+   "source": "S3-lawnicons"
+  },
+  "jp.naver.line.android": {
+   "name": "LINE",
+   "source": "S3-lawnicons"
+  },
+  "keepass2android.keepass2android": {
+   "name": "Keepass2Android",
+   "source": "S3-lawnicons"
+  },
+  "md.obsidian": {
+   "name": "Obsidian",
+   "source": "S3-lawnicons"
+  },
+  "me.ash.reader": {
+   "name": "Read You",
+   "source": "S3-lawnicons"
+  },
+  "me.lyft.android": {
+   "name": "Lyft",
+   "source": "S3-lawnicons"
+  },
+  "net.ivpn.client": {
+   "name": "IVPN",
+   "source": "S3-lawnicons"
+  },
+  "net.mullvad.mullvadvpn": {
+   "name": "Mullvad VPN",
+   "source": "S3-lawnicons"
+  },
+  "net.oneplus.weather": {
+   "name": "OnePlus Weather",
+   "source": "S3-lawnicons"
+  },
+  "net.openvpn.openvpn": {
+   "name": "OpenVPN Connect",
+   "source": "S3-lawnicons"
+  },
+  "net.osmand.plus": {
+   "name": "OsmAnd+",
+   "source": "S3-lawnicons"
+  },
+  "net.superblock.pushover": {
+   "name": "Pushover",
+   "source": "S3-lawnicons"
+  },
+  "net.tandem": {
+   "name": "Tandem",
+   "source": "S3-lawnicons"
+  },
+  "net.thunderbird.android": {
+   "name": "Thunderbird",
+   "source": "S3-lawnicons"
+  },
+  "no.mobitroll.kahoot.android": {
+   "name": "Kahoot",
+   "source": "S3-lawnicons"
+  },
+  "notion.id": {
+   "name": "Notion",
+   "source": "S3-lawnicons"
+  },
+  "org.adaway": {
+   "name": "AdAway",
+   "source": "S3-lawnicons"
+  },
+  "org.blokada.alarm": {
+   "name": "Blokada",
+   "source": "curated-audit"
+  },
+  "org.briarproject.briar.android": {
+   "name": "Briar",
+   "source": "S3-lawnicons"
+  },
+  "org.coursera.android": {
+   "name": "Coursera",
+   "source": "S3-lawnicons"
+  },
+  "org.deluge.trireme": {
+   "name": "Trireme for Deluge",
+   "source": "S3-lawnicons"
+  },
+  "org.dslul.openboard.inputmethod.latin": {
+   "name": "OpenBoard",
+   "source": "S3-lawnicons"
+  },
+  "org.edx.mobile": {
+   "name": "edX",
+   "source": "S3-lawnicons"
+  },
+  "org.fdroid.fdroid": {
+   "name": "F-Droid",
+   "source": "S3-lawnicons"
+  },
+  "org.fedorahosted.freeotp": {
+   "name": "FreeOTP Authenticator",
+   "source": "S3-lawnicons"
+  },
+  "org.fossify.calculator": {
+   "name": "Calculator",
+   "source": "S3-lawnicons"
+  },
+  "org.fossify.calendar": {
+   "name": "Fossify Calendar",
+   "source": "S3-lawnicons"
+  },
+  "org.fossify.camera": {
+   "name": "Fossify Camera",
+   "source": "S3-lawnicons"
+  },
+  "org.fossify.clock": {
+   "name": "Fossify Clock",
+   "source": "S3-lawnicons"
+  },
+  "org.fossify.contacts": {
+   "name": "Fossify Contacts",
+   "source": "S3-lawnicons"
+  },
+  "org.fossify.filemanager": {
+   "name": "Fossify File Manager",
+   "source": "S3-lawnicons"
+  },
+  "org.fossify.gallery": {
+   "name": "Fossify Gallery",
+   "source": "S3-lawnicons"
+  },
+  "org.fossify.home": {
+   "name": "Fossify Launcher",
+   "source": "S3-lawnicons"
+  },
+  "org.fossify.keyboard": {
+   "name": "Fossify Keyboard",
+   "source": "S3-lawnicons"
+  },
+  "org.fossify.messages": {
+   "name": "Fossify Messages",
+   "source": "S3-lawnicons"
+  },
+  "org.fossify.notes": {
+   "name": "Fossify Notes",
+   "source": "S3-lawnicons"
+  },
+  "org.fossify.paint": {
+   "name": "Fossify Paint",
+   "source": "S3-lawnicons"
+  },
+  "org.fossify.phone": {
+   "name": "Fossify Phone",
+   "source": "S3-lawnicons"
+  },
+  "org.fossify.voicerecorder": {
+   "name": "Fossify Voice Recorder",
+   "source": "S3-lawnicons"
+  },
+  "org.geometerplus.zlibrary.ui.android": {
+   "name": "FBReader",
+   "source": "curated-audit"
+  },
+  "org.getlantern.lantern": {
+   "name": "Lantern",
+   "source": "S2-wikidata"
+  },
+  "org.joinmastodon.android": {
+   "name": "Mastodon",
+   "source": "S3-lawnicons"
+  },
+  "org.khanacademy.android": {
+   "name": "Khan Academy",
+   "source": "S3-lawnicons"
+  },
+  "org.kman.AquaMail": {
+   "name": "Aqua Mail",
+   "source": "S3-lawnicons"
+  },
+  "org.ligi.passandroid": {
+   "name": "PassAndroid",
+   "source": "S3-lawnicons"
+  },
+  "org.lineageos.aperture": {
+   "name": "Camera",
+   "source": "S3-lawnicons"
+  },
+  "org.mozilla.firefox": {
+   "name": "Firefox",
+   "source": "S3-lawnicons"
+  },
+  "org.mozilla.focus": {
+   "name": "Firefox Focus",
+   "source": "S3-lawnicons"
+  },
+  "org.proninyaroslav.libretorrent": {
+   "name": "LibreTorrent",
+   "source": "S3-lawnicons"
+  },
+  "org.quantumbadger.redreader": {
+   "name": "RedReader",
+   "source": "S3-lawnicons"
+  },
+  "org.tasks": {
+   "name": "Tasks",
+   "source": "S3-lawnicons"
+  },
+  "org.telegram.messenger": {
+   "name": "AyuGram",
+   "source": "S3-lawnicons"
+  },
+  "org.telegram.messenger.web": {
+   "name": "AyuGram",
+   "source": "S3-lawnicons"
+  },
+  "org.thoughtcrime.securesms": {
+   "name": "Signal",
+   "source": "S3-lawnicons"
+  },
+  "org.torproject.torbrowser": {
+   "name": "Tor Browser",
+   "source": "S3-lawnicons"
+  },
+  "org.transdroid.full": {
+   "name": "Transdroid (Transdrone)",
+   "source": "S3-lawnicons"
+  },
+  "org.videolan.vlc": {
+   "name": "VLC",
+   "source": "S3-lawnicons"
+  },
+  "pl.solidexplorer2": {
+   "name": "Solid Explorer",
+   "source": "S3-lawnicons"
+  },
+  "ru.yandex.mail": {
+   "name": "Yandex Mail",
+   "source": "S3-lawnicons"
+  },
+  "ru.yandex.translate": {
+   "name": "Yandex Translate",
+   "source": "S3-lawnicons"
+  },
+  "ru.yandex.yandexmaps": {
+   "name": "Yandex Maps",
+   "source": "S3-lawnicons"
+  },
+  "tunein.player": {
+   "name": "TuneIn Radio",
+   "source": "S3-lawnicons"
+  },
+  "tv.twitch.android.app": {
+   "name": "Twitch",
+   "source": "S3-lawnicons"
+  },
+  "us.zoom.videomeetings": {
+   "name": "Zoom",
+   "source": "S3-lawnicons"
+  },
+  "wsj.reader_sp": {
+   "name": "WSJ",
+   "source": "S3-lawnicons"
+  },
+  "xyz.blueskyweb.app": {
+   "name": "Bluesky",
+   "source": "S3-lawnicons"
+  }
+ }
+}

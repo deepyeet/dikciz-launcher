@@ -269,7 +269,7 @@ UNHINTED_LABELS = {
     "com.beemdevelopment.aegis": "password_auth",
     "com.beeper.android": "messaging",
     "com.brave.browser": "browser",
-    "com.discord": "social_feeds",
+    "com.discord": "messaging",
     "com.duolingo": "learning_education",
     "com.fsck.k9": "email",
     "com.github.android": "files_dev_admin",
@@ -342,7 +342,7 @@ UNHINTED_LABELS = {
     "org.fossify.notes": "notes_tasks",
     "org.fossify.voicerecorder": "radio_audio_rec",
     "org.joinmastodon.android": "social_feeds",
-    "org.ligi.passandroid": "payments_wallet",
+    "org.ligi.passandroid": "transit_rideshare",
     "org.mozilla.firefox": "browser",
     "org.quantumbadger.redreader": "social_feeds",
     "org.telegram.messenger": "messaging",
@@ -420,7 +420,6 @@ FDROID_CATEGORY_TO_DOMAIN = {
     "Notification": "device_tools",
     "OCR": "device_tools",
     "Party Game": "games_casual_puzzle",
-    "Pass Wallet": "payments_wallet",
     "Password & 2FA": "password_auth",
     "Platformer Game": "games_action_rpg",
     "Podcast": "podcasts",
@@ -499,6 +498,25 @@ _WALLET_PAYMENT_TERMS = (
 )
 
 
+# F-Droid "Pass Wallet" apps hold loyalty cards,
+# tickets and passes; none is monetary payment by
+# category alone (CL-1 rubric rule 1). Audited per
+# package from name/summary; unknown Pass Wallet
+# packages are ambiguous and return None below.
+AUDITED_PASS_WALLET_PACKAGES = {
+    "business.braid.f_wallet": "transit_rideshare",
+    "co.timsmart.vouchervault": "groceries_deals",
+    "com.georgeyt9769.cardabase": "groceries_deals",
+    "com.sidhant.wallet": "payments_wallet",
+    "dev.maartje.hetsaldo": "transit_rideshare",
+    "io.github.vferries.encarte": "groceries_deals",
+    "me.d3sox.pdfwallet": "transit_rideshare",
+    "me.hackerchick.catima": "groceries_deals",
+    "nz.eloque.foss_wallet": "transit_rideshare",
+    "org.ligi.passandroid": "transit_rideshare",
+}
+
+
 def fdroid_domain(package, categories, name, summary):
     """Leaf domain for one F-Droid package, or None.
 
@@ -508,6 +526,8 @@ def fdroid_domain(package, categories, name, summary):
     """
     if package in AUDITED_SECURITY_PACKAGES:
         return AUDITED_SECURITY_PACKAGES[package]
+    if "Pass Wallet" in categories:
+        return AUDITED_PASS_WALLET_PACKAGES.get(package)
     domains = {
         FDROID_CATEGORY_TO_DOMAIN[category]
         for category in categories

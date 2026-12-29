@@ -42,7 +42,7 @@ sys.path.insert(
 )
 from build_real_corpus import (  # noqa: E402
     DOMAINS, HINT_OVERRIDES, HINT_TO_DOMAIN, UNHINTED_LABELS,
-    developer_group,
+    developer_group, fdroid_domain, load_alias_corpus,
 )
 from train_category_classifier import (  # noqa: E402
     ICON_TOTAL_CAP, projection_hash,
@@ -418,6 +418,63 @@ def main():
                 "encryption lexicon and is not on the "
                 "audited allow list",
             )
+
+    # CL-1: taxonomy rubric covers every domain/bucket,
+    # alias display names are 1:1 with the catalog, and
+    # the Discord/PassAndroid boundary labels hold.
+    rubric_path = (ROOT / "scripts/category_classifier"
+                   / "TAXONOMY_RUBRIC.md")
+    check(rubric_path.is_file(), "TAXONOMY_RUBRIC.md missing")
+    if rubric_path.is_file():
+        rubric = rubric_path.read_text(encoding="utf-8")
+        for domain in DOMAINS:
+            check(domain in rubric,
+                  f"rubric missing domain {domain}")
+    names_path = (ROOT / "scripts/category_classifier"
+                  / "alias-display-names-v1.json")
+    check(names_path.is_file(),
+          "alias-display-names-v1.json missing")
+    if names_path.is_file():
+        display = json.loads(
+            names_path.read_text(encoding="utf-8"))
+        names = display.get("names", {})
+        catalog_packages = {
+            entry["packageName"]
+            for entry in catalog["entries"]
+        }
+        check(set(names) == catalog_packages,
+              "display names not 1:1 with alias catalog: "
+              f"missing {sorted(catalog_packages - set(names))[:5]} "
+              f"extra {sorted(set(names) - catalog_packages)[:5]}")
+        curated = 0
+        for package, row in names.items():
+            name = row.get("name", "")
+            check(1 <= len(name) <= 40
+                  and len(name.split()) <= 6,
+                  f"display name prose-like: {package} {name!r}")
+            check(row.get("source") in (
+                "S1-fdroid", "S2-wikidata", "S3-lawnicons",
+                "S4-arcticons", "curated-audit"),
+                f"display name bad source: {package}")
+            curated += row.get("source") == "curated-audit"
+        check(curated <= 47,
+              f"curated-audit display names {curated} > 47")
+    alias_domains = {
+        row["packageName"]: row["domain"]
+        for row in load_alias_corpus()
+    }
+    check(alias_domains.get("com.discord") == "messaging",
+          "Discord must label messaging (rubric rule 2)")
+    check(alias_domains.get("org.ligi.passandroid")
+          == "transit_rideshare",
+          "PassAndroid must label transit (rubric rule 1)")
+    check(fdroid_domain("me.hackerchick.catima",
+                        ["Pass Wallet"], "Catima", "")
+          == "groceries_deals",
+          "Catima must label groceries_deals")
+    check(fdroid_domain("example.unknown.passwallet",
+                        ["Pass Wallet"], "Unknown", "") is None,
+          "unknown Pass Wallet must be ambiguous, not Finance")
 
     if errors:
         for error in errors[:50]:
