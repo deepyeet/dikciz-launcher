@@ -15,7 +15,6 @@
     <string name="dikciz_smart_confirm_title">Turn on smart features?</string>
     <string name="dikciz_smart_confirm_arrangement">Changes how your drawer is arranged</string>
     <string name="dikciz_smart_done">Smart features are on</string>
-    <string name="dikciz_smart_undo">Undo</string>
     <string name="dikciz_smart_change_graph_search">Search learns which apps you open after each other, on this phone</string>
     <string name="dikciz_smart_change_graph_surfaces">The taskbar and Frequent use what you usually open next</string>
     <string name="dikciz_smart_change_query_prior">Search remembers your picks, hashed on this phone and never backed up</string>

@@ -1365,6 +1365,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         }
     }
 
+    // AccessibilityFocus: landing TalkBack focus on the
+    // search field is the point of the FocusOnly row.
+    @android.annotation.SuppressLint("AccessibilityFocus")
     private fun arrived(
         fromLayout: Boolean = false,
         // Snapshot at arrival: a query typed while the first
