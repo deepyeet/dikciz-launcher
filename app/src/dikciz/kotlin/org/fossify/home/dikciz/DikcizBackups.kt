@@ -1417,11 +1417,21 @@ internal object DikcizBackups {
                 // journal after-document is read, so undo,
                 // crash recovery and the applied tree agree.
                 // Preview never reaches here and changes
-                // nothing live.
+                // nothing live. A share restore is the
+                // exception: its stage already carries this
+                // phone's live stamp (mergeLiveLearning), so
+                // a pending notice or offer must survive
+                // exactly as it was, not be marked done.
+                val isShareRestore =
+                    v3?.preset == DikcizBackupV3.Preset.SHARE
                 val restoredConfiguration =
-                    DikcizSmartDefaultsMigration.restored(
-                        stagedLoad.configuration,
-                    )
+                    if (isShareRestore) {
+                        stagedLoad.configuration
+                    } else {
+                        DikcizSmartDefaultsMigration.restored(
+                            stagedLoad.configuration,
+                        )
+                    }
                 if (restoredConfiguration !=
                     stagedLoad.configuration
                 ) {
@@ -1439,9 +1449,7 @@ internal object DikcizBackups {
                         stagedLoad.migration,
                     )
                     stagedStore.save(
-                        DikcizSmartDefaultsMigration.restored(
-                            stagedLoad.configuration,
-                        ),
+                        restoredConfiguration,
                         DikcizUndoContext.system(
                             "categoriesWidgetMigration",
                             skipJournalReason = "migration",

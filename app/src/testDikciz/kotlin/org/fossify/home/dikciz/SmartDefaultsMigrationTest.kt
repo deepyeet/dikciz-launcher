@@ -168,6 +168,56 @@ class SmartDefaultsMigrationTest {
     }
 
     @Test
+    fun futureOrUnknownStampIsMalformedNotTrusted() {
+        fun withRaw(raw: String) = base().copy(
+            launcherNamespaces = JSONObject(
+                "{\"smartDefaults\":$raw}",
+            ),
+        )
+        val future = withRaw(
+            "{\"version\":2,\"state\":\"applied\"," +
+                "\"notice\":\"done\",\"changes\":{}}",
+        )
+        assertNull(
+            DikcizSmartDefaultsMigration.stampOf(future),
+        )
+        assertTrue(
+            DikcizSmartDefaultsMigration.stampMalformed(future),
+        )
+        val unknownId = withRaw(
+            "{\"version\":1,\"state\":\"applied\"," +
+                "\"notice\":\"pending\",\"changes\":" +
+                "{\"root.enabled\":false}}",
+        )
+        assertNull(
+            DikcizSmartDefaultsMigration.stampOf(unknownId),
+        )
+        // Carry preserves a malformed current stamp raw,
+        // so a whole-document write cannot turn the
+        // resolver's offer into an automatic migration.
+        val forged = DikcizSmartDefaultsMigration.withStamp(
+            base(), stamp(pending = false),
+        )
+        val carried = DikcizSmartDefaultsMigration.carryStamp(
+            future, forged,
+        )
+        assertTrue(
+            DikcizSmartDefaultsMigration.stampMalformed(
+                carried,
+            ),
+        )
+        // No readable current config: incoming stamp is
+        // stripped, never adopted.
+        assertNull(
+            DikcizSmartDefaultsMigration.stampOf(
+                DikcizSmartDefaultsMigration.withoutStamp(
+                    forged,
+                ),
+            ),
+        )
+    }
+
+    @Test
     fun recordingHeldUntilNoticeShown() {
         val held = DikcizSmartDefaultsMigration::recordingHeld
         assertTrue(held(stamp(), false))

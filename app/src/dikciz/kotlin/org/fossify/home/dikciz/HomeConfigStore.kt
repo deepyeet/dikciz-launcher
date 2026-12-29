@@ -1340,12 +1340,22 @@ internal class HomeConfigStore(
         // forged or cleared by a whole-document write.
         // Restore does not use this path; it adjusts the
         // staged stamp itself (DikcizBackups).
-        val carried = if (probe != null) {
-            DikcizSmartDefaultsMigration.carryStamp(
-                probe, parsed.configuration,
+        val carried = when {
+            probe != null ->
+                DikcizSmartDefaultsMigration.carryStamp(
+                    probe, parsed.configuration,
+                )
+            // No readable current config (missing or
+            // corrupt root): there is no current stamp to
+            // keep, so an incoming one is still ignored,
+            // never adopted. Staged (override-root)
+            // replaces are internal restore plumbing and
+            // keep the staged document as staged.
+            environment.isOverrideRoot ->
+                parsed.configuration
+            else -> DikcizSmartDefaultsMigration.withoutStamp(
+                parsed.configuration,
             )
-        } else {
-            parsed.configuration
         }
         val configuration = DikcizCategoriesWidgetMigration.applyMigration(
             carried,

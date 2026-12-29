@@ -69,7 +69,10 @@ internal object DikcizSmartDefaultsMigration {
         val raw = configuration.launcherNamespaces
             .opt(NAMESPACE_KEY) as? JSONObject ?: return null
         val version = raw.optInt("version", -1)
-        if (version < 1) return null
+        // A stamp from another version is malformed here:
+        // its semantics are not this build's to guess, so
+        // it leads to an offer, never to silent trust.
+        if (version != DikcizSmartDefaults.VERSION) return null
         val state = when (raw.optString("state")) {
             "applied" -> DikcizSmartDefaultsStamp.State.Applied
             "offer" -> DikcizSmartDefaultsStamp.State.Offer
@@ -87,6 +90,11 @@ internal object DikcizSmartDefaultsMigration {
         val keys = changesObject.keys()
         while (keys.hasNext()) {
             val key = keys.next()
+            // Only ids apply() can write; anything else is
+            // a forged or future stamp, treated malformed.
+            if (key !in DikcizSmartDefaults.classifiedIds) {
+                return null
+            }
             changes[key] = when (val value =
                 changesObject.opt(key)) {
                 is Boolean, is String -> value
@@ -154,12 +162,40 @@ internal object DikcizSmartDefaultsMigration {
         val stamp = stampOf(before)
         val namespaces = copyObject(after.launcherNamespaces)
         if (stamp == null) {
-            namespaces.remove(NAMESPACE_KEY)
+            // A malformed current stamp is preserved raw:
+            // dropping it would turn the resolver's offer
+            // into an automatic migration. No stamp at
+            // all means the incoming one is ignored.
+            val raw = before.launcherNamespaces
+                .opt(NAMESPACE_KEY)
+            if (raw == null) {
+                namespaces.remove(NAMESPACE_KEY)
+            } else {
+                namespaces.put(NAMESPACE_KEY, raw)
+            }
             return after.copy(launcherNamespaces = namespaces)
         }
         return withStamp(
             after.copy(launcherNamespaces = namespaces),
             stamp,
+        )
+    }
+
+    /** Incoming document with any stamp removed. */
+    fun withoutStamp(
+        configuration: HomeConfiguration,
+    ): HomeConfiguration {
+        if (!configuration.launcherNamespaces
+                .has(NAMESPACE_KEY)
+        ) {
+            return configuration
+        }
+        val namespaces = copyObject(
+            configuration.launcherNamespaces,
+        )
+        namespaces.remove(NAMESPACE_KEY)
+        return configuration.copy(
+            launcherNamespaces = namespaces,
         )
     }
 

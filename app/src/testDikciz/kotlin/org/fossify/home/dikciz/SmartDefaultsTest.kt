@@ -280,4 +280,60 @@ class SmartDefaultsTest {
             as SuggestionsHomeWidget
         assertNull(widget.ranking)
     }
+
+    @Test
+    fun frequentRevertTouchesOnlyChangedWidgets() {
+        // One widget already Dynamic (owner choice), one
+        // unset. Undo must unset only the one apply set.
+        val original = base(
+            widgets = listOf(
+                frequent(),
+                frequent(DikcizSuggestionsRanking.Dynamic)
+                    .copy(id = "frequent2"),
+            ),
+        )
+        val applied = DikcizSmartDefaults.apply(
+            original,
+            DikcizSmartDefaults.Audience.Existing,
+        )
+        val reverted = DikcizSmartDefaults.revert(
+            applied.configuration, applied.changes,
+        )
+        val widgets = reverted.pages.single().widgets
+            .filterIsInstance<SuggestionsHomeWidget>()
+        assertNull(widgets[0].ranking)
+        assertEquals(
+            DikcizSuggestionsRanking.Dynamic,
+            widgets[1].ranking,
+        )
+    }
+
+    @Test
+    fun revertIgnoresForgedPreviousValues() {
+        val config = base(
+            drawerOrganization =
+                DikcizDrawerOrganizationConfiguration(
+                    withinCategorySort =
+                        DrawerAppSortMode.Smart,
+                    autoCategorizeNewApps = true,
+                ),
+        )
+        val forged = listOf(
+            DikcizSmartDefaults.Change(
+                "drawerOrganization.withinCategorySort",
+                0, "not-a-mode",
+            ),
+            DikcizSmartDefaults.Change(
+                "drawerOrganization.autoCategorizeNewApps",
+                0, "yes",
+            ),
+            DikcizSmartDefaults.Change(
+                "frequent.ranking", 0, "not-json",
+            ),
+        )
+        assertEquals(
+            config,
+            DikcizSmartDefaults.revert(config, forged),
+        )
+    }
 }

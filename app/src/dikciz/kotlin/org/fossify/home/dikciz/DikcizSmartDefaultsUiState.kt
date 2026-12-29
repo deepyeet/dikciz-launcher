@@ -147,6 +147,15 @@ internal fun DikcizHomeActivity.buildSmartDefaultsCard(): View? {
     val stamp = DikcizSmartDefaultsMigration.stampOf(configuration)
         ?: return null
     if (!stamp.noticePending) return null
+    // Only Applied (notice) and Offer have a card. A
+    // Declined stamp with notice pending is not an
+    // offer: rendering one would strand the owner on a
+    // card whose Keep-as-is can never finish.
+    if (stamp.state ==
+        DikcizSmartDefaultsStamp.State.Declined
+    ) {
+        return null
+    }
     val density = resources.displayMetrics.density
     fun dp(value: Int) = (value * density).roundToInt()
     val isNotice =
@@ -362,27 +371,50 @@ internal fun DikcizHomeActivity.confirmTurnOnAllSmartFeatures(
         onConfirm = {
             var applied: List<DikcizSmartDefaults.Change> =
                 emptyList()
+            var noticeStillPending = false
             val saved = updateConfiguration { current ->
                 val result = DikcizSmartDefaults.apply(
                     current,
                     DikcizSmartDefaults.Audience.TurnOnAll,
                 )
                 applied = result.changes
-                DikcizSmartDefaultsMigration.withStamp(
-                    result.configuration,
-                    DikcizSmartDefaultsStamp(
-                        version = DikcizSmartDefaults.VERSION,
-                        state =
-                            DikcizSmartDefaultsStamp.State.Applied,
-                        noticePending = false,
-                        changes = emptyMap(),
-                    ),
-                )
+                // A pending migration notice is not this
+                // confirmation's to clear: it lists changes
+                // already applied (keyboard, recording)
+                // that this preview does not, and recording
+                // stays held until that card is laid out.
+                // Keep its stamp and changes untouched.
+                val currentStamp =
+                    DikcizSmartDefaultsMigration.stampOf(current)
+                if (currentStamp != null &&
+                    currentStamp.noticePending &&
+                    currentStamp.state ==
+                    DikcizSmartDefaultsStamp.State.Applied
+                ) {
+                    noticeStillPending = true
+                    DikcizSmartDefaultsMigration.withStamp(
+                        result.configuration,
+                        currentStamp,
+                    )
+                } else {
+                    DikcizSmartDefaultsMigration.withStamp(
+                        result.configuration,
+                        DikcizSmartDefaultsStamp(
+                            version = DikcizSmartDefaults.VERSION,
+                            state =
+                                DikcizSmartDefaultsStamp.State.Applied,
+                            noticePending = false,
+                            changes = emptyMap(),
+                        ),
+                    )
+                }
             }
             if (saved) {
                 DikcizInstallState.setSmartDefaultsSeen(this)
-                DikcizSmartDefaultsUiState.noticeShownInProcess =
-                    true
+                if (!noticeStillPending) {
+                    DikcizSmartDefaultsUiState
+                        .noticeShownInProcess = true
+                }
                 syncGraphWiring()
                 refreshAgentCards()
                 refreshDock(userInitiated = false)

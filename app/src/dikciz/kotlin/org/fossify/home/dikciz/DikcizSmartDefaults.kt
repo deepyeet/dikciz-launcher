@@ -2,6 +2,7 @@ package org.fossify.home.dikciz
 
 import androidx.annotation.StringRes
 import org.fossify.home.R
+import org.json.JSONArray
 
 /**
  * Smart features on by default (D29-8, plan 3.1-3.2).
@@ -29,7 +30,12 @@ internal object DikcizSmartDefaults {
 
     enum class Audience { Fresh, Existing, TurnOnAll }
 
-    /** [previous] is a Boolean, a short enum name, or null. */
+    /**
+     * [previous] is a Boolean, a short enum name, null,
+     * or (frequent.ranking) a JSON array of the widget
+     * ids this apply changed, so revert touches exactly
+     * those widgets and no owner-set Dynamic ranking.
+     */
     data class Change(
         val id: String,
         @StringRes val label: Int,
@@ -237,7 +243,10 @@ internal object DikcizSmartDefaults {
             changes += Change(
                 "frequent.ranking",
                 R.string.dikciz_smart_change_frequent_ranking,
-                null,
+                JSONArray(
+                    frequent.filter { it.ranking == null }
+                        .map { it.id },
+                ).toString(),
             )
             config = config.copy(
                 pages = config.pages.map { page ->
@@ -525,7 +534,23 @@ internal object DikcizSmartDefaults {
                 )
             }
             "frequent.ranking" -> {
-                if (previous != null) {
+                // Only the widgets apply changed (ids in
+                // previous). A null previous is the
+                // pre-review stamp shape: it recorded no
+                // ids, so it keeps the old all-Dynamic
+                // revert. Anything unparseable is a no-op,
+                // never a guess at owner values.
+                val ids: Set<String>? = when (previous) {
+                    null -> null
+                    is String -> runCatching {
+                        val array = JSONArray(previous)
+                        (0 until array.length())
+                            .map { array.getString(it) }
+                            .toSet()
+                    }.getOrNull()
+                    else -> null
+                }
+                if (previous != null && ids == null) {
                     config
                 } else {
                     config.copy(
@@ -537,7 +562,9 @@ internal object DikcizSmartDefaults {
                                         SuggestionsHomeWidget &&
                                         widget.ranking ==
                                         DikcizSuggestionsRanking
-                                            .Dynamic
+                                            .Dynamic &&
+                                        (ids == null ||
+                                            widget.id in ids)
                                     ) {
                                         widget.copy(ranking = null)
                                     } else {
@@ -550,9 +577,16 @@ internal object DikcizSmartDefaults {
                 }
             }
             "drawerOrganization.withinCategorySort" -> {
+                // An invalid previous is a forged stamp:
+                // no-op, never unset the owner's value.
                 if (config.drawerOrganization
                         .withinCategorySort ==
-                    DrawerAppSortMode.Smart
+                    DrawerAppSortMode.Smart &&
+                    (previous == null ||
+                        (previous is String &&
+                            DrawerAppSortMode
+                                .fromPersistedValue(previous) !=
+                            null))
                 ) {
                     config.copy(
                         drawerOrganization = config
@@ -570,7 +604,8 @@ internal object DikcizSmartDefaults {
             }
             "drawerOrganization.autoCategorizeNewApps" -> {
                 if (config.drawerOrganization
-                        .autoCategorizeNewApps == true
+                        .autoCategorizeNewApps == true &&
+                    (previous == null || previous is Boolean)
                 ) {
                     config.copy(
                         drawerOrganization = config
@@ -585,7 +620,12 @@ internal object DikcizSmartDefaults {
             }
             "drawerOrganization.categoryOrder" -> {
                 if (config.drawerOrganization.categoryOrder ==
-                    DrawerCategoryOrderMode.Smart
+                    DrawerCategoryOrderMode.Smart &&
+                    (previous == null ||
+                        (previous is String &&
+                            DrawerCategoryOrderMode
+                                .fromPersistedValue(previous) !=
+                            null))
                 ) {
                     config.copy(
                         drawerOrganization = config
@@ -604,7 +644,12 @@ internal object DikcizSmartDefaults {
             "categoryOrganization.drawerBrowseMode" -> {
                 if (config.categoryOrganization
                         .drawerBrowseMode ==
-                    DrawerBrowseMode.Grouped
+                    DrawerBrowseMode.Grouped &&
+                    (previous == null ||
+                        (previous is String &&
+                            DrawerBrowseMode
+                                .fromPersistedValue(previous) !=
+                            null))
                 ) {
                     config.copy(
                         categoryOrganization = config
