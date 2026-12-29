@@ -58,8 +58,10 @@ internal data class DikcizCategoryVerdict(
 
 /**
  * Tokenisation exactly as
- * `scripts/category_classifier/train_category_classifier.py`
- * does it; the held-out eval test fails if they drift.
+ * `scripts/category_classifier/tokenizer_v2.py` does it
+ * (CL-7); the 100-case parity fixture fails if they drift.
+ * ASCII behaviour matches the v1 tokenizer, so shipped
+ * model features keep matching.
  */
 internal object DikcizClassifierTokens {
     private val STOP_TOKENS = setOf(
@@ -69,39 +71,202 @@ internal object DikcizClassifierTokens {
         "activity", "launcher", "google", "samsung", "microsoft",
         "meta",
     )
+
+    /** Mirrors DEFAULT_MORPHEMES in tokenizer_v2.py. */
+    val DEFAULT_MORPHEMES = listOf(
+        "account", "alarm", "album", "audio", "auth", "backup",
+        "bank", "battery", "bible", "bike", "book", "browser",
+        "budget", "calculator", "calendar", "camera", "cast", "casts",
+        "chat", "chess", "clock", "cloud", "comic", "comics",
+        "compass", "convert", "crypto", "currency", "dating", "delivery",
+        "diary", "dict", "dictionary", "docs", "document", "download",
+        "drive", "editor", "email", "expenses", "files", "finance",
+        "fitness", "flash", "flight", "flights", "food", "gallery",
+        "game", "games", "grocery", "health", "home", "hotel",
+        "hotels", "icon", "image", "invest", "keyboard", "launcher",
+        "learn", "library", "mail", "manga", "maps", "market",
+        "meet", "message", "messages", "messenger", "money", "movie",
+        "movies", "music", "news", "notes", "office", "password",
+        "payment", "payments", "photo", "photos", "player", "pocket",
+        "podcast", "podcasts", "price", "radio", "reader", "recipe",
+        "recipes", "record", "recorder", "remote", "ride", "rides",
+        "running", "scan", "scanner", "school", "search", "security",
+        "shop", "shopping", "sleep", "social", "sport", "sports",
+        "store", "stream", "taxi", "ticket", "tickets", "timer",
+        "todo", "train", "translate", "translator", "travel", "video",
+        "videos", "wallet", "weather", "workout", "yoga",
+    )
+
     private val DIGIT_LETTER = Regex("([0-9])([a-z])")
     private val LETTER_DIGIT = Regex("([a-z])([0-9])")
-    private val NON_TOKEN = Regex("[^a-z0-9]+")
     private val CAMEL_BOUNDARY = Regex("([a-z])([A-Z])")
+    private val MAIN_SUFFIXES = listOf(
+        "Activity", "Launcher", "Splash", "Alias", "Main", "App",
+    )
     private const val GRAM = 3
 
-    fun tokens(text: String): Set<String> =
-        text.lowercase(Locale.ROOT)
+    private fun isWordChar(char: Char): Boolean =
+        when (Character.getType(char).toByte()) {
+            Character.UPPERCASE_LETTER, Character.LOWERCASE_LETTER,
+            Character.TITLECASE_LETTER, Character.MODIFIER_LETTER,
+            Character.OTHER_LETTER, Character.DECIMAL_DIGIT_NUMBER,
+            Character.LETTER_NUMBER, Character.OTHER_NUMBER -> true
+            else -> false
+        }
+
+    fun tokens(text: String): Set<String> {
+        val normalized = java.text.Normalizer.normalize(
+            text, java.text.Normalizer.Form.NFKC,
+        ).lowercase(Locale.ROOT)
             .replace(DIGIT_LETTER, "$1 $2")
             .replace(LETTER_DIGIT, "$1 $2")
-            .split(NON_TOKEN)
-            .filterTo(mutableSetOf()) {
-                it.length >= 2 && it !in STOP_TOKENS
+        val result = mutableSetOf<String>()
+        val current = StringBuilder()
+        fun flush() {
+            if (current.isNotEmpty()) {
+                val word = current.toString()
+                if (word.length >= 2 && word !in STOP_TOKENS) {
+                    result += word
+                }
+                current.clear()
             }
+        }
+        for (char in normalized) {
+            if (isWordChar(char)) current.append(char) else flush()
+        }
+        flush()
+        return result
+    }
 
     fun packageTokens(packageName: String): Set<String> =
         packageName.split('.').flatMapTo(mutableSetOf()) {
             tokens(it.replace(CAMEL_BOUNDARY, "$1 $2"))
         }
 
-    /** The model's binary features for one app. */
-    fun features(signals: DikcizAppClassifierSignals): Set<String> {
+    private fun isCjk(char: Char): Boolean {
+        val code = char.code
+        return code in 0x4E00..0x9FFF || code in 0x3400..0x4DBF ||
+            code in 0x3040..0x309F || code in 0x30A0..0x30FF ||
+            code in 0xAC00..0xD7A3
+    }
+
+    /** Han/Kana/Hangul unigrams + bigrams over maximal runs. */
+    fun cjkFeatures(text: String): Set<String> {
+        val normalized = java.text.Normalizer.normalize(
+            text, java.text.Normalizer.Form.NFKC,
+        )
         val features = mutableSetOf<String>()
-        packageTokens(signals.packageName).forEach {
-            features += "pkg:$it"
+        var run = mutableListOf<Char>()
+        fun flush() {
+            for (index in run.indices) {
+                features += "cjk:" + run[index]
+                if (index + 1 < run.size) {
+                    features += "cjk:" + run[index] + run[index + 1]
+                }
+            }
+            run = mutableListOf()
+        }
+        for (char in normalized) {
+            if (isCjk(char)) run += char else flush()
+        }
+        flush()
+        return features
+    }
+
+    /**
+     * DP morpheme splitter: maximise covered characters,
+     * tie-break fewer morphemes then lexicographically
+     * smallest sequence, exactly as tokenizer_v2.py.
+     */
+    fun splitMorphemes(
+        token: String,
+        morphemes: List<String>,
+    ): List<String> {
+        if (token.length < 6) return emptyList()
+        val candidates = morphemes.filter {
+            it.length >= 4 && it.length < token.length
+        }
+        // best[start] = (covered, -count, sequence)
+        val best = arrayOfNulls<Triple<Int, Int, List<String>>>(
+            token.length + 1,
+        )
+        best[token.length] = Triple(0, 0, emptyList())
+        for (start in token.length - 1 downTo 0) {
+            val options = mutableListOf(best[start + 1]!!)
+            for (morpheme in candidates) {
+                if (token.startsWith(morpheme, start)) {
+                    val rest = best[start + morpheme.length]!!
+                    options += Triple(
+                        rest.first + morpheme.length,
+                        rest.second - 1,
+                        listOf(morpheme) + rest.third,
+                    )
+                }
+            }
+            val topScore = options.maxOf { it.first * 1000 + it.second }
+            best[start] = options
+                .filter { it.first * 1000 + it.second == topScore }
+                .minWithOrNull(
+                    compareBy { it.third.joinToString(",") },
+                )
+        }
+        val (covered, _, sequence) = best[0]!!
+        return if (sequence.isEmpty() || covered < 4) {
+            emptyList()
+        } else {
+            sequence
+        }
+    }
+
+    fun mainActFeatures(
+        mainActivityClass: String?,
+    ): Set<String> {
+        if (mainActivityClass.isNullOrEmpty()) return emptySet()
+        var stem = mainActivityClass.substringAfterLast('.')
+        var changed = true
+        while (changed) {
+            changed = false
+            for (suffix in MAIN_SUFFIXES) {
+                if (stem.endsWith(suffix) &&
+                    stem.length > suffix.length
+                ) {
+                    stem = stem.dropLast(suffix.length)
+                    changed = true
+                }
+            }
+        }
+        if (stem.isEmpty() || stem in MAIN_SUFFIXES) return emptySet()
+        return tokens(stem.replace(CAMEL_BOUNDARY, "$1 $2"))
+            .mapTo(mutableSetOf()) { "main_act:$it" }
+    }
+
+    /** The model's binary features for one app. */
+    fun features(
+        signals: DikcizAppClassifierSignals,
+        morphemes: List<String> = DEFAULT_MORPHEMES,
+    ): Set<String> {
+        val features = mutableSetOf<String>()
+        for (token in packageTokens(signals.packageName)) {
+            features += "pkg:$token"
+            splitMorphemes(token, morphemes).forEach {
+                features += "pkg_sub:$it"
+            }
         }
         for (token in tokens(signals.label)) {
             features += "label:$token"
-            val padded = "##$token##"
-            for (index in 0..padded.length - GRAM) {
-                features += "char:" + padded.substring(index, index + GRAM)
+            splitMorphemes(token, morphemes).forEach {
+                features += "pkg_sub:$it"
+            }
+            if (token.none { isCjk(it) }) {
+                val padded = "##$token##"
+                for (index in 0..padded.length - GRAM) {
+                    features +=
+                        "char:" + padded.substring(index, index + GRAM)
+                }
             }
         }
+        features += cjkFeatures(signals.label)
+        features += mainActFeatures(signals.mainActivityClass)
         val prose = listOfNotNull(signals.descriptionText) +
             signals.ownerNotesTags
         tokens(prose.joinToString(" ")).forEach { features += "desc:$it" }
@@ -329,7 +494,12 @@ internal class DikcizCategoryClassifierV2(
         val textScores = model.bias.copyOf()
         var matched = false
         var textMatched = false
-        for (feature in DikcizClassifierTokens.features(signals)) {
+        val morphemes = model.subwordMorphemes.ifEmpty {
+            DikcizClassifierTokens.DEFAULT_MORPHEMES
+        }
+        for (feature in DikcizClassifierTokens.features(
+            signals, morphemes,
+        )) {
             val entry = model.features[feature] ?: continue
             matched = true
             val text = !feature.startsWith("perm:")

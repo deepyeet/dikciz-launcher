@@ -71,6 +71,9 @@ from build_real_corpus import (  # noqa: E402
 from asset_codec_v2 import (  # noqa: E402
     decode_model_features, decode_popular,
 )
+from tokenizer_v2 import (  # noqa: E402
+    package_tokens, row_features_v2, tokens,
+)
 
 ASSETS_DIR = ROOT / "app/src/dikciz/assets/categories"
 POPULAR_PATH = ASSETS_DIR / "popular-apps-v1.json"
@@ -96,14 +99,6 @@ LEARNING_RATE = 0.5
 SEED = 20261228
 QUANT_SCALE = 256
 ICON_TOTAL_CAP = 0.12
-
-STOP_TOKENS = {
-    "app", "apps", "android", "mobile", "the", "and", "for",
-    "with", "your", "you", "free", "pro", "plus", "lite",
-    "beta", "com", "org", "net", "io", "co", "main",
-    "activity", "launcher", "google", "samsung", "microsoft",
-    "meta",
-}
 
 # Explicit manifest roles (DW-7 EXPLICIT_MANIFEST_ROLE
 # tier) and ApplicationInfo.category values. These are
@@ -227,49 +222,13 @@ def projection_hash():
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def tokens(text):
-    text = re.sub(r"([0-9])([a-z])", r"\1 \2", text.lower())
-    text = re.sub(r"([a-z])([0-9])", r"\1 \2", text)
-    return {
-        token for token in re.split(r"[^a-z0-9]+", text)
-        if len(token) >= 2 and token not in STOP_TOKENS
-    }
-
-
-def package_tokens(package_name):
-    found = set()
-    for segment in package_name.split("."):
-        segment = re.sub(r"([a-z])([A-Z])", r"\1 \2", segment)
-        found |= tokens(segment)
-    return found
-
-
 def row_features(row, ablate=()):
-    """Binary feature set for one corpus/augmentation row."""
-    features = set()
-    if "pkg" not in ablate and row.get("packageName"):
-        for token in package_tokens(row["packageName"]):
-            features.add("pkg:" + token)
-    if "label" not in ablate and row.get("name"):
-        for token in tokens(row["name"]):
-            features.add("label:" + token)
-            padded = "##" + token + "##"
-            for index in range(len(padded) - 2):
-                features.add("char:" + padded[index:index + 3])
-    if "desc" not in ablate and row.get("descriptionTokens"):
-        for token in row["descriptionTokens"]:
-            features.add("desc:" + token)
-    elif "desc" not in ablate:
-        description = row.get("summary") or row.get("description")
-        if not description and row.get("aliasTerms"):
-            description = " ".join(row["aliasTerms"])
-        if description:
-            for token in tokens(description):
-                features.add("desc:" + token)
-    if "perm" not in ablate:
-        for permission in row.get("permissions", []):
-            features.add("perm:" + permission)
-    return features
+    """Binary feature set for one corpus/augmentation row.
+
+    CL-7: delegates to tokenizer_v2 (pkg_sub, cjk,
+    main_act, Unicode label tokens).
+    """
+    return row_features_v2(row, ablate)
 
 
 def load_augmentation():

@@ -67,7 +67,8 @@ ALIAS_CATALOG = ROOT / "app/src/dikciz/assets/search/app-aliases.json"
 PACKAGE_RE = re.compile(
     r"^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$"
 )
-FEATURE_RE = re.compile(r"^(pkg|label|char|desc|perm):\S+$")
+FEATURE_RE = re.compile(
+    r"^(pkg|pkg_sub|label|char|cjk|desc|perm|main_act):\S+$")
 
 # D29-2 encryption lexicon, mirroring
 # DikcizClassifierLexicon (package segments only here:
@@ -606,6 +607,17 @@ def main():
           f"python-only {sorted(INFORMATIVE_PERMISSIONS - kotlin_perms)}")
     check(len(INFORMATIVE_PERMISSIONS) == 22,
           "informative permissions != 22")
+
+    # CL-7: default morpheme parity Kotlin <-> Python.
+    from tokenizer_v2 import DEFAULT_MORPHEMES
+    classifier_kt = (
+        ROOT / "app/src/dikciz/kotlin/org/fossify/home/dikciz"
+        / "DikcizCategoryClassifierV2.kt").read_text(encoding="utf-8")
+    morph_block = classifier_kt.split(
+        "val DEFAULT_MORPHEMES = listOf(")[1].split(")")[0]
+    kotlin_morphs = re.findall(r'"([a-z]+)"', morph_block)
+    check(kotlin_morphs == DEFAULT_MORPHEMES,
+          "default morphemes drifted Kotlin vs Python")
 
     if errors:
         for error in errors[:50]:
