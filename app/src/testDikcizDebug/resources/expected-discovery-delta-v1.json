@@ -128,7 +128,8 @@
     "frecency_config_replace result migratedCategoriesWidgets",
     "frecency_config_seed result migratedCategoriesWidgets",
     "frecency_launcher_catalogue result widgetTypes",
-    "frecency_appearance_get result organization"
+    "frecency_appearance_get result organization",
+    "frecency_frecency_explain shadowEval coldStartPrior"
   ],
   "units": {
     "description:frecency_appearance_set": {
@@ -504,8 +505,12 @@
       "discoveryChange": "discovery change: description of frecency_category_suggest (evidenceTier, ordinal score/confidence, suggest-only, pinned/dismissed suppression); DW-7 classifier v2 sources, seven evidenceTier values and dontLearn/archived exclusion"
     },
     "description:frecency_frecency_explain": {
-      "unit": "NS-5",
-      "discoveryChange": "discovery change: description of frecency_frecency_explain (shadowEval pairedCandidates, flip-gate labelling)"
+      "unit": "NS-5/D29-16 review",
+      "discoveryChange": "discovery change: description of frecency_frecency_explain (shadowEval pairedCandidates, flip-gate labelling; D29-16 coldStartPrior shadow totals, first 600 log events)"
+    },
+    "frecency_frecency_explain shadowEval coldStartPrior": {
+      "unit": "D29-16 review",
+      "discoveryChange": "discovery change: frecency_frecency_explain shadowEval carries coldStartPrior totals (hand-written prior, shadow only, first 600 log events)"
     },
     "frecency_category_suggest result evidenceTier": {
       "unit": "NS-4/DW-7",

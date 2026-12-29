@@ -986,6 +986,9 @@ internal object DikcizShadowEval {
     /** Shadow graph bonus weight on the base score. */
     const val GRAPH_SHADOW_WEIGHT = 1.0
 
+    /** Cold-start replay bound; see [coldStart]. */
+    const val MAX_COLD_START_EVENTS = 600
+
     private const val SHADOW_CO_OPEN_WINDOW_MS = 30 * 60_000L
     private const val SHADOW_MAX_CO_OPEN = 5
 
@@ -1217,6 +1220,14 @@ internal object DikcizShadowEval {
      * stay tail-clear markers. Totals only, no app
      * names. Synthetic fixture numbers prove the tool
      * works, not that the prior helps.
+     *
+     * Bounded to the first [MAX_COLD_START_EVENTS] log
+     * events: frecencyExplain runs this on every call,
+     * and the uncapped replay at the 4,000-event log cap
+     * measured ~15 s on the build host (whole-stack
+     * review). The 0/1-4/5-19 slices stay exact; only
+     * the 20+ control slice is truncated, and the JSON
+     * basis says so.
      */
     fun coldStart(
         events: List<DikcizLaunchEvent>,
@@ -1258,7 +1269,9 @@ internal object DikcizShadowEval {
                     prepared.appScore(it.label, it.packageName) != null
                 }
             }
-        val sorted = events.sortedBy { it.timestampMilliseconds }
+        val sorted = events
+            .sortedBy { it.timestampMilliseconds }
+            .take(MAX_COLD_START_EVENTS)
         val prior = mutableListOf<DikcizLaunchEvent>()
         var priorLearnable = 0
         for (event in sorted) {
@@ -1357,7 +1370,11 @@ internal object DikcizShadowEval {
             slicesJson.put(slice, armsJson)
         }
         return JSONObject()
-            .put("basis", "hand-written prior, shadow only")
+            .put(
+                "basis",
+                "hand-written prior, shadow only, " +
+                    "first $MAX_COLD_START_EVENTS log events",
+            )
             .put("slices", slicesJson)
     }
 

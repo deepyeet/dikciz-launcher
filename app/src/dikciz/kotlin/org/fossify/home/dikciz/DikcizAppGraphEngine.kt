@@ -333,6 +333,13 @@ internal class DikcizAppGraphEngine(
         if (semanticProvider === DikcizSemanticLinkProvider.NONE) {
             return phase1
         }
+        if (semanticProvider is DikcizPriorBlendProvider &&
+            anchor == null
+        ) {
+            // D29-16 blend is anchor-based: a co-open
+            // background app never becomes the prior anchor.
+            return phase1
+        }
         val context = (listOfNotNull(anchor) + background)
             .filter { isLearnable(it) }
         val semantic = try {

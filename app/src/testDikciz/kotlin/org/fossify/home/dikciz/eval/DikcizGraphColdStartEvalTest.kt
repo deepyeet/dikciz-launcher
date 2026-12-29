@@ -2,6 +2,7 @@ package org.fossify.home.dikciz.eval
 
 import java.io.File
 import org.fossify.home.dikciz.DikcizAppDomain
+import org.fossify.home.dikciz.DikcizAppGraphEngine
 import org.fossify.home.dikciz.DikcizDomainPriorProvider
 import org.fossify.home.dikciz.DikcizLaunchEvent
 import org.fossify.home.dikciz.DikcizLaunchSource
@@ -167,5 +168,64 @@ class DikcizGraphColdStartEvalTest {
         val json = DikcizShadowEval.coldStartJson(first).toString()
         assertTrue("org.example" !in json)
         assertTrue("Hidden" !in json)
+    }
+
+    @Test
+    fun coldHarnessCapsReplayAtFirst600Events() {
+        // Whole-stack review: frecencyExplain runs this on
+        // every call; at the 4,000-event log cap with 300
+        // apps the uncapped replay measured ~15 s on the
+        // build host. Early slices stay exact; the 20+
+        // slice is bounded to the first 600 log events.
+        val events = (0 until 700).map { index ->
+            event(
+                if (index % 2 == 0) {
+                    "org.example.chat"
+                } else {
+                    "org.example.feed"
+                },
+                1_000L + index * 1_000L,
+            )
+        }
+        val result = DikcizShadowEval.coldStart(
+            events = events,
+            catalogue = catalogue(),
+            priorProvider = provider(),
+        )
+        val totalN = result.values.sumOf { arms ->
+            arms.getValue("noGraph").getValue("surface").n
+        }
+        assertEquals(600, totalN)
+        assertTrue(
+            "600" in DikcizShadowEval.coldStartJson(result)
+                .toString(),
+        )
+    }
+
+    @Test
+    fun priorDoesNotLiftWithoutFreshAnchor() {
+        // The blend is anchor-based (plan 4.9): a co-open
+        // background app must not silently become the
+        // prior anchor when there is no fresh anchor.
+        val withPrior = DikcizAppGraphEngine(
+            semanticProvider = provider(),
+        )
+        val learnedOnly = DikcizAppGraphEngine()
+        val background = listOf("org.example.chat/.Main")
+        assertEquals(
+            learnedOnly.graphAffinity(
+                candidate = "org.example.feed/.Main",
+                anchor = null,
+                background = background,
+                nowMs = 10_000,
+            ),
+            withPrior.graphAffinity(
+                candidate = "org.example.feed/.Main",
+                anchor = null,
+                background = background,
+                nowMs = 10_000,
+            ),
+            1e-9,
+        )
     }
 }

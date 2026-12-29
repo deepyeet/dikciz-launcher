@@ -62,7 +62,10 @@ nav_order: 10
   real search/surface candidate lists. It changes no
   live ranking, label, category or backup, and stays
   off unless the owner turns it on after seeing
-  real-phone numbers.
+  real-phone numbers. The totals appear as
+  `shadowEval.coldStartPrior` in `frecencyExplain`,
+  bounded to the first 600 log events so explain stays
+  fast at the 4,000-event log cap.
 
 - **Known-app category table grew; classifier model
   unchanged.** The audited popular-app table now covers

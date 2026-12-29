@@ -90,6 +90,7 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_category_suggest` | DW-7 | discovery change: description of frecency_category_suggest names the on-device classifier v2 sources, the seven evidenceTier values and dontLearn/archived exclusion |
 | `frecency_shell` | D29-10 | discovery change: frecency_shell and command argument descriptions corrected from root-by-default to app sandbox by default and name the phone-only Root gate |
 | `frecency_shell_stream` | D29-10 | discovery change: frecency_shell_stream and command argument descriptions corrected from root-by-default to app sandbox by default and name the phone-only Root gate |
+| `frecency_frecency_explain` | D29-16 review | discovery change: description of frecency_frecency_explain names shadowEval coldStartPrior shadow totals (first 600 log events) |
 
 ## List B — answer-only (not a capture deviation)
 
@@ -138,6 +139,7 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `remote-tokens:sms-addresses` removed with the SMS field of the token form | PL-10 E6 C8 |
 | `frecency_category_suggest result evidenceTier` | NS-4/DW-7 |
 | `frecency_frecency_explain shadowEval pairedCandidates` | NS-5 |
+| `frecency_frecency_explain shadowEval coldStartPrior` | D29-16 review |
 | `frecency_backup_preview result migratedCategoriesWidgets` | DW-1 |
 | `frecency_backup_restore result migratedCategoriesWidgets` | DW-1 |
 | `frecency_config_replace result migratedCategoriesWidgets` | DW-1 |
