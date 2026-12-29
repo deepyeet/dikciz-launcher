@@ -43,6 +43,11 @@ internal enum class RankingWeightField(
     Foreground("foreground", R.string.dikciz_settings_ranking_weight_foreground),
     Recency("recency", R.string.dikciz_settings_ranking_weight_recency),
     Search("search", R.string.dikciz_settings_ranking_weight_search),
+    Notification(
+        "notification",
+        R.string.dikciz_settings_ranking_weight_notification,
+    ),
+    Burst("burst", R.string.dikciz_settings_ranking_weight_burst),
     ;
 
     fun read(weights: DikcizFrecencyWeights): Double = when (this) {
@@ -50,6 +55,8 @@ internal enum class RankingWeightField(
         Foreground -> weights.foreground
         Recency -> weights.recency
         Search -> weights.search
+        Notification -> weights.notification
+        Burst -> weights.burst
     }
 }
 

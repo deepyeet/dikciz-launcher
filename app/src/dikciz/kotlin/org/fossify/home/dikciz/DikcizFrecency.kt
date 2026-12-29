@@ -1415,7 +1415,8 @@ internal object DikcizFrecencyCodec {
     )
     /** The keys `frecencyUpdate` can patch (D29-12 parity table). */
     val PATCH_KEYS: Set<String> = KEYS - VERSION_KEY
-    private val WEIGHT_KEYS = setOf(
+    // Internal so RankingSettingsTest can pin 6/6 parity (D30-5).
+    val WEIGHT_KEYS = setOf(
         "frequency", "recency", "foreground", "search", "notification",
         "burst",
     )

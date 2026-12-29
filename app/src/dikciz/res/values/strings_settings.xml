@@ -397,6 +397,10 @@
     <string name="dikciz_settings_ranking_weight_recency_subtitle">How much recently used apps count</string>
     <string name="dikciz_settings_ranking_weight_search">Search selection weight</string>
     <string name="dikciz_settings_ranking_weight_search_subtitle">How much picking an app from search counts</string>
+    <string name="dikciz_settings_ranking_weight_notification">Notification weight</string>
+    <string name="dikciz_settings_ranking_weight_notification_subtitle">How much notifications count; only when Notification access is on (default 0)</string>
+    <string name="dikciz_settings_ranking_weight_burst">Burst weight</string>
+    <string name="dikciz_settings_ranking_weight_burst_subtitle">Recent launch-burst boost, capped by the active preset</string>
     <string name="dikciz_settings_ranking_half_life">Decay half-life</string>
     <string name="dikciz_settings_ranking_half_life_subtitle">Days for older launches to fade by half</string>
     <string name="dikciz_settings_ranking_window">History window</string>

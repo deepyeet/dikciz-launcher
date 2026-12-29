@@ -45,6 +45,8 @@ class RankingSettingsTest : UiStageTest() {
         "settings:item:ranking-weight-foreground",
         "settings:item:ranking-weight-recency",
         "settings:item:ranking-weight-search",
+        "settings:item:ranking-weight-notification",
+        "settings:item:ranking-weight-burst",
         "settings:item:ranking-half-life",
         "settings:item:ranking-window",
         "settings:item:ranking-hysteresis",
@@ -165,6 +167,33 @@ class RankingSettingsTest : UiStageTest() {
     }
 
     @Test
+    fun rankingWeightFieldsCoverAllCodecWeightKeys() {
+        // D30-5: 6/6 parity, no future drift.
+        assertEquals(
+            DikcizFrecencyCodec.WEIGHT_KEYS,
+            RankingWeightField.entries.map { it.patchKey }.toSet(),
+        )
+        assertEquals(6, RankingWeightField.entries.size)
+        val weights = DikcizFrecencyWeights(
+            frequency = 1.1, recency = 1.2, foreground = 1.3,
+            search = 1.4, notification = 1.5, burst = 1.6,
+        )
+        assertEquals(1.5, RankingWeightField.Notification.read(weights), 0.0)
+        assertEquals(1.6, RankingWeightField.Burst.read(weights), 0.0)
+        // Every field validates through the codec patch path.
+        for (field in RankingWeightField.entries) {
+            val patched = DikcizFrecencyCodec.applyPatch(
+                DikcizFrecencyConfiguration(),
+                DikcizRankingSettings.weightPatch(field, 0.25),
+                "patch",
+            )
+            assertEquals(
+                field.patchKey, 0.25, field.read(patched.weights), 0.0,
+            )
+        }
+    }
+
+    @Test
     fun rankingScreenAndAllRowsRegistered() {
         val screenRow = SettingsRegistry.byId("settings:screen:ranking")
         assertNotNull("settings:screen:ranking must be registered", screenRow)
@@ -226,6 +255,8 @@ class RankingSettingsTest : UiStageTest() {
             "foreground weight" to "settings:item:ranking-weight-foreground",
             "recency weight" to "settings:item:ranking-weight-recency",
             "search selection weight" to "settings:item:ranking-weight-search",
+            "notification weight" to "settings:item:ranking-weight-notification",
+            "burst weight" to "settings:item:ranking-weight-burst",
             "half-life" to "settings:item:ranking-half-life",
             "history window" to "settings:item:ranking-window",
             "hysteresis" to "settings:item:ranking-hysteresis",

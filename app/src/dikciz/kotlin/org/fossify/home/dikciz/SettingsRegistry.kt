@@ -628,6 +628,27 @@ internal object SettingsRegistry {
             kind = RowKind.CHOICE,
         ),
         SettingsRow(
+            id = "settings:item:ranking-weight-notification",
+            screen = SettingsScreenId.RANKING,
+            section = R.string.dikciz_settings_section_ranking_weights,
+            title = R.string
+                .dikciz_settings_ranking_weight_notification,
+            summary = R.string
+                .dikciz_settings_ranking_weight_notification_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "frecency.weights",
+        ),
+        SettingsRow(
+            id = "settings:item:ranking-weight-burst",
+            screen = SettingsScreenId.RANKING,
+            section = R.string.dikciz_settings_section_ranking_weights,
+            title = R.string.dikciz_settings_ranking_weight_burst,
+            summary = R.string
+                .dikciz_settings_ranking_weight_burst_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "frecency.weights",
+        ),
+        SettingsRow(
             id = "settings:item:ranking-half-life",
             screen = SettingsScreenId.RANKING,
             section = R.string.dikciz_settings_section_ranking_decay,

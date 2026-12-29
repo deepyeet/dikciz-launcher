@@ -126,6 +126,8 @@
   "settings:item:ranking-reset": {"kind": "command", "keys": ["frecency.preset", "frecency.weights", "frecency.halfLifeDays", "frecency.windowDays", "frecency.hysteresisMargin", "frecency.churnBudgetPerDay", "frecency.freezeStartedAtEpochMilliseconds", "frecency.freezeUntilEpochMilliseconds", "frecency.freezeLabel"]},
   "settings:item:ranking-weight-foreground": {"kind": "command", "keys": ["frecency.weights"]},
   "settings:item:ranking-weight-launch": {"kind": "command", "keys": ["frecency.weights"]},
+  "settings:item:ranking-weight-burst": {"kind": "command", "keys": ["frecency.weights"]},
+  "settings:item:ranking-weight-notification": {"kind": "command", "keys": ["frecency.weights"]},
   "settings:item:ranking-weight-recency": {"kind": "command", "keys": ["frecency.weights"]},
   "settings:item:ranking-weight-search": {"kind": "command", "keys": ["frecency.weights"]},
   "settings:item:ranking-window": {"kind": "command", "keys": ["frecency.windowDays"]},

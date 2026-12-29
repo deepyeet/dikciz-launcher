@@ -1358,6 +1358,10 @@ internal class FrecencySettingsHost(
             DikcizRankingSettings.formatNumber(configuration.frecency.weights.recency)
         "settings:item:ranking-weight-search" ->
             DikcizRankingSettings.formatNumber(configuration.frecency.weights.search)
+        "settings:item:ranking-weight-notification" ->
+            DikcizRankingSettings.formatNumber(configuration.frecency.weights.notification)
+        "settings:item:ranking-weight-burst" ->
+            DikcizRankingSettings.formatNumber(configuration.frecency.weights.burst)
         "settings:item:ranking-half-life" -> activity.getString(
             R.string.dikciz_settings_ranking_days_value,
             DikcizRankingSettings.formatNumber(configuration.frecency.halfLifeDays),
@@ -1887,6 +1891,10 @@ internal class FrecencySettingsHost(
                 activity.showRankingWeightSheet(RankingWeightField.Recency)
             "settings:item:ranking-weight-search" ->
                 activity.showRankingWeightSheet(RankingWeightField.Search)
+            "settings:item:ranking-weight-notification" ->
+                activity.showRankingWeightSheet(RankingWeightField.Notification)
+            "settings:item:ranking-weight-burst" ->
+                activity.showRankingWeightSheet(RankingWeightField.Burst)
             "settings:item:ranking-half-life" ->
                 activity.showRankingHalfLifeSheet()
             "settings:item:ranking-window" ->
@@ -2957,6 +2965,8 @@ internal class FrecencySettingsHost(
             "settings:item:ranking-weight-foreground",
             "settings:item:ranking-weight-recency",
             "settings:item:ranking-weight-search",
+            "settings:item:ranking-weight-notification",
+            "settings:item:ranking-weight-burst",
             "settings:item:ranking-half-life",
             "settings:item:ranking-window",
             "settings:item:ranking-hysteresis",

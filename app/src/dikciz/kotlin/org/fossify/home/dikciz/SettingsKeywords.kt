@@ -83,6 +83,8 @@ internal object SettingsKeywords {
         "settings:item:ranking-weight-foreground" to "weight foreground time usage minutes ranking",
         "settings:item:ranking-weight-recency" to "weight recency recent last used ranking",
         "settings:item:ranking-weight-search" to "weight search selection pick ranking",
+        "settings:item:ranking-weight-notification" to "weight notification notifications access ranking",
+        "settings:item:ranking-weight-burst" to "weight burst recent launches boost ranking",
         "settings:item:ranking-half-life" to "half-life halflife decay fade days ranking",
         "settings:item:ranking-window" to "window history days lookback ranking",
         "settings:item:ranking-hysteresis" to "hysteresis margin swap stability ranking",
