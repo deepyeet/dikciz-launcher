@@ -41,6 +41,15 @@ internal class DikcizProviderWidgetHostView(
     var automationRenderToken = nextAutomationRenderToken()
         private set
 
+    /**
+     * D30-2a: the frame's 6dp inset is the only inset. The framework's default widget padding
+     * comes back on every provider change, so it is cleared here rather than once after create.
+     */
+    override fun setAppWidget(appWidgetId: Int, info: AppWidgetProviderInfo?) {
+        super.setAppWidget(appWidgetId, info)
+        setPadding(0, 0, 0, 0)
+    }
+
     override fun updateAppWidget(remoteViews: RemoteViews?) {
         super.updateAppWidget(remoteViews)
         automationRenderToken = nextAutomationRenderToken()
@@ -565,6 +574,8 @@ internal data class ProviderWidgetPickerEntry(
     override val askedSpan: DikcizGridSpan? = null,
     val isWorkProfile: Boolean = false,
     val userSerialNumber: Long = AppTargetKey.PERSONAL_USER_SERIAL,
+    /** Android 12+ `previewLayout`, or 0. Preferred over [preview] when it inflates. */
+    val previewLayoutResId: Int = 0,
 ) : WidgetPickerEntry {
     override val automationID: String = buildString {
         append("provider:")

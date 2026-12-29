@@ -16,6 +16,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.RemoteViews
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.ViewCompat
@@ -139,6 +140,7 @@ internal data class WidgetPickerCallbacks(
     val onRegisterApplication: (packageName: String, View) -> Unit = { _, _ -> },
     val onRegisterEntry: (WidgetPickerEntry, View) -> Unit = { _, _ -> },
     val onClearViews: () -> Unit = {},
+    val onPreviewLayoutFailed: (packageName: String, errorClass: String) -> Unit = { _, _ -> },
 )
 
 /**
@@ -158,6 +160,8 @@ internal class WidgetPickerView(
     private val isPageFull: Boolean,
     initialQuery: String = "",
     private val callbacks: WidgetPickerCallbacks,
+    /** A test fills a framework layout here; the launcher loads the provider's own. */
+    private val previewRemoteViews: (String, Int) -> RemoteViews = ::RemoteViews,
 ) : LinearLayout(context) {
 
     val searchInput: EditText
@@ -165,6 +169,9 @@ internal class WidgetPickerView(
         orientation = VERTICAL
     }
     val pageFullNotice: TextView
+
+    /** One inflation per provider: typing in the search field re-renders every card. */
+    private val previewLayouts = mutableMapOf<String, ProviderPreviewFrame?>()
 
     private val newFolderEntry = NewFolderWidgetPickerEntry(
         label = context.getString(R.string.dikciz_widget_picker_new_folder),
@@ -482,12 +489,31 @@ internal class WidgetPickerView(
                 createWidgetCard(
                     entry = provider,
                     preview = provider.preview,
+                    previewLayout = previewLayoutFor(provider, span),
                     fallbackIcon = app.icon,
                     sizeText = WidgetSpanEstimator.sizeText(span),
                     isWork = provider.isWorkProfile || app.isWorkProfile,
                 ),
                 cardLayoutParams(),
             )
+        }
+    }
+
+    private fun previewLayoutFor(provider: ProviderWidgetPickerEntry, span: DikcizGridSpan): View? {
+        if (provider.previewLayoutResId == 0) return null
+        if (provider.automationID !in previewLayouts) {
+            val packageName = provider.providerInfo.provider.packageName
+            previewLayouts[provider.automationID] = ProviderPreviewFrame.create(
+                context = context,
+                packageName = packageName,
+                layoutResId = provider.previewLayoutResId,
+                span = span,
+                onFailure = { errorClass -> callbacks.onPreviewLayoutFailed(packageName, errorClass) },
+                remoteViews = previewRemoteViews,
+            )
+        }
+        return previewLayouts[provider.automationID]?.also { frame ->
+            (frame.parent as? ViewGroup)?.removeView(frame)
         }
     }
 
@@ -498,6 +524,7 @@ internal class WidgetPickerView(
         fallbackIcon: Drawable?,
         sizeText: String,
         isWork: Boolean,
+        previewLayout: View? = null,
     ): LinearLayout {
         val palette = UiTheme.current
         val card = LinearLayout(context).apply {
@@ -542,7 +569,7 @@ internal class WidgetPickerView(
             val pad = uiDp(6)
             setPadding(pad, pad, pad, pad)
             addView(
-                ImageView(context).apply {
+                previewLayout ?: ImageView(context).apply {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     setImageDrawable(preview ?: fallbackIcon)
                 },
@@ -918,6 +945,12 @@ internal fun DikcizHomeActivity.showWidgetPickerHost(
                 registerWidgetPickerAutomationView(pickerEntrySemanticID(pickerID, picked), view)
             },
             onClearViews = { clearPrimaryWidgetPickerAutomationViews() },
+            onPreviewLayoutFailed = { packageName, errorClass ->
+                dikcizLogger.warn(
+                    "widget_picker_preview_unavailable",
+                    mapOf("component_package" to packageName, "error_class" to errorClass),
+                )
+            },
         ),
     )
 

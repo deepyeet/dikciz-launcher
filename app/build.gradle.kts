@@ -315,7 +315,8 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     systemProperty("robolectric.graphicsMode", "NATIVE")
     // PL-8: Robolectric keeps the launcher activities of finished tests alive, and the whole suite filled about
     // 460 MB of Gradle's 512 MB default before the first-run tests; the picture tests then ran out of heap.
-    maxHeapSize = "1g"
+    // D30-2a: the suite then ended with 963 MB live of 1 GB, and a few more activity tests ran out again.
+    maxHeapSize = "1536m"
 }
 
 // Docs discovery dump (DikcizT7Test): only when the invoking

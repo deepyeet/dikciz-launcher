@@ -330,7 +330,17 @@ internal class DikcizWidgetPickerCatalogue(
             askedSpan = providerWidgetAskedSpan(providerInfo, grid, cellWidthDp, cellHeightDp),
             isWorkProfile = isWorkProfile,
             userSerialNumber = userSerialNumber,
+            previewLayoutResId = providerWidgetPreviewLayout(providerInfo, isWorkProfile),
         )
+    }
+
+    /**
+     * RemoteViews can only load a package for the current user, so a work widget keeps its
+     * preview picture rather than risk the personal copy's resources.
+     */
+    private fun providerWidgetPreviewLayout(providerInfo: AppWidgetProviderInfo, isWorkProfile: Boolean): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || isWorkProfile) return 0
+        return providerInfo.previewLayout
     }
 
     private fun providerWidgetPreview(providerInfo: AppWidgetProviderInfo): Drawable? {

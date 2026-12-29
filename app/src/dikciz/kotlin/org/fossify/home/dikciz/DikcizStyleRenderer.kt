@@ -42,6 +42,32 @@ internal class DikcizStyleRenderer(
         )
     }
 
+    /**
+     * D30-2a: the frame behind a provider widget. Nothing is filled or stroked unless [style]
+     * asks for it; a border given only as widths or only as a colour takes the other half
+     * from the theme.
+     */
+    fun resolveProviderFrameStyle(
+        style: DikcizStyle,
+        isEnabled: Boolean,
+        defaultCornerRadiusPixels: Float,
+    ): DikcizResolvedFrameStyle {
+        val fillsBackground = style.background?.color != null || style.background?.opacity != null
+        val surface = if (isEnabled) {
+            org.fossify.home.dikciz.ui.UiTheme.current.surface
+        } else {
+            org.fossify.home.dikciz.ui.UiTheme.current.surfaceStrong
+        }
+        val outlinesAllEdges = style.border?.color != null && style.border.widths == null
+        return resolveFrameStyle(
+            style = style,
+            defaultCornerRadiusPixels = defaultCornerRadiusPixels,
+            defaultBackgroundColor = if (fillsBackground) surface else Color.TRANSPARENT,
+            defaultBorderColor = org.fossify.home.dikciz.ui.UiTheme.current.divider,
+            defaultBorderWidthDP = if (outlinesAllEdges) DEFAULT_BORDER_WIDTH_DP else NO_SPACING_PIXELS,
+        )
+    }
+
     fun resolvePageFrameStyle(
         style: DikcizStyle,
         defaultCornerRadiusPixels: Float,

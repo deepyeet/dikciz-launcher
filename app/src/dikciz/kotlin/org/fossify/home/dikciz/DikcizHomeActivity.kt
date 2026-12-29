@@ -3826,16 +3826,26 @@ class DikcizHomeActivity : Activity() {
             widget is AppHomeWidget ||
             widget is AppGroupHomeWidget ||
             widget is ProviderHomeWidget
+        val providerFrame = (widget as? ProviderHomeWidget)?.let {
+            ProviderWidgetFramePolicy.resolve(
+                widgetStyle = widget.style,
+                defaultStyle = homeConfiguration?.styleDefaults?.widget ?: DikcizStyle(),
+            )
+        }
         // An HTML document is transparent, so its card frame and theme spacing are
         // drawn natively. App tiles and provider views draw their own surface.
         val drawsNativeFrame = !isContentOwnedSurface || widget is HtmlHomeWidget
-        val appliesContentPadding = drawsNativeFrame || (widget is AppHomeWidget && widget.style?.padding != null)
+        val drawsBackground = drawsNativeFrame || providerFrame?.drawsSurface == true
+        // A provider's margin and inset apply with or without a drawn frame.
+        val appliesMargins = drawsNativeFrame || providerFrame != null
+        val appliesContentPadding = appliesMargins || (widget is AppHomeWidget && widget.style?.padding != null)
         val style = selectedWidgetStyle(widget)
-        val frameStyle = dikcizStyleRenderer.resolveWidgetFrameStyle(
-            style = style,
-            isEnabled = isEnabled,
-            defaultCornerRadiusPixels = densityPixels(WIDGET_CORNER_RADIUS_DP).toFloat(),
-        )
+        val defaultCornerRadiusPixels = densityPixels(WIDGET_CORNER_RADIUS_DP).toFloat()
+        val frameStyle = if (providerFrame != null) {
+            dikcizStyleRenderer.resolveProviderFrameStyle(providerFrame.style, isEnabled, defaultCornerRadiusPixels)
+        } else {
+            dikcizStyleRenderer.resolveWidgetFrameStyle(style, isEnabled, defaultCornerRadiusPixels)
+        }
         return DikcizWidgetFrameLayout(this).apply {
             val widgetFrame = this
             if (widget is AppHomeWidget || widget is AppGroupHomeWidget) {
@@ -3844,23 +3854,18 @@ class DikcizHomeActivity : Activity() {
                 // overflow into the grid gap must paint.
                 clipChildren = false
                 clipToPadding = false
-            } else if (widget is ProviderHomeWidget || widget is HtmlHomeWidget) {
-                // PL-6.7: clip provider and HTML widgets cleanly to kit 24dp corners.
-                val cornerPx = densityPixels(org.fossify.home.dikciz.ui.UiSize.CORNER_MENU_DP).toFloat()
-                outlineProvider = object : android.view.ViewOutlineProvider() {
-                    override fun getOutline(view: View, outline: android.graphics.Outline) {
-                        outline.setRoundRect(0, 0, view.width, view.height, cornerPx)
-                    }
-                }
-                clipToOutline = true
+            } else if (widget is HtmlHomeWidget || providerFrame?.clipsToRadius == true) {
+                // D30-2a: clip and drawn border share one radius. An unstyled provider is not
+                // clipped here, so its own corners and edge controls stand.
+                clipToFrameRadius(this, frameStyle.cornerRadiusPixels)
             }
             layoutParams = widgetLayoutParams(widget).apply {
-                if (drawsNativeFrame) {
+                if (appliesMargins) {
                     dikcizStyleRenderer.applyMargins(this, frameStyle)
                 }
             }
             alpha = if (isEnabled) ENABLED_WIDGET_ALPHA else DISABLED_WIDGET_ALPHA
-            background = if (drawsNativeFrame) dikcizStyleRenderer.createBackground(frameStyle) else null
+            background = if (drawsBackground) dikcizStyleRenderer.createBackground(frameStyle) else null
             contentDescription = if (widget is QuarantinedHomeWidget) {
                 quarantinedWidgetDisplayTitle(
                     widget,
@@ -3949,6 +3954,16 @@ class DikcizHomeActivity : Activity() {
                     is QuarantinedHomeWidget -> addQuarantinedWidgetContent(
                         this, widget, isPageLocked,
                     )
+                }
+                if (providerFrame != null && providerWidgetHostView(this) == null) {
+                    // The inset is for the provider's surface. Frecency's own connect and
+                    // retry cards keep the cell, less any padding the style asks for.
+                    val asked = dikcizStyleRenderer.resolveProviderFrameStyle(
+                        providerFrame.style.copy(padding = providerFrame.askedPadding),
+                        isEnabled,
+                        defaultCornerRadiusPixels,
+                    ).padding
+                    setPadding(asked.left, asked.top, asked.right, asked.bottom)
                 }
                 if (!isEnabled && widget !is QuarantinedHomeWidget) {
                     addView(createDisabledWidgetView())
@@ -5105,8 +5120,8 @@ class DikcizHomeActivity : Activity() {
         }
         val hostView = try {
             appWidgetHost.createView(this, widget.appWidgetID, providerInfo).apply {
+                // The widget frame dims a disabled widget; dimming here too compounds it.
                 this.isEnabled = isEnabled
-                alpha = if (isEnabled) ENABLED_WIDGET_ALPHA else DISABLED_WIDGET_ALPHA
             }
         } catch (_: RuntimeException) {
             dikcizLogger.warn(
@@ -5157,32 +5172,18 @@ class DikcizHomeActivity : Activity() {
         hostView: AppWidgetHostView,
         widgetID: String,
     ) {
-        var lastReportedSize: Pair<Int, Int>? = null
-        hostView.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
-            if (view.width <= NO_PADDING || view.height <= NO_PADDING) {
-                return@addOnLayoutChangeListener
-            }
-            val reportedSize = pixelsToDP(view.width) to pixelsToDP(view.height)
-            if (lastReportedSize == reportedSize) {
-                return@addOnLayoutChangeListener
-            }
-            lastReportedSize = reportedSize
-            hostView.updateAppWidgetSize(
-                null,
-                reportedSize.first,
-                reportedSize.second,
-                reportedSize.first,
-                reportedSize.second,
-            )
-            dikcizLogger.debug(
-                EVENT_PROVIDER_WIDGET_SIZE_REPORTED,
-                mapOf(
-                    FIELD_HEIGHT_DP to reportedSize.second,
-                    FIELD_WIDGET_ID to widgetID,
-                    FIELD_WIDTH_DP to reportedSize.first,
-                ),
-            )
-        }
+        hostView.addOnLayoutChangeListener(
+            ProviderWidgetSizeReporter { widthDp, heightDp ->
+                dikcizLogger.debug(
+                    EVENT_PROVIDER_WIDGET_SIZE_REPORTED,
+                    mapOf(
+                        FIELD_HEIGHT_DP to heightDp,
+                        FIELD_WIDGET_ID to widgetID,
+                        FIELD_WIDTH_DP to widthDp,
+                    ),
+                )
+            },
+        )
     }
 
     internal fun updateProviderWidgetHostHeight(
@@ -5191,10 +5192,11 @@ class DikcizHomeActivity : Activity() {
     ) {
         val hostView = providerWidgetHostView(widgetView) ?: return
         val layoutParams = hostView.layoutParams
-        if (layoutParams.height == heightPixels) {
+        val hostHeight = providerHostHeight(widgetView, hostView, heightPixels)
+        if (layoutParams.height == hostHeight) {
             return
         }
-        layoutParams.height = heightPixels
+        layoutParams.height = hostHeight
         hostView.layoutParams = layoutParams
     }
 

@@ -154,7 +154,7 @@ The **Frecency** category lists complete HTML templates directly, with a descrip
 
 ![Frecency widget packages](images/user-guide/22-html-package-library.png)
 
-Apps that publish Android widgets have their own category. Frecency hosts their real Android widget. It does not redraw it or put it inside a WebView.
+Apps that publish Android widgets have their own category. Frecency hosts their real Android widget. It does not redraw it or put it inside a WebView. On Android 12 and later the picker shows the widget's own preview layout when it has one, except for work profile widgets; otherwise it shows the app's preview picture or icon. An added widget has no frame of its own. Use **Style** on the widget to give it a background, border, spacing or rounded corners.
 
 ![Third-party provider widgets](images/user-guide/23-provider-widgets.png)
 
