@@ -333,8 +333,19 @@ def main():
             row.get("domain") in DOMAINS,
             f"held-out bad domain {row.get('domain')}",
         )
+        # CL-11: a v2 held-out row whose developer is in
+        # the sealed v4a set must stay OUT of popular
+        # (locked-developer exclusion outranks the old
+        # masking contract; eval masks by construction).
+        locked_devs_path = (ROOT / "scripts/category_classifier"
+                            / "locked-developers-v4.json")
+        locked_devs = set(json.loads(
+            locked_devs_path.read_text(encoding="utf-8"))
+            ["developers"]) if locked_devs_path.is_file() else set()
         check(
-            row.get("packageName") in apps,
+            row.get("packageName") in apps
+            or developer_group(row.get("packageName", ""))
+            in locked_devs,
             f"held-out {row.get('packageName')} not in "
             "popular-apps (lookup masking impossible)",
         )
@@ -664,6 +675,14 @@ def main():
               f"ablations.json missing experiments: {seen}")
         check("finalConfig" in ablations["winners"],
               "ablations.json has no finalConfig")
+    # CL-11: popular table must not contain locked-v4
+    # developers (candidate rebuild contract).
+    if commitment_path.is_file():
+        popular_devs = {developer_group(pkg) for pkg in apps}
+        check(not (popular_devs & set(devs_v4)),
+              "popular-apps overlaps locked-v4 developers: "
+              f"{sorted(popular_devs & set(devs_v4))[:5]}")
+
     # CL-7: default morpheme parity Kotlin <-> Python.
     from tokenizer_v2 import DEFAULT_MORPHEMES
     classifier_kt = (
