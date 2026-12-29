@@ -808,6 +808,7 @@ internal object UiScenes {
         searchQuery: String? = null,
         isDefaultHome: Boolean = true,
         learnedApps: Boolean = false,
+        appRulesSample: Boolean = false,
     ): View {
         var capturedHostView: View? = null
         UiHomeScenes.build(
@@ -815,16 +816,38 @@ internal object UiScenes {
             UiHomeScene(
                 mode = mode,
                 configure = { cfg ->
-                    if (learnedApps) {
-                        cfg.copy(
+                    when {
+                        learnedApps -> cfg.copy(
                             frecency = cfg.frecency.copy(
                                 pins = listOf(UiHomeScenes.component(0), UiHomeScenes.component(1)),
                                 demotions = mapOf("example.invented.app2" to 0.5),
                                 dontLearn = listOf("example.invented.app3"),
                             ),
                         )
-                    } else {
-                        cfg
+                        appRulesSample -> cfg.copy(
+                            frecency = cfg.frecency.copy(
+                                pins = listOf(UiHomeScenes.component(0)),
+                                tempPins = listOf(
+                                    org.fossify.home.dikciz.DikcizTempPin(
+                                        pin = UiHomeScenes.component(1),
+                                        expiresAtEpochMilliseconds = 1_800_000_000_000L,
+                                        tray = "project",
+                                    ),
+                                ),
+                                boosts = mapOf("example.invented.app2" to 2.0),
+                                exclusions = listOf("example.invented.app3"),
+                                aliases = mapOf("notes" to "example.invented.app0"),
+                                tags = mapOf("example.invented.app0" to listOf("work")),
+                                notes = mapOf("example.invented.app0" to "Daily scratchpad"),
+                                smartGroups = listOf(
+                                    org.fossify.home.dikciz.DikcizSmartGroup("Work", "tag:work"),
+                                ),
+                                savedSearches = listOf(
+                                    org.fossify.home.dikciz.DikcizSavedSearch("Notes", "notes"),
+                                ),
+                            ),
+                        )
+                        else -> cfg
                     }
                 },
                 after = { activity ->

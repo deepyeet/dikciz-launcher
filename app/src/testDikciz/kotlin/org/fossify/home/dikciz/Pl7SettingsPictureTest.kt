@@ -195,6 +195,31 @@ class Pl7SettingsPictureTest : UiStageTest() {
         fontScale = 1.3f,
     )
 
+    @Test
+    fun settingsAppRulesDark() = settingsPicture(
+        name = "267-settings-app-rules-dark",
+        screen = SettingsScreenId.APP_RULES,
+        mode = UiMode.Dark,
+        appRulesSample = true,
+    )
+
+    @Test
+    fun settingsAppRulesLight() = settingsPicture(
+        name = "268-settings-app-rules-light",
+        screen = SettingsScreenId.APP_RULES,
+        mode = UiMode.Light,
+        appRulesSample = true,
+    )
+
+    @Test
+    fun settingsAppRulesFont13() = settingsPicture(
+        name = "269-settings-app-rules-font-1-3",
+        screen = SettingsScreenId.APP_RULES,
+        mode = UiMode.Dark,
+        fontScale = 1.3f,
+        appRulesSample = true,
+    )
+
     private fun settingsPicture(
         name: String,
         screen: SettingsScreenId,
@@ -202,6 +227,7 @@ class Pl7SettingsPictureTest : UiStageTest() {
         fontScale: Float = 1.0f,
         isDefaultHome: Boolean = true,
         learnedApps: Boolean = false,
+        appRulesSample: Boolean = false,
     ) {
         applyFontScale(fontScale)
         val view = UiScenes.settings(
@@ -210,6 +236,7 @@ class Pl7SettingsPictureTest : UiStageTest() {
             mode = mode,
             isDefaultHome = isDefaultHome,
             learnedApps = learnedApps,
+            appRulesSample = appRulesSample,
         )
         capture(name, view, fontScale = fontScale)
         assertEquals(

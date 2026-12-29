@@ -408,7 +408,8 @@ internal class FrecencySettingsHost(
         }
         stack.clear()
         if (screen == SettingsScreenId.LEARNED ||
-            screen == SettingsScreenId.RANKING
+            screen == SettingsScreenId.RANKING ||
+            screen == SettingsScreenId.APP_RULES
         ) {
             stack.open(SettingsScreenId.SEARCH_PREDICTIONS)
         }
@@ -1388,6 +1389,31 @@ internal class FrecencySettingsHost(
         "settings:item:ranking-freeze-label" ->
             configuration.frecency.freezeLabel
                 ?: activity.getString(R.string.dikciz_settings_ranking_none)
+        "settings:item:app-rules-apps" ->
+            DikcizAppRulesSettings.visibleCount(configuration.frecency, AppRuleSection.All)
+                .toString()
+        "settings:item:app-rules-temp-pins" ->
+            DikcizAppRulesSettings.visibleCount(configuration.frecency, AppRuleSection.TempPins)
+                .toString()
+        "settings:item:app-rules-boosts" ->
+            DikcizAppRulesSettings.visibleCount(configuration.frecency, AppRuleSection.Boosts)
+                .toString()
+        "settings:item:app-rules-exclusions" ->
+            DikcizAppRulesSettings.visibleCount(configuration.frecency, AppRuleSection.Exclusions)
+                .toString()
+        "settings:item:app-rules-aliases" ->
+            DikcizAppRulesSettings.visibleCount(configuration.frecency, AppRuleSection.Aliases)
+                .toString()
+        "settings:item:app-rules-tags" ->
+            DikcizAppRulesSettings.visibleCount(configuration.frecency, AppRuleSection.Tags)
+                .toString()
+        "settings:item:app-rules-notes" ->
+            DikcizAppRulesSettings.visibleCount(configuration.frecency, AppRuleSection.Notes)
+                .toString()
+        "settings:item:app-rules-smart-groups" ->
+            configuration.frecency.smartGroups.size.toString()
+        "settings:item:app-rules-saved-searches" ->
+            configuration.frecency.savedSearches.size.toString()
         else -> gestureFor(row.id)?.let { gesture ->
             gestureTargetLabel(
                 configuration.gestures.mapping(gesture).action,
@@ -1863,6 +1889,26 @@ internal class FrecencySettingsHost(
                 activity.showRankingFreezeLabelSheet()
             "settings:item:ranking-reset" ->
                 activity.confirmResetRanking(back)
+            "settings:item:app-rules-apps" ->
+                activity.showAppRulesListSheet(AppRuleSection.All)
+            "settings:item:app-rules-temp-pins" ->
+                activity.showAppRulesListSheet(AppRuleSection.TempPins)
+            "settings:item:app-rules-boosts" ->
+                activity.showAppRulesListSheet(AppRuleSection.Boosts)
+            "settings:item:app-rules-exclusions" ->
+                activity.showAppRulesListSheet(AppRuleSection.Exclusions)
+            "settings:item:app-rules-aliases" ->
+                activity.showAppRulesListSheet(AppRuleSection.Aliases)
+            "settings:item:app-rules-tags" ->
+                activity.showAppRulesListSheet(AppRuleSection.Tags)
+            "settings:item:app-rules-notes" ->
+                activity.showAppRulesListSheet(AppRuleSection.Notes)
+            "settings:item:app-rules-hidden" ->
+                activity.showHiddenAppsDialog(back)
+            "settings:item:app-rules-smart-groups" ->
+                activity.showSmartGroupsSheet()
+            "settings:item:app-rules-saved-searches" ->
+                activity.showSavedSearchesSheet()
             "settings:item:search-providers" ->
                 activity.showSearchProvidersSheet()
             "settings:appearance:widget" ->
@@ -2322,9 +2368,9 @@ internal class FrecencySettingsHost(
         configuration: HomeConfiguration,
     ) {
         val frecency = configuration.frecency
-        val pinned = frecency.pins.map { it.substringBefore('/') }.distinct()
-        val demoted = frecency.demotions.keys.distinct()
-        val notLearned = frecency.dontLearn.distinct()
+        val pinned = DikcizAppRulesSettings.visibleLearnedPackages(frecency.pins, frecency)
+        val demoted = DikcizAppRulesSettings.visibleLearnedPackages(frecency.demotions.keys, frecency)
+        val notLearned = DikcizAppRulesSettings.visibleLearnedPackages(frecency.dontLearn, frecency)
         if (pinned.isEmpty() && demoted.isEmpty() && notLearned.isEmpty()) {
             val emptyState = UiState(activity).configure(
                 icon = UiIcon.History,
@@ -2343,17 +2389,7 @@ internal class FrecencySettingsHost(
                     semanticId = "settings:item:learned-pinned",
                     titleRes = R.string.dikciz_settings_learned_pinned,
                     packages = pinned,
-                ) { pkg ->
-                    activity.updateConfiguration { current ->
-                        current.copy(
-                            frecency = current.frecency.copy(
-                                pins = current.frecency.pins.filterNot {
-                                    it.substringBefore('/') == pkg
-                                },
-                            ),
-                        )
-                    }
-                }
+                )
             }
             if (demoted.isNotEmpty()) {
                 learnedList(
@@ -2361,15 +2397,7 @@ internal class FrecencySettingsHost(
                     semanticId = "settings:item:learned-demoted",
                     titleRes = R.string.dikciz_settings_learned_demoted,
                     packages = demoted,
-                ) { pkg ->
-                    activity.updateConfiguration { current ->
-                        current.copy(
-                            frecency = current.frecency.copy(
-                                demotions = current.frecency.demotions - pkg,
-                            ),
-                        )
-                    }
-                }
+                )
             }
             if (notLearned.isNotEmpty()) {
                 learnedList(
@@ -2377,15 +2405,7 @@ internal class FrecencySettingsHost(
                     semanticId = "settings:item:learned-not-learned",
                     titleRes = R.string.dikciz_settings_learned_not_learned,
                     packages = notLearned,
-                ) { pkg ->
-                    activity.updateConfiguration { current ->
-                        current.copy(
-                            frecency = current.frecency.copy(
-                                dontLearn = current.frecency.dontLearn - pkg,
-                            ),
-                        )
-                    }
-                }
+                )
             }
         }
         // Reset learned history always sits at the bottom.
@@ -2410,7 +2430,6 @@ internal class FrecencySettingsHost(
         semanticId: String,
         titleRes: Int,
         packages: List<String>,
-        onRemove: (String) -> Unit,
     ) {
         val heading = uiSectionHeading(
             activity,
@@ -2428,15 +2447,18 @@ internal class FrecencySettingsHost(
                 UiRow(activity).configure(
                     title = label,
                     subtitle = activity.getString(
-                        R.string.dikciz_settings_learned_remove,
+                        R.string.dikciz_settings_learned_edit_rules,
                     ),
                     icon = null,
                     iconDrawable = iconDrawable,
                     iconSizeDp = UiSize.ICON_LIST_DP,
-                    trailing = UiRowTrailing.Nothing,
+                    trailing = UiRowTrailing.Arrow,
                     onClick = {
-                        onRemove(pkg)
-                        renderBody()
+                        activity.showAppRuleEditorSheet(
+                            packageName = pkg,
+                            isHiddenReveal = false,
+                            onSaved = { renderBody() },
+                        )
                     },
                 ),
             )
@@ -2943,6 +2965,15 @@ internal class FrecencySettingsHost(
             "settings:item:category-taxonomy",
             "settings:item:app-names",
             "settings:item:profiles",
+            "settings:item:app-rules-apps",
+            "settings:item:app-rules-temp-pins",
+            "settings:item:app-rules-boosts",
+            "settings:item:app-rules-exclusions",
+            "settings:item:app-rules-aliases",
+            "settings:item:app-rules-tags",
+            "settings:item:app-rules-notes",
+            "settings:item:app-rules-smart-groups",
+            "settings:item:app-rules-saved-searches",
         )
 
         /**

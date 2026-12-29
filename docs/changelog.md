@@ -11,6 +11,21 @@ nav_order: 10
 
 ### Added
 
+- **App rules page in Settings.** **Settings > Search and
+  predictions > App rules** exposes the per-app frecency rules
+  and named query lists previously reachable only over
+  `frecencyUpdate`: per-app pin, temporary pin with expiry and
+  optional tray, demote multiplier, boost multiplier, exclude
+  from Frequent, don't learn (pruning graph and query memory
+  immediately), search aliases, tags, and owner note, plus
+  smart groups and saved searches (add, rename, edit query,
+  delete). **What Frecency learned** rows now open the same
+  per-app rule editor. Hidden and archived apps are never
+  listed or counted before opening the existing **Hidden apps**
+  reveal. Every edit validates and saves through the same
+  codec bounds and undo journal as `frecencyUpdate`, clearing
+  all remaining pending D29-14 entries from the Settings/MCP
+  parity table.
 - **Ranking page in Settings.** **Settings > Search and
   predictions > Ranking** exposes the frecency ranking
   parameters previously reachable only over `frecencyUpdate`:

@@ -62,6 +62,7 @@ class DrawerLayoutMcpTest {
         DikcizRuntimeState.safeMode = false
         DikcizPolicy.installForTest(DikcizPolicy.emptyDocument())
         DikcizCommandJobs.resetForTest()
+        org.robolectric.util.ReflectionHelpers.setField(DikcizUndo, "journal", null)
         val controller = Robolectric.buildActivity(DikcizHomeActivity::class.java).create().visible()
         running.add(controller)
         idle()

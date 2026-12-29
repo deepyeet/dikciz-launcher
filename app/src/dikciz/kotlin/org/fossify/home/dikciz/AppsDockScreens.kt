@@ -120,7 +120,8 @@ internal fun DikcizHomeActivity.showHiddenAppsDialog(settingsBack: SettingsBack 
         body.text(getString(R.string.dikciz_no_hidden_apps), muted = true)
     }
     hidden.forEachIndexed { index, packageName ->
-        val label = launchable[packageName]?.label ?: packageName
+        val cleanPackage = frecencyEntryPackage(packageName)
+        val label = launchable[cleanPackage]?.label ?: cleanPackage
         // Index-based ID: the package name must not ride the
         // semantic ID into a scoped snapshot.
         body.link(
@@ -129,7 +130,7 @@ internal fun DikcizHomeActivity.showHiddenAppsDialog(settingsBack: SettingsBack 
             semanticID = "$SEMANTIC_HIDDEN_APP_UNHIDE_PREFIX$index",
             trailing = UiRowTrailing.Nothing,
         ) {
-            val application = launchable[packageName]
+            val application = launchable[cleanPackage]
             withSettingsBackPreserved {
                 if (application != null) {
                     setAppHidden(application, false)
@@ -146,6 +147,17 @@ internal fun DikcizHomeActivity.showHiddenAppsDialog(settingsBack: SettingsBack 
                 }
             }
             showHiddenAppsDialog(settingsBack = SettingsBack.Keep)
+        }
+        body.link(
+            title = getString(R.string.dikciz_settings_app_rules_hidden_edit_named, label),
+            subtitle = null,
+            semanticID = "${SEMANTIC_HIDDEN_APP_UNHIDE_PREFIX}rules:$index",
+            trailing = UiRowTrailing.Arrow,
+        ) {
+            showAppRuleEditorSheet(
+                packageName = cleanPackage,
+                isHiddenReveal = true,
+            )
         }
     }
     showActiveDialog(

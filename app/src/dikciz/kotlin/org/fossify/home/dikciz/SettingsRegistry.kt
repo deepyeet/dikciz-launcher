@@ -44,6 +44,11 @@ internal enum class SettingsScreenId(
         R.string.dikciz_settings_screen_ranking_subtitle,
         "settings:screen:ranking",
     ),
+    APP_RULES(
+        R.string.dikciz_settings_screen_app_rules,
+        R.string.dikciz_settings_screen_app_rules_subtitle,
+        "settings:screen:app-rules",
+    ),
     LEARNED(
         R.string.dikciz_settings_screen_learned,
         R.string.dikciz_settings_screen_learned_subtitle,
@@ -514,6 +519,10 @@ internal object SettingsRegistry {
             SettingsScreenId.SEARCH_PREDICTIONS,
             SettingsScreenId.RANKING,
         ),
+        screenRow(
+            SettingsScreenId.SEARCH_PREDICTIONS,
+            SettingsScreenId.APP_RULES,
+        ),
         // AG-W learning switches (F2, IF-08/IF-09):
         // exactly one row per key, guarded, configKey so
         // automation needs config-write authority.
@@ -679,6 +688,95 @@ internal object SettingsRegistry {
             summary = R.string.dikciz_settings_ranking_reset_subtitle,
             kind = RowKind.CHOICE,
             guarded = true,
+        ),
+
+        // App rules (D29-14): per-app rules, hidden-app reveal link, smart groups, saved searches.
+        SettingsRow(
+            id = "settings:item:app-rules-apps",
+            screen = SettingsScreenId.APP_RULES,
+            section = R.string.dikciz_settings_section_app_rules_per_app,
+            title = R.string.dikciz_settings_app_rules_apps,
+            summary = R.string.dikciz_settings_app_rules_apps_subtitle,
+            kind = RowKind.CHOICE,
+        ),
+        SettingsRow(
+            id = "settings:item:app-rules-temp-pins",
+            screen = SettingsScreenId.APP_RULES,
+            section = R.string.dikciz_settings_section_app_rules_per_app,
+            title = R.string.dikciz_settings_app_rules_temp_pins,
+            summary = R.string.dikciz_settings_app_rules_temp_pins_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "frecency.tempPins",
+        ),
+        SettingsRow(
+            id = "settings:item:app-rules-boosts",
+            screen = SettingsScreenId.APP_RULES,
+            section = R.string.dikciz_settings_section_app_rules_per_app,
+            title = R.string.dikciz_settings_app_rules_boosts,
+            summary = R.string.dikciz_settings_app_rules_boosts_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "frecency.boosts",
+        ),
+        SettingsRow(
+            id = "settings:item:app-rules-exclusions",
+            screen = SettingsScreenId.APP_RULES,
+            section = R.string.dikciz_settings_section_app_rules_per_app,
+            title = R.string.dikciz_settings_app_rules_exclusions,
+            summary = R.string.dikciz_settings_app_rules_exclusions_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "frecency.exclusions",
+        ),
+        SettingsRow(
+            id = "settings:item:app-rules-aliases",
+            screen = SettingsScreenId.APP_RULES,
+            section = R.string.dikciz_settings_section_app_rules_per_app,
+            title = R.string.dikciz_settings_app_rules_aliases,
+            summary = R.string.dikciz_settings_app_rules_aliases_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "frecency.aliases",
+        ),
+        SettingsRow(
+            id = "settings:item:app-rules-tags",
+            screen = SettingsScreenId.APP_RULES,
+            section = R.string.dikciz_settings_section_app_rules_per_app,
+            title = R.string.dikciz_settings_app_rules_tags,
+            summary = R.string.dikciz_settings_app_rules_tags_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "frecency.tags",
+        ),
+        SettingsRow(
+            id = "settings:item:app-rules-notes",
+            screen = SettingsScreenId.APP_RULES,
+            section = R.string.dikciz_settings_section_app_rules_per_app,
+            title = R.string.dikciz_settings_app_rules_notes,
+            summary = R.string.dikciz_settings_app_rules_notes_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "frecency.notes",
+        ),
+        dialogRow(
+            "settings:item:app-rules-hidden",
+            SettingsScreenId.APP_RULES,
+            R.string.dikciz_settings_section_app_rules_per_app,
+            R.string.dikciz_settings_app_rules_hidden,
+            R.string.dikciz_settings_app_rules_hidden_subtitle,
+        ),
+        SettingsRow(
+            id = "settings:item:app-rules-smart-groups",
+            screen = SettingsScreenId.APP_RULES,
+            section = R.string.dikciz_settings_section_app_rules_lists,
+            title = R.string.dikciz_settings_app_rules_smart_groups,
+            summary = R.string.dikciz_settings_app_rules_smart_groups_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "frecency.smartGroups",
+        ),
+        SettingsRow(
+            id = "settings:item:app-rules-saved-searches",
+            screen = SettingsScreenId.APP_RULES,
+            section = R.string.dikciz_settings_section_app_rules_lists,
+            title = R.string.dikciz_settings_app_rules_saved_searches,
+            summary = R.string.dikciz_settings_app_rules_saved_searches_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "frecency.savedSearches",
         ),
 
         // What Frecency learned. Lists and reset are drawn by

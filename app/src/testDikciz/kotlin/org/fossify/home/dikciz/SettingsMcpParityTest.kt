@@ -323,8 +323,12 @@ class SettingsMcpParityTest {
             keys.ofKind("mcpOnly", "D29-13"),
         )
         assertEquals(
-            PENDING_APP_RULES_PAGE.map { "frecency.$it" }.toSet(),
+            emptySet<String>(),
             keys.ofKind("mcpOnly", "D29-14"),
+        )
+        assertEquals(
+            emptySet<String>(),
+            keys.filterValues { it.optString("pending").isNotEmpty() }.keys,
         )
         assertEquals(
             setOf(
@@ -419,10 +423,6 @@ class SettingsMcpParityTest {
             "audit.retention",
             "eventJournal.retention",
             "policy.document",
-        )
-        val PENDING_APP_RULES_PAGE = setOf(
-            "tempPins", "boosts", "exclusions", "aliases", "tags", "notes",
-            "smartGroups", "savedSearches",
         )
 
         /** Owner state and tools with neither a config leaf nor a patch field. */
