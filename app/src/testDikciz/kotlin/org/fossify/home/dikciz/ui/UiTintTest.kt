@@ -106,8 +106,7 @@ class UiTintTest : UiStageTest() {
 
         assertEquals(
             listOf(
-                "assistant", "chevron", "clear", "close", "overflow",
-                "route_add", "route_app_drawer", "route_page",
+                "assistant", "route_add", "route_app_drawer", "route_page",
                 "route_settings", "search", "toggle_accessibility",
                 "toggle_connectivity", "toggle_dnd", "toggle_flashlight",
                 "toggle_hub", "toggle_lan", "toggle_notifications",
