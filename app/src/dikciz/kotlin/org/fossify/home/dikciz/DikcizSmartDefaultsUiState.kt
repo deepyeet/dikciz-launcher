@@ -371,6 +371,8 @@ internal fun DikcizHomeActivity.confirmTurnOnAllSmartFeatures(
             var applied: List<DikcizSmartDefaults.Change> =
                 emptyList()
             var noticeStillPending = false
+            var priorStamp: DikcizSmartDefaultsStamp? = null
+            var appliedStamp: DikcizSmartDefaultsStamp? = null
             val saved = updateConfiguration { current ->
                 val result = DikcizSmartDefaults.apply(
                     current,
@@ -385,26 +387,30 @@ internal fun DikcizHomeActivity.confirmTurnOnAllSmartFeatures(
                 // Keep its stamp and changes untouched.
                 val currentStamp =
                     DikcizSmartDefaultsMigration.stampOf(current)
+                priorStamp = currentStamp
                 if (currentStamp != null &&
                     currentStamp.noticePending &&
                     currentStamp.state ==
                     DikcizSmartDefaultsStamp.State.Applied
                 ) {
                     noticeStillPending = true
+                    appliedStamp = currentStamp
                     DikcizSmartDefaultsMigration.withStamp(
                         result.configuration,
                         currentStamp,
                     )
                 } else {
+                    val stamp = DikcizSmartDefaultsStamp(
+                        version = DikcizSmartDefaults.VERSION,
+                        state =
+                            DikcizSmartDefaultsStamp.State.Applied,
+                        noticePending = false,
+                        changes = emptyMap(),
+                    )
+                    appliedStamp = stamp
                     DikcizSmartDefaultsMigration.withStamp(
                         result.configuration,
-                        DikcizSmartDefaultsStamp(
-                            version = DikcizSmartDefaults.VERSION,
-                            state =
-                                DikcizSmartDefaultsStamp.State.Applied,
-                            noticePending = false,
-                            changes = emptyMap(),
-                        ),
+                        stamp,
                     )
                 }
             }
@@ -423,13 +429,36 @@ internal fun DikcizHomeActivity.confirmTurnOnAllSmartFeatures(
                         this,
                         getString(R.string.dikciz_smart_done),
                     ) {
+                        var undone = false
                         val reverted = updateConfiguration {
-                            DikcizSmartDefaults.revert(
-                                it, applied,
-                            )
+                                current ->
+                            val stamp = appliedStamp
+                            val next = stamp?.let { appliedStampValue ->
+                                DikcizSmartDefaultsMigration
+                                    .undoTurnOnAll(
+                                        current,
+                                        appliedStampValue,
+                                        priorStamp,
+                                        applied,
+                                    )
+                            }
+                            undone = next != null
+                            next ?: current
                         }
-                        if (reverted) {
+                        if (reverted && undone) {
+                            // Exact prior stamp restored;
+                            // clear seen flags so a restored
+                            // Offer/pending notice shows
+                            // again (D30-6).
+                            DikcizInstallState
+                                .clearSmartDefaultsSeen(this)
+                            DikcizSmartDefaultsUiState
+                                .noticeShownInProcess = false
+                            DikcizSmartDefaultsUiState
+                                .attemptedRevision = null
                             syncGraphWiring()
+                            refreshAgentCards()
+                            pushDrawerSearchInputs()
                             refreshDock(userInitiated = false)
                             onDone()
                         }

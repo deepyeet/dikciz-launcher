@@ -111,6 +111,16 @@ internal object DikcizInstallState {
         preferences(context).edit()
             .putBoolean(KEY_SMART_DEFAULTS_SEEN, true).commit()
 
+    /**
+     * D30-6: Turn-on-all Undo restores the exact prior
+     * stamp; the seen mirror is cleared with it so the
+     * restored state (Offer, pending notice, or no stamp)
+     * is evaluated fresh on the next Home start.
+     */
+    fun clearSmartDefaultsSeen(context: Context): Boolean =
+        preferences(context).edit()
+            .remove(KEY_SMART_DEFAULTS_SEEN).commit()
+
     /** Synchronous, written only after the rebuilt graph file lands. */
     fun setGraphReplayVersion(
         context: Context,

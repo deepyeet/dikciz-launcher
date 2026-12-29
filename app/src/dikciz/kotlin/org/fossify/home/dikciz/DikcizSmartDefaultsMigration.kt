@@ -181,6 +181,38 @@ internal object DikcizSmartDefaultsMigration {
         )
     }
 
+    /**
+     * Snackbar Undo for Turn on all (D30-6): revert only
+     * while the live stamp is still exactly the stamp the
+     * confirmation wrote ([appliedStamp]); a stamp changed
+     * since (notice finished, restore, another confirm)
+     * means this Undo no longer owns the state, so return
+     * null and change nothing. [DikcizSmartDefaults.revert]
+     * itself only puts back fields still holding the value
+     * apply wrote, so owner edits after the confirmation
+     * survive. The prior stamp is restored exactly,
+     * including no stamp at all ([priorStamp] null removes
+     * the namespace) and a Declined stamp; callers clear
+     * the seen flags so a restored Offer/notice is shown
+     * again instead of being treated as already seen.
+     */
+    fun undoTurnOnAll(
+        current: HomeConfiguration,
+        appliedStamp: DikcizSmartDefaultsStamp,
+        priorStamp: DikcizSmartDefaultsStamp?,
+        changes: List<DikcizSmartDefaults.Change>,
+    ): HomeConfiguration? {
+        if (stampOf(current) != appliedStamp) return null
+        val reverted = DikcizSmartDefaults.revert(
+            current, changes,
+        )
+        return if (priorStamp == null) {
+            withoutStamp(reverted)
+        } else {
+            withStamp(reverted, priorStamp)
+        }
+    }
+
     /** Incoming document with any stamp removed. */
     fun withoutStamp(
         configuration: HomeConfiguration,

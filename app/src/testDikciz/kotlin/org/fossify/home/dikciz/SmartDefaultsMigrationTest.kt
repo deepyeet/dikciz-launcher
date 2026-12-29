@@ -425,6 +425,190 @@ class SmartDefaultsMigrationTest {
         )
     }
 
+
+    @Test
+    fun turnOnAllUndoRestoresExactPriorStamp() {
+        // D30-6: Offer, Declined, no stamp and a pending
+        // Applied notice all come back exactly; the applied
+        // fields revert to their previous values.
+        val priors = listOf(
+            stamp(
+                DikcizSmartDefaultsStamp.State.Offer,
+                pending = true,
+                changes = emptyMap(),
+            ),
+            stamp(
+                DikcizSmartDefaultsStamp.State.Declined,
+                pending = false,
+                changes = emptyMap(),
+            ),
+            null,
+            stamp(pending = true),
+        )
+        for (prior in priors) {
+            val start = base().copy(
+                drawer = base().drawer.copy(openKeyboard = false),
+                launcherNamespaces = JSONObject(),
+            )
+            val withPrior = if (prior == null) {
+                start
+            } else {
+                DikcizSmartDefaultsMigration.withStamp(start, prior)
+            }
+            val result = DikcizSmartDefaults.apply(
+                withPrior, DikcizSmartDefaults.Audience.TurnOnAll,
+            )
+            assertTrue(result.configuration.drawer.openKeyboard)
+            // Mirror confirmTurnOnAllSmartFeatures: a pending
+            // Applied notice stamp is kept, anything else is
+            // replaced by Applied/done.
+            val appliedStamp = if (prior != null &&
+                prior.noticePending &&
+                prior.state ==
+                DikcizSmartDefaultsStamp.State.Applied
+            ) {
+                prior
+            } else {
+                stamp(pending = false, changes = emptyMap())
+            }
+            val confirmed = DikcizSmartDefaultsMigration.withStamp(
+                result.configuration, appliedStamp,
+            )
+            val undone = DikcizSmartDefaultsMigration.undoTurnOnAll(
+                confirmed, appliedStamp, prior, result.changes,
+            )
+            assertTrue("undo refused for prior $prior", undone != null)
+            assertEquals(
+                prior,
+                DikcizSmartDefaultsMigration.stampOf(undone!!),
+            )
+            assertFalse(undone.drawer.openKeyboard)
+            if (prior == null) {
+                assertFalse(
+                    undone.launcherNamespaces.has("smartDefaults"),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun turnOnAllUndoRefusesWhenStampChangedSinceApply() {
+        val start = base().copy(
+            drawer = base().drawer.copy(openKeyboard = false),
+            launcherNamespaces = JSONObject(),
+        )
+        val offer = stamp(
+            DikcizSmartDefaultsStamp.State.Offer,
+            pending = true,
+            changes = emptyMap(),
+        )
+        val result = DikcizSmartDefaults.apply(
+            DikcizSmartDefaultsMigration.withStamp(start, offer),
+            DikcizSmartDefaults.Audience.TurnOnAll,
+        )
+        val appliedStamp = stamp(pending = false, changes = emptyMap())
+        val confirmed = DikcizSmartDefaultsMigration.withStamp(
+            result.configuration, appliedStamp,
+        )
+        // Something else moved the stamp on after the
+        // confirmation: this Undo no longer owns the state.
+        val moved = DikcizSmartDefaultsMigration.withStamp(
+            confirmed,
+            stamp(
+                DikcizSmartDefaultsStamp.State.Declined,
+                pending = false,
+                changes = emptyMap(),
+            ),
+        )
+        assertNull(
+            DikcizSmartDefaultsMigration.undoTurnOnAll(
+                moved, appliedStamp, offer, result.changes,
+            ),
+        )
+    }
+
+    @Test
+    fun turnOnAllUndoKeepsOwnerEditsAfterApply() {
+        val start = base().copy(
+            drawer = base().drawer.copy(openKeyboard = false),
+            launcherNamespaces = JSONObject(),
+        )
+        val result = DikcizSmartDefaults.apply(
+            start, DikcizSmartDefaults.Audience.TurnOnAll,
+        )
+        val appliedStamp = stamp(pending = false, changes = emptyMap())
+        val confirmed = DikcizSmartDefaultsMigration.withStamp(
+            result.configuration, appliedStamp,
+        )
+        // Owner edits after confirming: an unrelated field,
+        // and one applied field changed back by hand. Undo
+        // must keep both and still revert the rest.
+        val edited = confirmed.copy(
+            frecency = confirmed.frecency.copy(
+                halfLifeDays = 42.0,
+                graphSearchEnabled = false,
+            ),
+        )
+        val undone = DikcizSmartDefaultsMigration.undoTurnOnAll(
+            edited, appliedStamp, null, result.changes,
+        )!!
+        assertEquals(42.0, undone.frecency.halfLifeDays, 0.0)
+        assertFalse(undone.frecency.graphSearchEnabled)
+        assertFalse(undone.drawer.openKeyboard)
+    }
+
+    @Test
+    fun journalRollbackAcrossMigrationKeepsStamp() {
+        // Path C (D30-6): a whole-document rollback to the
+        // pre-edit document (what frecency_undo_apply saves
+        // through replaceConfigurationDocument) keeps the
+        // current stamp, so the migration never re-runs.
+        val environment = environment()
+        val store = HomeConfigStore(environment)
+        val migrated = DikcizSmartDefaultsMigration.withStamp(
+            store.loadOrCreate().copy(
+                drawer = store.loadOrCreate().drawer.copy(
+                    openKeyboard = true,
+                ),
+            ),
+            stamp(pending = false, changes = emptyMap()),
+        )
+        store.save(
+            migrated,
+            DikcizUndoContext.system(
+                "testMigrate", skipJournalReason = "test",
+            ),
+        )
+        val preEdit = store.configurationDocument(migrated)
+        val edited = migrated.copy(
+            drawer = migrated.drawer.copy(openKeyboard = false),
+        )
+        store.save(
+            edited,
+            DikcizUndoContext.system(
+                "testEdit", skipJournalReason = "test",
+            ),
+        )
+        val rolledBack = store.replaceConfigurationDocument(
+            preEdit,
+            DikcizUndoContext.system(
+                "testUndo", skipJournalReason = "test",
+            ),
+        )
+        assertTrue(rolledBack.drawer.openKeyboard)
+        assertEquals(
+            stamp(pending = false, changes = emptyMap()),
+            DikcizSmartDefaultsMigration.stampOf(rolledBack),
+        )
+        assertEquals(
+            DikcizSmartDefaultsMigration.Decision.Nothing,
+            DikcizSmartDefaultsMigration.decide(
+                DikcizSmartDefaultsMigration.stampOf(rolledBack),
+                false,
+            ),
+        )
+    }
+
     private fun environment(): HomeStorageEnvironment {
         val assets = listOf(
             File("src/dikciz/assets"),

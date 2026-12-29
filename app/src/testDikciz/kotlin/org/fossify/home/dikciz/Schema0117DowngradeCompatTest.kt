@@ -2,6 +2,8 @@ package org.fossify.home.dikciz
 
 import java.io.File
 import org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration
+import org.fossify.home.dikciz.drawer.DikcizDrawerNavigation
+import org.fossify.home.dikciz.drawer.DrawerBackMode
 import org.fossify.home.dikciz.drawer.DrawerLayoutMode
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -54,7 +56,11 @@ class Schema0117DowngradeCompatTest {
             FROZEN_LAUNCHER_KEYS.keys + "home" +
                 // D29-8: the one new sibling namespace;
                 // 0.115-0.117 keep it verbatim (proven below).
-                "smartDefaults",
+                "smartDefaults" +
+                // D30-6: 0.119's drawerNavigation sibling is
+                // likewise copied verbatim by 0.117; it is
+                // not a frozen strict namespace.
+                "drawerNavigation",
             launcher,
         )
         assertKeySubset(
@@ -162,6 +168,9 @@ class Schema0117DowngradeCompatTest {
                         "travel", "com.example.maps/.MainActivity",
                     ),
                 ),
+            ),
+            drawerNavigation = DikcizDrawerNavigation(
+                backBehavior = DrawerBackMode.Layered,
             ),
         )
 
