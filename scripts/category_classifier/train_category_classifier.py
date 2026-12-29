@@ -601,6 +601,10 @@ def sha256_bytes(data):
 
 
 def run_training(index_path):
+    if "category-test-v3" in str(index_path):
+        raise SystemExit(
+            "refusing to read the locked test set "
+            "(category-test-v3.json) in training")
     train_rows, held_out_rows, corpus_info = build_corpus(
         index_path
     )

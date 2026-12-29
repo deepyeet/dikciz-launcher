@@ -448,13 +448,89 @@ FDROID_CATEGORY_TO_DOMAIN = {
     "Translation & Dictionary": "translation_reference",
     "Unit Convertor": "device_tools",
     "Voice & Video Chat": "video_meetings",
+    "Text Encryption": "password_auth",
     "VPN & Proxy": "vpn_adblock",
-    "Wallet": "payments_wallet",
     "Wallpaper": "device_tools",
     "Weather": "device_tools",
     "Word Game": "games_casual_puzzle",
     "Workout": "fitness_sports",
 }
+
+
+# Broad "Security" and "Wallet" are never mapped by
+# category alone (D29-15). Wallet is split per package:
+# crypto wallets are investing_crypto, pass/payment
+# wallets are payments_wallet, and a wallet that is also
+# a messenger/VPN is dropped as undecidable. Security-only
+# packages enter only through this audited list (what the
+# app does, from its F-Droid name/summary); everything
+# else carrying only broad categories is skipped.
+AUDITED_SECURITY_PACKAGES = {
+    "anonvpn.anon_next.android": "vpn_adblock",
+    "com.aptasystems.dicewarepasswordgenerator": "password_auth",
+    "com.chesire.pushie": "password_auth",
+    "com.craftxbox.yubiclip.xor": "password_auth",
+    "com.ericlowry.dnstoggle": "vpn_adblock",
+    "com.greenart7c3.nostrsigner": "password_auth",
+    "com.lcdcode.shardquorum": "password_auth",
+    "com.nfcarchiver.banana_split": "password_auth",
+    "dev.forgesworn.cambium": "password_auth",
+    "duress.ultimate": "password_auth",
+    "info.aario.mywifipasswords": "password_auth",
+    "io.privkey.keep": "password_auth",
+    "net.xvello.salasana": "password_auth",
+    "org.androidlabs.termuxvault": "password_auth",
+    "org.bluepass4": "password_auth",
+    "org.ddosolitary.okcagent": "password_auth",
+    "org.ea.sqrl": "password_auth",
+    "org.irmacard.cardemu": "password_auth",
+    "org.keyoxide.keyoxide": "password_auth",
+    "org.sufficientlysecure.keychain": "password_auth",
+}
+
+_WALLET_CRYPTO_TERMS = (
+    "bitcoin", "ethereum", "crypto", "monero", "zcash",
+    "lightning", "blockchain", "coin", "satoshi",
+    "wallet for ton", "ecash", "sidechain", "nostr",
+)
+_WALLET_PAYMENT_TERMS = (
+    "taler", "pass wallet", "ticket", "loyalty",
+    "transit pass", "boarding pass",
+)
+
+
+def fdroid_domain(package, categories, name, summary):
+    """Leaf domain for one F-Droid package, or None.
+
+    Exactly one fine-category domain, with Wallet and
+    broad Security resolved only by the per-package
+    audit above. Ambiguous packages return None.
+    """
+    if package in AUDITED_SECURITY_PACKAGES:
+        return AUDITED_SECURITY_PACKAGES[package]
+    domains = {
+        FDROID_CATEGORY_TO_DOMAIN[category]
+        for category in categories
+        if category in FDROID_CATEGORY_TO_DOMAIN
+    }
+    if "Wallet" in categories:
+        if "Messaging" in categories or                 "VPN & Proxy" in categories:
+            return None
+        if domains - {"investing_crypto", "payments_wallet"}:
+            return None
+        text = f"{package} {name} {summary}".lower()
+        if any(term in text for term in _WALLET_CRYPTO_TERMS):
+            return "investing_crypto"
+        if any(term in text for term in _WALLET_PAYMENT_TERMS):
+            return "payments_wallet"
+        if domains == {"investing_crypto"}:
+            return "investing_crypto"
+        if domains == {"payments_wallet"}:
+            return "payments_wallet"
+        return None
+    if len(domains) != 1:
+        return None
+    return domains.pop()
 
 # Per-domain cap for the F-Droid subset (small domains
 # take every eligible package). At cap 12 the subset is
@@ -541,7 +617,8 @@ def load_alias_corpus(catalog_path=ALIAS_CATALOG):
     return rows
 
 
-def load_fdroid_corpus(index_path, alias_packages):
+def load_fdroid_corpus(index_path, alias_packages, cap=None,
+                       exclude_developers=frozenset()):
     """Capped deterministic F-Droid subset (see module doc)."""
     raw = pathlib.Path(index_path).read_bytes()
     index = json.loads(raw)
@@ -551,18 +628,16 @@ def load_fdroid_corpus(index_path, alias_packages):
             continue
         if not PACKAGE_RE.match(package):
             continue
+        if developer_group(package) in exclude_developers:
+            continue
         metadata = entry.get("metadata", {})
         categories = metadata.get("categories", [])
-        domains = {
-            FDROID_CATEGORY_TO_DOMAIN[category]
-            for category in categories
-            if category in FDROID_CATEGORY_TO_DOMAIN
-        }
-        if len(domains) != 1:
-            continue
         name = (metadata.get("name") or {}).get("en-US")
         summary = (metadata.get("summary") or {}).get("en-US")
         if not name or not summary:
+            continue
+        domain = fdroid_domain(package, categories, name, summary)
+        if domain is None:
             continue
         permissions = []
         versions = entry.get("versions", {})
@@ -578,11 +653,11 @@ def load_fdroid_corpus(index_path, alias_packages):
                 short = permission.get("name", "").rsplit(".", 1)[-1]
                 if short in INFORMATIVE_PERMISSIONS:
                     permissions.append(short)
-        eligible[domains.pop()].append({
+        eligible[domain].append({
             "packageName": package,
             "domain": None,  # filled below
             "source": "fdroid",
-            "labelSource": "fdroid-category",
+            "labelSource": ("fdroid-audit" if package in AUDITED_SECURITY_PACKAGES or "Wallet" in categories else "fdroid-category"),
             "name": name,
             "aliasTerms": [],
             "summary": summary,
@@ -598,7 +673,7 @@ def load_fdroid_corpus(index_path, alias_packages):
                 SPLIT_SEED + ":fdroid:" + row["packageName"]
             ),
         )
-        for row in candidates[:FDROID_PER_DOMAIN_CAP]:
+        for row in candidates[:FDROID_PER_DOMAIN_CAP if cap is None else cap]:
             row["domain"] = domain
             rows.append(row)
     provenance = {

@@ -42,6 +42,7 @@ sys.path.insert(
 )
 from build_real_corpus import (  # noqa: E402
     DOMAINS, HINT_OVERRIDES, HINT_TO_DOMAIN, UNHINTED_LABELS,
+    developer_group,
 )
 from train_category_classifier import (  # noqa: E402
     ICON_TOTAL_CAP, projection_hash,
@@ -315,6 +316,53 @@ def main():
         == provenance.get("corpus", {}).get("heldOutPackages"),
         "held-out count != provenance",
     )
+
+
+    # D29-15 locked test set: frozen before retraining,
+    # developer-disjoint from popular/training/old-254.
+    locked_path = (ROOT / "app/src/testDikcizDebug/resources"
+                   / "category-test-v3.json")
+    if locked_path.is_file():
+        import hashlib as _hashlib
+        locked = json.loads(locked_path.read_text(encoding="utf-8"))
+        rows = locked.get("rows", [])
+        canonical = json.dumps(
+            rows, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False).encode()
+        check(_hashlib.sha256(canonical).hexdigest()
+              == locked.get("rowsSha256"),
+              "locked test rowsSha256 mismatch")
+        check(len(rows) >= 400,
+              f"locked test {len(rows)} rows < 400")
+        buckets = {}
+        for row in rows:
+            buckets[row.get("bucket")] = buckets.get(row.get("bucket"), 0) + 1
+            check(row.get("domain") in DOMAINS,
+                  f"locked bad domain {row.get("domain")}")
+            check(row.get("packageName") not in apps,
+                  f"locked {row.get("domain")} in popular-apps")
+            check("summary" not in row and "description" not in row,
+                  "locked fixture carries raw prose")
+        check(buckets.get("Finance", 0) >= 40,
+              "locked Finance bucket < 40")
+        check(buckets.get("Security & Privacy", 0) >= 40,
+              "locked Security bucket < 40")
+        locked_devs = {developer_group(r["packageName"]) for r in rows}
+        popular_devs = {developer_group(pkg) for pkg in apps}
+        check(not (locked_devs & popular_devs),
+              "locked developers overlap popular/training: "
+              f"{sorted(locked_devs & popular_devs)[:5]}")
+        old_devs = {developer_group(r["packageName"]) for r in held_out}
+        check(not (locked_devs & old_devs),
+              "locked developers overlap old 254")
+        devs_file = json.loads((ROOT / "scripts/category_classifier"
+                                / "locked-developers-v3.json")
+                               .read_text(encoding="utf-8"))
+        check(set(devs_file.get("developers", [])) == locked_devs,
+              "locked-developers-v3.json drifted from locked rows")
+        print(f"locked test v3: {len(rows)} rows, "
+              f"Finance {buckets.get("Finance", 0)}, "
+              f"Security {buckets.get("Security & Privacy", 0)}")
 
     # Audited label tables still line up with the catalog.
     catalog = json.loads(ALIAS_CATALOG.read_text(encoding="utf-8"))
