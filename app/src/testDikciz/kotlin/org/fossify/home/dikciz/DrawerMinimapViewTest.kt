@@ -10,6 +10,7 @@ import org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration
 import org.fossify.home.dikciz.drawer.DrawerBrowsePlanBuilder
 import org.fossify.home.dikciz.drawer.DrawerCategory
 import org.fossify.home.dikciz.drawer.DrawerMinimapBand
+import org.fossify.home.dikciz.drawer.DrawerMinimapModel
 import org.fossify.home.dikciz.drawer.DrawerMinimapSheetRow
 import org.fossify.home.dikciz.ui.UiAudit
 import org.fossify.home.dikciz.ui.UiFixtures
@@ -206,6 +207,12 @@ class DrawerMinimapViewTest : UiStageTest() {
         hold(view, 70f)
         checkNotNull(view.gestureOverlay.mapLayout)
         picture("259-drawer-map-14-sectors-font13-dark", view, fontScale = 1.3f)
+        // D30-4: panel top below the font-scaled reserve.
+        val density = view.resources.displayMetrics.density
+        assertTrue(
+            view.gestureOverlay.overlayBoxTopPx >=
+                DrawerMinimapModel.topReserveDp(1.3f) * density - 1f,
+        )
         release(view, 70f)
     }
 
@@ -435,6 +442,12 @@ class DrawerMinimapViewTest : UiStageTest() {
         assertEquals(View.VISIBLE, view.gestureOverlay.visibility)
         assertNull(view.gestureOverlay.mapLayout)
         picture("262-drawer-map-landscape-listbox-light", view, widthDp = 640, heightDp = 320)
+        // D30-4: listbox top never rises into the search bar.
+        val density = view.resources.displayMetrics.density
+        assertTrue(
+            view.gestureOverlay.overlayBoxTopPx >=
+                DrawerMinimapModel.topReserveDp(1f) * density - 1f,
+        )
         release(view, 30f)
     }
 

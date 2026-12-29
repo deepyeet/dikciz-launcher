@@ -47,6 +47,14 @@ internal object DrawerMinimapModel {
     /** Kept free above the map for the status line, dp. */
     const val TOP_RESERVE_DP = 112f
 
+    /**
+     * D30-4: the reserve grows with the font scale, so at
+     * 1.3 the panel top stays below the taller search bar
+     * and active filter pill instead of overlapping them.
+     */
+    fun topReserveDp(fontScale: Float): Float =
+        TOP_RESERVE_DP + max(0f, (fontScale - 1f) * 36f)
+
     /** Kept free below the map for the Filter handle, dp. */
     const val BOTTOM_RESERVE_DP = 72f
 
@@ -121,7 +129,7 @@ internal object DrawerMinimapModel {
         fontScale: Float,
     ): DrawerMinimapLayout? {
         if (map.bands.isEmpty() || widthDp > heightDp) return null
-        val available = heightDp - TOP_RESERVE_DP - BOTTOM_RESERVE_DP -
+        val available = heightDp - topReserveDp(fontScale) - BOTTOM_RESERVE_DP -
             PANEL_PADDING_DP * 2
         val fitted = available / map.bands.size
         val needed = max(MIN_BAND_DP, TEXT_LINE_DP * fontScale + TEXT_PADDING_DP)

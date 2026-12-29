@@ -21,7 +21,9 @@ import org.fossify.home.dikciz.ui.uiDp
 /**
  * DW-11 hold-and-swipe overlay. D29-11: the drawer drawn
  * small, one full-width band of icons per sector with the
- * current one highlighted and named above the thumb. Where
+ * current one highlighted and named in the status pill
+ * at the top (D30-4: no floating label over the bands,
+ * which covered icons and the +n count). Where
  * bands do not fit, the compressed start-edge
  * listbox clear of the thumb (left in LTR, right in RTL),
  * first sector nearest the bottom handle so the selection
@@ -49,6 +51,10 @@ internal class DrawerGestureFilterOverlay(context: Context) : View(context) {
 
     /** The map layout of this show; null draws the listbox. */
     internal var mapLayout: DrawerMinimapLayout? = null
+        private set
+
+    /** Top of the drawn map panel / listbox, px; tests pin it below the reserve. */
+    internal var overlayBoxTopPx: Float = 0f
         private set
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -164,8 +170,10 @@ internal class DrawerGestureFilterOverlay(context: Context) : View(context) {
         val layout = mapLayout
         if (bands != null && layout != null) {
             drawMap(canvas, bands, layout, rtl)
-            drawThumbTick(canvas, rtl)
-            drawThumbLabel(canvas)
+            // The tick only in the handle gap below the
+            // panel; inside the panel it would cover band
+            // icons and the +n count at the right edge.
+            if (thumbY >= listBottomPx) drawThumbTick(canvas, rtl)
         } else {
             drawListbox(canvas, rtl)
             drawThumbTick(canvas, rtl)
@@ -184,6 +192,7 @@ internal class DrawerGestureFilterOverlay(context: Context) : View(context) {
         val bandHeight = layout.bandHeightDp * resources.displayMetrics.density
         val bottom = listBottomPx.toFloat()
         val top = bottom - bandHeight * bands.size - pad * 2
+        overlayBoxTopPx = top
         rect.set(margin, top, width - margin, bottom)
         fillPaint.color = palette.surfaceRaised
         val corner = uiDp(UiSize.CORNER_CARD_DP).toFloat()
@@ -304,33 +313,17 @@ internal class DrawerGestureFilterOverlay(context: Context) : View(context) {
         return centre - (metrics.ascent + metrics.descent) / 2f
     }
 
-    /** The current band's name, above the thumb that hides it. */
-    private fun drawThumbLabel(canvas: Canvas) {
-        val sector = sectors.getOrNull(selectedIndex) ?: return
-        val palette = UiTheme.current
-        uiApplyPaintRole(textPaint, UiTypeRole.Section, palette.onAccent)
-        val padH = uiDp(STATUS_PADDING_H_DP).toFloat()
-        val padV = uiDp(STATUS_PADDING_V_DP).toFloat()
-        val margin = uiDp(UiSize.SCREEN_MARGIN_DP).toFloat()
-        val label = TextUtils.ellipsize(
-            sector.title, textPaint, width - margin * 2 - padH * 2, TextUtils.TruncateAt.END,
-        ).toString()
-        val boxWidth = textPaint.measureText(label) + padH * 2
-        val metrics = textPaint.fontMetrics
-        val boxHeight = metrics.descent - metrics.ascent + padV * 2
-        val left = (thumbX - boxWidth / 2f)
-            .coerceIn(margin, (width - margin - boxWidth).coerceAtLeast(margin))
-        val top = (thumbY - uiDp(THUMB_LABEL_LIFT_DP) - boxHeight).coerceAtLeast(margin)
-        rect.set(left, top, left + boxWidth, top + boxHeight)
-        fillPaint.color = palette.accent
-        canvas.drawRoundRect(rect, boxHeight / 2f, boxHeight / 2f, fillPaint)
-        canvas.drawText(label, left + padH, top + padV - metrics.ascent, textPaint)
-    }
-
     private fun drawStatus(canvas: Canvas, rtl: Boolean) {
         if (statusText.isEmpty()) return
         val palette = UiTheme.current
-        uiApplyPaintRole(textPaint, UiTypeRole.Body, palette.onSurface)
+        // D30-4: while scrubbing this pill is the current
+        // sector callout (name + count), so it takes the
+        // accent colours the floating thumb label had.
+        val scrubbing = selectedIndex >= 0
+        uiApplyPaintRole(
+            textPaint, UiTypeRole.Body,
+            if (scrubbing) palette.onAccent else palette.onSurface,
+        )
         val padH = uiDp(STATUS_PADDING_H_DP).toFloat()
         val padV = uiDp(STATUS_PADDING_V_DP).toFloat()
         val maxTextWidth = width - uiDp(UiSize.SCREEN_MARGIN_DP) * 2 - padH * 2
@@ -351,7 +344,7 @@ internal class DrawerGestureFilterOverlay(context: Context) : View(context) {
         }
         val top = uiDp(STATUS_TOP_DP).toFloat()
         rect.set(left, top, left + boxWidth, top + boxHeight)
-        fillPaint.color = palette.surfaceRaised
+        fillPaint.color = if (scrubbing) palette.accent else palette.surfaceRaised
         canvas.drawRoundRect(
             rect, uiDp(UiSize.CORNER_CARD_DP).toFloat(),
             uiDp(UiSize.CORNER_CARD_DP).toFloat(), fillPaint,
@@ -368,13 +361,22 @@ internal class DrawerGestureFilterOverlay(context: Context) : View(context) {
             width * LIST_MAX_WIDTH_FRACTION,
         )
         val bottom = listBottomPx.takeIf { it > 0 } ?: height - uiDp(96)
-        val topReserve = uiDp(LIST_TOP_RESERVE_DP).toFloat()
-        val available = (bottom - topReserve).coerceAtLeast(uiDp(48).toFloat())
-        val rowHeight = (available / sectors.size)
-            .coerceIn(uiDp(ROW_MIN_DP).toFloat(), uiDp(ROW_MAX_DP).toFloat())
-        val boxHeight = rowHeight * sectors.size + uiDp(LIST_PADDING_DP) * 2
+        // D30-4: font-scaled reserve, padding subtracted,
+        // rows may compress below ROW_MIN_DP so the box
+        // top never rises into the search bar (landscape).
+        val topReserve = DrawerMinimapModel
+            .topReserveDp(resources.configuration.fontScale) *
+            resources.displayMetrics.density
+        val padPx = uiDp(LIST_PADDING_DP).toFloat()
+        val available = (bottom - topReserve - padPx * 2)
+            .coerceAtLeast(uiDp(48).toFloat())
+        val rowHeight = minOf(
+            uiDp(ROW_MAX_DP).toFloat(), available / sectors.size,
+        )
+        val boxHeight = rowHeight * sectors.size + padPx * 2
         val boxBottom = bottom.toFloat()
         val boxTop = boxBottom - boxHeight
+        overlayBoxTopPx = boxTop
         val boxLeft = if (rtl) width - margin - boxWidth else margin
         rect.set(boxLeft, boxTop, boxLeft + boxWidth, boxBottom)
         fillPaint.color = palette.surfaceRaised
@@ -515,7 +517,6 @@ internal class DrawerGestureFilterOverlay(context: Context) : View(context) {
         const val LIST_MARGIN_DP = 8
         const val LIST_MAX_WIDTH_DP = 288
         const val LIST_MAX_WIDTH_FRACTION = 0.74f
-        const val LIST_TOP_RESERVE_DP = 112
         const val LIST_PADDING_DP = 6
         const val ROW_MIN_DP = 30
         const val ROW_MAX_DP = 48
@@ -525,7 +526,6 @@ internal class DrawerGestureFilterOverlay(context: Context) : View(context) {
         const val TEXT_HEIGHT_FRACTION = 0.62f
         const val THUMB_TICK_DP = 18
         const val THUMB_TICK_HEIGHT_DP = 4
-        const val THUMB_LABEL_LIFT_DP = 40
         const val DIM_VEIL_ALPHA = 102
         const val ARRIVE_SCALE = 1.12f
         const val ARRIVE_MS = 120L

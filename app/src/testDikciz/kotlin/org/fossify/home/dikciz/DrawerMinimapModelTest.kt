@@ -226,6 +226,15 @@ class DrawerMinimapModelTest {
     }
 
     @Test
+    fun topReserveScalesWithFont() {
+        // D30-4: 259 at font 1.3 overlapped the filter pill.
+        assertEquals(112f, DrawerMinimapModel.topReserveDp(1f), 0.01f)
+        assertEquals(122.8f, DrawerMinimapModel.topReserveDp(1.3f), 0.01f)
+        assertEquals(130f, DrawerMinimapModel.topReserveDp(1.5f), 0.01f)
+        assertEquals(112f, DrawerMinimapModel.topReserveDp(0.85f), 0.01f)
+    }
+
+    @Test
     fun everyWidthAndFontScaleStaysInsideItsBounds() {
         var drawn = 0
         var width = 320f
@@ -242,7 +251,10 @@ class DrawerMinimapModelTest {
                         val used = icons + DrawerMinimapModel.nameColumnDp(width, font) +
                             DrawerMinimapModel.countColumnDp(font) + 44
                         assertTrue("$width $font $count $height $used", used <= width)
-                        assertTrue(layout.bandHeightDp * count <= height - 196)
+                        assertTrue(
+                            layout.bandHeightDp * count <= height -
+                                DrawerMinimapModel.topReserveDp(font) - 84,
+                        )
                     }
                 }
             }
