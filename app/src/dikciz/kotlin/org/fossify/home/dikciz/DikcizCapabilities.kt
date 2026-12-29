@@ -269,6 +269,15 @@ internal object DikcizCapabilities {
         emptyMap(),
     )
 
+    internal fun privilegedGateForBridge(
+        bridge: String,
+        state: DikcizPrivileged.State = DikcizPrivileged.state(),
+    ): DikcizPrivileged.GateState = when (bridge) {
+        "accessibilityGate" -> state.accessibility
+        "notificationGate" -> state.notification
+        else -> error("unknown privileged feature: $bridge")
+    }
+
     fun execute(context: Context, actor: DikcizActor?): JSONObject {
         val effective = actor?.effective
         val owner = effective?.isOwner == true
@@ -293,11 +302,10 @@ internal object DikcizCapabilities {
                     // second gate is on and Android access is
                     // granted; disabled is the default state.
                     DikcizPrivileged.attach(context)
-                    val gate = when (feature.bridge) {
-                        "accessibilityGate" ->
-                            DikcizPrivileged.state().accessibility
-                        else -> DikcizPrivileged.state().notification
-                    }
+                    val gate = privilegedGateForBridge(
+                        feature.bridge!!,
+                        DikcizPrivileged.state(),
+                    )
                     when {
                         DikcizPrivileged.isCorrupt() -> "blocked"
                         !gate.enabled -> "disabled"

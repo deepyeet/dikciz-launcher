@@ -108,7 +108,10 @@ internal class DikcizMcpControlPlane private constructor(
     var listenAddress: String = DikcizControlPorts.DEFAULT_LISTEN_ADDRESS
         private set
 
-    private val shellStreams = DikcizShellStreams(logger)
+    private val shellStreams = DikcizShellStreams(
+        logger,
+        rootAllowed = DikcizRootGate::isGateOn,
+    )
     private val streamingSockets = ConcurrentHashMap.newKeySet<Socket>()
     private val isRunning = AtomicBoolean()
 
@@ -679,13 +682,14 @@ internal class DikcizMcpControlPlane private constructor(
         try {
             val command = DikcizPermissionRequests.operation(rawCommand)
             val streamAccess = requireCurrentAccess(access)
-            streamAccess
-                .requireCommand(command.getString(DikcizAutomationControlPlane.KEY_TYPE), command)
             if (requestID.length != 36 || runCatching { UUID.fromString(requestID).toString() }.getOrNull() != requestID) {
                 throw DikcizAutomationRequestException(DikcizAutomationControlPlane.ERROR_VALIDATION_FAILED, DikcizAutomationControlPlane.MESSAGE_INVALID_REQUEST_ID)
             }
             val stop = command.getString(DikcizAutomationControlPlane.KEY_TYPE) == DikcizShellStreams.TYPE_STOP
             DikcizShellStreams.validate(command, stop, envelope = true)
+            val canonical = if (stop) command else DikcizShellRoute.canonicalize(DikcizShellStreams.TYPE_START, command)
+            streamAccess
+                .requireCommand(command.getString(DikcizAutomationControlPlane.KEY_TYPE), canonical)
             val owner = HTTP_STREAM_OWNER_PREFIX + (request.headers[HEADER_AUTHORIZATION] ?: HTTP_ANONYMOUS_OWNER)
             if (stop) {
                 // Stop is its own dispatch through the pipeline,
@@ -700,7 +704,12 @@ internal class DikcizMcpControlPlane private constructor(
                 return
             }
             dispatchCommand(DikcizPermissionRequests.command(DikcizShellStreams.TYPE_START, rawCommand), streamAccess)
-            val stream = shellStreams.open(owner, command)
+            val stream = shellStreams.open(
+                owner,
+                command,
+                actor = DikcizActor.token(streamAccess),
+                commandType = DikcizShellStreams.TYPE_START,
+            )
             val isAuthorized = { streamAccess.isCurrent() }
             streamingSockets.add(connection)
             try {
@@ -739,9 +748,10 @@ internal class DikcizMcpControlPlane private constructor(
         try {
             val arguments = DikcizPermissionRequests.operation(rawArguments)
             val streamAccess = requireCurrentAccess(access)
-            streamAccess
-                .requireCommand(if (stop) DikcizShellStreams.TYPE_STOP else DikcizShellStreams.TYPE_START, arguments)
             DikcizShellStreams.validate(arguments, stop)
+            val canonical = if (stop) arguments else DikcizShellRoute.canonicalize(DikcizShellStreams.TYPE_START, arguments)
+            streamAccess
+                .requireCommand(if (stop) DikcizShellStreams.TYPE_STOP else DikcizShellStreams.TYPE_START, canonical)
             if (stop) {
                 DikcizActorPipeline.requireCommand(
                     DikcizActor.token(streamAccess),
@@ -756,7 +766,12 @@ internal class DikcizMcpControlPlane private constructor(
                 throw DikcizAutomationRequestException(DikcizAutomationControlPlane.ERROR_VALIDATION_FAILED, MESSAGE_STREAM_LOG_OPT_IN)
             }
             dispatchCommand(DikcizPermissionRequests.command(DikcizShellStreams.TYPE_START, rawArguments), streamAccess)
-            val stream = shellStreams.open(owner, arguments)
+            val stream = shellStreams.open(
+                owner,
+                arguments,
+                actor = DikcizActor.token(streamAccess),
+                commandType = DikcizShellStreams.TYPE_START,
+            )
             val isAuthorized = { streamAccess.isCurrent() }
             streamingSockets.add(connection)
             try {
@@ -1119,7 +1134,12 @@ internal class DikcizMcpControlPlane private constructor(
         command: DikcizAutomationCommand,
         access: DikcizRemoteAccess,
     ): JSONObject {
-        access.requireCommand(command.type, command.request)
+        val canonical = if (command.type in DikcizShellRoute.SHELL_TYPES) {
+            DikcizShellRoute.canonicalize(command.type, command.request)
+        } else {
+            command.request
+        }
+        access.requireCommand(command.type, canonical)
         val actor = DikcizActor.token(access)
         // Full pipeline (grant + safe mode + policy), not only the
         // remote-grant check above, under the command's
@@ -1129,6 +1149,7 @@ internal class DikcizMcpControlPlane private constructor(
             actor, command.type, command.request,
             executionId = command.executionId,
         )
+        DikcizPowerMode.requireAllows(command.type)
         val effective = command.copy(access = access, actor = actor)
         val result = if (target.requiresMainThread(effective)) {
             callOnMain { DikcizActorContext.withActor(actor) { target.execute(effective) } }

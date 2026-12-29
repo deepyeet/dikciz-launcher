@@ -14,21 +14,36 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
 
+/**
+ * Process-start site 2 (D29-9): every root invocation checks [rootAllowed]
+ * right before starting `su`. No default argument may allow root.
+ */
 internal class DikcizShellStreams(
     logger: DikcizLogger,
     private val loggerProvider: () -> DikcizLogger = { logger },
+    private val rootAllowed: () -> Boolean = { false },
+    private val starter: ProcessStarter = defaultStreamStarter,
+    private val killStarter: ProcessStarter = DikcizPrivilegedShell.defaultProcessStarter,
 ) {
     private val logger: DikcizLogger get() = loggerProvider()
     private val streams = ConcurrentHashMap<String, Stream>()
 
     @Synchronized
-    fun open(owner: String, request: JSONObject): Stream {
+    fun open(
+        owner: String,
+        request: JSONObject,
+        actor: DikcizActor? = null,
+        commandType: String = TYPE_START,
+    ): Stream {
         validate(request, envelope = true)
+        val route = DikcizShellRoute.of(commandType, request)
+        authorizeRoute(route, actor, request.getString(KEY_COMMAND), commandType)
         if (streams.size >= MAXIMUM_STREAM_COUNT) {
             throw failure(ERROR_STREAM_LIMIT, "too many active shell streams")
         }
-        val stream = Stream(owner, request)
+        val stream = Stream(owner, request, route, actor, commandType)
         streams[stream.id] = stream
+        activeStreams[stream.id] = stream
         return stream
     }
 
@@ -49,15 +64,57 @@ internal class DikcizShellStreams(
         streams.values.forEach { it.cancel(STATE_CANCELLED) }
     }
 
-    inner class Stream(val owner: String, private val request: JSONObject) {
+    private fun authorizeRoute(
+        route: DikcizShellRoute,
+        actor: DikcizActor?,
+        command: String,
+        commandType: String,
+    ) {
+        when (route) {
+            DikcizShellRoute.Root -> {
+                DikcizRootGate.requireRoot(actor)
+                DikcizRootGate.requireCommandAllowed(command)
+                if (!rootAllowed()) throw DikcizRootGate.disabledError()
+            }
+            DikcizShellRoute.App -> DikcizRootGate.requireAppShell(
+                actor,
+                DikcizRootGate.holdsRootGrant(actor, commandType),
+            )
+            DikcizShellRoute.Shizuku -> invalid()
+        }
+    }
+
+    inner class Stream(
+        val owner: String,
+        private val request: JSONObject,
+        val route: DikcizShellRoute,
+        val actor: DikcizActor?,
+        val commandType: String,
+    ) {
         val id: String = UUID.randomUUID().toString()
+        val startedByScoped: Boolean = !(actor != null &&
+            actor.effective.isOwner &&
+            actor.lineage.all { it.isOwner || it.kind == DikcizActorKind.Job })
         private val reason = AtomicReference<String?>()
         private val isFinished = AtomicBoolean()
         private val consumed = AtomicBoolean()
         private val killed = AtomicBoolean()
         private val started = SystemClock.elapsedRealtime()
-        private val timeout = request.optLong(KEY_TIMEOUT, DEFAULT_TIMEOUT_MILLISECONDS)
-        private val useRoot = request.optBoolean(KEY_ROOT, false)
+        private val useRoot = route == DikcizShellRoute.Root
+        private val timeout = run {
+            val requested = request.optLong(KEY_TIMEOUT, DEFAULT_TIMEOUT_MILLISECONDS)
+            if (useRoot) {
+                if (requested <= 0L) {
+                    DikcizRootGate.MAXIMUM_TIMEOUT_MILLISECONDS
+                } else {
+                    minOf(requested, DikcizRootGate.MAXIMUM_TIMEOUT_MILLISECONDS)
+                }
+            } else {
+                requested
+            }
+        }
+        private val maxOutputBytes: Long =
+            if (useRoot) DikcizRootGate.MAXIMUM_OUTPUT_BYTES.toLong() else Long.MAX_VALUE
         private var sequence = 0L
         private var outputBytes = 0L
         @Volatile private var process: Process? = null
@@ -71,7 +128,22 @@ internal class DikcizShellStreams(
             reason.compareAndSet(null, state)
             if (!consumed.get()) {
                 streams.remove(id, this)
+                activeStreams.remove(id, this)
             }
+        }
+
+        internal fun cancelAndTerminate(state: String) {
+            cancel(state)
+            terminate()
+        }
+
+        private fun isGateAllowed(): Boolean = when (route) {
+            DikcizShellRoute.Root -> rootAllowed() && DikcizRootGate.allowsRoot(actor)
+            DikcizShellRoute.App -> DikcizRootGate.allowsAppShell(
+                actor,
+                DikcizRootGate.holdsRootGrant(actor, commandType),
+            )
+            DikcizShellRoute.Shizuku -> false
         }
 
         // detekt: boundary - any watchdog/stream failure is logged (error_class) and converted to a failed/cancelled stream state
@@ -86,7 +158,7 @@ internal class DikcizShellStreams(
                 try {
                     while (!isFinished.get()) {
                         val now = SystemClock.elapsedRealtime()
-                        if (!isAllowed()) cancel(STATE_CANCELLED)
+                        if (!isAllowed() || !isGateAllowed()) cancel(STATE_CANCELLED)
                         if (timeout > 0 && now - started >= timeout) cancel(STATE_TIMED_OUT)
                         if (process != null && !hasHandshake && now - started >= STARTUP_TIMEOUT_MILLISECONDS) {
                             cancel(STATE_FAILED)
@@ -114,9 +186,16 @@ internal class DikcizShellStreams(
                     cancel(STATE_CANCELLED)
                     return completion(exitCode)
                 }
-                val shell = DikcizPrivilegedShell()
-                if (useRoot && !shell.isRootAvailable()) throw shell.rootUnavailable()
-                process = startProcess(request.getString(KEY_COMMAND), useRoot)
+                val commandText = request.getString(KEY_COMMAND)
+                authorizeRoute(route, actor, commandText, commandType)
+                if (useRoot) {
+                    val shell = DikcizPrivilegedShell(
+                        rootAllowed = rootAllowed,
+                        starter = killStarter,
+                    )
+                    if (!shell.isRootAvailable()) throw shell.rootUnavailable()
+                }
+                process = startProcess(commandText, useRoot)
                 watchdog.start()
                 BufferedInputStream(process!!.inputStream).use { input ->
                     val header = StringBuilder()
@@ -129,6 +208,7 @@ internal class DikcizShellStreams(
                         ?.removePrefix(HANDSHAKE_PREFIX)?.toIntOrNull()
                     if (group == null || group <= 1) throw IOException("shell stream did not establish its process group")
                     processGroup = group
+                    if (useRoot) DikcizPrivilegedShell.registerOwnRootGroup(group)
                     hasHandshake = true
                     killed.set(false)
                     val buffer = ByteArray(request.optInt(KEY_CHUNK_BYTES, DEFAULT_CHUNK_BYTES))
@@ -143,12 +223,22 @@ internal class DikcizShellStreams(
                         if (available > 0) {
                             val count = input.read(buffer, 0, minOf(available, buffer.size))
                             if (count < 0) break
-                            outputBytes += count
-                            val encoded = Base64.getEncoder().encodeToString(buffer.copyOf(count))
+                            val remaining = maxOutputBytes - outputBytes
+                            if (remaining <= 0L) {
+                                cancel(STATE_CANCELLED)
+                                break
+                            }
+                            val toEmit = minOf(count.toLong(), remaining).toInt()
+                            outputBytes += toEmit
+                            val encoded = Base64.getEncoder().encodeToString(buffer.copyOf(toEmit))
                             writingSince = SystemClock.elapsedRealtime()
                             emit(event(EVENT_OUTPUT).put(KEY_OUTPUT_BASE64, encoded))
                             writingSince = 0
                             lastHeartbeat = SystemClock.elapsedRealtime()
+                            if (toEmit < count || outputBytes >= maxOutputBytes) {
+                                cancel(STATE_CANCELLED)
+                                break
+                            }
                             continue
                         }
                         if (!process!!.isAlive) break
@@ -175,6 +265,9 @@ internal class DikcizShellStreams(
                 logger.error(EVENT_STREAM_FAILED, mapOf(FIELD_STREAM_ID to id, FIELD_ERROR_CLASS to exception::class.java.simpleName))
             } finally {
                 terminate()
+                if (useRoot && processGroup > 1) {
+                    DikcizPrivilegedShell.unregisterOwnRootGroup(processGroup)
+                }
                 try {
                     process?.outputStream?.close()
                 } catch (exception: IOException) {
@@ -183,6 +276,7 @@ internal class DikcizShellStreams(
                 isFinished.set(true)
                 watchdog.interrupt()
                 streams.remove(id, this)
+                activeStreams.remove(id, this)
                 logger.info(
                     EVENT_STREAM_COMPLETED,
                     mapOf(
@@ -219,7 +313,7 @@ internal class DikcizShellStreams(
             if (processGroup > 1 && killed.compareAndSet(false, true)) {
                 if (useRoot) {
                     try {
-                        DikcizPrivilegedShell().run("kill -KILL -- -$processGroup", true, TERMINATION_WAIT_MILLISECONDS)
+                        DikcizPrivilegedShell.killOwnRootGroup(processGroup, killStarter)
                     } catch (exception: Exception) {
                         logger.warn(EVENT_CLEANUP_FAILED, mapOf(FIELD_STREAM_ID to id, FIELD_ERROR_CLASS to exception::class.java.simpleName))
                     }
@@ -235,6 +329,15 @@ internal class DikcizShellStreams(
             }
             if (current.isAlive) current.destroyForcibly()
         }
+    }
+
+    private fun startProcess(command: String, root: Boolean): Process {
+        if (root && !rootAllowed()) {
+            throw DikcizRootGate.disabledError()
+        }
+        val arguments = listOf("/system/bin/setsid", "-w", "/system/bin/sh", "-c", GROUP_WRAPPER, "dikciz-stream", command)
+        val actual = if (root) listOf("su", "-c", arguments.joinToString(" ", transform = ::quoteArgument)) else arguments
+        return starter.start(actual)
     }
 
     companion object {
@@ -296,6 +399,31 @@ internal class DikcizShellStreams(
         private const val FIELD_STREAM_ID = "stream_id"
         private const val FIELD_OUTPUT_BYTES = "output_bytes"
 
+        /** Process-start site 2 of 2 in app/src/dikciz (enforced by source ratchet). */
+        internal val defaultStreamStarter: ProcessStarter = ProcessStarter { actual ->
+            ProcessBuilder(actual).redirectErrorStream(true).start()
+        }
+
+        private val activeStreams = ConcurrentHashMap<String, Stream>()
+
+        /**
+         * Turning Root off (4.7.3): stop every Root-route stream and every
+         * App-route stream started by a scoped caller. The owner's own
+         * App-route streams are left alone.
+         */
+        fun stopForRootOff() {
+            activeStreams.values.forEach { stream ->
+                if (stream.route == DikcizShellRoute.Root || stream.startedByScoped) {
+                    stream.cancelAndTerminate(STATE_CANCELLED)
+                }
+            }
+        }
+
+        /** Power mode off: cancel all active streams. */
+        fun stopAll() {
+            activeStreams.values.forEach { it.cancelAndTerminate(STATE_CANCELLED) }
+        }
+
         fun validate(request: JSONObject, stop: Boolean = false, envelope: Boolean = false) {
             val fields = if (stop) STOP_FIELDS else START_FIELDS
             val allowed = if (envelope) fields + setOf(DikcizAutomationControlPlane.KEY_TYPE, DikcizAutomationControlPlane.KEY_REQUEST_ID) else fields
@@ -313,12 +441,6 @@ internal class DikcizShellStreams(
                 val value = request.opt(key)
                 if ((value !is Int && value !is Long) || (value as Number).toLong() !in range) invalid()
             }
-        }
-
-        private fun startProcess(command: String, root: Boolean): Process {
-            val arguments = listOf("/system/bin/setsid", "-w", "/system/bin/sh", "-c", GROUP_WRAPPER, "dikciz-stream", command)
-            val actual = if (root) listOf("su", "-c", arguments.joinToString(" ", transform = ::quoteArgument)) else arguments
-            return ProcessBuilder(actual).redirectErrorStream(true).start()
         }
 
         private fun quoteArgument(value: String): String = "'" + value.replace("'", "'\"'\"'") + "'"

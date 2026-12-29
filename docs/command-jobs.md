@@ -64,6 +64,8 @@ survives process restart with the record.
 
 Records survive transport disconnects, launcher recreation and process restart. On startup, retained queued/running work becomes `interrupted` with unknown outcome. Automatic replay would duplicate non-idempotent actions, so the caller must inspect the external effect and explicitly submit any replacement work.
 
+Shell and `appAction(forceStop)` jobs are gated against the Root/Shizuku gates at submission **and** at execution under the originating actor's full lineage. When the owner turns Root off (or resets the Root gate), queued and running Root and scoped App-shell jobs are cancelled, and stored result text (`output`, `events`) and `stdoutTail` on finished Root-route jobs are scrubbed from memory and disk (`outputDropped: true`, `outputDroppedReason: "root_gate_disabled"`). Owner App-route jobs are left untouched.
+
 Job commands cannot enqueue other job commands, mutate remote authentication, or run `taskerPersist` (the owner-visible Tasker editor exit cannot run as a background job). Arguments and results are kept in app-private storage and excluded from operation logs. Requests still use the existing authentication and safe-mode rules. Permissions are checked when work executes. Set `autoRequestPermissions` on the nested command, or inherit it from `jobStart`, to request owner review. Granting permission does not retry a failed job automatically.
 
 Malformed or oversized retained records fail job initialization with `job_storage_invalid`. Repeated calls keep failing rather than exposing a partial record set. Removing or repairing the damaged app-private record allows a later initialization attempt; this does not replay interrupted work.

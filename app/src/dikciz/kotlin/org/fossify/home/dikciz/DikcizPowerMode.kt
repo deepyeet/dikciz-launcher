@@ -66,6 +66,7 @@ internal object DikcizPowerMode {
 
     fun stopRunning(context: Context) {
         DikcizControlPlaneRuntime.stopForPowerOff()
+        DikcizShellStreams.stopAll()
         DikcizShellSessions.stopAll()
         DikcizCommandJobs.cancelAll()
         DikcizAskMuse.cancel(context)

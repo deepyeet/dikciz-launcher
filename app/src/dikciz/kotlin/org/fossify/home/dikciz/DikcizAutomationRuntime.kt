@@ -189,7 +189,9 @@ internal class DikcizAutomationRuntime(
 ) {
     private val homeConfigStore = HomeConfigStore(context)
     private val logger = DikcizLogger(LOG_TAG, homeConfigStore.logDirectory)
-    private val privilegedShell = DikcizPrivilegedShell()
+    private val privilegedShell = DikcizPrivilegedShell(
+        rootAllowed = DikcizRootGate::isGateOn,
+    )
     private val appActionRunner = DikcizAppActionRunner(
         context = context,
         packageManager = context.packageManager,
@@ -334,7 +336,7 @@ internal class DikcizAutomationRuntime(
             )
             is DikcizAutomationAction.PatchDom -> patchDom(configuration, action)
             is DikcizAutomationAction.LaunchApp -> launchApp(configuration, action.component)
-            is DikcizAutomationAction.AppAction -> appAction(configuration, action)
+            is DikcizAutomationAction.AppAction -> appAction(configuration, actor, action)
             is DikcizAutomationAction.PostNotification -> postNotification(configuration, action.title, action.text)
             is DikcizAutomationAction.ExplicitIntent -> dispatchExplicitIntent(configuration, action)
             is DikcizAutomationAction.NotificationControl -> notificationControl(configuration, actor, action)
@@ -610,6 +612,7 @@ internal class DikcizAutomationRuntime(
 
     private fun appAction(
         configuration: HomeConfiguration,
+        actor: DikcizActor,
         action: DikcizAutomationAction.AppAction,
     ): AutomationActionExecution {
         val component = DikcizAppIdentifiers.parseComponent(
@@ -624,11 +627,29 @@ internal class DikcizAutomationRuntime(
         if (action.action == DikcizAppActionType.Launch) {
             return AutomationActionExecution(configuration, launchComponent(component))
         }
-        // R2-1: AppInfo/Uninstall session-end is hooked
-        // centrally in DikcizAppActionRunner, covering
-        // this typed-action caller and the command/UI
-        // callers alike; no duplicate hook here.
-        val result = appActionRunner.run(action.action, application)
+        // D29-9 (V-20): ForceStop resolves one backend and enforces
+        // its gate under the originating actor with no fall-through.
+        val result = if (action.action == DikcizAppActionType.ForceStop) {
+            try {
+                val backend = appActionRunner.resolveForceStopBackendForCommand()
+                if (backend == DikcizAppActionRunner.BACKEND_SHIZUKU) {
+                    DikcizPrivileged.attach(context)
+                    DikcizPrivileged.requireShizuku(actor)
+                } else {
+                    DikcizRootGate.attach(context)
+                    DikcizRootGate.requireRoot(actor)
+                }
+                appActionRunner.runForceStop(component, backend, actor)
+            } catch (exception: DikcizAutomationRequestException) {
+                return AutomationActionExecution(configuration, exception.code)
+            }
+        } else {
+            // R2-1: AppInfo/Uninstall session-end is hooked
+            // centrally in DikcizAppActionRunner, covering
+            // this typed-action caller and the command/UI
+            // callers alike; no duplicate hook here.
+            appActionRunner.run(action.action, application, actor)
+        }
         if (result.isSuccessful) {
             return AutomationActionExecution(configuration, OUTCOME_EXECUTED)
         }

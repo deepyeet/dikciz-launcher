@@ -82,7 +82,7 @@ internal class DikcizNativeData(
                 in DikcizLifecycle.TYPES -> DikcizLifecycleCommands.execute(context, command.type, command.request, command.actor)
                 in DikcizSearch.TYPES -> DikcizSearch.get(context, logger).execute(command)
                 in DikcizEventJournal.TYPES -> DikcizEventJournal.execute(context, logger, command.type, command.request, command.actor)
-                in DikcizShellSessions.TYPES -> DikcizShellSessions.execute(logger, command.type, command.request)
+                in DikcizShellSessions.TYPES -> DikcizShellSessions.execute(logger, command.type, command.request, command.actor)
                 in DikcizCommandJobs.TYPES -> DikcizCommandJobs.execute(context.applicationContext, logger, command.type, command.request, command.autoRequestPermissions, command.access, command.readOnly, command.actor)
                 DikcizFileManagement.TYPE -> fileManagement.execute(command.request)
                 DikcizNotificationControl.TYPE -> notificationControl.execute(command.request, command.actor)

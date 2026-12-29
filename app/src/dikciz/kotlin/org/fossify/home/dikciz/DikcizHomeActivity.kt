@@ -323,7 +323,9 @@ class DikcizHomeActivity : Activity() {
     internal lateinit var dikcizStyleRenderer: DikcizStyleRenderer
     private lateinit var appActionRunner: DikcizAppActionRunner
     private lateinit var homeGestureDetector: DikcizHomeGestureDetector
-    internal val privilegedShell = DikcizPrivilegedShell()
+    internal val privilegedShell = DikcizPrivilegedShell(
+        rootAllowed = DikcizRootGate::isGateOn,
+    )
     internal val automationViews = mutableMapOf<String, View>()
     internal var appActionSheetController: AppActionSheetController? = null
     internal var appMenuContextHolder: AppMenuHost? = null
@@ -6874,15 +6876,21 @@ class DikcizHomeActivity : Activity() {
         ) ?: throw automationFailure(MESSAGE_INVALID_APP_COMPONENT)
         val application = launchableApps().firstOrNull { it.component == component }
             ?: throw automationFailure(MESSAGE_APP_UNAVAILABLE)
-        if (action == DikcizAppActionType.ForceStop &&
-            appActionRunner.isShizukuReady()
-        ) {
-            // The Shizuku route carries the phone-only gate and
-            // dormant-holder suspension for remote actors.
-            DikcizPrivileged.attach(applicationContext)
-            DikcizPrivileged.requireShizuku(command.actor)
+        val result = if (action == DikcizAppActionType.ForceStop) {
+            // D29-9 (V-20): resolve ONE backend and enforce its gate;
+            // no fall-through from Shizuku to root or to app shell.
+            val backend = appActionRunner.resolveForceStopBackendForCommand()
+            if (backend == DikcizAppActionRunner.BACKEND_SHIZUKU) {
+                DikcizPrivileged.attach(applicationContext)
+                DikcizPrivileged.requireShizuku(command.actor)
+            } else {
+                DikcizRootGate.attach(applicationContext)
+                DikcizRootGate.requireRoot(command.actor)
+            }
+            appActionRunner.runForceStop(component, backend, command.actor)
+        } else {
+            appActionRunner.run(action, application, command.actor)
         }
-        val result = appActionRunner.run(action, application)
         val document = JSONObject()
             .put(DikcizAutomationControlPlane.KEY_ACTION, action.persistedValue)
             .put(KEY_COMPONENT, component.flattenToString())
@@ -9819,7 +9827,27 @@ class DikcizHomeActivity : Activity() {
         application: DikcizLaunchableApp,
         action: DikcizAppActionType,
     ): Boolean {
-        val result = appActionRunner.run(action, application)
+        val result = try {
+            appActionRunner.run(action, application, DikcizActor.ownerUi("appAction"))
+        } catch (exception: DikcizAutomationRequestException) {
+            if (action == DikcizAppActionType.ForceStop &&
+                exception.code == DikcizRootGate.ERROR_DISABLED
+            ) {
+                showForceStopRootRequirement(application)
+            } else {
+                DikcizMessages.show(
+                    this,
+                    DikcizUserErrors.message(
+                        resources,
+                        exception,
+                        getString(R.string.dikciz_app_action_force_stop_root_required),
+                    ),
+                    long = true,
+                )
+            }
+            publishAutomationUIRendered()
+            return false
+        }
         if (action !in setOf(DikcizAppActionType.Launch, DikcizAppActionType.AppInfo) || !result.isSuccessful) {
             DikcizMessages.show(this, appActionOutcomeMessage(result, application), long = true)
         }

@@ -11,6 +11,62 @@ nav_order: 10
 
 ### Changed
 
+- **One phone-only Root gate.** Root shell commands
+  (`shell`, `shellStream`, `shellSessionStart` with
+  `root=true` or `backend=root`) and root
+  `appAction(forceStop)` now sit behind a dedicated,
+  phone-only gate stored in its own private file
+  (`filesDir/control/root-gate.json`, outside
+  `privileged.json`, backups, configuration and share
+  presets). It is **off by default** (*Never on*).
+  **Automations using `root=true`, `backend=root`, or
+  root force-stop stop working until the owner turns
+  the gate on on the phone** (the Settings > Root access
+  page lands in the paired settings update). While the
+  gate is off, no shell entry point, force-stop call,
+  availability probe or app-menu open starts `su`, except
+  the owner's own Turn on / Check probe (`su -c id`) and
+  a fixed-command group cleanup (`killOwnRootGroup`) for
+  root process groups Frecency itself started.
+- **Root gate phases, shell routing and App-shell
+  containment.** The gate has four phases: *Never on*,
+  *On* (millisecond epoch and reaffirmed holder set),
+  *Off, not checked* (written atomically **before**
+  probing `su -c id`, and written on Turn off or Reset
+  because Magisk may still allow Frecency until removed
+  in Magisk and confirmed with Check), and *Damaged*
+  (fails closed until owner reset). One route classifier
+  resolves `(backend, root)` before grant and policy
+  evaluation: omitting both `backend` and `root` now
+  routes to the app sandbox (`App`), `backend=root` with
+  `root` omitted is canonicalised to `root=true` before
+  grants and policy rules run, and contradictory
+  combinations fail validation. While Root is *On*,
+  scoped tokens need root authority for the same command
+  even on the App route, pre-epoch holders and their
+  descendant tokens are suspended (`root_gate_suspended`)
+  until reaffirmed on the phone, and Root commands carry
+  the Shizuku destructive-command refusal list
+  (`root_command_refused`) and 120 s / 256 KiB caps.
+  While Root is *Off, not checked* or *Damaged*, scoped
+  App-uid shells are refused (`root_gate_shell_refused` /
+  `root_gate_corrupt`). Force-stop resolves one backend
+  (Shizuku or Root) and enforces that gate with no
+  fall-through.
+- **Shell session ownership and output dropping.** Shell
+  sessions now record the starter, route and root phase
+  at start: Root sessions and App sessions started
+  outside *Never on* are visible only to the starter and
+  the owner (hidden even from `shellSessionsList` totals
+  for other callers), while ordinary *Never on* App
+  sessions remain readable across connections. Turning
+  Root off stops running Root and scoped App streams,
+  sessions and jobs and drops their retained output
+  (`outputDropped: true`), including stored result text
+  and `stdoutTail` on finished Root command jobs, while
+  leaving the owner's own App sessions running. Turning
+  Root on stops running scoped App streams that no longer
+  pass the App-shell check.
 - **Smart features are on by default.** New installs and
   Reset Home start with the keyboard opening with the
   drawer, app-graph and query-memory learning, context
@@ -83,6 +139,12 @@ nav_order: 10
 
 ### Fixed
 
+- **Privileged gate lookups fail closed.** `gate()`,
+  `withGate()` and bridge capability lookups are now
+  exhaustive and throw `unknown privileged feature`
+  instead of aliasing an unknown name to notifications.
+  `privilegedUpdate` refuses `patch.root` without
+  mutating privileged or root-gate state.
 - **Dormant-holder suspension cannot be sidestepped.**
   A token minted after a gate or bridge was enabled, by a
   token that predates it, is now suspended for that
@@ -123,6 +185,25 @@ nav_order: 10
   ungrouped apps still need a decision, not only when a suggestion
   does. **Dismiss** still dismisses only unticked
   suggestions.
+
+### Known limits
+
+- **Downgrading below 0.118 is unsupported for root
+  safety.** 0.117 has no root gate, so any token with a
+  `root=true` grant can run root if Magisk still allows
+  Frecency. Remove Frecency in Magisk **before**
+  downgrading. Because `filesDir/control/root-gate.json`
+  is separate from `privileged.json`, 0.117 leaves it
+  untouched and upgrading back preserves its state.
+- **Honest boundaries of the Root gate.** A shell grant
+  is control over Frecency's own uid and private files
+  (including the gate file): these rules hold back a
+  limited or misled agent, not a hostile holder of a
+  shell grant. Clearing Frecency's app data forgets gate
+  state while Magisk's grant remains; pre-0.118 installs
+  may already have a Magisk grant from earlier app-menu
+  probes; Android's Shell uid (used by Shizuku) can hold
+  its own Magisk grant independently of Frecency.
 
 ## [0.117.0] - 2026-12-28
 

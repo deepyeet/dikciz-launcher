@@ -118,15 +118,17 @@ internal object DikcizPrivileged {
     ) {
         fun gate(feature: String): GateState = when (feature) {
             FEATURE_ACCESSIBILITY -> accessibility
+            FEATURE_NOTIFICATION -> notification
             FEATURE_SHIZUKU -> shizuku
-            else -> notification
+            else -> error("unknown privileged feature: $feature")
         }
 
         fun withGate(feature: String, value: GateState): State =
             when (feature) {
                 FEATURE_ACCESSIBILITY -> copy(accessibility = value)
+                FEATURE_NOTIFICATION -> copy(notification = value)
                 FEATURE_SHIZUKU -> copy(shizuku = value)
-                else -> copy(notification = value)
+                else -> error("unknown privileged feature: $feature")
             }
     }
 

@@ -177,7 +177,11 @@ internal class DikcizAppActionRunner(
     private val launchComponent: (ComponentName) -> Boolean,
     private val addShortcut: (DikcizLaunchableApp) -> Boolean,
 ) {
-    fun run(action: DikcizAppActionType, application: DikcizLaunchableApp): DikcizAppActionResult {
+    fun run(
+        action: DikcizAppActionType,
+        application: DikcizLaunchableApp,
+        actor: DikcizActor? = null,
+    ): DikcizAppActionResult {
         val component = application.component
         logger.debug(
             EVENT_APP_ACTION_REQUESTED,
@@ -191,7 +195,11 @@ internal class DikcizAppActionRunner(
             DikcizAppActionType.AddShortcut -> runAddShortcut(application)
             DikcizAppActionType.AppInfo -> runAppInfo(component.packageName)
             DikcizAppActionType.Uninstall -> runUninstall(component.packageName)
-            DikcizAppActionType.ForceStop -> return runForceStop(action, component)
+            DikcizAppActionType.ForceStop -> return runForceStop(
+                component = component,
+                backend = resolveForceStopBackendForCommand(),
+                actor = actor,
+            )
         }
         // R3-1: the session-end hook is inside
         // startAndroidActivity, on accepted start before
@@ -202,17 +210,32 @@ internal class DikcizAppActionRunner(
         return report(DikcizAppActionResult(action, component, outcome))
     }
 
-    fun isRootAvailable(): Boolean = privilegedShell.isRootAvailable()
+    /**
+     * Never probes `su` while the Root gate is off (D29-9, I-10);
+     * while Root is on, uses the per-process cached probe result.
+     */
+    fun isRootAvailable(): Boolean {
+        DikcizRootGate.attach(context)
+        return DikcizRootGate.isRootAvailableCached(privilegedShell)
+    }
 
     fun isShizukuReady(): Boolean =
         DikcizShizukuClient.status(context).ready
 
-    /** Backend force-stop would use right now, or null. */
+    /** Backend force-stop would use right now for menu/descriptor display, or null. Never starts su while Root is off. */
     fun forceStopBackend(): String? = when {
         isShizukuReady() -> BACKEND_SHIZUKU
         isRootAvailable() -> BACKEND_ROOT
         else -> null
     }
+
+    /**
+     * Single-backend resolution for force-stop execution (V-20):
+     * Shizuku when ready, else Root. No fall-through; the chosen
+     * backend's gate is then enforced unconditionally.
+     */
+    fun resolveForceStopBackendForCommand(): String =
+        if (isShizukuReady()) BACKEND_SHIZUKU else BACKEND_ROOT
 
     fun isForceStopAvailable(): Boolean = forceStopBackend() != null
 
@@ -331,22 +354,33 @@ internal class DikcizAppActionRunner(
         }
     }
 
-    private fun runForceStop(
-        action: DikcizAppActionType,
+    fun runForceStop(
         component: ComponentName,
+        backend: String,
+        actor: DikcizActor? = null,
     ): DikcizAppActionResult {
+        val action = DikcizAppActionType.ForceStop
         val packageName = component.packageName
         if (!DikcizAppIdentifiers.isValidPackageName(packageName)) {
             return report(
                 DikcizAppActionResult(action, component, DikcizAppActionOutcome.TARGET_UNAVAILABLE),
             )
         }
-        // Prefer Shizuku shell when ready (0.93.0); root is the
-        // fallback. Neither available is reported, never an
-        // app-shell attempt that would silently do nothing.
-        val backend = forceStopBackend() ?: return report(
-            DikcizAppActionResult(action, component, DikcizAppActionOutcome.ROOT_UNAVAILABLE),
-        )
+        // D29-9 (V-20): enforce the resolved backend's gate BEFORE
+        // touching the backend, with zero fall-through.
+        when (backend) {
+            BACKEND_SHIZUKU -> {
+                DikcizPrivileged.attach(context)
+                DikcizPrivileged.requireShizuku(actor)
+            }
+            BACKEND_ROOT -> {
+                DikcizRootGate.attach(context)
+                DikcizRootGate.requireRoot(actor)
+            }
+            else -> return report(
+                DikcizAppActionResult(action, component, DikcizAppActionOutcome.ROOT_UNAVAILABLE),
+            )
+        }
         val shellResult = try {
             if (backend == BACKEND_SHIZUKU) {
                 DikcizShizukuClient.runShell(
@@ -379,6 +413,7 @@ internal class DikcizAppActionRunner(
                 ),
             )
         } catch (exception: DikcizAutomationRequestException) {
+            if (exception.code in GATE_REFUSAL_CODES) throw exception
             logger.warn(
                 EVENT_APP_ACTION_REJECTED,
                 mapOf(
@@ -479,10 +514,18 @@ internal class DikcizAppActionRunner(
         return result
     }
 
-    private companion object {
+    companion object {
         const val BACKEND_SHIZUKU = "shizuku"
         const val BACKEND_ROOT = "root"
-        const val EVENT_APP_ACTION_COMPLETED = "app_action_completed"
+        private val GATE_REFUSAL_CODES = setOf(
+            DikcizRootGate.ERROR_DISABLED,
+            DikcizRootGate.ERROR_SUSPENDED,
+            DikcizRootGate.ERROR_CORRUPT,
+            DikcizPrivileged.ERROR_DISABLED,
+            DikcizPrivileged.ERROR_SUSPENDED,
+            DikcizPrivileged.ERROR_CORRUPT,
+        )
+        private const val EVENT_APP_ACTION_COMPLETED = "app_action_completed"
         const val EVENT_UNINSTALL_OBSERVED = "uninstall_observed"
         const val EVENT_APP_ACTION_REJECTED = "app_action_rejected"
         const val EVENT_APP_ACTION_REQUESTED = "app_action_requested"

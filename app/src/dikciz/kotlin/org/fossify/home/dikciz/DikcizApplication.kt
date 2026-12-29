@@ -54,6 +54,9 @@ internal open class DikcizApplication : FossifyApp() {
         // T7 privileged bridges: private gates/policy/enrolment
         // fail closed when corrupt, before any component runs.
         DikcizPrivileged.attach(this)
+        // D29-9 phone-only Root gate: separate private file,
+        // fails closed when off or damaged before any dispatch.
+        DikcizRootGate.attach(this)
         // T8 data surface: enrolment/consent/roots/triggers are
         // private state, fail closed when corrupt, before any
         // component can query a provider or projection.

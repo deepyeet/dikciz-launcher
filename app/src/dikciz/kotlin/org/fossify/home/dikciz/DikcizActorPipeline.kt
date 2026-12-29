@@ -137,10 +137,21 @@ internal object DikcizActorPipeline {
         executionId: String? = null,
     ): DikcizCommandCell? {
         val effective = actor.effective
+        // D29-9 (V-22): resolve shell route and reject contradictions
+        // BEFORE classification, grant or policy checks, rewriting a
+        // Root route to root=true (plus backend=root for shell) so
+        // backend=root with root absent cannot bypass root=true checks.
+        val canonicalRequest = if (
+            request != null && type in DikcizShellRoute.SHELL_TYPES
+        ) {
+            DikcizShellRoute.canonicalize(type, request)
+        } else {
+            request
+        }
         // autoRequestPermissions prompts the owner: placed content
         // may never trigger owner prompts.
         // Owner and scoped-token recovery flows keep it.
-        if (request?.optBoolean("autoRequestPermissions") == true &&
+        if (canonicalRequest?.optBoolean("autoRequestPermissions") == true &&
             effective.kind in setOf(
                 DikcizActorKind.HtmlWidget,
                 DikcizActorKind.Gesture,
@@ -148,7 +159,7 @@ internal object DikcizActorPipeline {
         ) {
             throw denied(type, "autoRequestPermissions is not available to ${effective.label}")
         }
-        val cell = DikcizCommandRegistry.cellFor(type, DikcizCommandRegistry.selectors(type, request))
+        val cell = DikcizCommandRegistry.cellFor(type, DikcizCommandRegistry.selectors(type, canonicalRequest))
         if (safeMode == true && cell?.safeModeAllowed != true &&
             type != "tap"
         ) {
@@ -163,11 +174,11 @@ internal object DikcizActorPipeline {
         // for direct in-process execute paths that bypass dispatch.
         if (type in DikcizSettingsPolicy.CLASSIFIED_TYPES) {
             val snapshot = DikcizSettingsPolicy.liveSnapshot()
-            val derived = DikcizSettingsPolicy.classify(type, request, snapshot)
+            val derived = DikcizSettingsPolicy.classify(type, canonicalRequest, snapshot)
             if (derived == DikcizSettingsPolicy.FieldClass.Unknown) {
                 throw denied(type, "patch has unknown fields")
             }
-            DikcizSettingsPolicy.fieldClassClaimError(type, request, derived)?.let {
+            DikcizSettingsPolicy.fieldClassClaimError(type, canonicalRequest, derived)?.let {
                 throw denied(type, it)
             }
             if (derived == DikcizSettingsPolicy.FieldClass.Enrolment &&
@@ -177,7 +188,7 @@ internal object DikcizActorPipeline {
             }
         }
         if (DikcizSettingsPolicy.isPhoneOnly(
-                type, request, DikcizSettingsPolicy.liveSnapshot(),
+                type, canonicalRequest, DikcizSettingsPolicy.liveSnapshot(),
             ) && actor.kind != DikcizActorKind.OwnerUi
         ) {
             throw denied(type, "this operation is phone-only (owner UI)")
@@ -249,18 +260,18 @@ internal object DikcizActorPipeline {
         }
         when (effective.kind) {
             DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken -> {
-                effective.access?.requireCommand(type, request)
+                effective.access?.requireCommand(type, canonicalRequest)
                 if (effective.readOnly) requireReadOnlyCell(cell)
-                enforcePolicy(actor, type, request, cell, safeMode, policyMode, executionId)
-                if (recordAudit) recordAuthorized(effective, type, request)
+                enforcePolicy(actor, type, canonicalRequest, cell, safeMode, policyMode, executionId)
+                if (recordAudit) recordAuthorized(effective, type, canonicalRequest)
                 return cell
             }
             DikcizActorKind.ScopedToken -> {
                 val access = effective.access ?: throw denied(type, "scoped token actor has no access")
-                access.requireCommand(type, request)
+                access.requireCommand(type, canonicalRequest)
                 if (effective.readOnly) requireReadOnlyCell(cell)
-                enforcePolicy(actor, type, request, cell, safeMode, policyMode, executionId)
-                if (recordAudit) recordAuthorized(effective, type, request)
+                enforcePolicy(actor, type, canonicalRequest, cell, safeMode, policyMode, executionId)
+                if (recordAudit) recordAuthorized(effective, type, canonicalRequest)
                 return cell
             }
             else -> Unit
@@ -274,7 +285,7 @@ internal object DikcizActorPipeline {
         }
         val allowed = when (effective.kind) {
             DikcizActorKind.HtmlWidget, DikcizActorKind.Gesture ->
-                required.widgetAllowed && placedContentIntentSatisfied(type, request)
+                required.widgetAllowed && placedContentIntentSatisfied(type, canonicalRequest)
             DikcizActorKind.System -> systemAllowed(required)
             // Bridges, external files and bare wrappers have no command
             // authority of their own; they may only act through a validated
@@ -282,8 +293,8 @@ internal object DikcizActorPipeline {
             else -> false
         }
         if (allowed) {
-            enforcePolicy(actor, type, request, required, safeMode, policyMode, executionId)
-            if (recordAudit) recordAuthorized(effective, type, request)
+            enforcePolicy(actor, type, canonicalRequest, required, safeMode, policyMode, executionId)
+            if (recordAudit) recordAuthorized(effective, type, canonicalRequest)
         }
         if (!allowed) {
             throw denied(

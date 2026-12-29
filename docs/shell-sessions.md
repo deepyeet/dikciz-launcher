@@ -16,7 +16,7 @@ Shell sessions expose incremental output through ordinary HTTP, WebSocket, MCP a
 {"type":"shellSessionStart","command":"printf first; sleep 1; printf second","root":false}
 ```
 
-Root defaults to true, matching shell commands. Select root:false for the app sandbox. Android privileges and owner approval still apply. Start returns a streamId and current metadata; acceptance is not successful command execution. Read the terminal event for the actual outcome.
+Omitting `root` selects the app sandbox (`root:false`). Pass `root:true` for root; root commands require the owner's phone-only Root gate (`filesDir/control/root-gate.json`) to be On and obey the same destructive-command refusal list (`root_command_refused`) and 120 s / 256 KiB caps as Shizuku. While Root is On, scoped tokens also need root authority (and must not be dormant-suspended) to start an App-route session; while Root is Off, not checked or Damaged, scoped App-route sessions are refused (`root_gate_shell_refused` / `root_gate_corrupt`). Android privileges and owner approval still apply. Start returns a streamId and current metadata; acceptance is not successful command execution. Read the terminal event for the actual outcome.
 
 | Option | Default | Range |
 | --- | --- | --- |
@@ -37,6 +37,18 @@ Events preserve sequence, event kind and binary outputBase64. Decode each output
 Completed metadata and the complete event report state, exitCode and total outputBytes. A nonzero command exit remains a normal exited session with that exit code. Failed startup can include a specific code such as root unavailability. Inspect it rather than treating a successful read as successful execution.
 
 The ring retains the newest bounded history. historyGap and lostEvents explicitly report a cursor older than retained data; firstSequence identifies the earliest available event. Never claim complete output after a gap. Increase start-time buffer/event limits or consume sooner. A cursor ahead of produced events is invalid. Retained reads are repeatable and do not consume history.
+
+## Ownership, turn-off cleanup and output dropping
+
+Each session records its starter, whether the starter was scoped, its route (`app` or `root`), and the Root gate phase at start:
+
+- **App route started while Root is *Never on***: any caller with the read cell may read, list, stop or forget it across connections, as before.
+- **App route started in any other Root phase**: only the starter and the owner may access it; a scoped starter must still pass the App-shell check.
+- **Root route**: only the starter and the owner may access it, and only while the Root gate allows that caller (`requireRoot`).
+
+Callers without access do not see a session in `shellSessionsList` (not even in `total`) and receive `shell_session_not_found` for `shellSessionRead`, `shellSessionStop` and `shellSessionForget`.
+
+When the owner turns Root off (or resets the gate), Frecency stops every Root-route stream and session and every App-route one started by a scoped caller, drops their retained output (`outputDropped: true`, `outputDroppedReason: "root_gate_disabled"`), and scrubs stored result text and `stdoutTail` from finished Root command jobs. The owner's own App-route sessions stay running. Turning Root on stops running scoped App streams that no longer pass the App-shell check via the stream watchdog.
 
 ## Stop, inspect and release
 

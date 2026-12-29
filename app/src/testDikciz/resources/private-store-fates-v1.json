@@ -254,6 +254,12 @@
     },
     {
       "location": "filesDir/control",
+      "name": "root-gate.json",
+      "class": "OUT",
+      "note": "phone-only root gate state; never in config, backups or share presets (D29-9)"
+    },
+    {
+      "location": "filesDir/control",
       "name": "audit-keys.json",
       "class": "OUT"
     },

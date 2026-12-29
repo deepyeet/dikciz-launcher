@@ -667,7 +667,10 @@ internal fun DikcizHomeActivity.executeAutomationCommand(command: DikcizAutomati
         DikcizAutomationControlPlane.TYPE_APP_ACTION -> runAppActionCommand(command)
         DikcizPermissionRequests.TYPE_REQUEST -> permissionRequests.request(DikcizPermissionRequests.requirement(command.request))
         DikcizAutomationControlPlane.TYPE_OPEN_AUTOMATION_SETUP -> openAutomationSetupCommand()
-        DikcizShellStreams.TYPE_START -> JSONObject()
+        DikcizShellStreams.TYPE_START -> {
+            DikcizShellRoute.authorizeStreamStart(applicationContext, command)
+            JSONObject()
+        }
         DikcizAutomationControlPlane.TYPE_SHELL -> runAutomationShell(command)
         DikcizAutomationControlPlane.TYPE_INTENT -> dispatchAutomationIntent(command)
         DikcizAutomationControlPlane.TYPE_SCREENSHOT -> captureAutomationScreenshot()
@@ -5170,19 +5173,12 @@ internal fun DikcizHomeActivity.resetAutomationConfiguration(command: DikcizAuto
 @Suppress("TooGenericExceptionCaught")
 internal fun DikcizHomeActivity.runAutomationShell(command: DikcizAutomationCommand): JSONObject {
     val shellCommand = command.request.getString(DikcizAutomationControlPlane.KEY_COMMAND)
-    val useRoot = command.request.opt(DikcizAutomationControlPlane.KEY_ROOT) as? Boolean ?: false
-    // 0.93.0 backend selector; absent keeps the legacy
-    // root-boolean meaning. Validation already rejected
-    // unknown or contradictory values.
-    val backend = command.request.optString(
-        DikcizAutomationControlPlane.KEY_BACKEND,
-    ).ifEmpty {
-        if (useRoot) {
-            DikcizAutomationControlPlane.BACKEND_ROOT
-        } else {
-            DikcizAutomationControlPlane.BACKEND_APP
-        }
-    }
+    val route = DikcizShellRoute.of(
+        DikcizAutomationControlPlane.TYPE_SHELL,
+        command.request,
+    )
+    val useRoot = route == DikcizShellRoute.Root
+    val backend = route.persistedValue
     val startedAtMilliseconds = SystemClock.elapsedRealtime()
     dikcizLogger.debug(
         EVENT_AUTOMATION_SHELL_STARTED,
@@ -5191,52 +5187,12 @@ internal fun DikcizHomeActivity.runAutomationShell(command: DikcizAutomationComm
             FIELD_ROOT_REQUESTED to useRoot,
         ),
     )
-    val executionScope: String
-    val result: DikcizShellResult
-    try {
-        DikcizPrivilegedShell.validateOptions(command.request)
-        val timeoutMilliseconds = command.request.optLong(
-            DikcizAutomationControlPlane.KEY_TIMEOUT_MILLISECONDS,
-            DikcizPrivilegedShell.DEFAULT_SHELL_TIMEOUT_MILLISECONDS,
+    val execution = try {
+        DikcizShellRoute.executeShell(
+            applicationContext,
+            privilegedShell,
+            command,
         )
-        val maxOutputBytes = command.request.optInt(
-            DikcizPrivilegedShell.KEY_MAX_OUTPUT_BYTES,
-            DikcizPrivilegedShell.DEFAULT_SHELL_OUTPUT_BYTES,
-        )
-        when (backend) {
-            DikcizAutomationControlPlane.BACKEND_SHIZUKU -> {
-                // Phone-only owner gate + dormant suspension,
-                // then live server checks in the client. No
-                // fallback to app/root shell on failure.
-                DikcizPrivileged.attach(applicationContext)
-                DikcizPrivileged.requireShizuku(command.actor)
-                executionScope = VALUE_SHIZUKU_SHELL
-                result = DikcizShizukuClient.runShell(
-                    applicationContext,
-                    shellCommand,
-                    timeoutMilliseconds,
-                    maxOutputBytes,
-                )
-            }
-            DikcizAutomationControlPlane.BACKEND_ROOT -> {
-                if (!privilegedShell.isRootAvailable()) {
-                    throw privilegedShell.rootUnavailable()
-                }
-                executionScope = DikcizPrivilegedShell.VALUE_ROOT
-                result = privilegedShell.run(
-                    shellCommand, true,
-                    timeoutMilliseconds, maxOutputBytes,
-                )
-            }
-            else -> {
-                executionScope =
-                    DikcizPrivilegedShell.VALUE_APP_SANDBOX
-                result = privilegedShell.run(
-                    shellCommand, false,
-                    timeoutMilliseconds, maxOutputBytes,
-                )
-            }
-        }
     } catch (exception: DikcizAutomationRequestException) {
         dikcizLogger.warn(
             EVENT_AUTOMATION_SHELL_REJECTED,
@@ -5259,6 +5215,8 @@ internal fun DikcizHomeActivity.runAutomationShell(command: DikcizAutomationComm
         )
         throw automationFailure(MESSAGE_SHELL_FAILED, cause = exception)
     }
+    val executionScope = execution.executionScope
+    val result = execution.result
     val durationMilliseconds = SystemClock.elapsedRealtime() - startedAtMilliseconds
     dikcizLogger.info(
         EVENT_AUTOMATION_SHELL_COMPLETED,

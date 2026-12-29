@@ -10,13 +10,19 @@ import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Pull-based sessions keep the existing process runner usable across ordinary bindings. */
+/**
+ * Pull-based sessions keep the existing process runner usable across ordinary
+ * bindings, with actor/route/root-state ownership and turn-off purging
+ * (D29-9, plan 4.7.3).
+ */
 internal object DikcizShellSessions {
     const val TYPE_START = "shellSessionStart"
     const val TYPE_READ = "shellSessionRead"
     const val TYPE_LIST = "shellSessionsList"
     const val TYPE_STOP = "shellSessionStop"
     const val TYPE_FORGET = "shellSessionForget"
+    const val KEY_OUTPUT_DROPPED = "outputDropped"
+    const val KEY_OUTPUT_DROPPED_REASON = "outputDroppedReason"
     private const val KEY_ID = "streamId"
     private const val KEY_CURSOR = "cursor"
     private const val KEY_WAIT = "waitMilliseconds"
@@ -45,6 +51,9 @@ internal object DikcizShellSessions {
     private var runner: DikcizShellStreams? = null
     @Volatile private var currentLogger: DikcizLogger? = null
 
+    @Volatile internal var streamStarterForTest: ProcessStarter? = null
+    @Volatile internal var killStarterForTest: ProcessStarter? = null
+
     fun attachLogger(logger: DikcizLogger) {
         currentLogger = logger
     }
@@ -55,39 +64,149 @@ internal object DikcizShellSessions {
         records.values.filterNot { it.isFinished() }.forEach { it.stream.cancel(DikcizShellStreams.STATE_CANCELLED) }
     }
 
-    fun execute(logger: DikcizLogger, type: String, request: JSONObject): JSONObject {
+    /**
+     * Turning Root off (4.7.3): stop every Root-route session and every
+     * App-route session started by a scoped caller, and drop their stored
+     * output. The owner's own App-route sessions are left alone.
+     */
+    @Synchronized
+    fun stopAndPurgeForRootOff() {
+        records.values.forEach { session ->
+            if (session.ownership.route == DikcizShellRoute.Root || session.ownership.startedByScoped) {
+                session.dropOutputAndStop(DikcizRootGate.ERROR_DISABLED)
+            }
+        }
+    }
+
+    fun execute(
+        logger: DikcizLogger,
+        type: String,
+        request: JSONObject,
+        actor: DikcizActor? = null,
+    ): JSONObject {
         attachLogger(logger)
         return when (type) {
-            TYPE_START -> start(logger, request)
-            TYPE_READ -> session(request).read(request)
-            TYPE_LIST -> list(request)
+            TYPE_START -> start(logger, request, actor)
+            TYPE_READ -> session(request, actor).read(request)
+            TYPE_LIST -> list(request, actor)
             TYPE_STOP -> {
-                val current = session(request)
+                val current = session(request, actor)
                 val active = !current.isFinished()
                 if (active) current.stream.cancel(DikcizShellStreams.STATE_CANCELLED)
                 current.metadata().put("cancellationRequested", active)
             }
-            TYPE_FORGET -> forget(request)
+            TYPE_FORGET -> forget(request, actor)
             else -> DikcizNativeCommands.invalid()
+        }
+    }
+
+    private fun isOwnerActor(actor: DikcizActor?): Boolean =
+        actor != null &&
+            actor.effective.isOwner &&
+            actor.lineage.all { it.isOwner || it.kind == DikcizActorKind.Job }
+
+    private fun starterId(actor: DikcizActor?): String {
+        val effective = actor?.effective ?: return ""
+        return effective.access?.id ?: effective.label
+    }
+
+    private fun canAccess(session: Session, actor: DikcizActor?): Boolean {
+        val ownerInfo = session.ownership
+        if (ownerInfo.route == DikcizShellRoute.App &&
+            ownerInfo.startedRootPhase == DikcizRootGate.Phase.NeverOn
+        ) {
+            return true
+        }
+        val callerIsOwner = isOwnerActor(actor)
+        val callerId = starterId(actor)
+        val isStarter = actor != null && callerId.isNotEmpty() && callerId == ownerInfo.starter
+        if (!callerIsOwner && !isStarter) return false
+        return when (ownerInfo.route) {
+            DikcizShellRoute.App ->
+                callerIsOwner || DikcizRootGate.allowsAppShell(
+                    actor,
+                    DikcizRootGate.holdsRootGrant(actor, TYPE_START),
+                )
+            DikcizShellRoute.Root -> DikcizRootGate.allowsRoot(actor)
+            DikcizShellRoute.Shizuku -> false
+        }
+    }
+
+    private fun enforceAccess(session: Session, actor: DikcizActor?) {
+        val ownerInfo = session.ownership
+        if (ownerInfo.route == DikcizShellRoute.App &&
+            ownerInfo.startedRootPhase == DikcizRootGate.Phase.NeverOn
+        ) {
+            return
+        }
+        val callerIsOwner = isOwnerActor(actor)
+        val callerId = starterId(actor)
+        val isStarter = actor != null && callerId.isNotEmpty() && callerId == ownerInfo.starter
+        if (!callerIsOwner && !isStarter) {
+            DikcizNativeCommands.failure("shell_session_not_found", "No retained shell session with that ID")
+        }
+        when (ownerInfo.route) {
+            DikcizShellRoute.App -> if (!callerIsOwner) {
+                DikcizRootGate.requireAppShell(
+                    actor,
+                    DikcizRootGate.holdsRootGrant(actor, TYPE_START),
+                )
+            }
+            DikcizShellRoute.Root -> DikcizRootGate.requireRoot(actor)
+            DikcizShellRoute.Shizuku -> DikcizNativeCommands.failure("shell_session_not_found", "No retained shell session with that ID")
         }
     }
 
     @Synchronized
     // detekt: session boundary - any stream consume failure marks the session failed instead of killing the worker
     @Suppress("TooGenericExceptionCaught")
-    private fun start(logger: DikcizLogger, request: JSONObject): JSONObject {
+    private fun start(logger: DikcizLogger, request: JSONObject, actor: DikcizActor?): JSONObject {
         prune()
+        val caller = actor ?: throw DikcizAutomationRequestException(
+            DikcizActorPipeline.ERROR_DENIED,
+            "Shell session start requires an actor",
+        )
+        val route = DikcizShellRoute.of(TYPE_START, request)
+        when (route) {
+            DikcizShellRoute.Root -> {
+                DikcizRootGate.requireRoot(caller)
+                DikcizRootGate.requireCommandAllowed(request.getString(DikcizShellStreams.KEY_COMMAND))
+            }
+            DikcizShellRoute.App -> DikcizRootGate.requireAppShell(
+                caller,
+                DikcizRootGate.holdsRootGrant(caller, TYPE_START),
+            )
+            DikcizShellRoute.Shizuku -> DikcizNativeCommands.invalid()
+        }
         if (records.size >= MAXIMUM_RECORDS) DikcizNativeCommands.failure("shell_session_capacity", "Forget a terminal shell session or wait for retention expiry")
         val capacity = request.optInt(KEY_BUFFER, DEFAULT_BUFFER)
         if (records.values.sumOf { it.capacity.toLong() } + capacity > MAXIMUM_TOTAL_BUFFER) {
             DikcizNativeCommands.failure("shell_session_buffer_capacity", "Retained shell buffer budget reached")
         }
-        val manager = runner ?: DikcizShellStreams(logger, { requireNotNull(currentLogger) }).also { runner = it }
+        val startedRootPhase = DikcizRootGate.state().phase
+        val manager = runner ?: DikcizShellStreams(
+            logger,
+            { requireNotNull(currentLogger) },
+            rootAllowed = DikcizRootGate::isGateOn,
+            starter = streamStarterForTest ?: DikcizShellStreams.defaultStreamStarter,
+            killStarter = killStarterForTest ?: DikcizPrivilegedShell.defaultProcessStarter,
+        ).also { runner = it }
         val command = JSONObject()
         DikcizShellStreams.START_FIELDS.filter(request::has).forEach { command.put(it, request.get(it)) }
         if (!command.has(DikcizShellStreams.KEY_TIMEOUT)) command.put(DikcizShellStreams.KEY_TIMEOUT, DEFAULT_TIMEOUT)
-        val stream = manager.open(OWNER, command)
-        val current = Session(stream, capacity, request.optInt(KEY_EVENTS, DEFAULT_EVENTS), request.optInt(KEY_RETENTION, DEFAULT_RETENTION), request.optBoolean(DikcizShellStreams.KEY_ROOT, false))
+        val stream = manager.open(OWNER, command, actor = caller, commandType = TYPE_START)
+        val current = Session(
+            stream = stream,
+            capacity = capacity,
+            maximumEvents = request.optInt(KEY_EVENTS, DEFAULT_EVENTS),
+            retentionMinutes = request.optInt(KEY_RETENTION, DEFAULT_RETENTION),
+            ownership = SessionOwnership(
+                route = route,
+                starter = starterId(caller),
+                startedByScoped = !isOwnerActor(caller),
+                startedRootPhase = startedRootPhase,
+            ),
+        )
         current.append(stream.description())
         records[stream.id] = current
         workers.execute {
@@ -104,22 +223,27 @@ internal object DikcizShellSessions {
     }
 
     @Synchronized
-    private fun session(request: JSONObject): Session {
+    private fun session(request: JSONObject, actor: DikcizActor?): Session {
         prune()
-        return records[request.getString(KEY_ID)]
+        val found = records[request.getString(KEY_ID)]
             ?: DikcizNativeCommands.failure("shell_session_not_found", "No retained shell session with that ID")
+        enforceAccess(found, actor)
+        return found
     }
 
     @Synchronized
-    private fun list(request: JSONObject): JSONObject {
+    private fun list(request: JSONObject, actor: DikcizActor?): JSONObject {
         prune()
-        val rows = records.values.toList().asReversed().map(Session::metadata)
+        val rows = records.values
+            .filter { canAccess(it, actor) }
+            .asReversed()
+            .map(Session::metadata)
         return DikcizNativeCommands.page(rows, request).put("total", rows.size)
     }
 
     @Synchronized
-    private fun forget(request: JSONObject): JSONObject {
-        val current = session(request)
+    private fun forget(request: JSONObject, actor: DikcizActor?): JSONObject {
+        val current = session(request, actor)
         if (!current.isFinished()) DikcizNativeCommands.failure("shell_session_active", "Stop and observe completion before forgetting a shell session")
         records.remove(current.stream.id)
         return JSONObject().put(KEY_ID, current.stream.id).put(KEY_STATE, "forgotten")
@@ -130,15 +254,33 @@ internal object DikcizShellSessions {
         records.entries.removeAll { it.value.expired(now) }
     }
 
+    @Synchronized
+    internal fun resetForTest() {
+        records.values.forEach { it.stream.cancelAndTerminate(DikcizShellStreams.STATE_CANCELLED) }
+        records.clear()
+        runner?.close()
+        runner = null
+        streamStarterForTest = null
+        killStarterForTest = null
+    }
+
     private class StoredEvent(val sequence: Long, val json: String, val size: Int)
+
+    private data class SessionOwnership(
+        val route: DikcizShellRoute,
+        val starter: String,
+        val startedByScoped: Boolean,
+        val startedRootPhase: DikcizRootGate.Phase,
+    )
 
     private class Session(
         val stream: DikcizShellStreams.Stream,
         val capacity: Int,
         private val maximumEvents: Int,
         private val retentionMinutes: Int,
-        private val root: Boolean,
+        val ownership: SessionOwnership,
     ) {
+        private val root: Boolean = ownership.route == DikcizShellRoute.Root
         private val events = ArrayDeque<StoredEvent>()
         private var changed = CountDownLatch(1)
         private val created = System.currentTimeMillis()
@@ -149,10 +291,40 @@ internal object DikcizShellSessions {
         private var state = DikcizShellStreams.STATE_STARTING
         private var exitCode: Any = JSONObject.NULL
         private var error: String? = null
+        private var outputDropped = false
+        private var outputDroppedReason: String? = null
+
+        @Synchronized
+        fun dropOutputAndStop(dropReason: String) {
+            outputDropped = true
+            outputDroppedReason = dropReason
+            events.clear()
+            bufferedBytes = 0
+            outputBytes = 0L
+            if (finishedAt == null) {
+                stream.cancelAndTerminate(DikcizShellStreams.STATE_CANCELLED)
+                state = DikcizShellStreams.STATE_CANCELLED
+                error = dropReason
+                finishedAt = System.currentTimeMillis()
+            }
+            changed.countDown()
+            changed = CountDownLatch(1)
+        }
 
         @Synchronized
         fun append(event: JSONObject) {
             if (finishedAt != null) return
+            val kind = event.getString(DikcizShellStreams.KEY_EVENT)
+            if (outputDropped) {
+                if (kind == DikcizShellStreams.EVENT_COMPLETE) {
+                    state = event.getString(KEY_STATE)
+                    exitCode = event.opt(DikcizShellStreams.KEY_EXIT_CODE) ?: JSONObject.NULL
+                    finishedAt = System.currentTimeMillis()
+                    changed.countDown()
+                    changed = CountDownLatch(1)
+                }
+                return
+            }
             val sequence = event.getLong(DikcizShellStreams.KEY_SEQUENCE)
             check(sequence == nextSequence)
             val json = event.toString()
@@ -162,7 +334,7 @@ internal object DikcizShellSessions {
             nextSequence++
             bufferedBytes += size
             while (bufferedBytes > capacity || events.size > maximumEvents) bufferedBytes -= events.removeFirst().size
-            when (event.getString(DikcizShellStreams.KEY_EVENT)) {
+            when (kind) {
                 DikcizShellStreams.EVENT_COMPLETE -> {
                     state = event.getString(KEY_STATE)
                     exitCode = event.opt(DikcizShellStreams.KEY_EXIT_CODE) ?: JSONObject.NULL
@@ -202,6 +374,12 @@ internal object DikcizShellSessions {
             .put("firstSequence", events.peekFirst()?.sequence ?: nextSequence)
             .put("nextSequence", nextSequence).put("outputBytes", outputBytes)
             .put("exitCode", exitCode).put("code", error ?: JSONObject.NULL)
+            .apply {
+                if (outputDropped) {
+                    put(KEY_OUTPUT_DROPPED, true)
+                    put(KEY_OUTPUT_DROPPED_REASON, outputDroppedReason ?: DikcizRootGate.ERROR_DISABLED)
+                }
+            }
 
         fun read(request: JSONObject): JSONObject {
             val cursor = request.optLong(KEY_CURSOR, 0)
@@ -230,7 +408,8 @@ internal object DikcizShellSessions {
                 next = event.sequence + 1
             }
             return metadata().put("events", selected).put("nextCursor", next)
-                .put("historyGap", cursor < first).put("lostEvents", maxOf(0, first - cursor))
+                .put("historyGap", outputDropped || cursor < first)
+                .put("lostEvents", maxOf(0, first - cursor))
                 .put("hasMore", next < nextSequence)
         }
     }
@@ -269,6 +448,7 @@ internal object DikcizShellSessions {
             val arguments = JSONObject()
             DikcizShellStreams.START_FIELDS.filter(request::has).forEach { arguments.put(it, request.get(it)) }
             DikcizShellStreams.validate(arguments)
+            DikcizShellRoute.of(TYPE_START, request)
             val chunk = request.optInt(DikcizShellStreams.KEY_CHUNK_BYTES, DikcizShellStreams.DEFAULT_CHUNK_BYTES)
             if (request.optInt(KEY_BUFFER, DEFAULT_BUFFER) < chunk * 2 + EVENT_OVERHEAD_BYTES) {
                 DikcizNativeCommands.invalid("Shell buffer must fit an encoded chunk and event metadata")

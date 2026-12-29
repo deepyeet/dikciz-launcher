@@ -637,7 +637,9 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         Executors.newSingleThreadExecutor()
     }
 
-    private val privilegedShell = DikcizPrivilegedShell()
+    internal val privilegedShell = DikcizPrivilegedShell(
+        rootAllowed = DikcizRootGate::isGateOn,
+    )
     private val deviceFiles by lazy {
         DikcizDeviceFiles(requireContext(), logger)
     }
@@ -983,7 +985,10 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
                 )
             DikcizAutomationControlPlane.TYPE_SHELL ->
                 runShell(command)
-            DikcizShellStreams.TYPE_START -> JSONObject()
+            DikcizShellStreams.TYPE_START -> {
+                DikcizShellRoute.authorizeStreamStart(context, command)
+                JSONObject()
+            }
             in DikcizNativeCommands.FIELDS ->
                 nativeData.execute(command)
             else -> throw DikcizAutomationRequestException(
@@ -994,66 +999,14 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
 
     // detekt: boundary - any shell-backend start failure converts to a typed validation error; typed DikcizAutomationRequestException rethrows unwrapped above the generic catch
     @Suppress("TooGenericExceptionCaught", "RethrowCaughtException")
-    private fun runShell(
+    internal fun runShell(
         command: DikcizAutomationCommand,
+        shell: DikcizPrivilegedShell = privilegedShell,
+        contextOverride: Context? = null,
     ): JSONObject {
-        val context = requireContext()
-        val shellCommand = command.request.getString(
-            DikcizAutomationControlPlane.KEY_COMMAND,
-        )
-        val useRoot = command.request.opt(
-            DikcizAutomationControlPlane.KEY_ROOT,
-        ) as? Boolean ?: false
-        val backend = command.request.optString(
-            DikcizAutomationControlPlane.KEY_BACKEND,
-        ).ifEmpty {
-            if (useRoot) {
-                DikcizAutomationControlPlane.BACKEND_ROOT
-            } else {
-                DikcizAutomationControlPlane.BACKEND_APP
-            }
-        }
-        val executionScope: String
-        val result: DikcizShellResult
-        try {
-            DikcizPrivilegedShell.validateOptions(command.request)
-            val timeoutMilliseconds = command.request.optLong(
-                DikcizAutomationControlPlane.KEY_TIMEOUT_MILLISECONDS,
-                DikcizPrivilegedShell.DEFAULT_SHELL_TIMEOUT_MILLISECONDS,
-            )
-            val maxOutputBytes = command.request.optInt(
-                DikcizPrivilegedShell.KEY_MAX_OUTPUT_BYTES,
-                DikcizPrivilegedShell.DEFAULT_SHELL_OUTPUT_BYTES,
-            )
-            when (backend) {
-                DikcizAutomationControlPlane.BACKEND_SHIZUKU -> {
-                    DikcizPrivileged.attach(context)
-                    DikcizPrivileged.requireShizuku(command.actor)
-                    executionScope = "shizuku_shell"
-                    result = DikcizShizukuClient.runShell(
-                        context, shellCommand, timeoutMilliseconds,
-                        maxOutputBytes,
-                    )
-                }
-                DikcizAutomationControlPlane.BACKEND_ROOT -> {
-                    if (!privilegedShell.isRootAvailable()) {
-                        throw privilegedShell.rootUnavailable()
-                    }
-                    executionScope = DikcizPrivilegedShell.VALUE_ROOT
-                    result = privilegedShell.run(
-                        shellCommand, true, timeoutMilliseconds,
-                        maxOutputBytes,
-                    )
-                }
-                else -> {
-                    executionScope =
-                        DikcizPrivilegedShell.VALUE_APP_SANDBOX
-                    result = privilegedShell.run(
-                        shellCommand, false, timeoutMilliseconds,
-                        maxOutputBytes,
-                    )
-                }
-            }
+        val context = contextOverride ?: requireContext()
+        val execution = try {
+            DikcizShellRoute.executeShell(context, shell, command)
         } catch (exception: DikcizAutomationRequestException) {
             throw exception
         } catch (ignored: Exception) {
@@ -1063,11 +1016,14 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
             )
         }
         return JSONObject()
-            .put("executionScope", executionScope)
-            .put(DikcizAutomationControlPlane.KEY_BACKEND, backend)
-            .put("exitCode", result.exitCode)
-            .put("output", result.output)
-            .put("outputTruncated", result.isOutputTruncated)
+            .put("executionScope", execution.executionScope)
+            .put(
+                DikcizAutomationControlPlane.KEY_BACKEND,
+                execution.route.persistedValue,
+            )
+            .put("exitCode", execution.result.exitCode)
+            .put("output", execution.result.output)
+            .put("outputTruncated", execution.result.isOutputTruncated)
     }
 
     // ---- Keepalive documents / preference ----

@@ -81,4 +81,4 @@ Missing Accessibility returns `accessibility_not_enabled`; older Android returns
 | UI inspection, input and navigation | Accessibility commands and typed actions | Owner-enabled Accessibility service. |
 | Capture the visible display | `displayScreenshot` | Android 11+ and Accessibility. |
 | Execute ordinary CLI commands | `shell` with `root: false` | Frecency app permissions. |
-| Execute privileged commands, force-stop other apps or request reboot modes | `shell` with `root: true` | A working, approved root provider. |
+| Execute privileged commands, force-stop other apps or request reboot modes | `shell` with `root: true` | Phone-only Root gate On plus a working, approved root provider (120 s / 256 KiB caps and destructive-command floor apply). |

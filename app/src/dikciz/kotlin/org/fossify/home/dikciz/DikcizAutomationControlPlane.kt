@@ -191,7 +191,10 @@ internal class DikcizAutomationControlPlane(
     var listenAddress: String = DikcizControlPorts.DEFAULT_LISTEN_ADDRESS
         private set
 
-    private val shellStreams = DikcizShellStreams(logger)
+    private val shellStreams = DikcizShellStreams(
+        logger,
+        rootAllowed = DikcizRootGate::isGateOn,
+    )
     private val clients = ConcurrentHashMap.newKeySet<ClientConnection>()
     private val revision = AtomicLong()
     private val isRunning = AtomicBoolean()
@@ -761,14 +764,18 @@ internal class DikcizAutomationControlPlane(
 
     private fun handleTrackedShellStream(client: ClientConnection, rawRequest: JSONObject, requestID: String, executionId: String) {
         val request = DikcizPermissionRequests.operation(rawRequest)
-        client.access?.let {
+        val stop = request.getString(KEY_TYPE) == DikcizShellStreams.TYPE_STOP
+        DikcizShellStreams.validate(request, stop, envelope = true)
+        val actor = client.access?.let(DikcizActor::token)
+        if (!stop) {
+            DikcizShellRoute.of(DikcizShellStreams.TYPE_START, request)
+        }
+        actor?.let {
             DikcizActorPipeline.requireCommand(
-                DikcizActor.token(it), request.getString(KEY_TYPE),
+                it, request.getString(KEY_TYPE),
                 request, executionId = executionId,
             )
         }
-        val stop = request.getString(KEY_TYPE) == DikcizShellStreams.TYPE_STOP
-        DikcizShellStreams.validate(request, stop, envelope = true)
         client.access?.let(DikcizOperations::consume)
         if (stop) {
             client.sendText(streamResult(requestID, shellStreams.stop(client.id, request)))
@@ -778,11 +785,16 @@ internal class DikcizAutomationControlPlane(
             DikcizPermissionRequests.command(DikcizShellStreams.TYPE_START, rawRequest)
                 .copy(
                     access = client.access,
-                    actor = client.access?.let(DikcizActor::token),
+                    actor = actor,
                     executionId = executionId,
                 ),
         )
-        val stream = shellStreams.open(client.id, request)
+        val stream = shellStreams.open(
+            client.id,
+            request,
+            actor = actor,
+            commandType = DikcizShellStreams.TYPE_START,
+        )
         val isAuthorized = { client.access?.isCurrent() == true }
         val accepted = client.sendText(streamResult(requestID, stream.description())) {
             // The bounded pool can reject (OD-10 B2): cancel the
@@ -2242,23 +2254,7 @@ internal class DikcizAutomationControlPlane(
             TYPE_SHELL -> {
                 DikcizPrivilegedShell.validateOptions(request)
                 request.requireBoundedString(KEY_COMMAND, MAXIMUM_SHELL_COMMAND_CHARACTERS)
-                if (request.has(KEY_ROOT) && request.opt(KEY_ROOT) !is Boolean) {
-                    throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, MESSAGE_INVALID_ROOT_REQUEST)
-                }
-                if (request.has(KEY_BACKEND)) {
-                    val backend = request.opt(KEY_BACKEND)
-                    if (backend !is String || backend !in SHELL_BACKENDS) {
-                        throw DikcizAutomationRequestException(
-                            ERROR_VALIDATION_FAILED, MESSAGE_INVALID_SHELL_BACKEND,
-                        )
-                    }
-                    val root = request.opt(KEY_ROOT) as? Boolean
-                    if (root != null && root != (backend == BACKEND_ROOT)) {
-                        throw DikcizAutomationRequestException(
-                            ERROR_VALIDATION_FAILED, MESSAGE_INVALID_SHELL_BACKEND,
-                        )
-                    }
-                }
+                DikcizShellRoute.of(TYPE_SHELL, request)
             }
             TYPE_AUTOMATION_DISPATCH -> {
                 request.requireBoundedString(KEY_SOURCE_WIDGET_ADDRESS, MAXIMUM_SEMANTIC_ID_CHARACTERS)

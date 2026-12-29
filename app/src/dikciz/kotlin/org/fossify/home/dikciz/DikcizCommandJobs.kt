@@ -149,6 +149,10 @@ internal object DikcizCommandJobs {
     const val KEY_LAST_OUTPUT_AT = "lastOutputAtMs"
     const val KEY_TAIL_UNSUPPORTED_PLAY_TERMUX =
         "tailUnsupportedOnPlayTermux"
+    const val KEY_SHELL_ROUTE = "shellRoute"
+    const val KEY_STARTED_BY_SCOPED = "startedByScoped"
+    const val KEY_OUTPUT_DROPPED = "outputDropped"
+    const val KEY_OUTPUT_DROPPED_REASON = "outputDroppedReason"
 
     /**
      * Job id owning the current dispatch, from the actor lineage
@@ -280,6 +284,7 @@ internal object DikcizCommandJobs {
         val actorId = access?.id ?: origin.label
         val command = JSONObject(request.getJSONObject(KEY_COMMAND).toString()).apply { remove("requestId") }
         if (autoRequestPermissions && !command.has(DikcizPermissionRequests.KEY_AUTO_REQUEST)) command.put(DikcizPermissionRequests.KEY_AUTO_REQUEST, true)
+        val commandType = command.getString("type")
         // N1: inner command checked under the originating actor at
         // submission and again at execution below. Submission
         // PRECHECKs (creating a pending confirmation when required,
@@ -287,7 +292,7 @@ internal object DikcizCommandJobs {
         // keyed to the origin effective actor, so rate limits and
         // confirmations are never consumed twice or reset per job.
         DikcizActorPipeline.requireCommand(
-            origin, command.getString("type"), command,
+            origin, commandType, command,
             recordAudit = false, policyMode = DikcizPolicy.Mode.PRECHECK,
             // Submission is not the execution dispatch: its
             // pre-check identity is its own, and execution below
@@ -295,7 +300,10 @@ internal object DikcizCommandJobs {
             // never ride a claim made at submission time.
             executionId = DikcizActorPipeline.newExecutionId(),
         )
-        if (readOnly) DikcizMcpControlPlane.requireReadOnlyCommand(command.getString("type"), command)
+        // D29-9 (4.7.4): gate shell and force-stop jobs at submission
+        // time as well as when they execute, under the originating actor.
+        val shellRoute = gateShellOrForceStopAtSubmission(context, commandType, command, origin)
+        if (readOnly) DikcizMcpControlPlane.requireReadOnlyCommand(commandType, command)
         val digest = DikcizCanonicalJson.sha256Hex(canonical(command).toString().toByteArray(Charsets.UTF_8))
         records.values.firstOrNull { it.getString(KEY_REQUEST) == key && it.optString("actorId", "owner") == actorId }?.let { existing ->
             if (existing.getString(KEY_FINGERPRINT) != digest) DikcizNativeCommands.failure("job_idempotency_conflict", "This idempotency key was used for a different command")
@@ -305,7 +313,11 @@ internal object DikcizCommandJobs {
         val now = System.currentTimeMillis()
         val record = JSONObject().put(KEY_JOB, UUID.randomUUID().toString()).put(KEY_REQUEST, key).put(KEY_FINGERPRINT, digest)
             .put(KEY_STATE, STATE_QUEUED).put(KEY_CREATED, now).put(KEY_EXPIRES, now + request.optLong(KEY_RETENTION, 168) * HOUR_MILLISECONDS)
-            .put("actorId", actorId).put(KEY_CANCEL, false).put("commandType", command.getString("type")).put("outcomeKnown", false)
+            .put("actorId", actorId).put(KEY_CANCEL, false).put("commandType", commandType).put("outcomeKnown", false)
+            .put(KEY_STARTED_BY_SCOPED, !origin.effective.isOwner)
+            .apply {
+                if (shellRoute != null) put(KEY_SHELL_ROUTE, shellRoute.persistedValue)
+            }
         val id = record.getString(KEY_JOB)
         persist(record)
         records[id] = record
@@ -338,6 +350,12 @@ internal object DikcizCommandJobs {
                     val response = reply.response
                     record.put("response", response).put("outcomeKnown", true)
                         .put(KEY_STATE, if (response.optString("type") == "result") STATE_COMPLETED else STATE_FAILED)
+                    if (record.optBoolean(KEY_OUTPUT_DROPPED) ||
+                        (isRootRouteJob(record) && DikcizRootGate.state().phase != DikcizRootGate.Phase.On)
+                    ) {
+                        liveTails.remove(id)
+                        scrubRootOutputLocked(record)
+                    }
                     finish(record)
                 }
                 reply.delivered()
@@ -397,6 +415,128 @@ internal object DikcizCommandJobs {
     fun cancelAll() {
         records.values.filter { it.getString(KEY_STATE) == STATE_QUEUED || it.getString(KEY_STATE) == STATE_RUNNING }
             .forEach { cancel(it) }
+    }
+
+    /**
+     * Turning Root off (4.7.3): stop every Root-route job and every
+     * App-route job started by a scoped caller, drop live tails, and
+     * drop the stored result text of finished jobs that ran on a Root
+     * route (including records already persisted on disk).
+     */
+    @Synchronized
+    fun purgeForRootOff(context: Context? = null) {
+        if (directory == null && context != null) {
+            runCatching {
+                val root = File(context.filesDir, "command-jobs")
+                if (root.isDirectory) {
+                    val files = root.listFiles().orEmpty()
+                        .filter { it.extension == "json" && jobPattern.matches(it.nameWithoutExtension) }
+                    files.forEach { file ->
+                        runCatching {
+                            val loaded = JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8))
+                            if (isRootRouteJob(loaded)) {
+                                scrubRootOutputLocked(loaded)
+                                persist(loaded, root)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        records.values.forEach { record ->
+            val id = record.getString(KEY_JOB)
+            val isRoot = isRootRouteJob(record)
+            val isScopedApp = record.optString(KEY_SHELL_ROUTE) == DikcizShellRoute.App.persistedValue &&
+                record.optBoolean(KEY_STARTED_BY_SCOPED, false)
+            if (isRoot || isScopedApp) {
+                val state = record.optString(KEY_STATE)
+                if (state == STATE_QUEUED || state == STATE_RUNNING) {
+                    cancel(record)
+                }
+                liveTails.remove(id)
+            }
+            if (isRoot) {
+                scrubRootOutputLocked(record)
+                runCatching { persist(record) }
+            }
+        }
+    }
+
+    private fun gateShellOrForceStopAtSubmission(
+        context: Context,
+        commandType: String,
+        command: JSONObject,
+        origin: DikcizActor,
+    ): DikcizShellRoute? {
+        if (commandType in DikcizShellRoute.SHELL_TYPES) {
+            val route = DikcizShellRoute.of(commandType, command)
+            when (route) {
+                DikcizShellRoute.Root -> {
+                    DikcizRootGate.attach(context)
+                    DikcizRootGate.requireRoot(origin)
+                    DikcizRootGate.requireCommandAllowed(
+                        command.optString(DikcizAutomationControlPlane.KEY_COMMAND),
+                    )
+                }
+                DikcizShellRoute.App -> {
+                    DikcizRootGate.attach(context)
+                    DikcizRootGate.requireAppShell(
+                        origin,
+                        DikcizRootGate.holdsRootGrant(origin, commandType),
+                    )
+                }
+                DikcizShellRoute.Shizuku -> {
+                    DikcizPrivileged.attach(context)
+                    DikcizPrivileged.requireShizuku(origin)
+                }
+            }
+            return route
+        }
+        if (commandType == DikcizAutomationControlPlane.TYPE_APP_ACTION &&
+            command.optString(DikcizAutomationControlPlane.KEY_ACTION) ==
+            DikcizAppActionType.ForceStop.persistedValue
+        ) {
+            DikcizPrivileged.attach(context)
+            return if (DikcizShizukuClient.status(context).ready) {
+                DikcizPrivileged.requireShizuku(origin)
+                DikcizShellRoute.Shizuku
+            } else {
+                DikcizRootGate.attach(context)
+                DikcizRootGate.requireRoot(origin)
+                DikcizShellRoute.Root
+            }
+        }
+        return null
+    }
+
+    private fun isRootRouteJob(record: JSONObject): Boolean {
+        if (record.optString(KEY_SHELL_ROUTE) == DikcizShellRoute.Root.persistedValue) {
+            return true
+        }
+        val result = record.optJSONObject("response")?.optJSONObject("result") ?: return false
+        if (result.optString("executionScope") == DikcizPrivilegedShell.VALUE_ROOT ||
+            result.optString(DikcizAutomationControlPlane.KEY_BACKEND) == DikcizAutomationControlPlane.BACKEND_ROOT
+        ) {
+            return true
+        }
+        return record.optString("commandType") == DikcizShellSessions.TYPE_READ &&
+            result.optBoolean(DikcizAutomationControlPlane.KEY_ROOT, false)
+    }
+
+    private fun scrubRootOutputLocked(record: JSONObject) {
+        record.remove(KEY_STDOUT_TAIL)
+        record.remove(KEY_STDOUT_TAIL_TRUNCATED)
+        record.remove(KEY_STDOUT_TOTAL_BYTES)
+        record.remove(KEY_LAST_OUTPUT_AT)
+        record.put(KEY_OUTPUT_DROPPED, true)
+        record.put(KEY_OUTPUT_DROPPED_REASON, DikcizRootGate.ERROR_DISABLED)
+        val result = record.optJSONObject("response")?.optJSONObject("result")
+        if (result != null) {
+            result.remove("output")
+            result.remove("events")
+            result.put(KEY_OUTPUT_DROPPED, true)
+            result.put(KEY_OUTPUT_DROPPED_REASON, DikcizRootGate.ERROR_DISABLED)
+        }
     }
 
     internal fun cancel(record: JSONObject): JSONObject {

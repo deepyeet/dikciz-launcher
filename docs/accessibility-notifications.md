@@ -48,6 +48,26 @@ state in `filesDir/control/privileged.json`, never public
 config, backup, sync or ordinary undo. Corrupt state fails
 closed: all gates disabled, no policy; reset is phone-only.
 
+## Separate phone-only Root gate
+
+Root shell (`shell`, `shellStream`, `shellSessionStart` on the
+Root route) and root `appAction(forceStop)` use their own
+phone-only gate in `filesDir/control/root-gate.json` — deliberately
+not in `privileged.json`, not a `privilegedUpdate` patch key
+(`patch.root` is refused), and not a dock tile. It is off by
+default (*Never on*) with four phases (*Never on*, *On*, *Off, not
+checked*, *Damaged*). Turning it on writes *Off, not checked*
+before probing `su -c id`, and enabling bumps a dormant-grant
+epoch suspending pre-existing shell/force-stop tokens and their
+descendants (`root_gate_suspended`) until reaffirmed on the phone.
+While Root is off, no shell path, force-stop call or app-menu
+open starts `su` (except owner Turn on / Check and fixed-command
+cleanup of Frecency's own root process groups). Force-stop picks
+one backend (Shizuku or Root) and checks only that gate with no
+fall-through. Downgrading below 0.118 is unsupported for root
+safety unless Frecency is first removed in Magisk; `root-gate.json`
+is untouched by 0.117 and survives downgrade/upgrade intact.
+
 Enabling any gate bumps its dormant-grant epoch: scoped tokens
 created before enablement and script/rule holders are suspended
 (`privileged_grant_suspended`) until the owner reaffirms each
