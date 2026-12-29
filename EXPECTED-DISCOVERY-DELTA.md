@@ -87,6 +87,8 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_frecency_explain` | NS-5 | discovery change: description of frecency_frecency_explain (shadowEval pairedCandidates, flip-gate labelling) |
 | `frecency_config_replace` | DW-3 | discovery change: description of frecency_config_replace launcher.drawer openKeyboard/showSuggestions defaults true to false |
 | `frecency_category_suggest` | DW-7 | discovery change: description of frecency_category_suggest names the on-device classifier v2 sources, the seven evidenceTier values and dontLearn/archived exclusion |
+| `frecency_shell` | D29-10 | discovery change: frecency_shell and command argument descriptions corrected from root-by-default to app sandbox by default and name the phone-only Root gate |
+| `frecency_shell_stream` | D29-10 | discovery change: frecency_shell_stream and command argument descriptions corrected from root-by-default to app sandbox by default and name the phone-only Root gate |
 
 ## List B — answer-only (not a capture deviation)
 

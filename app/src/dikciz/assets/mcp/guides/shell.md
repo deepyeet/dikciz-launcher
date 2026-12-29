@@ -1,6 +1,6 @@
 # Shell and streaming
 
-`shell` runs `/system/bin/sh`. `backend` selects the identity: `app` (launcher user), `root` (owner-approved `su`), or `shizuku` (ADB shell uid 2000 through the owner-gated Shizuku bridge). Without `backend`, the legacy `root` boolean applies (`true` = su, absent/false = app user); a `root` value contradicting `backend` is rejected. Denial never silently switches execution scope.
+`shell` runs `/system/bin/sh`. `backend` selects the identity: `app` (launcher user, default), `root` (owner-approved `su`, behind the phone-only Root gate in Frecency Settings, Root access), or `shizuku` (ADB shell uid 2000 through the owner-gated Shizuku bridge). Without `backend`, the legacy `root` boolean applies (`true` = su, absent/false = app user); a `root` value contradicting `backend` is rejected. Denial never silently switches execution scope.
 
 The Shizuku route needs the phone-only bridge gate on (dock Shizuku tile or Accessibility, notifications and Shizuku), Shizuku running, and the owner grant in the Shizuku prompt; a root-mode Shizuku server is refused. `privilegedGet` reports the live bridge state (`not_installed`, `not_running`, `permission_required`, `ready`, `disabled_by_owner`, `root_server_refused`). Shizuku runs are capped at 120 s and 256 KiB output, and plainly destructive package/device commands (pm uninstall/clear, reboot, factory reset, rm -rf /, mkfs, raw block writes) are refused. An ADB-started Shizuku dies on reboot and cannot self-start.
 

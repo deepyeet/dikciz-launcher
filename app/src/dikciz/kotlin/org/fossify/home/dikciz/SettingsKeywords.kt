@@ -65,6 +65,8 @@ internal object SettingsKeywords {
         "settings:policy" to "policy confirmations approve deny",
         "settings:bridges" to "tasker termux bridges",
         "settings:privileged" to "accessibility notifications shizuku",
+        "settings:item:root-access" to "root su magisk superuser shell force stop",
+        "settings:item:termux" to "termux run_command external apps f-droid github bridge",
         "settings:dataSurface" to "data surface widgets consent",
         "settings:item:html-widgets" to "html widgets packages",
         "settings:diagnostics" to "diagnostics logs health debugger",

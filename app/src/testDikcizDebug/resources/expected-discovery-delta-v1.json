@@ -76,7 +76,9 @@
     "frecency_layout_apply",
     "frecency_categories_list",
     "frecency_backup_preview",
-    "frecency_config_seed"
+    "frecency_config_seed",
+    "frecency_shell",
+    "frecency_shell_stream"
   ],
   "answerOnly": [
     "compact answer compact",
@@ -555,6 +557,14 @@
     "frecency_launcher_catalogue result widgetTypes": {
       "unit": "DW-1",
       "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "description:frecency_shell": {
+      "unit": "D29-10",
+      "discoveryChange": "discovery change: frecency_shell and command argument descriptions corrected from root-by-default to app sandbox by default and name the phone-only Root gate"
+    },
+    "description:frecency_shell_stream": {
+      "unit": "D29-10",
+      "discoveryChange": "discovery change: frecency_shell_stream and command argument descriptions corrected from root-by-default to app sandbox by default and name the phone-only Root gate"
     }
   }
 }

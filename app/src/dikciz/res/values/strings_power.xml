@@ -128,6 +128,67 @@ Stays: your home, settings, policy and bridges. Access tokens must be revoked fi
     <string name="dikciz_consent_current">%1$s (current)</string>
     <string name="dikciz_consent_stale">%1$s (stale: widget changed, re-consent needed)</string>
     <string name="dikciz_consent_line">%1$s — %2$s</string>
+
+    <!-- D29-10: Root access page -->
+    <string name="dikciz_root_state_never_on">Never on</string>
+    <string name="dikciz_root_state_on">On</string>
+    <string name="dikciz_root_state_off_unchecked">Off, not checked</string>
+    <string name="dikciz_root_state_damaged">Damaged</string>
+    <string name="dikciz_root_detail_never_on">Off. Root has not been turned on here, or Check found no root on this phone. If you cleared Frecency\'s app data or upgraded from an older version, Magisk may still allow Frecency — tap Check to verify.</string>
+    <string name="dikciz_root_detail_on">On. Authorized root shell and root force-stop are allowed. Limited tokens need the root permission for app-level shell too, and pre-existing tokens are suspended until reaffirmed below.</string>
+    <string name="dikciz_root_detail_off_unchecked">Off, not checked. Magisk still allows Frecency. Remove it in Magisk, then tap Check. Until then, limited tokens cannot use app-level shell.</string>
+    <string name="dikciz_root_detail_damaged">The saved Root access file cannot be read. Root and limited app-level shell are refused until you reset Root access below. Resetting moves it to Off, not checked.</string>
+    <string name="dikciz_root_after_off">Magisk still allows Frecency. Remove it in Magisk, then tap Check. Until then, limited tokens cannot use app-level shell.</string>
+    <string name="dikciz_root_intro">Off by default. Only a real touch on this phone can turn Root on, run Check, reaffirm suspended tokens, or reset this gate. Remote tokens, MCP and automation cannot change it.</string>
+    <string name="dikciz_root_switch_title">Allow root access (su / Magisk)</string>
+    <string name="dikciz_root_switch_subtitle">Turning on probes su -c id so Magisk can ask. Turning off stops running root work and drops its output.</string>
+    <string name="dikciz_root_probing">Checking root access (su)… This may take up to 15 seconds while Magisk responds.</string>
+    <string name="dikciz_root_check">Check</string>
+    <string name="dikciz_root_result_on">Root access is on.</string>
+    <string name="dikciz_root_result_no_root">No root access on this phone (su not found or denied). State is Never on.</string>
+    <string name="dikciz_root_result_unclear">Root check did not finish cleanly. State stays Off, not checked.</string>
+    <string name="dikciz_root_result_check_still_allowed">Magisk still allows Frecency, or the check did not finish cleanly. Remove Frecency in Magisk, then tap Check again.</string>
+    <string name="dikciz_root_result_check_still_on">Check confirmed root access is still granted.</string>
+    <string name="dikciz_root_turn_off_save_failed">Could not save Root off state to storage. Root is stopped for now, but the saved file is still On and will revert if Frecency restarts. Free storage space and tap Retry turning off.</string>
+    <string name="dikciz_root_retry_turn_off">Retry turning off</string>
+    <string name="dikciz_root_action_failed">Root access update failed: %1$s</string>
+    <string name="dikciz_root_suspended_heading">Suspended tokens</string>
+    <string name="dikciz_root_suspended_intro">These tokens (or an ancestor token) existed before Root was turned on and are suspended until you reaffirm them on this phone.</string>
+    <string name="dikciz_root_reaffirm_all">Reaffirm all for Root access</string>
+    <string name="dikciz_root_limits_heading">Limits and Magisk notes</string>
+    <string name="dikciz_root_limit_shell">Shell authority: a shell grant gives full control over Frecency\'s own files and tokens. This gate holds back a limited or misled agent, not a hostile holder of a shell grant.</string>
+    <string name="dikciz_root_limit_downgrade">Downgrading below 0.118 is unsupported for root safety. Version 0.117 has no Root gate, so any token with a root grant can use root if Magisk still allows Frecency. Remove Frecency in Magisk before downgrading.</string>
+    <string name="dikciz_root_limit_cleared_data">Cleared app data: clearing Frecency\'s app data forgets this state while Magisk\'s grant stays. Android gives no way to detect it — tap Check to verify.</string>
+    <string name="dikciz_root_limit_older_grants">Older grants: versions up to 0.117 probed su from the app menu, so Magisk may already allow Frecency. Check Magisk\'s Superuser list or tap Check here.</string>
+    <string name="dikciz_root_limit_shell_uid">Android\'s Shell uid (uid 2000, used by Shizuku) can hold its own Magisk grant independently of Frecency. Check Shell in Magisk\'s Superuser list as well.</string>
+    <string name="dikciz_root_reset">Reset Root access state</string>
+    <string name="dikciz_root_reset_title">Reset Root access state?</string>
+    <string name="dikciz_root_reset_message">Resets the Root access file to Off, not checked (never Never on) and stops running root work. Remove Frecency in Magisk and tap Check afterwards.</string>
+    <string name="dikciz_root_reset_save_failed">Could not save the reset Root state to storage. Root is stopped for now, but the saved file was not updated and may revert if Frecency restarts.</string>
+
+    <!-- D29-10: Termux setup page -->
+    <string name="dikciz_termux_page_intro">Termux is opt-in three times over: turn on the bridge in Frecency, grant Android\'s RUN_COMMAND permission, and enable allow-external-apps in Termux.</string>
+    <string name="dikciz_termux_checklist_heading">Setup checklist</string>
+    <string name="dikciz_termux_step1_title">1. Termux bridge in Frecency</string>
+    <string name="dikciz_termux_step1_on">Turned on in Frecency.</string>
+    <string name="dikciz_termux_step1_off">Off. Turn on the Termux bridge below.</string>
+    <string name="dikciz_termux_step1_corrupt">Bridge state is damaged. Reset Bridges first.</string>
+    <string name="dikciz_termux_step2_title">2. Android RUN_COMMAND permission</string>
+    <string name="dikciz_termux_step2_granted">Granted to Frecency.</string>
+    <string name="dikciz_termux_step2_not_installed">Termux is not installed (or not visible). Install the F-Droid or GitHub build first.</string>
+    <string name="dikciz_termux_step3_title">3. allow-external-apps in Termux</string>
+    <string name="dikciz_termux_step3_detail">In Termux, set allow-external-apps=true in ~/.termux/termux.properties and restart Termux.</string>
+    <string name="dikciz_termux_step3_state">Cannot be checked until a command runs</string>
+    <string name="dikciz_termux_state_missing">Missing</string>
+    <string name="dikciz_termux_build_heading">F-Droid or GitHub build required</string>
+    <string name="dikciz_termux_build_note">The Termux bridge requires the F-Droid or GitHub build of Termux. The Google Play build removes the RUN_COMMAND API and has no permission to grant.</string>
+    <string name="dikciz_termux_magisk_heading">Separate Magisk note</string>
+    <string name="dikciz_termux_magisk_note">Termux runs as its own Android app and may hold its own Magisk root grant independently of Frecency. Turning Root access off in Frecency does not revoke a Magisk grant given to Termux.</string>
+    <string name="dikciz_termux_open_checklist">Open Termux setup checklist</string>
+
+    <!-- D29-10: Token editor shell warnings -->
+    <string name="dikciz_tokens_shell_warning">Shell can read and change everything in Frecency, including its access tokens. Give it only to agents you trust fully.</string>
+    <string name="dikciz_tokens_shell_root_on">Root is on. App-level shell needs the root permission too.</string>
     <plurals name="dikciz_policy_rule_count">
         <item quantity="one">%d rule</item>
         <item quantity="other">%d rules</item>

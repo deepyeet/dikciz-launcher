@@ -140,6 +140,10 @@
     <string name="dikciz_settings_row_bridges_subtitle">Connect Tasker, Termux and other apps</string>
     <string name="dikciz_settings_row_privileged">Accessibility, notifications and Shizuku</string>
     <string name="dikciz_settings_row_privileged_subtitle">Control notifications and other apps when allowed</string>
+    <string name="dikciz_root_access_title">Root access</string>
+    <string name="dikciz_settings_row_root_access_subtitle">Phone-only gate for su, Magisk and root shell (off by default)</string>
+    <string name="dikciz_termux_title">Termux</string>
+    <string name="dikciz_settings_row_termux_subtitle">Three-step setup checklist for the Termux bridge</string>
     <string name="dikciz_settings_row_data_surface">Data surface</string>
     <string name="dikciz_settings_row_data_surface_subtitle">Choose what data HTML widgets may read</string>
     <string name="dikciz_settings_row_lifecycle">Token lifecycle</string>

@@ -82,6 +82,15 @@ API availability, permission and the run registry;
 `allow-external-apps` is unverifiable before a run and is
 reported as such.
 
+The dedicated **Settings > Power and automation > Termux** page
+presents the three-step setup checklist (1. Termux bridge in
+Frecency, 2. Android `RUN_COMMAND` permission, 3.
+`allow-external-apps` in Termux, which shows "Cannot be checked
+until a command runs"), states the F-Droid or GitHub build
+requirement, and carries a separate note that Termux may hold its
+own Magisk root grant independently of Frecency's Root access
+setting.
+
 **Termux variant matters.** The Google Play build strips the
 whole RUN_COMMAND API for Play review: it defines no
 `com.termux.permission.RUN_COMMAND` and has no

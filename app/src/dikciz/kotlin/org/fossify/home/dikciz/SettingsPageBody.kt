@@ -67,6 +67,14 @@ internal class SettingsPageBody(
             setPadding(0, uiDp(UiSize.spacingDp[1]), 0, uiDp(UiSize.spacingDp[1]))
         }.also { view.addView(it, margins()) }
 
+    fun errorText(value: CharSequence): TextView =
+        TextView(activity).apply {
+            text = value
+            contentDescription = value
+            applyUiType(UiTypeRole.Body, color = UiTheme.current.error)
+            setPadding(0, uiDp(UiSize.spacingDp[1]), 0, uiDp(UiSize.spacingDp[1]))
+        }.also { view.addView(it, margins()) }
+
     /** A state row: what it is, and On / Off / what is missing. */
     fun status(
         title: CharSequence,
@@ -119,6 +127,31 @@ internal class SettingsPageBody(
         action: () -> Unit,
     ): Button = activity.styledPolicyButton(label, semanticID, role, action)
         .also { view.addView(it, margins(UiSize.spacingDp[0])) }
+
+    /**
+     * A real-owner-touch switch row: displays [checked] using the kit
+     * [UiRow] switch and only invokes [action] on an armed real finger
+     * touch (synthetic, accessibility, and automation clicks are refused
+     * without flipping the visual switch).
+     */
+    fun armedSwitch(
+        title: CharSequence,
+        subtitle: CharSequence?,
+        checked: Boolean,
+        enabled: Boolean,
+        semanticID: String,
+        action: () -> Unit,
+    ): UiRow = UiRow(activity).configure(
+        title = title,
+        subtitle = subtitle,
+        trailing = UiRowTrailing.Switch,
+        switchChecked = checked,
+    ).also { row ->
+        activity.armRealTouchClick(row, semanticID, action)
+        row.isEnabled = enabled
+        row.alpha = if (enabled) 1f else 0.5f
+        view.addView(row)
+    }
 
     fun field(
         label: CharSequence,

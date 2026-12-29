@@ -1810,7 +1810,14 @@ class DikcizHomeActivity : Activity() {
                             getString(R.string.dikciz_permission_denied_for_good)
                         else -> getString(R.string.dikciz_permission_not_granted)
                     }, long = true)
-                showBridgesSettings(settingsBack = SettingsBack.Keep)
+                if (requestCode == BRIDGE_TERMUX_PERMISSION_REQUEST_CODE &&
+                    DikcizRootUx.returnToTermuxAfterPermission
+                ) {
+                    DikcizRootUx.returnToTermuxAfterPermission = false
+                    showTermuxSettings(settingsBack = SettingsBack.Keep)
+                } else {
+                    showBridgesSettings(settingsBack = SettingsBack.Keep)
+                }
             }
             reloadConfiguration(false)
             homeConfiguration?.let(this@DikcizHomeActivity::syncAutomationService)

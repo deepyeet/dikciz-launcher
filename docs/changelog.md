@@ -21,13 +21,39 @@ nav_order: 10
   presets). It is **off by default** (*Never on*).
   **Automations using `root=true`, `backend=root`, or
   root force-stop stop working until the owner turns
-  the gate on on the phone** (the Settings > Root access
-  page lands in the paired settings update). While the
+  the gate on on the phone** in **Settings > Power and
+  automation > Root access**. While the
   gate is off, no shell entry point, force-stop call,
   availability probe or app-menu open starts `su`, except
   the owner's own Turn on / Check probe (`su -c id`) and
   a fixed-command group cleanup (`killOwnRootGroup`) for
   root process groups Frecency itself started.
+- **Root access and Termux pages, token warnings, and
+  honest shell docs.** **Settings > Power and automation >
+  Root access** (also linked under Access, searchable via
+  "root", "magisk" and "su") shows the four plain-word
+  states (*Never on*, *On*, *Off, not checked*, *Damaged*),
+  a real-owner-touch switch and **Check** action (running
+  the up-to-15 s `su` probe off the main thread with
+  progress and disabled controls), suspended-token
+  reaffirmation, real-touch **Reset**, clear error
+  reporting if saving the off state fails, the after-off
+  Magisk removal guidance, and the honest limits below.
+  The token editor shows an explicit shell-authority
+  warning beside shell grants, plus a Root-on reminder
+  that app-level shell requires the root permission too.
+  **Settings > Power and automation > Termux** (also
+  linked from Access and Bridges, searchable via "termux")
+  adds a dedicated three-step checklist (bridge gate,
+  Android `RUN_COMMAND` permission, and
+  `allow-external-apps`, shown as "Cannot be checked until
+  a command runs"), the F-Droid/GitHub build requirement,
+  and a separate note that Termux may hold its own Magisk
+  grant. Stale documentation and MCP tool descriptions
+  claiming `shell`/`shellStream`/`shellSessionStart`
+  request root by default are corrected to match reality
+  (app sandbox by default; explicit `root=true` or
+  `backend=root` behind the phone-only Root gate).
 - **Root gate phases, shell routing and App-shell
   containment.** The gate has four phases: *Never on*,
   *On* (millisecond epoch and reaffirmed holder set),

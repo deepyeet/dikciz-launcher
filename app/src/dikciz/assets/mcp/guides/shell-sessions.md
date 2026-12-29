@@ -2,7 +2,7 @@
 
 Use shellSessionStart/Read/Stop/Forget and shellSessionsList through HTTP, WebSocket, MCP or HTML. They reuse the existing shell-stream runner. Sessions survive transport disconnects within the app process, not process death.
 
-Start requires command. root defaults true; select false for the app sandbox. timeoutMilliseconds defaults 30000, zero explicitly disables the lifetime deadline. chunkBytes defaults 4096, maximum 65536. bufferBytes defaults 1 MiB, range 64 KiB..8 MiB and at least twice chunkBytes plus 1024. maximumEvents defaults 1024, range 1..4096. retentionMinutes defaults 60, range 1..1440 after completion. Four active sessions, sixteen retained records and 32 MiB total reserved buffer are enforced.
+Start requires command. root defaults false (app sandbox); pass root=true for su (requires the phone-only Root gate on in Frecency Settings, Root access). timeoutMilliseconds defaults 30000, zero explicitly disables the lifetime deadline. chunkBytes defaults 4096, maximum 65536. bufferBytes defaults 1 MiB, range 64 KiB..8 MiB and at least twice chunkBytes plus 1024. maximumEvents defaults 1024, range 1..4096. retentionMinutes defaults 60, range 1..1440 after completion. Four active sessions, sixteen retained records and 32 MiB total reserved buffer are enforced.
 
 Read requires streamId. cursor starts at 0; limit defaults 50, maximum 200. waitMilliseconds=0..30000 long-polls when caught up. Follow nextCursor until active=false and hasMore=false. The response-byte budget can shorten a page below limit.
 

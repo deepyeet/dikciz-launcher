@@ -52,6 +52,8 @@ class Pl7PowerPagesTest : UiStageTest() {
         running.clear()
         idle()
         UiHomeScenes.reset()
+        DikcizRootUx.probeInFlight.set(false)
+        DikcizRootGate.resetForTest()
         applyFontScale(1.0f)
     }
 
@@ -596,6 +598,40 @@ class Pl7PowerPagesTest : UiStageTest() {
     @Test
     fun pictureStyleEditorFont20() = picture("110-style-editor-font-2-0", fontScale = 2.0f) {
         editStyle(DikcizStyle()) {}
+    }
+
+    @Test
+    fun pictureRootAccessNeverOnLight() = picture("252-power-root-never-on-light") {
+        DikcizRootGate.resetForTest(DikcizRootGate.State(DikcizRootGate.Phase.NeverOn))
+        showRootAccessSettings()
+    }
+
+    @Test
+    fun pictureRootAccessOnDark() = picture("253-power-root-on-dark", UiMode.Dark) {
+        DikcizRootGate.resetForTest(DikcizRootGate.State(DikcizRootGate.Phase.On, epoch = 1_700_000_000_000L))
+        showRootAccessSettings()
+    }
+
+    @Test
+    fun pictureRootAccessOffUncheckedFont13() = picture("254-power-root-off-unchecked-font-1-3", fontScale = 1.3f) {
+        DikcizRootGate.resetForTest(DikcizRootGate.State(DikcizRootGate.Phase.OffUnchecked))
+        showRootAccessSettings(feedback = getString(R.string.dikciz_root_after_off))
+    }
+
+    @Test
+    fun pictureRootAccessDamagedFont20() = picture("255-power-root-damaged-font-2-0", fontScale = 2.0f) {
+        DikcizRootGate.resetForTest(DikcizRootGate.State(DikcizRootGate.Phase.Damaged))
+        showRootAccessSettings()
+    }
+
+    @Test
+    fun pictureTermuxLight() = picture("256-power-termux-light") {
+        showTermuxSettings()
+    }
+
+    @Test
+    fun pictureTermuxDark() = picture("257-power-termux-dark", UiMode.Dark) {
+        showTermuxSettings()
     }
 
     private companion object {

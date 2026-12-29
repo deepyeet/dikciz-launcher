@@ -229,7 +229,21 @@ internal class DikcizRemoteTokensSettings(
         val chosen = item?.getJSONArray(KEY_PERMISSIONS)?.let { rows ->
             (0 until rows.length()).map(rows::getString).toSet()
         }.orEmpty()
+        DikcizRootGate.attach(context.applicationContext)
+        val shellWarningText = buildString {
+            append(text(R.string.dikciz_tokens_shell_warning))
+            if (DikcizRootGate.isGateOn()) {
+                append('\n')
+                append(text(R.string.dikciz_tokens_shell_root_on))
+            }
+        }
+        var shellWarning: android.widget.TextView? = null
         val checks = DikcizRemotePolicy.GRANTS.associate { grant ->
+            if (shellWarning == null && isShellGrant(grant.id)) {
+                shellWarning = body.errorText(shellWarningText).apply {
+                    visibility = View.GONE
+                }
+            }
             grant.id to CheckBox(context).apply {
                 text = grant.title + "\n" + grant.id + "\n" + grant.description.substringBefore(" Operation scope")
                 minHeight = (48 * resources.displayMetrics.density).roundToInt()
@@ -252,6 +266,10 @@ internal class DikcizRemoteTokensSettings(
                 val shown = query.isNotEmpty() || advancedVisible || !id.startsWith("command.") || view.isChecked
                 view.visibility = if (matches && shown) View.VISIBLE else View.GONE
             }
+            val anyShellVisible = checks.any { (id, view) ->
+                isShellGrant(id) && view.visibility == View.VISIBLE
+            }
+            shellWarning?.visibility = if (anyShellVisible) View.VISIBLE else View.GONE
             summary.text = text(
                 R.string.dikciz_tokens_selection,
                 checks.count { it.value.isChecked },
@@ -295,6 +313,7 @@ internal class DikcizRemoteTokensSettings(
         }
         val views = linkedMapOf<String, View>("remote-tokens:name" to name, "remote-tokens:filter" to filter, "remote-tokens:advanced" to advanced, "remote-tokens:selection" to summary,
             "remote-tokens:expiry" to expiry, "remote-tokens:rate" to rate)
+        shellWarning?.let { views["remote-tokens:shell-warning"] = it }
         checks.forEach { (id, view) -> views["remote-tokens:grant:$id"] = view }
         val page = context.settingsPage(
             text(if (item == null) R.string.dikciz_tokens_create_title else R.string.dikciz_tokens_edit_title),
@@ -331,5 +350,14 @@ internal class DikcizRemoteTokensSettings(
         showDialog(page) {
             mapOf("remote-tokens:copy" to copy, DikcizHomeActivity.SEMANTIC_DIALOG_CLOSE to done)
         }
+    }
+
+    internal companion object {
+        fun isShellGrant(id: String): Boolean =
+            id == "command.shell" ||
+                id.startsWith("command.shell.") ||
+                id.startsWith("command.shellStream") ||
+                id.startsWith("command.shellSession") ||
+                id.startsWith("command.shellSessions")
     }
 }

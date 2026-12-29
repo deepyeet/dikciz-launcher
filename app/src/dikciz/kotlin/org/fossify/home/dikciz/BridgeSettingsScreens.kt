@@ -328,6 +328,19 @@ private fun DikcizHomeActivity.bridgeSection(
         getString(R.string.dikciz_bridge_prerequisites, row.checklistText(resources)),
         muted = true,
     )
+    if (bridge == DikcizBridges.BRIDGE_TERMUX) {
+        body.link(
+            getString(R.string.dikciz_termux_open_checklist),
+            getString(R.string.dikciz_settings_row_termux_subtitle),
+            null,
+        ) {
+            showTermuxSettings(
+                settingsBack = SettingsBack.To {
+                    showBridgesSettings(settingsBack = SettingsBack.Keep)
+                },
+            )
+        }
+    }
     if (bridge == DikcizBridges.BRIDGE_SHARE) {
         body.text(DikcizBridgeUx.shareInboxText(resources, input.shareInboxCount))
     }

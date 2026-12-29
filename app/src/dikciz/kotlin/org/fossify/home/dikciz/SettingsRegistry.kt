@@ -965,6 +965,20 @@ internal object SettingsRegistry {
             guarded = true,
         ),
         dialogRow(
+            SEMANTIC_SETTINGS_ROOT_ACCESS, SettingsScreenId.POWER_AUTOMATION,
+            R.string.dikciz_settings_section_automation,
+            R.string.dikciz_root_access_title,
+            R.string.dikciz_settings_row_root_access_subtitle,
+            guarded = true,
+        ),
+        dialogRow(
+            SEMANTIC_SETTINGS_TERMUX, SettingsScreenId.POWER_AUTOMATION,
+            R.string.dikciz_settings_section_automation,
+            R.string.dikciz_termux_title,
+            R.string.dikciz_settings_row_termux_subtitle,
+            guarded = true,
+        ),
+        dialogRow(
             "settings:dataSurface", SettingsScreenId.POWER_AUTOMATION,
             R.string.dikciz_settings_section_automation,
             R.string.dikciz_settings_row_data_surface,

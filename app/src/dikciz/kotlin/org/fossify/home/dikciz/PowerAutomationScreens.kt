@@ -12,6 +12,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.text.InputType
 import android.view.MotionEvent
+import android.view.View
 import android.widget.Button
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.app.NotificationManagerCompat
@@ -72,12 +73,16 @@ internal fun DikcizHomeActivity.policyDialogButton(
 // Real-owner-touch arming calls view.performClick() on armed ACTION_UP and intentionally refuses synthetic/a11y clicks.
 @android.annotation.SuppressLint("ClickableViewAccessibility")
 internal fun DikcizHomeActivity.armRealTouchClick(
-    button: Button,
+    target: View,
     semanticID: String,
     action: () -> Unit,
 ) {
     var armedDownTime = -1L
-    button.setOnTouchListener { view, event ->
+    target.setOnTouchListener { view, event ->
+        if (!view.isEnabled) {
+            armedDownTime = -1L
+            return@setOnTouchListener false
+        }
         val pointer = event.actionIndex
         val qualifies = DikcizAgentCards.isRealOwnerTouch(
             action = event.actionMasked,
@@ -123,7 +128,11 @@ internal fun DikcizHomeActivity.armRealTouchClick(
         }
         false
     }
-    button.setOnClickListener {
+    target.setOnClickListener {
+        if (!target.isEnabled) {
+            armedDownTime = -1L
+            return@setOnClickListener
+        }
         val armed = armedDownTime
         armedDownTime = -1L
         if (armed < 0L ||
@@ -135,14 +144,14 @@ internal fun DikcizHomeActivity.armRealTouchClick(
             // accessibility activation cannot confirm a
             // security change. Arming is unchanged.
             DikcizMessages.show(this@armRealTouchClick, R.string.dikciz_real_touch_required, long = true)
-            button.announceForAccessibility(
+            target.announceForAccessibility(
                 getString(R.string.dikciz_real_touch_required),
             )
             return@setOnClickListener
         }
         action()
     }
-    registerAutomationView(semanticID, button)
+    registerAutomationView(semanticID, target)
 }
 
 internal fun DikcizHomeActivity.showPolicySettings(focusConfirmationId: String? = null, settingsBack: SettingsBack = SettingsBack.Clear) {
@@ -396,6 +405,16 @@ internal fun DikcizHomeActivity.showAutomationSettings(settingsBack: SettingsBac
         privilegedSummary(),
         SEMANTIC_SETTINGS_PRIVILEGED,
     ) { showPrivilegedSettings(settingsBack = back) }
+    body.link(
+        getString(R.string.dikciz_root_access_title),
+        rootAccessSummary(),
+        SEMANTIC_SETTINGS_ROOT_ACCESS,
+    ) { showRootAccessSettings(settingsBack = back) }
+    body.link(
+        getString(R.string.dikciz_termux_title),
+        termuxSummary(),
+        SEMANTIC_SETTINGS_TERMUX,
+    ) { showTermuxSettings(settingsBack = back) }
     body.link(
         getString(R.string.dikciz_data_surface_title),
         getString(R.string.dikciz_access_data_subtitle),

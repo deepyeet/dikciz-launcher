@@ -295,6 +295,8 @@ class Pl10AccessibilityRouteTest : UiStageTest() {
             "power-diagnostics" to { showDiagnosticsSettings() },
             "power-logging" to { showLoggingSettings() },
             "power-privileged" to { showPrivilegedSettings() },
+            "power-root-access" to { showRootAccessSettings() },
+            "power-termux" to { showTermuxSettings() },
             "power-data-surface" to { showDataSurfaceSettings() },
             "drag-move" to { showTalkBackMoveDialog("tile0") },
             "drag-resize" to { showTalkBackResizeDialog("tile0") },

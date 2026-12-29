@@ -111,6 +111,21 @@ class SettingsSearchTest {
     }
 
     @Test
+    fun findsRootMagiskSuAndTermux() {
+        val rows = indexed()
+        assertEquals("settings:item:root-access", SettingsSearch.search("root", rows).firstOrNull()?.rowId)
+        assertTrue(
+            "magisk should find root access: " + SettingsSearch.search("magisk", rows).map { it.rowId },
+            SettingsSearch.search("magisk", rows).firstOrNull()?.rowId == "settings:item:root-access",
+        )
+        assertTrue(
+            "su should find root access: " + SettingsSearch.search("su", rows).map { it.rowId },
+            SettingsSearch.search("su", rows).any { it.rowId == "settings:item:root-access" },
+        )
+        assertEquals("settings:item:termux", SettingsSearch.search("termux", rows).firstOrNull()?.rowId)
+    }
+
+    @Test
     fun everyRowFoundByOwnTitle() {
         val rows = indexed()
         rows.forEach { row ->

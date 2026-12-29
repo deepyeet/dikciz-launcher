@@ -1821,6 +1821,10 @@ internal class FrecencySettingsHost(
             "settings:bridges" -> activity.showBridgesSettings(back)
             "settings:privileged" ->
                 activity.showPrivilegedSettings(back)
+            SEMANTIC_SETTINGS_ROOT_ACCESS ->
+                activity.showRootAccessSettings(back)
+            SEMANTIC_SETTINGS_TERMUX ->
+                activity.showTermuxSettings(back)
             "settings:dataSurface" ->
                 activity.showDataSurfaceSettings(back)
             "settings:item:html-widgets" -> {

@@ -450,6 +450,79 @@ class SettingsHostTest {
         )
     }
 
+    @Test
+    fun rootAccessAndTermuxRowsRegisteredAndPowerGated() {
+        val rootRow = SettingsRegistry.byId("settings:item:root-access")
+        assertNotNull("settings:item:root-access must be registered", rootRow)
+        assertEquals(SettingsScreenId.POWER_AUTOMATION, rootRow!!.screen)
+        assertTrue("root access row must be guarded", rootRow.guarded)
+        assertNull("root access is private state, not config", rootRow.configKey)
+        assertNull(
+            "root access hidden when Power mode off",
+            SettingsRegistry.screenOf(rootRow, powerOn = false),
+        )
+        assertEquals(
+            SettingsScreenId.POWER_AUTOMATION,
+            SettingsRegistry.screenOf(rootRow, powerOn = true),
+        )
+
+        val termuxRow = SettingsRegistry.byId("settings:item:termux")
+        assertNotNull("settings:item:termux must be registered", termuxRow)
+        assertEquals(SettingsScreenId.POWER_AUTOMATION, termuxRow!!.screen)
+        assertTrue("termux row must be guarded", termuxRow.guarded)
+        assertNull("termux is private state, not config", termuxRow.configKey)
+        assertNull(
+            "termux hidden when Power mode off",
+            SettingsRegistry.screenOf(termuxRow, powerOn = false),
+        )
+        assertEquals(
+            SettingsScreenId.POWER_AUTOMATION,
+            SettingsRegistry.screenOf(termuxRow, powerOn = true),
+        )
+    }
+
+    @Test
+    fun shellMcpToolDescriptionsDoNotClaimRootByDefault() {
+        val tools = DikcizMcpControlPlane.toolCatalogue(includePermissions = false)
+            .getJSONArray("tools")
+        val byName = (0 until tools.length())
+            .map { tools.getJSONObject(it) }
+            .associateBy { it.getString("name") }
+        val shell = byName.getValue("frecency_shell")
+        val shellCmdDesc = shell.getJSONObject("inputSchema")
+            .getJSONObject("properties")
+            .getJSONObject("command")
+            .getString("description")
+        assertFalse(
+            "frecency_shell command description still claims root by default: $shellCmdDesc",
+            shellCmdDesc.contains("Root is requested by default", ignoreCase = true),
+        )
+        val stream = byName.getValue("frecency_shell_stream")
+        val streamDesc = stream.getString("description")
+        assertFalse(
+            "frecency_shell_stream description still claims root by default: $streamDesc",
+            streamDesc.contains("Root defaults to true", ignoreCase = true),
+        )
+        val streamCmdDesc = stream.getJSONObject("inputSchema")
+            .getJSONObject("properties")
+            .getJSONObject("command")
+            .getString("description")
+        assertFalse(
+            "frecency_shell_stream command description still claims root by default: $streamCmdDesc",
+            streamCmdDesc.contains("Root is requested by default", ignoreCase = true),
+        )
+        // MCP refusal wording names the Settings page title ("Root access").
+        assertTrue(
+            DikcizRootGate.disabledError().message.orEmpty().contains("Frecency Settings, Root access"),
+        )
+        assertTrue(
+            DikcizRootGate.appShellRefusedError().message.orEmpty().contains("Frecency Settings, Root access"),
+        )
+        assertTrue(
+            DikcizRootGate.corruptError().message.orEmpty().contains("Frecency Settings, Root access"),
+        )
+    }
+
     companion object {
         /** Literal row IDs that predate P3a (T0b table 5). */
         private val PRE_EXISTING_LITERALS = setOf(
