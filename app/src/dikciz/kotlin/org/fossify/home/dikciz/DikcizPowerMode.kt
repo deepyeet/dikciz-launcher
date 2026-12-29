@@ -65,11 +65,14 @@ internal object DikcizPowerMode {
     }
 
     fun stopRunning(context: Context) {
-        DikcizControlPlaneRuntime.stopForPowerOff()
+        // R2: stop tracked shell/stream/session/job groups BEFORE shutting
+        // down control-plane executors so worker interrupts cannot bypass
+        // group cleanup.
         DikcizPrivilegedShell.stopAll()
         DikcizShellStreams.stopAll()
         DikcizShellSessions.stopAll()
         DikcizCommandJobs.cancelAll()
+        DikcizControlPlaneRuntime.stopForPowerOff()
         DikcizAskMuse.cancel(context)
         DikcizAccessibilityDemandCoordinator.syncAsync(context)
     }

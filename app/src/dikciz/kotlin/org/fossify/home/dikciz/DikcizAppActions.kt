@@ -398,7 +398,7 @@ internal class DikcizAppActionRunner(
                         actor = actor,
                         commandType = DikcizAutomationControlPlane.TYPE_APP_ACTION,
                         gateCheck = { DikcizRootGate.requireRoot(actor) },
-                        wrapRootGroup = true,
+                        wrapProcessGroup = true,
                     ),
                 )
             }

@@ -203,7 +203,7 @@ internal enum class DikcizShellRoute(val persistedValue: String) {
                                 actor = command.actor,
                                 commandType = DikcizAutomationControlPlane.TYPE_SHELL,
                                 gateCheck = { DikcizRootGate.requireRoot(command.actor) },
-                                wrapRootGroup = true,
+                                wrapProcessGroup = true,
                             ),
                         ),
                     )
@@ -220,6 +220,11 @@ internal enum class DikcizShellRoute(val persistedValue: String) {
                         )
                     }
                     appGateCheck()
+                    val isOwnerCaller = command.actor != null &&
+                        command.actor.effective.isOwner &&
+                        command.actor.lineage.all {
+                            it.isOwner || it.kind == DikcizActorKind.Job
+                        }
                     ShellExecution(
                         route = route,
                         executionScope = DikcizPrivilegedShell.VALUE_APP_SANDBOX,
@@ -232,7 +237,9 @@ internal enum class DikcizShellRoute(val persistedValue: String) {
                                 actor = command.actor,
                                 commandType = DikcizAutomationControlPlane.TYPE_SHELL,
                                 gateCheck = appGateCheck,
-                                wrapRootGroup = false,
+                                // R1: wrap scoped App one-shots in setsid so nested
+                                // children and pipelines die when Root turns on/off.
+                                wrapProcessGroup = !isOwnerCaller,
                             ),
                         ),
                     )

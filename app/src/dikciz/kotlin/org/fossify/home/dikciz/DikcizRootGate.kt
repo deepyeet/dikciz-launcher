@@ -75,6 +75,7 @@ internal object DikcizRootGate {
 
     private val UID_ZERO_PATTERN = Regex("""(^|\s)uid=0(\D|$)""")
     private val UNCLEAR_OUTPUT_HINTS = listOf(
+        "cannot execute",
         "timeout",
         "timed out",
         "daemon",

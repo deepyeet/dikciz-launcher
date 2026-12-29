@@ -12107,14 +12107,14 @@ class DikcizHomeActivity : Activity() {
         const val SEMANTIC_DRAWER_APP_ACTIONS_PREFIX = "drawer:app-actions:"
 
         /**
-         * D29-9 (B2): app-action and force-stop UI entry points require a real
-         * owner touch; semantic automation (`tap`, `longPress`, `sequence`,
-         * `activate`) must never drive owner-UI force-stop on behalf of a token.
+         * D29-9 (B2, R3): the two force-stop UI controls require a real owner
+         * touch; semantic automation (`tap`, `longPress`, `sequence`,
+         * `activate`) must never drive owner-UI force-stop on behalf of a
+         * token. Ordinary app-menu openers (`drawer:app-actions:*`,
+         * `app_menu:action:more`) remain reachable.
          */
         internal fun isForceStopRealTouchSemanticId(semanticID: String): Boolean =
-            semanticID.startsWith(SEMANTIC_DRAWER_APP_ACTIONS_PREFIX) ||
-                semanticID == AppMenuSemanticIds.MORE ||
-                semanticID == AppMenuSemanticIds.more(AppMoreAction.FORCE_STOP) ||
+            semanticID == AppMenuSemanticIds.more(AppMoreAction.FORCE_STOP) ||
                 semanticID == SEMANTIC_APP_ACTION_CONFIRM
         const val SEMANTIC_DRAWER_CLOSE = "drawer:close"
         const val SEMANTIC_DRAWER_EMPTY = "drawer:empty"

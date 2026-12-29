@@ -1,5 +1,8 @@
 package org.fossify.home.dikciz
 
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -31,7 +34,7 @@ internal data class DikcizShellExecutionContext(
     val actor: DikcizActor? = null,
     val commandType: String = DikcizAutomationControlPlane.TYPE_SHELL,
     val gateCheck: (() -> Unit)? = null,
-    val wrapRootGroup: Boolean = true,
+    val wrapProcessGroup: Boolean? = null,
 )
 
 /**
@@ -52,7 +55,7 @@ internal class DikcizPrivilegedShell(
                 ROOT_SHELL_PROBE_COMMAND,
                 useRoot = true,
                 timeoutMilliseconds = ROOT_PROBE_TIMEOUT_MILLISECONDS,
-                executionContext = DikcizShellExecutionContext(wrapRootGroup = false),
+                executionContext = DikcizShellExecutionContext(wrapProcessGroup = false),
             )
             // detekt: availability probe maps gate refusal to unavailable=false
         } catch (_: DikcizAutomationRequestException) {
@@ -103,16 +106,16 @@ internal class DikcizPrivilegedShell(
             gateCheck = effectiveGateCheck,
         )
         activeOneShots[active.id] = active
-        val wrapGroup = isRoot && executionContext.wrapRootGroup
+        val wrapGroup = executionContext.wrapProcessGroup ?: isRoot
         var jobId: String? = null
         try {
-            val argv = buildArgv(shellPath, command, wrapGroup)
+            val argv = buildArgv(shellPath, command, isRoot, wrapGroup)
             val process = starter.start(argv)
             active.process = process
             // Close TOCTOU window between pre-check and process start (B1).
             enforceActiveGateOrKill(active)
             // T3-3 (B14) + D29-9 (B1): jobCancel terminates the full tracked
-            // root process group (killOwnRootGroup), not only the `su` client.
+            // process group (killOwnRootGroup for Root, Os.kill for App).
             jobId = DikcizCommandJobs.registerCurrentProcess {
                 active.terminate()
             }
@@ -124,14 +127,29 @@ internal class DikcizPrivilegedShell(
                 timeoutMilliseconds = timeoutMilliseconds,
                 maxOutputBytes = maxOutputBytes,
                 onOutputChunk = outputSink,
-                parseRootHandshake = wrapGroup,
+                parseGroupHandshake = wrapGroup,
             )
         } finally {
-            activeOneShots.remove(active.id, active)
-            jobId?.let(DikcizCommandJobs::unregisterActiveProcess)
-            if (isRoot) {
-                val group = active.processGroup.get()
-                if (group > 1) unregisterOwnRootGroup(group)
+            // R2: clear interrupt flag briefly so killOwnRootGroup / group
+            // termination completes BEFORE removing from registries.
+            val wasInterrupted = Thread.interrupted()
+            try {
+                val proc = active.process
+                if (proc != null && proc.isAlive) {
+                    active.terminate()
+                } else {
+                    // Close stdin pipe so the wrapper kills any lingering
+                    // background child in the one-shot's process group.
+                    runCatching { proc?.outputStream?.close() }
+                }
+                activeOneShots.remove(active.id, active)
+                jobId?.let(DikcizCommandJobs::unregisterActiveProcess)
+                if (isRoot) {
+                    val group = active.processGroup.get()
+                    if (group > 1) unregisterOwnRootGroup(group)
+                }
+            } finally {
+                if (wasInterrupted) Thread.currentThread().interrupt()
             }
         }
     }
@@ -144,23 +162,29 @@ internal class DikcizPrivilegedShell(
     private fun buildArgv(
         shellPath: String,
         command: String,
+        isRoot: Boolean,
         wrapGroup: Boolean,
     ): List<String> {
         if (!wrapGroup) return listOf(shellPath, SHELL_COMMAND_ARGUMENT, command)
+        val innerShell = if (isRoot) ANDROID_SHELL_PATH else shellPath
         val inner = listOf(
             "/system/bin/setsid",
             "-w",
-            ANDROID_SHELL_PATH,
+            innerShell,
             SHELL_COMMAND_ARGUMENT,
             ONE_SHOT_GROUP_WRAPPER,
             "dikciz-shell",
             command,
         )
-        return listOf(
-            shellPath,
-            SHELL_COMMAND_ARGUMENT,
-            inner.joinToString(" ", transform = ::quoteArgument),
-        )
+        return if (isRoot) {
+            listOf(
+                shellPath,
+                SHELL_COMMAND_ARGUMENT,
+                inner.joinToString(" ", transform = ::quoteArgument),
+            )
+        } else {
+            inner
+        }
     }
 
     private fun enforceActiveGateOrKill(active: ActiveOneShot) {
@@ -184,7 +208,7 @@ internal class DikcizPrivilegedShell(
         timeoutMilliseconds: Long,
         maxOutputBytes: Int,
         onOutputChunk: ((ByteArray, Int) -> Unit)?,
-        parseRootHandshake: Boolean,
+        parseGroupHandshake: Boolean,
     ): DikcizShellResult {
         val outputCollector = ShellOutputCollector(maxOutputBytes)
         val reader = Thread(
@@ -193,7 +217,7 @@ internal class DikcizPrivilegedShell(
                     input = process.inputStream,
                     collector = outputCollector,
                     onOutputChunk = onOutputChunk,
-                    parseRootHandshake = parseRootHandshake,
+                    parseGroupHandshake = parseGroupHandshake,
                     onGroupPid = active::onGroupPid,
                 )
             },
@@ -224,7 +248,15 @@ internal class DikcizPrivilegedShell(
                 )
             }
             val sliceMs = minOf(SLICE_WAIT_MILLISECONDS, remainingMs)
-            if (process.waitFor(sliceMs, TimeUnit.MILLISECONDS)) {
+            val exited = try {
+                process.waitFor(sliceMs, TimeUnit.MILLISECONDS)
+            } catch (interrupted: InterruptedException) {
+                active.terminate()
+                joinAndInterruptReader(reader)
+                Thread.currentThread().interrupt()
+                throw interrupted
+            }
+            if (exited) {
                 break
             }
         }
@@ -255,12 +287,12 @@ internal class DikcizPrivilegedShell(
         input: InputStream,
         collector: ShellOutputCollector,
         onOutputChunk: ((ByteArray, Int) -> Unit)? = null,
-        parseRootHandshake: Boolean = false,
+        parseGroupHandshake: Boolean = false,
         onGroupPid: ((Int) -> Unit)? = null,
     ) {
         try {
             input.use { stream ->
-                if (parseRootHandshake && onGroupPid != null) {
+                if (parseGroupHandshake && onGroupPid != null) {
                     readHandshakeOrForward(stream, collector, onOutputChunk, onGroupPid)
                 }
                 val buffer = ByteArray(SHELL_OUTPUT_READ_BUFFER_BYTES)
@@ -364,7 +396,11 @@ internal class DikcizPrivilegedShell(
 
         fun onGroupPid(pid: Int) {
             processGroup.set(pid)
-            registerOwnRootGroup(pid)
+            // R1: registerOwnRootGroup is strictly Root-route only; App
+            // groups are killed directly via Os.kill(-group, SIGKILL).
+            if (route == DikcizShellRoute.Root) {
+                registerOwnRootGroup(pid)
+            }
             if (cancelled.get() || refusal.get() != null) {
                 terminate()
             }
@@ -373,8 +409,12 @@ internal class DikcizPrivilegedShell(
         fun terminate() {
             cancelled.set(true)
             val group = processGroup.get()
-            if (route == DikcizShellRoute.Root && group > 1 && killed.compareAndSet(false, true)) {
-                runCatching { killOwnRootGroup(group, killStarter) }
+            if (group > 1 && killed.compareAndSet(false, true)) {
+                if (route == DikcizShellRoute.Root) {
+                    runCatching { killOwnRootGroup(group, killStarter) }
+                } else {
+                    appGroupKiller(group)
+                }
             }
             process?.let { proc ->
                 runCatching { proc.outputStream.close() }
@@ -424,7 +464,7 @@ internal class DikcizPrivilegedShell(
         internal const val ONE_SHOT_HANDSHAKE_PREFIX = "DIKCIZ_SHELL_PID:"
         private const val ONE_SHOT_GROUP_WRAPPER =
             "printf 'DIKCIZ_SHELL_PID:%s\n' \"\$\$\"; exec 3<&0; " +
-                "(cat >/dev/null; kill -KILL -- -\$\$) <&3 3<&- >/dev/null 2>&1 & " +
+                "(cat >/dev/null; kill -9 -\$\$) <&3 3<&- >/dev/null 2>&1 & " +
                 "exec /system/bin/sh -c \"\$1\" 3<&- </dev/null"
         const val MESSAGE_ROOT_SHELL_UNAVAILABLE = "root shell is unavailable"
         const val MESSAGE_SHELL_OUTPUT_FAILED = "launcher shell output could not be read"
@@ -468,7 +508,11 @@ internal class DikcizPrivilegedShell(
             ownRootProcessGroups.clear()
             activeOneShots.values.forEach { it.terminate() }
             activeOneShots.clear()
+            appGroupKiller = ::killAppProcessGroup
         }
+
+        @Volatile
+        internal var appGroupKiller: (Int) -> Unit = ::killAppProcessGroup
 
         /**
          * Turning Root off (4.7.3, B1): kill every active Root one-shot and
@@ -540,6 +584,20 @@ internal class DikcizPrivilegedShell(
                 runCatching { process.inputStream.close() }
                 runCatching { process.outputStream.close() }
                 runCatching { process.errorStream.close() }
+            }
+        }
+
+        /** Kill an App-route process group directly without root (R1, mirrors DikcizShellStreams). */
+        private fun killAppProcessGroup(groupId: Int) {
+            if (groupId <= 1) return
+            try {
+                Os.kill(-groupId, OsConstants.SIGKILL)
+                // detekt: process group already exited (ESRCH) or unkillable; pipe close + destroyForcibly remain fallback
+            } catch (_: ErrnoException) {
+                Unit
+                // detekt: JVM unit-test fallback when android.system.Os is stubbed off-device
+            } catch (_: LinkageError) {
+                Unit
             }
         }
 

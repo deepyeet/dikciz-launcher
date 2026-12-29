@@ -574,8 +574,6 @@ class RootReviewRegressionTest {
         val activity = org.robolectric.Robolectric.buildActivity(DikcizHomeActivity::class.java).get()
         val scopedActor = scoped(permissions = setOf("ui.control", "command.tap", "command.longPress"))
         val forceStopIds = listOf(
-            "drawer:app-actions:com.example.target/com.example.target.MainActivity",
-            "app_menu:action:more",
             "app_menu:more:force_stop",
             DikcizHomeActivity.SEMANTIC_APP_ACTION_CONFIRM,
         )
@@ -1004,6 +1002,247 @@ class RootReviewRegressionTest {
         DikcizRootGate.probeStarter = ProcessStarter { staticProcess(1, "") }
         assertEquals(DikcizRootGate.Phase.OffUnchecked, DikcizRootGate.turnOn(ownerUi()).phase)
         assertFalse(job2.toString().contains("n2-secret-2"))
+    }
+
+    // ---- R1: scoped App one-shot nested child & pipeline killed on turnOn ----
+
+    @Test
+    fun r1_scopedAppOneShotSpawningNestedChildAndPipelineKillsChildrenOnTurnOn() {
+        assertEquals(DikcizRootGate.Phase.NeverOn, DikcizRootGate.state().phase)
+        val killedAppGroups = CopyOnWriteArrayList<Int>()
+        DikcizPrivilegedShell.appGroupKiller = { groupId ->
+            killedAppGroups.add(groupId)
+            // Production calls android.system.Os.kill(-groupId, SIGKILL);
+            // Robolectric stubs Os.kill, so let the wrapper's pipe-close
+            // handler also prove full group teardown on Linux.
+        }
+        val pidFile = File(tempFilesDir, "r1-child-pids.txt")
+        val realStarter = ProcessStarter { argv ->
+            recordedCommands.add(argv)
+            val mapped = argv.map { arg ->
+                when (arg) {
+                    "/system/bin/setsid" -> "/usr/bin/setsid"
+                    "/system/bin/sh" -> "/bin/sh"
+                    else -> arg.replace("/system/bin/sh", "/bin/sh")
+                }
+            }
+            ProcessBuilder(mapped).redirectErrorStream(true).start()
+        }
+        val shell = DikcizPrivilegedShell(
+            rootAllowed = DikcizRootGate::isGateOn,
+            starter = realStarter,
+        )
+        val preEpochScoped = scoped("eeeeeeeeeeeeeeee", createdAt = 1_700_000_000_000L)
+        val script = "(sleep 30 & echo CHILD:\$! >> '${pidFile.absolutePath}'; " +
+            "(sleep 30 | cat >/dev/null) & echo PIPE:\$! >> '${pidFile.absolutePath}'; wait)"
+        val errorRef = AtomicReference<DikcizAutomationRequestException?>()
+        val worker = Thread {
+            try {
+                DikcizControlPlaneRuntime.runShell(
+                    DikcizAutomationCommand(
+                        "shell",
+                        JSONObject()
+                            .put("command", script)
+                            .put("backend", "app")
+                            .put("timeoutMilliseconds", 15_000),
+                        actor = preEpochScoped,
+                    ),
+                    shell = shell,
+                    contextOverride = context,
+                )
+            } catch (failure: DikcizAutomationRequestException) {
+                errorRef.set(failure)
+            }
+        }.apply { isDaemon = true }
+        worker.start()
+
+        val spawnedPids = mutableListOf<Long>()
+        try {
+            val waitDeadline = System.currentTimeMillis() + 5_000L
+            while (System.currentTimeMillis() < waitDeadline) {
+                if (pidFile.isFile) {
+                    val lines = pidFile.readLines()
+                    if (lines.any { it.startsWith("CHILD:") } && lines.any { it.startsWith("PIPE:") }) {
+                        lines.forEach { line ->
+                            line.substringAfter(':').trim().toLongOrNull()?.let { spawnedPids += it }
+                        }
+                        break
+                    }
+                }
+                Thread.sleep(25)
+            }
+            assertEquals("expected both CHILD and PIPE pids to be written", 2, spawnedPids.size)
+            for (pid in spawnedPids) {
+                assertTrue(
+                    "spawned child $pid must be alive before turnOn",
+                    ProcessHandle.of(pid).map { it.isAlive }.orElse(false),
+                )
+            }
+            // App one-shot MUST NOT register in ownRootProcessGroups!
+            assertTrue(
+                "App process group must not be registered in ownRootProcessGroups",
+                spawnedPids.none { DikcizPrivilegedShell.isOwnRootGroup(it.toInt()) },
+            )
+
+            enableRootAt(1_760_000_000_000L)
+            worker.join(4_000)
+            assertFalse("worker did not terminate on turnOn", worker.isAlive)
+            val err = errorRef.get()
+            assertNotNull("expected gate refusal on turnOn", err)
+            assertTrue(
+                "expected suspended or shell_refused, got ${err!!.code}",
+                err.code == DikcizRootGate.ERROR_SUSPENDED ||
+                    err.code == DikcizRootGate.ERROR_APP_SHELL_REFUSED,
+            )
+            assertTrue(
+                "expected App process group kill (Os.kill(-group, SIGKILL)) to run",
+                killedAppGroups.any { it > 1 },
+            )
+            assertTrue(
+                "App group must never enter ownRootProcessGroups",
+                killedAppGroups.none { DikcizPrivilegedShell.isOwnRootGroup(it) },
+            )
+
+            // Wait briefly for OS reap and verify BOTH nested child and pipeline are DEAD!
+            val reapDeadline = System.currentTimeMillis() + 2_000L
+            while (System.currentTimeMillis() < reapDeadline) {
+                if (spawnedPids.none { ProcessHandle.of(it).map { h -> h.isAlive }.orElse(false) }) {
+                    break
+                }
+                Thread.sleep(25)
+            }
+            for (pid in spawnedPids) {
+                assertFalse(
+                    "nested child/pipeline pid $pid survived Root turnOn!",
+                    ProcessHandle.of(pid).map { it.isAlive }.orElse(false),
+                )
+            }
+        } finally {
+            worker.interrupt()
+            for (pid in spawnedPids) {
+                ProcessHandle.of(pid).ifPresent { handle ->
+                    handle.descendants().forEach(ProcessHandle::destroyForcibly)
+                    handle.destroyForcibly()
+                }
+            }
+        }
+    }
+
+    // ---- R2: interrupted worker during Root one-shot kills root process group ----
+
+    @Test
+    fun r2_interruptedWorkerDuringRootOneShotKillsRootGroup() {
+        enableRootAt(1_760_000_000_000L)
+        val started = CountDownLatch(1)
+        val hanging = ControlledOneShotProcess(
+            initialOutput = "DIKCIZ_SHELL_PID:7099\nsecret-before-interrupt\n",
+        )
+        val starter = ProcessStarter { argv ->
+            recordedCommands.add(argv)
+            when {
+                argv.last() == DikcizPrivilegedShell.ROOT_SHELL_PROBE_COMMAND ->
+                    staticProcess(0, "0\n")
+                argv.last() == "kill -KILL -- -7099" -> {
+                    hanging.closeFromKill()
+                    staticProcess(0, "")
+                }
+                else -> {
+                    started.countDown()
+                    hanging
+                }
+            }
+        }
+        val shell = DikcizPrivilegedShell(
+            rootAllowed = DikcizRootGate::isGateOn,
+            starter = starter,
+        )
+        val interruptedCaught = CountDownLatch(1)
+        val worker = Thread {
+            try {
+                DikcizControlPlaneRuntime.runShell(
+                    DikcizAutomationCommand(
+                        "shell",
+                        JSONObject()
+                            .put("command", "sleep 60")
+                            .put("root", true)
+                            .put("timeoutMilliseconds", 10_000),
+                        actor = ownerToken(),
+                    ),
+                    shell = shell,
+                    contextOverride = context,
+                )
+            } catch (failure: InterruptedException) {
+                assertNotNull(failure)
+                interruptedCaught.countDown()
+            }
+        }.apply { isDaemon = true }
+        worker.start()
+
+        assertTrue("root one-shot did not start", started.await(3, TimeUnit.SECONDS))
+        // Wait for DIKCIZ_SHELL_PID:7099 handshake to register group 7099.
+        val regDeadline = System.currentTimeMillis() + 2_000L
+        while (!DikcizPrivilegedShell.isOwnRootGroup(7099) && System.currentTimeMillis() < regDeadline) {
+            Thread.sleep(15)
+        }
+        assertTrue("group 7099 was not registered", DikcizPrivilegedShell.isOwnRootGroup(7099))
+
+        worker.interrupt()
+        worker.join(3_000)
+        assertFalse("interrupted worker did not exit", worker.isAlive)
+        assertTrue(
+            "interrupted Root one-shot MUST kill its root group (kill -KILL -- -7099), saw: $recordedCommands",
+            recordedCommands.any { it == listOf("su", "-c", "kill -KILL -- -7099") },
+        )
+        assertFalse("group 7099 should be unregistered after cleanup", DikcizPrivilegedShell.isOwnRootGroup(7099))
+    }
+
+    // ---- R3: allow drawer:app-actions:* and app_menu:action:more; refuse force_stop and confirm ----
+
+    @Test
+    fun r3_drawerAppActionsAndMoreAllowedWhileForceStopAndConfirmRefused() {
+        val activity = org.robolectric.Robolectric.buildActivity(DikcizHomeActivity::class.java).get()
+        // Both ordinary navigation/menu openers MUST be allowed again!
+        activity.requireRealOwnerTouchSemantic(
+            "drawer:app-actions:com.example.target/com.example.target.MainActivity",
+        )
+        activity.requireRealOwnerTouchSemantic("app_menu:action:more")
+        assertFalse(
+            DikcizHomeActivity.isForceStopRealTouchSemanticId(
+                "drawer:app-actions:com.example.target/com.example.target.MainActivity",
+            ),
+        )
+        assertFalse(DikcizHomeActivity.isForceStopRealTouchSemanticId("app_menu:action:more"))
+
+        // Only the two force-stop controls MUST be refused!
+        for (refusedId in listOf(
+            "app_menu:more:force_stop",
+            DikcizHomeActivity.SEMANTIC_APP_ACTION_CONFIRM,
+        )) {
+            assertTrue(DikcizHomeActivity.isForceStopRealTouchSemanticId(refusedId))
+            try {
+                activity.requireRealOwnerTouchSemantic(refusedId)
+                fail("expected real-owner-touch refusal for $refusedId")
+            } catch (failure: DikcizAutomationRequestException) {
+                assertEquals(DikcizActorPipeline.ERROR_DENIED, failure.code)
+            }
+        }
+    }
+
+    // ---- Probe hint: "cannot execute" is Unclear even with "Permission denied" ----
+
+    @Test
+    fun probe_cannotExecuteWithPermissionDeniedIsStillUnclear() {
+        for ((code, output) in listOf(
+            13 to "su: cannot execute: Permission denied\n",
+            1 to "Cannot execute: Permission denied\n",
+            1 to "sh: /system/bin/su: cannot execute - Permission denied\n",
+        )) {
+            assertEquals(
+                "exit=$code output='$output' must classify as Unclear (OffUnchecked)",
+                DikcizRootGate.ProbeOutcome.Unclear,
+                DikcizRootGate.classifyProbeOutput(code, output),
+            )
+        }
     }
 
     private fun staticProcess(exitCode: Int, stdout: String): Process = object : Process() {

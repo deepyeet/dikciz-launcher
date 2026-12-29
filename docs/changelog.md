@@ -62,20 +62,24 @@ nav_order: 10
   sessions remain readable across connections. Turning
   Root off stops running Root and scoped App one-shot
   shells, streams, sessions and jobs (killing tracked
-  `setsid` root process groups and withholding output)
-  and drops their retained output (`outputDropped: true`),
+  `setsid` process groups and withholding output; any
+  background root child left in a one-shot's process
+  group is also killed when the one-shot finishes) and
+  drops their retained output (`outputDropped: true`),
   including stored result text and `stdoutTail` on
   finished Root command jobs (and scrubbing any leftover
   Root job output on disk at startup or withholding it on
   `jobStatus`), while leaving the owner's own App
   one-shots and sessions running. Turning Root on
-  immediately stops running scoped App one-shots and
-  streams that no longer pass the App-shell check. UI
-  force-stop controls (`drawer:app-actions:*`,
-  `app_menu:action:more`, `app_menu:more:force_stop`,
-  `app-action:confirm`) require a real owner finger touch,
-  and `automationDispatch` accessibility actions and
-  gestures refuse scoped control of Frecency's own window.
+  immediately stops running scoped App one-shots (and
+  their nested children and pipelines) and streams that
+  no longer pass the App-shell check. UI force-stop
+  controls (`app_menu:more:force_stop`,
+  `app-action:confirm`) require a real owner finger touch
+  (while `drawer:app-actions:*` and `app_menu:action:more`
+  remain automatable), and `automationDispatch`
+  accessibility actions and gestures refuse scoped
+  control of Frecency's own window.
 - **Smart features are on by default.** New installs and
   Reset Home start with the keyboard opening with the
   drawer, app-graph and query-memory learning, context
