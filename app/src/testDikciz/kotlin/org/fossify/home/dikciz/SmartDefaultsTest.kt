@@ -312,7 +312,7 @@ class SmartDefaultsTest {
     fun revertIgnoresForgedPreviousValues() {
         val config = base(
             drawerOrganization =
-                DikcizDrawerOrganizationConfiguration(
+                DikcizDrawerOrganization(
                     withinCategorySort =
                         DrawerAppSortMode.Smart,
                     autoCategorizeNewApps = true,
