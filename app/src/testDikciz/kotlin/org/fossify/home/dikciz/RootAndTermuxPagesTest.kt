@@ -55,7 +55,8 @@ import org.robolectric.shadows.ShadowSystemClock
 class RootAndTermuxPagesTest : UiStageTest() {
 
     private companion object {
-        const val AFTER_OFF = "Root access is turned off in Frecency."
+        const val AFTER_OFF = "Magisk still allows Frecency. Remove it in Magisk, then tap Check. " +
+            "Until then, limited tokens cannot use app-level shell."
     }
 
     private val running = mutableListOf<ActivityController<DikcizHomeActivity>>()
@@ -219,7 +220,7 @@ class RootAndTermuxPagesTest : UiStageTest() {
         assertTrue(offTexts, "Off, not checked" in offTexts)
         assertTrue(
             offTexts,
-            "Magisk may still allow Frecency. Remove it in Magisk, then tap Check. Until then, limited tokens cannot use app-level shell." in offTexts,
+            "Magisk may still allow Frecency, so limited tokens cannot use app-level shell." in offTexts,
         )
         assertFalse((offActivity.automationViews.getValue(SEMANTIC_ROOT_TOGGLE) as UiRow).switchChecked)
         offActivity.activeDialog?.dismiss()

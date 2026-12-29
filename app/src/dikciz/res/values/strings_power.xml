@@ -136,9 +136,9 @@ Stays: your home, settings, policy and bridges. Access tokens must be revoked fi
     <string name="dikciz_root_state_damaged">Damaged</string>
     <string name="dikciz_root_detail_never_on">Off. Root has not been turned on here, or Check found no root on this phone. If you cleared Frecency\'s app data or upgraded from an older version, Magisk may still allow Frecency — tap Check to verify.</string>
     <string name="dikciz_root_detail_on">On. Authorized root shell and root force-stop are allowed. Limited tokens need the root permission for app-level shell too, and pre-existing tokens are suspended until reaffirmed below.</string>
-    <string name="dikciz_root_detail_off_unchecked">Off, not checked. Magisk may still allow Frecency. Remove it in Magisk, then tap Check. Until then, limited tokens cannot use app-level shell.</string>
+    <string name="dikciz_root_detail_off_unchecked">Off, not checked. Magisk may still allow Frecency, so limited tokens cannot use app-level shell. Remove Frecency in Magisk, then tap Check below.</string>
     <string name="dikciz_root_detail_damaged">The saved Root access file cannot be read. Root and limited app-level shell are refused until you reset Root access below. Resetting moves it to Off, not checked.</string>
-    <string name="dikciz_root_after_off">Root access is turned off in Frecency.</string>
+    <string name="dikciz_root_after_off">Magisk still allows Frecency. Remove it in Magisk, then tap Check. Until then, limited tokens cannot use app-level shell.</string>
     <string name="dikciz_root_intro">Off by default. Only a real touch on this phone can turn Root on, run Check, reaffirm suspended tokens, or reset this gate. Remote tokens, MCP and automation cannot change it.</string>
     <string name="dikciz_root_switch_title">Allow root access (su / Magisk)</string>
     <string name="dikciz_root_switch_subtitle">Turning on probes su -c id so Magisk can ask. Turning off stops running root work and drops its output.</string>
