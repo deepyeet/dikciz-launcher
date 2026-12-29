@@ -636,7 +636,6 @@ internal object SettingsRegistry {
             summary = R.string
                 .dikciz_settings_ranking_weight_notification_subtitle,
             kind = RowKind.CHOICE,
-            configKey = "frecency.weights",
         ),
         SettingsRow(
             id = "settings:item:ranking-weight-burst",
@@ -646,7 +645,6 @@ internal object SettingsRegistry {
             summary = R.string
                 .dikciz_settings_ranking_weight_burst_subtitle,
             kind = RowKind.CHOICE,
-            configKey = "frecency.weights",
         ),
         SettingsRow(
             id = "settings:item:ranking-half-life",

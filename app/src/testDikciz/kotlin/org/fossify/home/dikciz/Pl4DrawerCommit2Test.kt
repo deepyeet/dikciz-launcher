@@ -12,6 +12,8 @@ import android.widget.FrameLayout
 import java.time.Duration
 import java.util.Locale
 import org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration
+import org.fossify.home.dikciz.drawer.DikcizDrawerNavigation
+import org.fossify.home.dikciz.drawer.DrawerBackMode
 import org.fossify.home.dikciz.drawer.DrawerCategory
 import org.fossify.home.dikciz.drawer.DrawerChip
 import org.fossify.home.dikciz.drawer.DrawerChips
@@ -573,7 +575,10 @@ class Pl4DrawerCommit2Test {
     }
 
     @Test
-    fun escapeClearsFirstAndThenCloses() {
+    fun escapeOnePressClosesAndLayeredClearsFirst() {
+        // Default (one-press, D30-1): at the drawer top Escape
+        // closes in one press even with a query typed, exactly
+        // like Back.
         val view = laidOut(DikcizAppDrawerView(context))
         var closes = 0
         view.onCloseRequested = { closes += 1 }
@@ -581,10 +586,27 @@ class Pl4DrawerCommit2Test {
         view.searchInput.setText("app")
         view.searchInput.requestFocus()
         key(view, KeyEvent.KEYCODE_ESCAPE)
-        assertEquals("", view.currentQuery)
-        assertEquals(0, closes)
-        key(view, KeyEvent.KEYCODE_ESCAPE)
         assertEquals(1, closes)
+
+        // Layered: Escape walks the hierarchy, clearing the
+        // query first and closing on the next press.
+        val layered = laidOut(DikcizAppDrawerView(context).apply {
+            applyDrawerNavigation(
+                DikcizDrawerNavigation(
+                    backBehavior = DrawerBackMode.Layered,
+                ),
+            )
+        })
+        var layeredCloses = 0
+        layered.onCloseRequested = { layeredCloses += 1 }
+        layered.open(many(4))
+        layered.searchInput.setText("app")
+        layered.searchInput.requestFocus()
+        key(layered, KeyEvent.KEYCODE_ESCAPE)
+        assertEquals("", layered.currentQuery)
+        assertEquals(0, layeredCloses)
+        key(layered, KeyEvent.KEYCODE_ESCAPE)
+        assertEquals(1, layeredCloses)
     }
 
     @Test
