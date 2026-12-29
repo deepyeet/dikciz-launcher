@@ -96,12 +96,13 @@ ul{list-style:none;margin:0;padding:0}
    changes tiles-per-line. Unfiltered, the count is
    condensed to exactly what fits the cell (no scroll);
    filtering may scroll, capped, inside the widget. */
-.app-grid.grouped{display:grid;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;align-content:start}
+.app-grid.grouped{display:grid;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;align-content:start;padding-inline-start:6px}
 .app-grid.grouped::-webkit-scrollbar{display:none}
 .app-grid.grouped.fit{overflow:hidden;align-content:stretch}
-.app-grid.grouped button{position:relative;min-width:0}
-.app-grid.grouped button.cluster-start::before{content:"";position:absolute;left:-5px;top:4px;bottom:4px;width:2px;border-radius:2px;background:var(--accent);opacity:.55;pointer-events:none}
-.app-grid.grouped button.cluster-start::after{content:attr(data-category);position:absolute;top:-3px;left:50%;transform:translateX(-50%);max-width:100%;padding:0 5px;border:1px solid var(--hairline);border-radius:999px;background:var(--surface-raised);color:var(--muted);font-size:8px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:1}
+.app-grid.grouped button{position:relative;min-width:0;padding-top:var(--cluster-top,16px);justify-content:flex-start;min-height:calc(var(--icon) + var(--label-block,24px) + var(--cluster-top,16px))}
+.card.no-labels .app-grid.grouped button{min-height:calc(var(--icon) + 6px + var(--cluster-top,16px))}
+.app-grid.grouped button.cluster-start::before{content:"";position:absolute;inset-inline-start:-5px;top:var(--cluster-top,16px);bottom:4px;width:2px;border-radius:2px;background:var(--accent);opacity:.55;pointer-events:none}
+.app-grid.grouped button.cluster-start::after{content:attr(data-category);position:absolute;top:1px;inset-inline-start:2px;max-width:var(--chip-max-px,100%);padding:0 5px;border:1px solid var(--hairline);border-radius:999px;background:var(--surface-raised);color:var(--muted);font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:1}
 /* Error panel retry (0.76.0): the load error names its
    reason/code and offers a tap, not just silent retry. */
 #retry{margin-top:6px;padding:8px 18px;border:1px solid var(--outline);border-radius:10px;background:var(--surface-raised);color:var(--ink);font:600 13px system-ui,sans-serif;cursor:pointer}

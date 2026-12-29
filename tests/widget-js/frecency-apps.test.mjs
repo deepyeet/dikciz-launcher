@@ -43,8 +43,14 @@ assert.match(css, /\.filter-thumb\{/);
 assert.match(css, /\.app-grid\.grouped\{display:grid;/);
 assert.doesNotMatch(css, /\.app-grid\.grouped\{display:flex/);
 assert.match(css, /\.app-grid\.grouped\.fit\{overflow:hidden/);
-assert.match(css, /button\.cluster-start::before\{[^}]*position:absolute;left:-5px/);
-assert.match(css, /button\.cluster-start::after\{content:attr\(data-category\);position:absolute/);
+// D30-3: chip sits in a reserved top band (top >= 0,
+// never clipped on row 1), rail in the 6px inline-start
+// gutter (visible in column 1, RTL-safe logical inset).
+assert.match(css, /\.app-grid\.grouped\{[^}]*padding-inline-start:6px/);
+assert.match(css, /button\.cluster-start::before\{[^}]*position:absolute;inset-inline-start:-5px;top:var\(--cluster-top/);
+assert.match(css, /button\.cluster-start::after\{content:attr\(data-category\);position:absolute;top:1px;inset-inline-start:2px;max-width:var\(--chip-max-px/);
+assert.doesNotMatch(css, /cluster-start::after\{[^}]*top:-/);
+assert.match(css, /\.app-grid\.grouped button\{[^}]*padding-top:var\(--cluster-top/);
 assert.doesNotMatch(css, /\.category-divider\{/);
 assert.doesNotMatch(script, /category-divider/);
 // No separate category sections or collapsed index remain.
@@ -390,20 +396,20 @@ async function tallWidget(items) {
         "tall cell weakly categorizes");
     assert.equal(w.byId.apps.classList.contains("fit"), true,
         "top-N fits one page");
-    // 900px cell, two-line labels reserved (D29-5):
-    // 9 rows x 4 cols - 1 Filter tile = top 35 by
-    // frecency, categorized; the rest is reachable by
-    // filtering, not a several-pages-long scroll.
-    assert.equal(labels(w).length, 35,
+    // 900px cell, two-line labels reserved (D29-5) plus
+    // the D30-3 cluster chip band: 7 rows x 4 cols - 1
+    // Filter tile = top 27 by frecency, categorized; the
+    // rest is reachable by filtering, not a scroll.
+    assert.equal(labels(w).length, 27,
         "condensed to the top-N that fits the page");
-    assert.equal(w.byId.apps.children.length, 36,
-        "35 app tiles plus the Filter tile");
+    assert.equal(w.byId.apps.children.length, 28,
+        "27 app tiles plus the Filter tile");
     assert.equal(w.byId.apps.children.at(-1), w.byId.gesture,
         "Filter is the last grid tile");
     assert.equal(filterLabel(w), "Filter");
     assert.match(w.byId.apps.style.gridTemplateColumns, /repeat\(4,/,
         "strict four-column grid");
-    assert.match(w.byId.apps.style.gridTemplateRows, /repeat\(9,/,
+    assert.match(w.byId.apps.style.gridTemplateRows, /repeat\(7,/,
         "strict rows fill the page");
     // One cluster per category: Even (best member App 0)
     // first with all its top-N members in frecency order,
@@ -1089,11 +1095,18 @@ for (const fontScale of [1.0, 1.3, 2.0]) {
             .match(/repeat\((\d+),minmax\(calc\(var\(--icon\) \+ (\d+)px\)/);
         assert.ok(rowsMatch, "rows template at height " + height);
         const rows = Number(rowsMatch[1]);
-        const labelBlock = Number(rowsMatch[2]);
+        // D30-3: gridTemplateRows reserves label block
+        // plus the grouped cluster chip band.
+        const clusterTop = height >= 430
+            ? Math.ceil(13 * Math.min(fontScale, 1.35)) + 3 : 0;
+        const labelBlock = Number(rowsMatch[2]) - clusterTop;
+        assert.equal(w.card.style["--cluster-top"],
+            clusterTop + "px",
+            "cluster reserve at height " + height);
         const icon = Number(w.card.style["--icon"].replace("px", ""));
         const pad = height < 180 ? 24 : 32;
         const available = height - pad;
-        const total = rows * (icon + labelBlock) +
+        const total = rows * (icon + labelBlock + clusterTop) +
             (rows - 1) * 14;
         assert.ok(total <= available,
             "fontScale " + fontScale + " height " + height +
@@ -1142,4 +1155,46 @@ for (const fontScale of [1.0, 1.3, 2.0]) {
     assert.ok(labels(w).length > 0, "labels survive the shed");
 }
 
+// --- D30-3 geometry: 360x520 grouped cell, 4 columns.
+// PRODUCTIVITY (3 tiles from column 0) gets a chip wide
+// enough for 12 chars at 9px/.04em (~68px + padding)
+// with no ellipsis; a cluster starting in the last
+// column and a single-tile long category keep one
+// column and may ellipsis (stated, not overflow).
+{
+    const items = [
+        ...["P1", "P2", "P3"].map((label, i) => ({
+            label, category: "Productivity",
+            component: "com.example.p" + i + "/.Main"})),
+        ...["C1", "C2"].map((label, i) => ({
+            label, category: "Communication",
+            component: "com.example.c" + i + "/.Main"})),
+        {label: "E1", category: "Entertainment",
+            component: "com.example.e0/.Main"},
+    ];
+    const w = loadWidget();
+    w.card.clientWidth = 360;
+    w.card.clientHeight = 520;
+    w.sandbox.frecency = mockBridge(items);
+    w.fireWindow("frecency-ready");
+    await flush();
+    assert.equal(w.card.style["--cluster-top"], "16px");
+    // icon 44 + label 39 + cluster 16 in the row track.
+    assert.match(w.byId.apps.style.gridTemplateRows,
+        /repeat\(4,minmax\(calc\(var\(--icon\) \+ 55px\)/);
+    const starts = w.byId.apps.children
+        .filter(n => n.className === "cluster-start");
+    assert.deepEqual(starts.map(n => n.dataset.category),
+        ["Productivity", "Communication", "Entertainment"]);
+    const chip = n => Number(
+        n.style["--chip-max-px"].replace("px", ""));
+    // colWidth = (360-32-6-24)/4 = 74.5; span 3 chip:
+    assert.equal(chip(starts[0]), 235);
+    assert.ok(chip(starts[0]) > 90,
+        "PRODUCTIVITY fits without ellipsis");
+    // Last-column start and single-tile cluster: one
+    // column (74.5-4), never into the next cluster.
+    assert.equal(chip(starts[1]), 70);
+    assert.equal(chip(starts[2]), 70);
+}
 console.log("frecency-apps widget tests passed");

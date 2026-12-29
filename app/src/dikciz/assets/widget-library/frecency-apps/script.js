@@ -175,6 +175,14 @@
             ? Math.ceil(status.clientHeight || 18) + 8 : 0;
         const available = height - statusHeight;
         const scale = fontScale();
+        // D30-3: grouped tiles reserve a top band for the
+        // cluster label chip inside the row track, so the
+        // row-1 chip is never clipped by overflow:hidden
+        // and never overlaps the icon. The chip text is
+        // 9px; the band follows the font scale, capped.
+        const grouped = cardHeight >= GROUPED_MIN_HEIGHT;
+        const clusterTop = grouped
+            ? Math.ceil(13 * Math.min(scale, 1.35)) + 3 : 0;
         // Two label lines when at least two icon rows
         // still fit; otherwise one line with ellipsis.
         // Shed order when space runs out: second label
@@ -184,7 +192,8 @@
         let showLabels = options.showLabels;
         const labelBlock = () => showLabels
             ? labelBlockHeight(scale, labelLines) : 6;
-        const rowHeight = icon => icon + labelBlock() + 14;
+        const rowHeight = icon =>
+            icon + labelBlock() + clusterTop + 14;
         const rowsFor = icon =>
             Math.floor((available + 14) / rowHeight(icon));
         let icon = options.iconSizeDp ||
@@ -210,14 +219,15 @@
         // label line itself cannot fit drop the labels,
         // like the native widget's last rung.
         if (rows < 1) {
-            icon = Math.max(16, available - labelBlock());
+            icon = Math.max(16,
+                available - labelBlock() - clusterTop);
             rows = rowsFor(icon);
         }
         if (rows < 1) {
             showLabels = false;
             labelLines = 0;
-            icon = Math.max(16,
-                Math.min(icon, available - labelBlock()));
+            icon = Math.max(16, Math.min(icon,
+                available - labelBlock() - clusterTop));
             rows = 1;
         }
         rows = Math.max(1, rows);
@@ -229,6 +239,13 @@
             cols, rows, icon,
             showLabels,
             labelLines,
+            clusterTop,
+            // Column width after the grouped rail gutter
+            // (6px padding-inline-start in CSS) and the
+            // 8px column gaps; sizes the cluster chip.
+            colWidth: Math.max(0,
+                (width - (grouped ? 6 : 0) -
+                    (cols - 1) * 8) / cols),
             labelBlock: labelBlock(),
             count: Math.min(gestureFiltered ? 96 : 64,
                 Math.max(0, cols * rows - 1)),
@@ -272,7 +289,8 @@
     }
     // One app tile; icon swap/cache mechanics unchanged
     // from 0.74 (see comments inside).
-    function tile(item, icon, showLabels, clusterCategory) {
+    function tile(item, icon, showLabels, clusterCategory,
+        chipMaxPx) {
         const label = item.label || "App";
         const button = document.createElement("button");
         button.type = "button";
@@ -286,6 +304,15 @@
             button.className = "cluster-start";
             button.dataset.category = clusterCategory;
             button.title = clusterCategory;
+            // D30-3: the chip may span the cluster tiles
+            // in this row, stopping before the next
+            // cluster start / grid edge (render computes
+            // it). A single-tile cluster keeps one column
+            // and a long category may ellipsis there.
+            if (chipMaxPx > 0) {
+                button.style.setProperty("--chip-max-px",
+                    Math.floor(chipMaxPx) + "px");
+            }
         }
         const initial = document.createElement("span");
         initial.className = "initial";
@@ -445,13 +472,15 @@
     function render() {
         const grid = byId("apps");
         const {cols, rows, icon, count, showLabels,
-            labelLines, labelBlock} = fit();
+            labelLines, labelBlock, clusterTop,
+            colWidth} = fit();
         const cardHeight = card.clientHeight || globalThis.innerHeight || 270;
         card.classList.toggle("compact", cardHeight < 180);
         card.classList.toggle("no-labels", !showLabels);
         card.classList.toggle("label-two-lines", labelLines === 2);
         card.style.setProperty("--icon", icon + "px");
         card.style.setProperty("--label-block", labelBlock + "px");
+        card.style.setProperty("--cluster-top", clusterTop + "px");
         const visible = visibleItems();
         if (!visible.length) {
             grid.replaceChildren();
@@ -495,9 +524,11 @@
         grid.replaceChildren();
         grid.style.gridTemplateColumns =
             "repeat(" + cols + ",minmax(0,1fr))";
+        // D30-3: gridTemplateRows includes the cluster
+        // chip reserve, matching fit() rowHeight.
         grid.style.gridTemplateRows =
             "repeat(" + rows + ",minmax(calc(var(--icon) + " +
-            labelBlock + "px),1fr))";
+            (labelBlock + clusterTop) + "px),1fr))";
         if (grouped) {
             // Strict grid, top-N fits one page, no scroll:
             // take the top `count` apps by frecency (the
@@ -511,11 +542,19 @@
             // re-picks and re-categorizes its top-N.
             grid.classList.add("fit");
             const shown = visible.slice(0, count);
+            let position = 0;
             for (const cluster of weaklyGrouped(shown)) {
+                const startCol = position % cols;
+                const span = Math.min(cluster.items.length,
+                    cols - startCol);
+                const chipMaxPx = colWidth * span +
+                    8 * (span - 1) - 4;
                 cluster.items.forEach((item, index) => {
                     grid.append(tile(item, icon, showLabels,
-                        index === 0 ? cluster.category : null));
+                        index === 0 ? cluster.category : null,
+                        chipMaxPx));
                 });
+                position += cluster.items.length;
             }
         } else {
             grid.classList.remove("fit");

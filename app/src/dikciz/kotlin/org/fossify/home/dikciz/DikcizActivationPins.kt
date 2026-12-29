@@ -141,6 +141,8 @@ internal object DikcizActivationPins {
             "75f0ba6bc2df25732670f6804a6283f2c272bf872b94bb0e48fb8bba7db35f2f",
         ),
         "frecency-apps" to setOf(
+            // D30-3: grouped cluster chip/rail reserve.
+            "44d02822e457517d17b506dcba43dc8fe20afdbb47e94e6c8ee459e27d13d139",
             // D29-5 review: terminal fit shed and status
             // re-fit, labels never clip in a short card.
             "264016c772a9e0268509a5a8b9941fa92826675f2f3a9e4ed9c6c02c7076249d",
