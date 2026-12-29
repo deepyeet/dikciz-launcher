@@ -141,6 +141,14 @@ internal object DikcizRootGate {
     @Volatile
     internal var writeFileForTest: ((File, ByteArray) -> Unit)? = null
 
+    /** A turn-off or reset that changed memory but not the saved file. */
+    enum class UnsavedChange { TurnOff, Reset }
+
+    /** Set until a later save succeeds, so the page keeps warning. */
+    @Volatile
+    internal var unsavedChange: UnsavedChange? = null
+        private set
+
     fun attach(context: Context) {
         attachedContext = context.applicationContext ?: context
         synchronized(lock) {
@@ -153,6 +161,7 @@ internal object DikcizRootGate {
             testFilesDir = filesDir
             cached = null
             cachedRootProbe = null
+            unsavedChange = null
             loadLocked()
         }
     }
@@ -280,6 +289,7 @@ internal object DikcizRootGate {
         } else {
             DikcizAtomicFiles.write(target, bytes)
         }
+        unsavedChange = null
     }
 
     // ---- authorization (4.7.2) -----------------------------------
@@ -486,6 +496,7 @@ internal object DikcizRootGate {
                 saveLocked(unchecked)
             } catch (exception: Exception) {
                 saveFailure = exception
+                unsavedChange = UnsavedChange.TurnOff
             }
             unchecked
         }
@@ -581,6 +592,7 @@ internal object DikcizRootGate {
                 saveLocked(unchecked)
             } catch (exception: Exception) {
                 saveFailure = exception
+                unsavedChange = UnsavedChange.Reset
             }
             unchecked
         }
@@ -792,6 +804,7 @@ internal object DikcizRootGate {
             }
             cached = state
             cachedRootProbe = null
+            unsavedChange = null
             transitionGeneration = 0L
             probeStarter = DikcizPrivilegedShell.defaultProcessStarter
             probeTimeoutMilliseconds = DEFAULT_PROBE_TIMEOUT_MILLISECONDS

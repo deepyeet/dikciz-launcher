@@ -332,6 +332,10 @@ class SettingsHostTest {
 
     @Test
     fun newConfigRowsRequireConfigAuthorityForAutomation() {
+        // Policy fails closed until attached. This JVM test must not
+        // depend on an earlier test in the worker having attached it.
+        DikcizPolicy.resetForTest()
+        DikcizPolicy.installForTest(null)
         // B4 / IF-09: every new switch, gesture chooser and
         // dock-count row is gated; existing rows are not.
         val gated = SettingsRegistry.rows

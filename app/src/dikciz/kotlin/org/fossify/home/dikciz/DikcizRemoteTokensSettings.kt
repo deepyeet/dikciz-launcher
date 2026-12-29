@@ -239,7 +239,10 @@ internal class DikcizRemoteTokensSettings(
         }
         var shellWarning: android.widget.TextView? = null
         val checks = DikcizRemotePolicy.GRANTS.associate { grant ->
-            if (shellWarning == null && isShellGrant(grant.id)) {
+            // Above Full owner access, which includes shell.
+            if (shellWarning == null &&
+                (grant.id == DikcizRemotePolicy.OWNER || isShellGrant(grant.id))
+            ) {
                 shellWarning = body.errorText(shellWarningText).apply {
                     visibility = View.GONE
                 }
@@ -269,7 +272,9 @@ internal class DikcizRemoteTokensSettings(
             val anyShellVisible = checks.any { (id, view) ->
                 isShellGrant(id) && view.visibility == View.VISIBLE
             }
-            shellWarning?.visibility = if (anyShellVisible) View.VISIBLE else View.GONE
+            val ownerChecked = checks.getValue(DikcizRemotePolicy.OWNER).isChecked
+            shellWarning?.visibility =
+                if (anyShellVisible || ownerChecked) View.VISIBLE else View.GONE
             summary.text = text(
                 R.string.dikciz_tokens_selection,
                 checks.count { it.value.isChecked },

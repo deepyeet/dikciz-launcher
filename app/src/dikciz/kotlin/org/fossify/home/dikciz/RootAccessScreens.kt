@@ -1,6 +1,8 @@
 package org.fossify.home.dikciz
 
 import android.content.res.Resources
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import java.util.concurrent.atomic.AtomicBoolean
 import org.fossify.home.R
@@ -136,6 +138,12 @@ internal object DikcizRootUx {
 
     internal val probeInFlight = AtomicBoolean(false)
 
+    /**
+     * Set by the newest page showing "Checking", which may not be the page
+     * that started the probe. Main thread only; cleared when the probe ends.
+     */
+    internal var probeListener: ((feedback: String?, error: String?) -> Unit)? = null
+
     @Volatile
     internal var returnToTermuxAfterPermission: Boolean = false
 }
@@ -169,8 +177,7 @@ private fun View.setInteractiveEnabled(enabled: Boolean) {
 internal fun DikcizHomeActivity.showRootAccessSettings(
     settingsBack: SettingsBack = SettingsBack.Clear,
     feedback: String? = null,
-    saveError: String? = null,
-    offerRetryTurnOff: Boolean = false,
+    actionError: String? = null,
 ) {
     DikcizRootGate.attach(applicationContext)
     deregisterPolicySemanticViews()
@@ -180,19 +187,21 @@ internal fun DikcizHomeActivity.showRootAccessSettings(
     val copy = DikcizRootUx.statusCopy(resources, state.phase)
     val body = SettingsPageBody(this)
 
-    var activePage: android.app.Dialog? = null
     fun rerender(
         nextFeedback: String? = null,
         nextError: String? = null,
-        retryOff: Boolean = false,
     ) {
         showRootAccessSettings(
             settingsBack = SettingsBack.Keep,
             feedback = nextFeedback,
-            saveError = nextError,
-            offerRetryTurnOff = retryOff,
+            actionError = nextError,
         )
     }
+
+    fun actionFailed(error: Throwable): String = getString(
+        R.string.dikciz_root_action_failed,
+        DikcizUserErrors.message(resources, error, error.message.orEmpty()),
+    )
 
     fun runProbeAsync(
         turningOn: Boolean,
@@ -200,42 +209,31 @@ internal fun DikcizHomeActivity.showRootAccessSettings(
     ) {
         if (!DikcizRootUx.probeInFlight.compareAndSet(false, true)) return
         rerender()
-        val shownPage = activeDialog
         Thread(
             {
                 val outcome = runCatching(operation)
-                DikcizRootUx.probeInFlight.set(false)
-                mainHandler.post {
-                    if (isFinishing || isDestroyed) return@post
-                    if (shownPage != null && activeDialog !== shownPage) return@post
+                // Not the activity's handler: the flag must clear even if it is destroyed.
+                Handler(Looper.getMainLooper()).post {
+                    DikcizRootUx.probeInFlight.set(false)
+                    val listener = DikcizRootUx.probeListener
+                    DikcizRootUx.probeListener = null
                     outcome.fold(
                         onSuccess = { next ->
                             val message = when {
                                 turningOn && next.phase == DikcizRootGate.Phase.On ->
-                                    getString(R.string.dikciz_root_result_on)
+                                    R.string.dikciz_root_result_on
                                 turningOn && next.phase == DikcizRootGate.Phase.NeverOn ->
-                                    getString(R.string.dikciz_root_result_no_root)
-                                turningOn ->
-                                    getString(R.string.dikciz_root_result_unclear)
+                                    R.string.dikciz_root_result_no_root
+                                turningOn -> R.string.dikciz_root_result_unclear
                                 next.phase == DikcizRootGate.Phase.NeverOn ->
-                                    getString(R.string.dikciz_root_result_no_root)
+                                    R.string.dikciz_root_result_no_root
                                 next.phase == DikcizRootGate.Phase.On ->
-                                    getString(R.string.dikciz_root_result_check_still_on)
-                                else ->
-                                    getString(R.string.dikciz_root_result_check_still_allowed)
+                                    R.string.dikciz_root_result_check_still_on
+                                else -> R.string.dikciz_root_result_check_still_allowed
                             }
-                            rerender(nextFeedback = message)
+                            listener?.invoke(getString(message), null)
                         },
-                        onFailure = { error ->
-                            val detail = DikcizUserErrors.message(
-                                resources,
-                                error,
-                                error.message.orEmpty(),
-                            )
-                            rerender(
-                                nextError = getString(R.string.dikciz_root_action_failed, detail),
-                            )
-                        },
+                        onFailure = { listener?.invoke(null, actionFailed(it)) },
                     )
                 }
             },
@@ -249,18 +247,27 @@ internal fun DikcizHomeActivity.showRootAccessSettings(
         try {
             DikcizRootGate.turnOff(DikcizActor.ownerUi("root-access"))
             rerender(nextFeedback = getString(R.string.dikciz_root_after_off))
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            // A failed save is shown from the gate's own record below.
             rerender(
-                nextError = getString(R.string.dikciz_root_turn_off_save_failed),
-                retryOff = true,
+                nextError = actionFailed(error)
+                    .takeIf { DikcizRootGate.unsavedChange == null },
             )
         }
     }
 
-    if (saveError != null) {
-        val errorView = body.errorText(saveError)
+    val unsaved = DikcizRootGate.unsavedChange
+    val errorMessage = when (unsaved) {
+        DikcizRootGate.UnsavedChange.TurnOff ->
+            getString(R.string.dikciz_root_turn_off_save_failed)
+        DikcizRootGate.UnsavedChange.Reset ->
+            getString(R.string.dikciz_root_reset_save_failed)
+        null -> actionError
+    }
+    if (errorMessage != null) {
+        val errorView = body.errorText(errorMessage)
         errorView.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        if (offerRetryTurnOff) {
+        if (unsaved == DikcizRootGate.UnsavedChange.TurnOff) {
             val retryButton = body.armed(
                 getString(R.string.dikciz_root_retry_turn_off),
                 SEMANTIC_ROOT_RETRY_OFF,
@@ -326,8 +333,7 @@ internal fun DikcizHomeActivity.showRootAccessSettings(
                 }
                 rerender()
             } catch (error: Exception) {
-                val detail = DikcizUserErrors.message(resources, error, error.message.orEmpty())
-                rerender(nextError = getString(R.string.dikciz_root_action_failed, detail))
+                rerender(nextError = actionFailed(error))
             }
         }
         for (holder in suspended) {
@@ -356,7 +362,8 @@ internal fun DikcizHomeActivity.showRootAccessSettings(
             SEMANTIC_ROOT_RESET,
             DikcizButtonRole.Destructive,
         ) {
-            var resetSaveFailed = false
+            // Cancel and Back also reopen this page; only a reset gets feedback.
+            var resetDone = false
             confirmRemoval(
                 title = getString(R.string.dikciz_root_reset_title),
                 message = getString(R.string.dikciz_root_reset_message),
@@ -364,31 +371,34 @@ internal fun DikcizHomeActivity.showRootAccessSettings(
                 semanticID = SEMANTIC_ROOT_RESET,
                 armed = true,
                 reopen = {
-                    if (resetSaveFailed) {
-                        rerender(nextError = getString(R.string.dikciz_root_reset_save_failed))
-                    } else {
-                        rerender(nextFeedback = getString(R.string.dikciz_root_after_off))
-                    }
+                    val saved = resetDone && DikcizRootGate.unsavedChange == null
+                    rerender(
+                        nextFeedback = getString(R.string.dikciz_root_after_off)
+                            .takeIf { saved },
+                    )
                 },
             ) {
-                try {
-                    DikcizRootGate.reset(DikcizActor.ownerUi("root-access"))
-                } catch (_: Exception) {
-                    resetSaveFailed = true
-                }
+                // A failed save is recorded by the gate and shown on reopen.
+                runCatching { DikcizRootGate.reset(DikcizActor.ownerUi("root-access")) }
+                resetDone = true
             }
         }
         resetButton.setInteractiveEnabled(!probing)
     }
 
     val page = settingsPage(getString(R.string.dikciz_root_access_title), body.view)
-    activePage = page
     showActiveDialog(
         page,
         policyDialog = true,
         settingsBack = settingsBack,
     )
-    check(activePage === page)
+    if (probing) {
+        DikcizRootUx.probeListener = { nextFeedback, nextError ->
+            if (!isFinishing && !isDestroyed && activeDialog === page) {
+                rerender(nextFeedback, nextError)
+            }
+        }
+    }
 }
 
 @Suppress("LongMethod")

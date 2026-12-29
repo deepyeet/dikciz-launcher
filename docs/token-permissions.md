@@ -1990,7 +1990,7 @@ MCP: [`frecency_share_send`](command-reference.md#frecency_share_send). The link
 
 ## shell
 
-Run a shell command. backend selects the identity: app (launcher user), root (su), or shizuku (ADB shell uid 2000 via the owner-gated Shizuku bridge; refused when the bridge is disabled, not running, ungranted, or root-mode). Without backend, root=true means su and root absent/false means the app user. Shizuku runs are capped at 120s and 256KiB output and refuse plainly destructive package/device commands.
+Run a shell command. backend selects the identity: app (launcher user, default), root (su, behind the phone-only Root gate in Frecency Settings, Root access), or shizuku (ADB shell uid 2000 via the owner-gated Shizuku bridge; refused when the bridge is disabled, not running, ungranted, or root-mode). Without backend, root=true means su and root absent/false means the app user. Root and Shizuku runs are capped at 120s and 256KiB output and refuse plainly destructive package/device commands.
 
 MCP: [`frecency_shell`](command-reference.md#frecency_shell). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2050,7 +2050,7 @@ MCP: [`frecency_shell_sessions_list`](command-reference.md#frecency_shell_sessio
 
 ## shellStream
 
-Stream command output through SSE log notifications. Opt in with params._meta io.modelcontextprotocol/logLevel=info. timeoutMilliseconds=0 runs until cancellation. Root defaults to true; set false for app permissions.
+Stream command output through SSE log notifications. Opt in with params._meta io.modelcontextprotocol/logLevel=info. timeoutMilliseconds=0 runs until cancellation. Runs in the app sandbox by default (root=false); pass root=true for su (requires the phone-only Root gate on in Frecency Settings, Root access).
 
 MCP: [`frecency_shell_stream`](command-reference.md#frecency_shell_stream). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 

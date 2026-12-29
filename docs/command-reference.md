@@ -9937,7 +9937,7 @@ WebView invocation: `await frecency.command("shareSend", fields)`. `fields` must
 
 ## frecency_shell
 
-Run a shell command. backend selects the identity: app (launcher user), root (su), or shizuku (ADB shell uid 2000 via the owner-gated Shizuku bridge; refused when the bridge is disabled, not running, ungranted, or root-mode). Without backend, root=true means su and root absent/false means the app user. Shizuku runs are capped at 120s and 256KiB output and refuse plainly destructive package/device commands.
+Run a shell command. backend selects the identity: app (launcher user, default), root (su, behind the phone-only Root gate in Frecency Settings, Root access), or shizuku (ADB shell uid 2000 via the owner-gated Shizuku bridge; refused when the bridge is disabled, not running, ungranted, or root-mode). Without backend, root=true means su and root absent/false means the app user. Root and Shizuku runs are capped at 120s and 256KiB output and refuse plainly destructive package/device commands.
 
 Ordinary command: `shell`. [Token scope definitions](token-permissions.md#shell). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -9949,7 +9949,7 @@ WebView invocation: `await frecency.command("shell", fields)`. `fields` must con
 | `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `backend` | No | `string` | `Not declared` | Shell identity: app, root or shizuku (ADB shell uid 2000, owner-gated bridge). {"maxLength": 16} |
-| `command` | Yes | `string` | `Not declared` | Command run by Frecency. Root is requested by default. {"maxLength": 8192} |
+| `command` | Yes | `string` | `Not declared` | Command run by Frecency. Runs in the app sandbox by default; pass root=true or backend=root (with the phone-only Root gate on) for su. {"maxLength": 8192} |
 | `maxOutputBytes` | No | `integer` | `65536` | Maximum combined stdout and stderr bytes. Defaults to 65536; maximum 1048576. {"maximum": 1048576, "minimum": 1} |
 | `root` | No | `boolean` | `Not declared` | Legacy spelling: true runs through su, false/absent runs as the launcher app user. Prefer backend; a root value contradicting backend is rejected. |
 | `timeoutMilliseconds` | No | `integer` | `30000` | Command timeout in milliseconds. Defaults to 30000. {"maximum": 2147483647, "minimum": 1} |
@@ -9985,7 +9985,7 @@ WebView invocation: `await frecency.command("shell", fields)`. `fields` must con
       "type": "string"
     },
     "command": {
-      "description": "Command run by Frecency. Root is requested by default.",
+      "description": "Command run by Frecency. Runs in the app sandbox by default; pass root=true or backend=root (with the phone-only Root gate on) for su.",
       "maxLength": 8192,
       "type": "string"
     },
@@ -10345,7 +10345,7 @@ WebView invocation: `await frecency.command("shellSessionsList", fields)`. `fiel
 
 ## frecency_shell_stream
 
-Stream command output through SSE log notifications. Opt in with params._meta io.modelcontextprotocol/logLevel=info. timeoutMilliseconds=0 runs until cancellation. Root defaults to true; set false for app permissions.
+Stream command output through SSE log notifications. Opt in with params._meta io.modelcontextprotocol/logLevel=info. timeoutMilliseconds=0 runs until cancellation. Runs in the app sandbox by default (root=false); pass root=true for su (requires the phone-only Root gate on in Frecency Settings, Root access).
 
 Ordinary command: `shellStream`. [Token scope definitions](token-permissions.md#shellstream). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -10357,7 +10357,7 @@ WebView invocation: `await frecency.command("shellStream", fields)`. `fields` mu
 | `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `chunkBytes` | No | `integer` | `4096` | Maximum bytes per output chunk. Output is base64 encoded without a total output limit. {"maximum": 65536, "minimum": 1} |
-| `command` | Yes | `string` | `Not declared` | Command run by Frecency. Root is requested by default. {"maxLength": 8192} |
+| `command` | Yes | `string` | `Not declared` | Command run by Frecency. Runs in the app sandbox by default; pass root=true or backend=root (with the phone-only Root gate on) for su. {"maxLength": 8192} |
 | `root` | No | `boolean` | `Not declared` | Legacy spelling: true runs through su, false/absent runs as the launcher app user. Prefer backend; a root value contradicting backend is rejected. |
 | `timeoutMilliseconds` | No | `integer` | `0` | Deadline in milliseconds. Zero, the default, keeps streaming until stopped or disconnected. {"maximum": 2147483647, "minimum": 0} |
 
@@ -10394,7 +10394,7 @@ WebView invocation: `await frecency.command("shellStream", fields)`. `fields` mu
       "type": "integer"
     },
     "command": {
-      "description": "Command run by Frecency. Root is requested by default.",
+      "description": "Command run by Frecency. Runs in the app sandbox by default; pass root=true or backend=root (with the phone-only Root gate on) for su.",
       "maxLength": 8192,
       "type": "string"
     },

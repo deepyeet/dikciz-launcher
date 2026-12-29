@@ -143,4 +143,6 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_config_seed result migratedCategoriesWidgets` | DW-1 |
 | `frecency_launcher_catalogue result widgetTypes` | DW-1 |
 
+The D29-10 review applied the two D29-10 rows ahead of capture: only the `frecency_shell` and `frecency_shell_stream` sections of `docs/command-reference.md` (and the matching `docs/token-permissions.md` sections) were taken from a fresh generator run, so no document still calls root the default. Every other row is still pending.
+
 At capture: review the live diff against List A only. Any List A difference not listed here, and any listed List A difference absent from the capture, is a finding. List B appearing in answers is expected and must not be treated as a capture deviation.

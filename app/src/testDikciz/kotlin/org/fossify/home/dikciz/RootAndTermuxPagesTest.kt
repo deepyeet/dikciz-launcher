@@ -54,6 +54,10 @@ import org.robolectric.shadows.ShadowSystemClock
 @RunWith(RobolectricTestRunner::class)
 class RootAndTermuxPagesTest : UiStageTest() {
 
+    private companion object {
+        const val AFTER_OFF = "Root access is turned off in Frecency."
+    }
+
     private val running = mutableListOf<ActivityController<DikcizHomeActivity>>()
     private val opened = mutableListOf<DikcizHomeActivity>()
     private lateinit var tempFilesDir: File
@@ -62,6 +66,7 @@ class RootAndTermuxPagesTest : UiStageTest() {
     fun setUp() {
         tempFilesDir = kotlin.io.path.createTempDirectory("d29-10-root-ui").toFile()
         DikcizRootUx.probeInFlight.set(false)
+        DikcizRootUx.probeListener = null
         DikcizRootUx.returnToTermuxAfterPermission = false
         DikcizRootGate.resetForTest()
         DikcizRootGate.attachFilesDirForTest(tempFilesDir)
@@ -77,6 +82,7 @@ class RootAndTermuxPagesTest : UiStageTest() {
         running.clear()
         idle()
         DikcizRootUx.probeInFlight.set(false)
+        DikcizRootUx.probeListener = null
         DikcizRootUx.returnToTermuxAfterPermission = false
         DikcizRootGate.resetForTest()
         DikcizBridges.resetForTest()
@@ -213,7 +219,7 @@ class RootAndTermuxPagesTest : UiStageTest() {
         assertTrue(offTexts, "Off, not checked" in offTexts)
         assertTrue(
             offTexts,
-            "Magisk still allows Frecency. Remove it in Magisk, then tap Check. Until then, limited tokens cannot use app-level shell." in offTexts,
+            "Magisk may still allow Frecency. Remove it in Magisk, then tap Check. Until then, limited tokens cannot use app-level shell." in offTexts,
         )
         assertFalse((offActivity.automationViews.getValue(SEMANTIC_ROOT_TOGGLE) as UiRow).switchChecked)
         offActivity.activeDialog?.dismiss()
@@ -316,10 +322,9 @@ class RootAndTermuxPagesTest : UiStageTest() {
         idle()
         assertEquals(DikcizRootGate.Phase.OffUnchecked, DikcizRootGate.state().phase)
         val afterOff = activity.pageTexts().joinToString("\n")
-        assertTrue(
-            afterOff,
-            "Magisk still allows Frecency. Remove it in Magisk, then tap Check. Until then, limited tokens cannot use app-level shell." in afterOff,
-        )
+        assertTrue(afterOff, AFTER_OFF in afterOff)
+        // The instruction shows once, on the state card, not twice.
+        assertEquals(afterOff, 1, afterOff.split("Remove it in Magisk").size - 1)
 
         // Check with no su returns to NeverOn.
         DikcizRootGate.probeStarter = ProcessStarter {
@@ -347,12 +352,21 @@ class RootAndTermuxPagesTest : UiStageTest() {
         assertTrue(errorTexts, "Could not save Root off state" in errorTexts)
         assertTrue(errorTexts, "still On" in errorTexts)
         assertTrue(errorTexts, "restarts" in errorTexts)
-        val retryButton = activity.automationViews.getValue(SEMANTIC_ROOT_RETRY_OFF)
+        assertTrue(SEMANTIC_ROOT_RETRY_OFF in activity.automationViews)
         assertTrue(DikcizPolicy.isPolicySemanticId(SEMANTIC_ROOT_RETRY_OFF))
+
+        // The warning outlives the page: the disk is still On.
+        activity.activeDialog?.dismiss()
+        activity.showRootAccessSettings()
+        idle()
+        val reopened = activity.pageTexts().joinToString("\n")
+        assertTrue(reopened, "Could not save Root off state" in reopened)
+        assertTrue(SEMANTIC_ROOT_RETRY_OFF in activity.automationViews)
+        val retryOnReopened = activity.automationViews.getValue(SEMANTIC_ROOT_RETRY_OFF)
 
         // Synthetic click on Retry is refused.
         DikcizRootGate.writeFileForTest = null
-        retryButton.performClick()
+        retryOnReopened.performClick()
         idle()
         assertTrue(SEMANTIC_ROOT_RETRY_OFF in activity.automationViews)
 
@@ -360,6 +374,8 @@ class RootAndTermuxPagesTest : UiStageTest() {
         fingerTap(activity.automationViews.getValue(SEMANTIC_ROOT_RETRY_OFF))
         idle()
         assertFalse(SEMANTIC_ROOT_RETRY_OFF in activity.automationViews)
+        val recovered = activity.pageTexts().joinToString("\n")
+        assertFalse(recovered, "Could not save" in recovered)
         DikcizRootGate.attachFilesDirForTest(tempFilesDir)
         assertEquals(DikcizRootGate.Phase.OffUnchecked, DikcizRootGate.state().phase)
     }
@@ -424,6 +440,131 @@ class RootAndTermuxPagesTest : UiStageTest() {
         fingerTap(confirm)
         idle()
         assertEquals(DikcizRootGate.Phase.OffUnchecked, DikcizRootGate.state().phase)
+    }
+
+    private fun DikcizHomeActivity.openResetConfirmation() {
+        fingerTap(automationViews.getValue(SEMANTIC_ROOT_RESET))
+        idle()
+        assertTrue(activeDialog is AlertDialog)
+    }
+
+    private fun DikcizHomeActivity.assertResetBackedOut(phase: DikcizRootGate.Phase) {
+        assertEquals(phase, DikcizRootGate.state().phase)
+        assertTrue(activeDialog is UiPage)
+        val texts = pageTexts().joinToString("\n")
+        assertFalse(texts, AFTER_OFF in texts)
+    }
+
+    private fun cancelAndBackOutOfReset(activity: DikcizHomeActivity, phase: DikcizRootGate.Phase) {
+        activity.openResetConfirmation()
+        (activity.activeDialog as AlertDialog).getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        idle()
+        activity.assertResetBackedOut(phase)
+
+        activity.openResetConfirmation()
+        @Suppress("DEPRECATION")
+        (activity.activeDialog as AlertDialog).onBackPressed()
+        idle()
+        activity.assertResetBackedOut(phase)
+    }
+
+    @Test
+    fun cancelOrBackOnResetWhileOnChangesNothingAndSaysNothing() {
+        DikcizRootGate.probeStarter = ProcessStarter { fakeProcess(0, "uid=0(root)\n") }
+        DikcizRootGate.turnOn(DikcizActor.ownerUi("test"))
+        val activity = launch { showRootAccessSettings() }
+        cancelAndBackOutOfReset(activity, DikcizRootGate.Phase.On)
+
+        // A confirmed reset does report it.
+        activity.openResetConfirmation()
+        fingerTap(activity.automationViews.getValue("$SEMANTIC_ROOT_RESET:confirm"))
+        idle()
+        assertEquals(DikcizRootGate.Phase.OffUnchecked, DikcizRootGate.state().phase)
+        val texts = activity.pageTexts().joinToString("\n")
+        assertTrue(texts, AFTER_OFF in texts)
+    }
+
+    @Test
+    fun cancelOrBackOnResetWhileDamagedChangesNothingAndSaysNothing() {
+        val gateFile = File(tempFilesDir, "control/root-gate.json")
+        gateFile.parentFile?.mkdirs()
+        gateFile.writeText("{corrupt")
+        DikcizRootGate.attachFilesDirForTest(tempFilesDir)
+        val activity = launch { showRootAccessSettings() }
+        cancelAndBackOutOfReset(activity, DikcizRootGate.Phase.Damaged)
+    }
+
+    @Test
+    fun failedResetSaveKeepsWarningAcrossReopenWithoutSuccessMessage() {
+        DikcizRootGate.probeStarter = ProcessStarter { fakeProcess(0, "uid=0(root)\n") }
+        DikcizRootGate.turnOn(DikcizActor.ownerUi("test"))
+        DikcizRootGate.writeFileForTest = { _, _ -> throw IOException("No space left on device") }
+        val activity = launch { showRootAccessSettings() }
+        activity.openResetConfirmation()
+        fingerTap(activity.automationViews.getValue("$SEMANTIC_ROOT_RESET:confirm"))
+        idle()
+
+        repeat(2) {
+            val texts = activity.pageTexts().joinToString("\n")
+            assertTrue(texts, "Could not save the reset Root state" in texts)
+            assertFalse(texts, AFTER_OFF in texts)
+            activity.activeDialog?.dismiss()
+            activity.showRootAccessSettings()
+            idle()
+        }
+    }
+
+    @Test
+    fun pageReopenedDuringProbeShowsTheOutcomeInsteadOfStayingOnChecking() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        DikcizRootGate.probeStarter = ProcessStarter {
+            started.countDown()
+            assertTrue(release.await(5, TimeUnit.SECONDS))
+            fakeProcess(0, "uid=0(root)\n")
+        }
+        val activity = launch { showRootAccessSettings() }
+        fingerTap(activity.automationViews.getValue(SEMANTIC_ROOT_TOGGLE))
+        idle()
+        assertTrue(started.await(3, TimeUnit.SECONDS))
+
+        activity.activeDialog?.dismiss()
+        activity.showRootAccessSettings()
+        idle()
+        assertTrue("Checking root access" in activity.pageTexts().joinToString("\n"))
+
+        release.countDown()
+        awaitProbeDone()
+        val texts = activity.pageTexts().joinToString("\n")
+        assertFalse(texts, "Checking root access" in texts)
+        assertTrue(texts, "Root access is on." in texts)
+        assertTrue(activity.automationViews.getValue(SEMANTIC_ROOT_TOGGLE).isEnabled)
+        assertTrue(activity.automationViews.getValue(SEMANTIC_ROOT_CHECK).isEnabled)
+    }
+
+    @Test
+    fun tokenEditorShowsShellWarningWhenFullOwnerAccessIsTicked() {
+        val activity = launch {
+            remoteAccessAuth.setPasswordFromPhone("invented-passphrase-1234".toCharArray())
+            DikcizRemoteTokensSettings(this, remoteAccessAuth) { dialog, views ->
+                showActiveDialog(dialog, policyDialog = true, onShown = {
+                    views().forEach { (id, view) -> registerAutomationView(id, view) }
+                })
+            }.show()
+        }
+        activity.automationViews.getValue("remote-tokens:create").performClick()
+        idle()
+        val owner = activity.automationViews.getValue("remote-tokens:grant:owner")
+        val warning = activity.automationViews.getValue("remote-tokens:shell-warning")
+        assertEquals(View.GONE, warning.visibility)
+
+        owner.performClick()
+        idle()
+        assertEquals(View.VISIBLE, warning.visibility)
+
+        owner.performClick()
+        idle()
+        assertEquals(View.GONE, warning.visibility)
     }
 
     @Test

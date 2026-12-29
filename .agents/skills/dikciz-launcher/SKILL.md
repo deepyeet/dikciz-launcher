@@ -19,7 +19,7 @@ Use this skill to install and operate Dikciz, not to develop its Android source 
 
 ## Security & safety
 
-Operate only the selected owner-controlled device and requested resources. Reset, uninstall, SMS, file changes, privileged commands and permission changes require the owner's requested scope. A connection request alone does not authorize them. Use the configured secret environment for bearer credentials; never include them in prompts, command arguments or tracked files. Native commands use Android permissions; root shell is separate and defaults to root unless `root: false` is supplied.
+Operate only the selected owner-controlled device and requested resources. Reset, uninstall, SMS, file changes, privileged commands and permission changes require the owner's requested scope. A connection request alone does not authorize them. Use the configured secret environment for bearer credentials; never include them in prompts, command arguments or tracked files. Native commands use Android permissions. Shell runs in the app sandbox by default; root needs `root: true` or `backend: "root"` and the owner's phone-only Root access gate.
 
 ## When to use
 
@@ -80,7 +80,7 @@ Read [operations](references/operations.md) for files, notification management a
 
 ## Boundaries and completion
 
-An installation or connection request does not authorize resetting the home, uninstalling apps, replacing all configuration, enabling device administration, or running privileged shell commands. Explain the effect and obtain explicit approval for those operations. `shell` requests root by default; set `root: false` when app-sandbox execution is intended. Do not fall back to root after a denied action.
+An installation or connection request does not authorize resetting the home, uninstalling apps, replacing all configuration, enabling device administration, or running privileged shell commands. Explain the effect and obtain explicit approval for those operations. `shell` runs in the app sandbox by default (`root: false`); request root only with approval, using `root: true` or `backend: "root"` (requires the phone-only Root access gate in Frecency Settings, Root access). Do not fall back to root after a denied action.
 
 Preserve `/sdcard/Dikciz/` and the user's existing home. Keep bearer passwords in the user's secret environment, never in command arguments or public files. Forward only the selected device's ports to host loopback.
 
