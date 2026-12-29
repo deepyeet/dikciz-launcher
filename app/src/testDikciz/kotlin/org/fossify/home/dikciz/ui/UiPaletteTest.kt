@@ -64,6 +64,18 @@ class UiPaletteTest {
     }
 
     @Test
+    fun cssVariablesKeepTransparency() {
+        val css = UiPalette.default(dark = true).copy(
+            surface = 0x80112233.toInt(),
+            divider = 0x00445566,
+        ).cssVariables()
+        assertTrue(css, "--fr-surface:#11223380;" in css)
+        assertTrue(css, "--fr-divider:#44556600;" in css)
+        // Opaque colours keep the six digit form.
+        assertTrue(css, "--fr-background:#121317;" in css)
+    }
+
+    @Test
     fun shippedThemesPassContrast() {
         val palettes = listOf(
             "default-dark" to UiPalette.default(true),

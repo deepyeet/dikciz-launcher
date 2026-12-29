@@ -988,12 +988,17 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     assert.deepEqual(labels(w), ["Calendar", "Camera"]);
     const projectionsBefore = w.sandbox.frecency.calls
         .filter(c => c.type === "dataProjection").length;
+    const iconReads = () => w.sandbox.frecency.calls
+        .filter(c => c.type === "appIcon").length;
+    const iconReadsBefore = iconReads();
     w.fireWindow("frecency-package-change");
     await flush();
     assert.ok(w.sandbox.frecency.calls
         .filter(c => c.type === "dataProjection").length >
         projectionsBefore,
         "package change re-reads the pool immediately");
+    assert.ok(iconReads() > iconReadsBefore,
+        "package change (update or pause) re-reads icons");
     assert.deepEqual(labels(w), ["Calendar", "Camera"],
         "package change preserves the filter");
     w.fireWindow("frecency-home-return");

@@ -184,6 +184,8 @@ class DikcizHomeActivity : Activity() {
         configureLauncherControl()
         refreshDock(userInitiated = false)
         if (appDrawerInitialized()) drawerHost.redrawIcons()
+        // Frequent drops its document's icons and reads them again.
+        notifyHtmlWidgetsPackageChange()
     }
 
     private val launcherAppsPackageCallback =
@@ -4036,9 +4038,12 @@ class DikcizHomeActivity : Activity() {
             reduceMotion = appearance.reduceMotion,
             hapticsEnabled = appearance.haptics,
         )
-        appIconCache.applyAppearance(
-            appearance.iconShape, appearance.themedIcons,
-        )
+        // HTML widgets keep icons in their own document; the
+        // surface rebuild that follows an appearance or theme
+        // change (renderConfiguration) loads them afresh.
+        if (appIconCache.applyAppearance(appearance.iconShape, appearance.themedIcons)) {
+            DikcizAppIcon.evictAllMemory()
+        }
         LauncherDesignTokens.iconSize = appearance.iconSize
         LauncherDesignTokens.labelLines = appearance.labelLines
         LauncherDesignTokens.fontScale =

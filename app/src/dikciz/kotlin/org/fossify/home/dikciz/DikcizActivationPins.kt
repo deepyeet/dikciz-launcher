@@ -118,6 +118,7 @@ internal object DikcizActivationPins {
             "b350d666671568e8954709bb2d7fb954c837a12d0ec51f1799964d39117e61e2",
             "c14432fdef21ad2af0e6aeead6c64e6b4fdd72e7eceea14571c679111ded85f8",
             "cfa13b5bb358346265882fe5c69709ab759edcd885e27857a41a9abd3ac77253",
+            "215fcb00f4679117e5666ba6bf856a788f42b7e8788fd9949418820194c07252",
         ),
         "agenda" to setOf(
             "c9fe2913fe8590bcfe74ebb782c5ec6aaa31f9c7f80ea1630cc163bd5b40bb8d",
@@ -128,6 +129,7 @@ internal object DikcizActivationPins {
             "dce573bd08eee6e1c2072e7e89bc8d75cfeb7bd20dfe033a17c89b7288bbbe54",
             "f689969684352fc082a78f8dce2a50729e4b30fea80684655446b8e6bf58ebfb",
             "ffd9a0ca4c702a919c2ec88f2e587350433b390ad37eb79539e089621c48a632",
+            "f81d6f36ffe51db7e6e0c15eebfd4f5cf6f461d9a7703101f5e690c92a864152",
         ),
         "contacts-quick" to setOf(
             "e90d8ef33a83d5132efc17429158568e2dcf5246319e3b5a89a19fd0dce5f143",
@@ -136,6 +138,7 @@ internal object DikcizActivationPins {
             "5d66346e45fef9c4d22efb4f52cec48047a35583e1f793f567a6f9e99e92240c",
             "a6c40457076d8513fd8a24777cd3859bab9904586daf8b98c25d3b52568e4479",
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
+            "75f0ba6bc2df25732670f6804a6283f2c272bf872b94bb0e48fb8bba7db35f2f",
         ),
         "frecency-apps" to setOf(
             // D29-5 review: terminal fit shed and status
@@ -273,6 +276,7 @@ internal object DikcizActivationPins {
             "81b01aacd76c9bde986d924842b5a5b285f6920c552e41f618a73ec6f9857260",
             "b7cb250aaacf8cb1ccdb4ce1df4780ad71a08f171d3e9db096e23d22036913aa",
             "e09cfcac97ae61dfeb91c980c0098b19694e1723ac85d5eae841793e5e0690b3",
+            "78c70ac0e9b357df4c3dfdb0fcc3c1500187c7b704c82a945a623fc677260e83",
         ),
         "device-status" to setOf(
             "4392ba1e3e7f350a104811fdd45c71ce258f383983e6d1622e51564656ea3c2f",
@@ -284,6 +288,7 @@ internal object DikcizActivationPins {
             "a79768e3046683fb5d48d1571b0aa507ebc23eac8dddeb6478ea73b8d36049eb",
             "c1744a61aed10a41940aac057a8dc2c87b964be79e22134bd711ea6461cb571a",
             "f7a7adf123c89c0990f6dede55c69dc7c021fdfa56e3c67629392ce905e5a8f3",
+            "90cf0a4c6286a425fe9585d0b0c2624b6cda110855289146151d6464b2dc3101",
         ),
         "clock-alarm" to setOf(
             // PL-5.9: kit colour vars, 1.5x font scale + scroll, reduced motion.
@@ -299,16 +304,19 @@ internal object DikcizActivationPins {
             "c2c867c3e3dad2b052258409d6783010bea82aff5a5b0e4b3f9ad92c97f5c48c",
             "e21339922bd97cfce2f0370eeb8fd6355d2732f9123f9420aef261cc99b6a6fb",
             "e02d145ac6cc3202085c10f95f2890723049844f61197dea7fdb9db17e5ab39e",
+            "15b2efaaf6237737627bd3b2ea4ab5343154a7ea04b567a6435920fe04238697",
         ),
         "muse-status" to setOf(
             "6e7f504aa22af946e4937df63a74db22d9cb2c03f8829570f20abeec707ec2fc",
             "4d28d8fab8e68e034215c5ed0d95fd1b9c622212ed1017c03d4313fb8330d810",
+            "d28fac0aa04770c1cc1f45f49bf0baf120b5d39861c0368e7cacdb06230fae12",
         ),
         "weather" to setOf(
             "278ba5aa68c73254ffe32b7331b3250435f95c545f1c20b3f105deeee1e293ae",
             "1590b52d46616bc2717b92623b3d412d7c6595ff1b157a3e96f5dd5caf5d75c3",
             "f608309afdabfc03d0c52136dcdef2244ce9b1cb5204d7f9c9e68e53281d4efb",
             "b3d46284199018b1d7067695d5b4dfe5472c4c627263142c949a72aa60acd3f4",
+            "6aeb8beca8139843841ae1fd2c4fbe1e519137a0cd62c50ce369c3259922af02",
         ),
     )
 

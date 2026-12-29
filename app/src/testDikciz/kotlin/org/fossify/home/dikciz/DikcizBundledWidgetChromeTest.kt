@@ -1,6 +1,7 @@
 package org.fossify.home.dikciz
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -129,6 +130,100 @@ class DikcizBundledWidgetChromeTest {
         assertTrue(css.contains("--label-block"))
         assertTrue(css.contains(".letter-pad"))
         assertTrue(css.contains("touch-action:none"))
+    }
+
+    /** Ship the shared core; scripts/sync-widget-css.py lists the same eight. */
+    private val singleFrame = listOf(
+        "agenda", "clock-alarm", "frecency-apps", "device-status",
+        "contacts-quick", "notifications-important", "weather", "muse-status",
+    )
+
+    /** Hand-written stacked cards: deliberately keep their own inner card. */
+    private val innerCard = listOf("command-deck", "home-dashboard", "quick-apps", "quick-note")
+
+    private fun withoutComments(css: String): String = css.replace(Regex("(?s)/\\*.*?\\*/"), "")
+
+    /** Declaration blocks of rules whose selector ends on the card itself. */
+    private fun cardRules(css: String): List<String> =
+        Regex("([^{}]+)\\{([^{}]*)\\}").findAll(withoutComments(css))
+            .filter { rule ->
+                rule.groupValues[1].split(',').any { it.trim().matches(Regex("(\\.[\\w-]+)*\\.card(\\.[\\w-]+)*")) }
+            }
+            .map { it.groupValues[2] }
+            .toList()
+
+    @Test
+    fun sharedCoreWidgetsLeaveTheFrameToTheLauncher() {
+        for (packageId in singleFrame) {
+            val rules = cardRules(source(packageId, "style.css"))
+            assertTrue(packageId, rules.any { "background:transparent" in it })
+            val painted = rules.flatMap { it.split(';') }.map { it.trim() }.filter {
+                it.startsWith("background") || it.startsWith("border") || it.startsWith("box-shadow")
+            }
+            assertEquals(
+                packageId,
+                listOf("border:0", "border-radius:0", "background:transparent"),
+                painted,
+            )
+        }
+    }
+
+    @Test
+    fun stackedCardWidgetsKeepTheirInnerCard() {
+        val packages = library().listFiles().orEmpty()
+            .filter { it.isDirectory && !it.name.startsWith("_") }
+            .map { it.name }
+        assertEquals(innerCard.sorted(), (packages - singleFrame.toSet()).sorted())
+        for (packageId in innerCard) {
+            val rule = cardRules(source(packageId, "style.css")).first()
+            assertTrue(packageId, "border:1px solid var(--fr-outline" in rule)
+            assertTrue(packageId, "background:var(--fr-surface" in rule)
+        }
+    }
+
+    /**
+     * Shared widget colours come from the theme: raw colours are only
+     * var() fallbacks, shadows, masks, or the neutral scrim an older
+     * WebView without color-mix gets.
+     */
+    @Test
+    fun sharedCssColoursFollowTheTheme() {
+        val variable = Regex("var\\([^()]*(\\([^()]*\\))?[^()]*\\)")
+        val literal = Regex("#[0-9a-fA-F]{3,8}\\b(?![\\w-])|rgba?\\(")
+        val found = mutableListOf<String>()
+        for (file in File(library(), "_shared").listFiles().orEmpty()) {
+            var css = withoutComments(file.readText())
+            while (variable.containsMatchIn(css)) css = variable.replace(css, "V")
+            css.split(';', '{', '}')
+                .filter { literal.containsMatchIn(it) }
+                .filterNot { declaration ->
+                    val property = declaration.substringBefore(':').trim()
+                    "shadow" in property || "mask" in property || "drop-shadow(" in declaration
+                }
+                .forEach { found += "${file.name} ${it.trim()}" }
+        }
+        assertEquals(listOf("frecency-apps.css background:rgba(128,128,128,.35)"), found)
+    }
+
+    @Test
+    fun colorMixComesAfterAnRgbaFallback() {
+        var mixes = 0
+        for (file in File(library(), "_shared").listFiles().orEmpty()) {
+            for (rule in Regex("\\{([^{}]*)\\}").findAll(withoutComments(file.readText()))) {
+                val declarations = rule.groupValues[1].split(';')
+                declarations.forEachIndexed { index, declaration ->
+                    if ("color-mix(" !in declaration) return@forEachIndexed
+                    mixes++
+                    val property = declaration.substringBefore(':')
+                    val earlier = declarations.take(index)
+                    assertTrue(
+                        "${file.name} $property",
+                        earlier.any { it.startsWith("$property:rgba(") },
+                    )
+                }
+            }
+        }
+        assertEquals(1, mixes)
     }
 
     @Test

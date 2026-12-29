@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
 import android.os.Build
 import android.util.Base64
 import android.util.LruCache
@@ -36,6 +37,16 @@ import org.json.JSONObject
  *   the Frequent widget (PNG remains the default);
  * - [preload] warms memory+disk off the main thread at
  *   catalogue prewarm.
+ *
+ * Pixels come from the native icon renderer with the
+ * appearance [DikcizAppIconCache] holds (icon shape,
+ * themed icons and their two colours), and a paused app
+ * is greyed as it is natively. Both cache tiers key on
+ * all of that plus the package lastUpdateTime.
+ *
+ * Personal-profile activities only: a work copy
+ * (`component#u<serial>`) does not resolve here, so this
+ * path never draws a work mark.
  */
 internal object DikcizAppIcon {
     private val cache = object : LruCache<String, String>(MAXIMUM_CACHE_BYTES) {
@@ -48,6 +59,8 @@ internal object DikcizAppIcon {
             .filter { key -> key.startsWith(prefix) }
             .forEach(cache::remove)
     }
+
+    fun evictAllMemory() = cache.evictAll()
 
     /** Bucket requested pixels so surfaces share cache entries. */
     internal fun bucketSize(sizePixels: Int): Int = when {
@@ -143,10 +156,17 @@ internal object DikcizAppIcon {
         size: Int,
         format: String,
     ): String? {
+        val look = DikcizAppIconCache.shared(context).appearance()
+        val paused = DikcizAppState.isPaused(
+            context,
+            component.packageName,
+            AppTargetKey.PERSONAL_USER_SERIAL,
+        )
+        val updated = lastUpdateTime(context, component.packageName)
         val cacheKey =
-            "${component.flattenToString()}@$size.$format"
+            "${component.flattenToString()}@$size.$format${look.key}|$paused|$updated"
         cache.get(cacheKey)?.let { return it }
-        val diskFile = diskFile(context, component, size, format)
+        val diskFile = updated?.let { diskFile(context, component, format, cacheKey) }
         if (diskFile != null && diskFile.isFile) {
             try {
                 val encoded = Base64.encodeToString(
@@ -175,15 +195,11 @@ internal object DikcizAppIcon {
                     info.packageName == component.packageName &&
                     info.name == component.className
             } ?: return null
-        val bitmap = Bitmap.createBitmap(
-            size,
-            size,
-            Bitmap.Config.ARGB_8888,
-        )
+        var bitmap = look.render(resolved.loadIcon(context.packageManager), size)
+        if (paused) {
+            bitmap = greyed(context, bitmap)
+        }
         val bytes = try {
-            val icon = resolved.loadIcon(context.packageManager).mutate()
-            icon.setBounds(0, 0, size, size)
-            icon.draw(Canvas(bitmap))
             ByteArrayOutputStream().use { output ->
                 val compressFormat = when {
                     format != FORMAT_WEBP ->
@@ -225,26 +241,31 @@ internal object DikcizAppIcon {
         return encoded
     }
 
+    private fun greyed(context: Context, source: Bitmap): Bitmap {
+        val result = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+        val icon = DikcizAppState.greyed(BitmapDrawable(context.resources, source))
+        icon.setBounds(0, 0, source.width, source.height)
+        icon.draw(Canvas(result))
+        source.recycle()
+        return result
+    }
+
     // detekt: platform probe - package lookup failure disables the disk cache for this icon
     @Suppress("TooGenericExceptionCaught")
+    private fun lastUpdateTime(context: Context, packageName: String): Long? = try {
+        context.packageManager.getPackageInfo(packageName, 0).lastUpdateTime
+    } catch (ignored: Exception) {
+        null
+    }
+
     private fun diskFile(
         context: Context,
         component: ComponentName,
-        size: Int,
         format: String,
-    ): File? {
-        val updated = try {
-            context.packageManager
-                .getPackageInfo(component.packageName, 0)
-                .lastUpdateTime
-        } catch (ignored: Exception) {
-            return null
-        }
+        cacheKey: String,
+    ): File {
         val digest = MessageDigest.getInstance("SHA-256")
-            .digest(
-                "${component.flattenToString()}@$size.$format.$updated"
-                    .toByteArray(Charsets.UTF_8),
-            )
+            .digest(cacheKey.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
         // Per-package directory so eviction/update cleanup
         // is one delete; package names are path-safe.

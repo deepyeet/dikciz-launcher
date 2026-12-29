@@ -7,7 +7,10 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:transparent}
 body{color:var(--ink);font-family:system-ui,sans-serif;font-size:calc(14px * var(--fr-font-scale,1));line-height:1.45;-webkit-tap-highlight-color:transparent}
-.card{height:100%;padding:16px;border:1px solid var(--outline);border-radius:20px;background:var(--surface);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column}
+/* One frame: the launcher draws background, border and corner
+   radius natively behind the transparent WebView, so the card
+   paints none of them. */
+.card{height:100%;padding:16px;border:0;border-radius:0;background:transparent;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column}
 .card::-webkit-scrollbar{display:none}
 .card.compact{padding:12px}
 p{margin:0}
@@ -44,7 +47,7 @@ ul{list-style:none;margin:0;padding:0}
 .battery .bolt{color:var(--accent);line-height:0}
 .battery .bolt svg{width:22px;height:22px}
 .battery.low .display{color:var(--accent-warm)}
-.bar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);margin:10px 0 14px;overflow:hidden}
+.bar{height:5px;border-radius:3px;background:var(--fr-surface-strong,rgba(255,255,255,.08));margin:10px 0 14px;overflow:hidden}
 .bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
 .low .bar i{background:var(--accent-warm)}
 .figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}

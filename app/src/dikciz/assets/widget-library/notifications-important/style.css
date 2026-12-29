@@ -7,7 +7,10 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:transparent}
 body{color:var(--ink);font-family:system-ui,sans-serif;font-size:calc(14px * var(--fr-font-scale,1));line-height:1.45;-webkit-tap-highlight-color:transparent}
-.card{height:100%;padding:16px;border:1px solid var(--outline);border-radius:20px;background:var(--surface);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column}
+/* One frame: the launcher draws background, border and corner
+   radius natively behind the transparent WebView, so the card
+   paints none of them. */
+.card{height:100%;padding:16px;border:0;border-radius:0;background:transparent;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column}
 .card::-webkit-scrollbar{display:none}
 .card.compact{padding:12px}
 p{margin:0}

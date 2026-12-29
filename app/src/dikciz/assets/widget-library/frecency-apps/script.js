@@ -1180,7 +1180,11 @@
         // Install/uninstall/update: re-read the pool now
         // instead of waiting for visibility or the 60s
         // interval. The held filter is preserved and
-        // re-applied to the fresh pool by refresh().
+        // re-applied to the fresh pool by refresh(). An update
+        // or a pause changes an icon's pixels, so the icons
+        // held by this document are read again too.
+        iconCache.clear();
+        iconFailedAt.clear();
         refresh();
     });
     document.addEventListener("visibilitychange", () => {

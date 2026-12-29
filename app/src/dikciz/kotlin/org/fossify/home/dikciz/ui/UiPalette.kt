@@ -37,7 +37,12 @@ internal data class UiPalette(
 ) {
     /** CSS variables for bundled widgets (--fr-*), plan 1.2. */
     fun cssVariables(): String {
-        fun hex(argb: Int): String = "#%06X".format(argb and 0xFFFFFF)
+        // CSS puts alpha last (#RRGGBBAA). Opaque colours stay #RRGGBB.
+        fun hex(argb: Int): String {
+            val rgb = "#%06X".format(argb and 0xFFFFFF)
+            val alpha = argb ushr 24
+            return if (alpha == 0xFF) rgb else rgb + "%02X".format(alpha)
+        }
         return ":root{" +
             "--fr-background:${hex(background)};" +
             "--fr-surface:${hex(surface)};" +

@@ -17,6 +17,32 @@ import org.fossify.home.dikciz.ui.UiTheme
 import org.json.JSONObject
 
 /**
+ * Everything besides the source drawable and the size that decides
+ * an app icon's pixels. [key] changes whenever they would.
+ */
+internal data class IconAppearance(
+    val shape: IconShape,
+    val themedIcons: Boolean,
+    val accentContainer: Int,
+    val onAccentContainer: Int,
+) {
+    val key: String
+        get() {
+            val themeSuffix = if (themedIcons) {
+                "|${accentContainer.toUInt().toString(16)}:" +
+                    onAccentContainer.toUInt().toString(16)
+            } else {
+                ""
+            }
+            return "|${shape.persistedValue}|$themedIcons$themeSuffix"
+        }
+
+    fun render(drawable: Drawable, sizePixels: Int): Bitmap = AppIconRenderer.render(
+        drawable, sizePixels, shape, themedIcons, accentContainer, onAccentContainer,
+    )
+}
+
+/**
  * PL-3.1/3.2 bounded icon store for every surface.
  *
  * Exact size per request (no bucketing, never cropped
@@ -122,7 +148,7 @@ internal class DikcizAppIconCache(
      */
     fun peek(targets: Collection<AppTargetKey>): Map<String, Drawable> {
         val wanted = targets.associateBy { it.serializedKey() }
-        val style = styleSuffix(shape, themedIcons)
+        val style = appearance().key
         val best = HashMap<String, Bitmap>()
         synchronized(lock) {
             cache.snapshot().forEach { (key, entry) ->
@@ -140,16 +166,10 @@ internal class DikcizAppIconCache(
         }
     }
 
-    /** The part of a cache key that changes with shape, theming and palette. */
-    private fun styleSuffix(shapeNow: IconShape, themedNow: Boolean): String {
+    /** The appearance icons are drawn with now. */
+    fun appearance(): IconAppearance {
         val palette = UiTheme.current
-        val themeSuffix = if (themedNow) {
-            "|${palette.accentContainer.toUInt().toString(16)}:" +
-                palette.onAccentContainer.toUInt().toString(16)
-        } else {
-            ""
-        }
-        return "|${shapeNow.persistedValue}|$themedNow$themeSuffix"
+        return IconAppearance(shape, themedIcons, palette.accentContainer, palette.onAccentContainer)
     }
 
     /** Personal-copy icon for one activity component. */
@@ -256,12 +276,8 @@ internal class DikcizAppIconCache(
         load: () -> Drawable?,
     ): Drawable {
         val size = sizePixels.coerceIn(1, MAXIMUM_ICON_PIXELS)
-        val palette = UiTheme.current
-        val shapeAtRequest = shape
-        val themedAtRequest = themedIcons
-        val accentContainer = palette.accentContainer
-        val onAccentContainer = palette.onAccentContainer
-        val fullKey = key + styleSuffix(shapeAtRequest, themedAtRequest)
+        val look = appearance()
+        val fullKey = key + look.key
         synchronized(lock) {
             cache.get(fullKey)?.let {
                 return BitmapDrawable(appContext.resources, it.bitmap)
@@ -274,7 +290,7 @@ internal class DikcizAppIconCache(
             }
         }
         val placeholder = AppIconRenderer.placeholder(
-            size, shapeAtRequest, palette.surfaceStrong,
+            size, look.shape, UiTheme.current.surfaceStrong,
         )
         val entry = Entry(packageName = packageName, bitmap = placeholder)
         val loadToken = synchronized(lock) {
@@ -298,12 +314,7 @@ internal class DikcizAppIconCache(
         }
         executor.execute {
             val rendered = runCatching {
-                load()?.let { drawable ->
-                    AppIconRenderer.render(
-                        drawable, size, shapeAtRequest, themedAtRequest,
-                        accentContainer, onAccentContainer,
-                    )
-                }
+                load()?.let { drawable -> look.render(drawable, size) }
             }.getOrNull()
             if (rendered == null) {
                 synchronized(lock) {
@@ -357,8 +368,8 @@ internal class DikcizAppIconCache(
         }
     }
 
-    /** Shape, themed toggle, or themed palette changed: entries are stale. */
-    fun applyAppearance(shape: IconShape, themedIcons: Boolean) {
+    /** Shape, themed toggle, or themed palette changed: entries are stale. True when they did. */
+    fun applyAppearance(shape: IconShape, themedIcons: Boolean): Boolean {
         val palette = UiTheme.current
         synchronized(lock) {
             val paletteChangedWhileThemed = themedIcons && (
@@ -369,7 +380,7 @@ internal class DikcizAppIconCache(
                 this.themedIcons == themedIcons &&
                 !paletteChangedWhileThemed
             ) {
-                return
+                return false
             }
             this.shape = shape
             this.themedIcons = themedIcons
@@ -384,6 +395,7 @@ internal class DikcizAppIconCache(
             cache.evictAll()
             inFlight.clear()
         }
+        return true
     }
 
     fun clear() {

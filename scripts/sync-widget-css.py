@@ -13,6 +13,12 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "app/src/dikciz/assets/widget-library"
 SHARED = LIBRARY / "_shared"
+# A package listed here ships the shared core, whose `.card` paints
+# nothing: the launcher's native frame is its only frame.
+# command-deck, home-dashboard, quick-apps and quick-note are
+# deliberately not listed. Their hand-written style.css keeps an
+# inner card per `.card` section (command-deck and home-dashboard
+# stack several in one widget).
 PACKAGES = [
     "agenda", "clock-alarm", "frecency-apps",
     "device-status", "contacts-quick", "notifications-important",

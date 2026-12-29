@@ -4,7 +4,7 @@
 .battery .bolt{color:var(--accent);line-height:0}
 .battery .bolt svg{width:22px;height:22px}
 .battery.low .display{color:var(--accent-warm)}
-.bar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);margin:10px 0 14px;overflow:hidden}
+.bar{height:5px;border-radius:3px;background:var(--fr-surface-strong,rgba(255,255,255,.08));margin:10px 0 14px;overflow:hidden}
 .bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
 .low .bar i{background:var(--accent-warm)}
 .figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
