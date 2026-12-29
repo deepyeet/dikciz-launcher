@@ -99,6 +99,17 @@ WebSocket, Streamable HTTP MCP and plain HTTP expose the same launcher command t
 
 For exact commands and MCP tools, read [automation control](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/automation-control.md) and query the live contract. Do not manufacture a remote command by copying an action name. Match WebSocket replies by request ID while handling interleaved events. For MCP, use modern stateless discovery or the negotiated legacy initialization/session flow advertised by the server.
 
+## Bridges
+
+Owner-enabled bridges (Termux, Tasker, Muse, share routing,
+typed intents) are documented in the packaged guide
+frecency://docs/guides/bridges and docs/bridges.md; read that
+before using them. Tasker: taskerRun can fail
+tasker_no_receiver when no receiver exists for the fixed
+ACTION_TASK broadcast (market package included), and
+taskerList reports globalsSource=varlist|unavailable for
+global variable names.
+
 ## Access, logs and verification
 
 Android owns runtime permissions, special access, roles and root approval. Notification listening, Do Not Disturb control, Accessibility, Health Connect, exact alarms, battery exemptions, file access and Device Administration have separate setup requirements. Use `automationStatus` and the phone's Automation access screen to distinguish unsupported, unavailable and not-yet-granted access. A broad manifest declaration is not permission to grant everything.
