@@ -1,0 +1,3652 @@
+{
+ "devCvRows": 2200,
+ "notes": [
+  "B1 margin recalibrated on pruned OOF scores to 1.9 (transferred EXP-3 margin collapsed coverage across pruning).",
+  "B1 combined winners did not beat the best pruned single-variable record; B1 falls back to that config for EXP-11..16.",
+  "Hierarchical pooling adopted",
+  "EXP-12: keeping pkg_sub (ablation did not beat prev winner).",
+  "EXP-13: keeping unicode_cjk (ablation did not beat prev winner).",
+  "EXP-14: keeping main_act (ablation did not beat prev winner).",
+  "EXP-16 runs in CL-10 with augmentation-v2 rows."
+ ],
+ "objective": "tier2 bucket>=0.88 leaf>=0.76 ece<=0.08, tier1 bucket>=0.85; max coverage then Wilson low",
+ "records": [
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-0",
+   "metrics": {
+    "bucketPrecision": 0.8,
+    "bucketWilson95": [
+     0.7689,
+     0.8279
+    ],
+    "coverage": 0.3205,
+    "covered": 705,
+    "ece": null,
+    "financeCoverage": 0.1727,
+    "foldWeightNorms": [
+     93.9759,
+     93.697,
+     95.3377,
+     93.6285,
+     93.7579
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7518,
+    "leafWilson95": [
+     0.7186,
+     0.7822
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": null,
+   "value": null,
+   "variable": null
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 40,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-1",
+   "metrics": {
+    "bucketPrecision": 0.7991,
+    "bucketWilson95": [
+     0.7677,
+     0.8273
+    ],
+    "coverage": 0.3145,
+    "covered": 692,
+    "ece": null,
+    "financeCoverage": 0.1727,
+    "foldWeightNorms": [
+     92.1766,
+     91.8095,
+     93.3802,
+     91.6499,
+     91.8077
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7558,
+    "leafWilson95": [
+     0.7224,
+     0.7863
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-0",
+   "value": 40,
+   "variable": "epochs"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 120,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-1",
+   "metrics": {
+    "bucketPrecision": 0.8054,
+    "bucketWilson95": [
+     0.7745,
+     0.833
+    ],
+    "coverage": 0.32,
+    "covered": 704,
+    "ece": null,
+    "financeCoverage": 0.1727,
+    "foldWeightNorms": [
+     94.9931,
+     94.7324,
+     96.4076,
+     94.6807,
+     94.8122
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7557,
+    "leafWilson95": [
+     0.7226,
+     0.786
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-0",
+   "value": 120,
+   "variable": "epochs"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.0003,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-2",
+   "metrics": {
+    "bucketPrecision": 0.769,
+    "bucketWilson95": [
+     0.7375,
+     0.7978
+    ],
+    "coverage": 0.3405,
+    "covered": 749,
+    "ece": null,
+    "financeCoverage": 0.1727,
+    "foldWeightNorms": [
+     97.769,
+     97.3406,
+     99.0722,
+     97.2106,
+     97.3572
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.721,
+    "leafWilson95": [
+     0.6878,
+     0.7519
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 4
+   },
+   "parent": "EXP-0",
+   "value": 0.0003,
+   "variable": "l2"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.003,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-2",
+   "metrics": {
+    "bucketPrecision": 0.8398,
+    "bucketWilson95": [
+     0.8095,
+     0.866
+    ],
+    "coverage": 0.295,
+    "covered": 649,
+    "ece": null,
+    "financeCoverage": 0.1273,
+    "foldWeightNorms": [
+     90.0619,
+     89.8979,
+     91.5332,
+     90.0152,
+     90.1002
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7966,
+    "leafWilson95": [
+     0.7639,
+     0.8258
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-0",
+   "value": 0.003,
+   "variable": "l2"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-2",
+   "metrics": {
+    "bucketPrecision": 0.8776,
+    "bucketWilson95": [
+     0.8472,
+     0.9026
+    ],
+    "coverage": 0.245,
+    "covered": 539,
+    "ece": null,
+    "financeCoverage": 0.0909,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.8367,
+    "leafWilson95": [
+     0.8032,
+     0.8655
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-0",
+   "value": 0.01,
+   "variable": "l2"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 0.4,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.5624,
+    "bucketWilson95": [
+     0.5364,
+     0.5881
+    ],
+    "coverage": 0.6409,
+    "covered": 1410,
+    "ece": null,
+    "financeCoverage": 0.4909,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.5071,
+    "leafWilson95": [
+     0.481,
+     0.5331
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 7
+   },
+   "parent": "EXP-2",
+   "value": 0.4,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 0.5,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.5878,
+    "bucketWilson95": [
+     0.5606,
+     0.6145
+    ],
+    "coverage": 0.5823,
+    "covered": 1281,
+    "ece": null,
+    "financeCoverage": 0.4273,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.5363,
+    "leafWilson95": [
+     0.5089,
+     0.5635
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 5
+   },
+   "parent": "EXP-2",
+   "value": 0.5,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 0.6,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.6224,
+    "bucketWilson95": [
+     0.5942,
+     0.6499
+    ],
+    "coverage": 0.5273,
+    "covered": 1160,
+    "ece": null,
+    "financeCoverage": 0.3727,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.5698,
+    "leafWilson95": [
+     0.5412,
+     0.598
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 5
+   },
+   "parent": "EXP-2",
+   "value": 0.6,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 0.7,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.6603,
+    "bucketWilson95": [
+     0.6311,
+     0.6883
+    ],
+    "coverage": 0.4764,
+    "covered": 1048,
+    "ece": null,
+    "financeCoverage": 0.2909,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.6078,
+    "leafWilson95": [
+     0.5779,
+     0.6369
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 4
+   },
+   "parent": "EXP-2",
+   "value": 0.7,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 0.8,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.6808,
+    "bucketWilson95": [
+     0.6511,
+     0.7091
+    ],
+    "coverage": 0.45,
+    "covered": 990,
+    "ece": null,
+    "financeCoverage": 0.2727,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.6283,
+    "leafWilson95": [
+     0.5977,
+     0.6578
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 3
+   },
+   "parent": "EXP-2",
+   "value": 0.8,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 0.9,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.7012,
+    "bucketWilson95": [
+     0.6711,
+     0.7296
+    ],
+    "coverage": 0.4259,
+    "covered": 937,
+    "ece": null,
+    "financeCoverage": 0.2545,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.6489,
+    "leafWilson95": [
+     0.6178,
+     0.6788
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 3
+   },
+   "parent": "EXP-2",
+   "value": 0.9,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 1.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.7261,
+    "bucketWilson95": [
+     0.6957,
+     0.7546
+    ],
+    "coverage": 0.4,
+    "covered": 880,
+    "ece": null,
+    "financeCoverage": 0.2364,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.675,
+    "leafWilson95": [
+     0.6434,
+     0.7051
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 3
+   },
+   "parent": "EXP-2",
+   "value": 1.0,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 1.1,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.7536,
+    "bucketWilson95": [
+     0.7231,
+     0.7818
+    ],
+    "coverage": 0.3764,
+    "covered": 828,
+    "ece": null,
+    "financeCoverage": 0.2,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7053,
+    "leafWilson95": [
+     0.6734,
+     0.7354
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 2
+   },
+   "parent": "EXP-2",
+   "value": 1.1,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 1.2,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.7853,
+    "bucketWilson95": [
+     0.7549,
+     0.8128
+    ],
+    "coverage": 0.3514,
+    "covered": 773,
+    "ece": null,
+    "financeCoverage": 0.1727,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7361,
+    "leafWilson95": [
+     0.7039,
+     0.7659
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-2",
+   "value": 1.2,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 1.3,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.8149,
+    "bucketWilson95": [
+     0.785,
+     0.8415
+    ],
+    "coverage": 0.3291,
+    "covered": 724,
+    "ece": null,
+    "financeCoverage": 0.1545,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7666,
+    "leafWilson95": [
+     0.7344,
+     0.7959
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-2",
+   "value": 1.3,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 1.4,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.8314,
+    "bucketWilson95": [
+     0.8018,
+     0.8574
+    ],
+    "coverage": 0.3155,
+    "covered": 694,
+    "ece": null,
+    "financeCoverage": 0.1545,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7853,
+    "leafWilson95": [
+     0.7532,
+     0.8142
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-2",
+   "value": 1.4,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 1.5,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.8386,
+    "bucketWilson95": [
+     0.8087,
+     0.8647
+    ],
+    "coverage": 0.3014,
+    "covered": 663,
+    "ece": null,
+    "financeCoverage": 0.1364,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7964,
+    "leafWilson95": [
+     0.7641,
+     0.8253
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-2",
+   "value": 1.5,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 1.6,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.8546,
+    "bucketWilson95": [
+     0.8249,
+     0.8801
+    ],
+    "coverage": 0.2845,
+    "covered": 626,
+    "ece": null,
+    "financeCoverage": 0.1273,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.8115,
+    "leafWilson95": [
+     0.779,
+     0.8402
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-2",
+   "value": 1.6,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 1.7,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.8569,
+    "bucketWilson95": [
+     0.8268,
+     0.8825
+    ],
+    "coverage": 0.2764,
+    "covered": 608,
+    "ece": null,
+    "financeCoverage": 0.1273,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.8125,
+    "leafWilson95": [
+     0.7795,
+     0.8415
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-2",
+   "value": 1.7,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 1.8,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.8603,
+    "bucketWilson95": [
+     0.8299,
+     0.886
+    ],
+    "coverage": 0.2668,
+    "covered": 587,
+    "ece": null,
+    "financeCoverage": 0.1182,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.8177,
+    "leafWilson95": [
+     0.7845,
+     0.8469
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-2",
+   "value": 1.8,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 1.9,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.8757,
+    "bucketWilson95": [
+     0.8458,
+     0.9004
+    ],
+    "coverage": 0.2559,
+    "covered": 563,
+    "ece": null,
+    "financeCoverage": 0.1,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.833,
+    "leafWilson95": [
+     0.8,
+     0.8616
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-2",
+   "value": 1.9,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.8776,
+    "bucketWilson95": [
+     0.8472,
+     0.9026
+    ],
+    "coverage": 0.245,
+    "covered": 539,
+    "ece": null,
+    "financeCoverage": 0.0909,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.8367,
+    "leafWilson95": [
+     0.8032,
+     0.8655
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-2",
+   "value": 2.0,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 2.1,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.88,
+    "bucketWilson95": [
+     0.8494,
+     0.9051
+    ],
+    "coverage": 0.2386,
+    "covered": 525,
+    "ece": null,
+    "financeCoverage": 0.0909,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.8419,
+    "leafWilson95": [
+     0.8082,
+     0.8706
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-2",
+   "value": 2.1,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 2.2,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.8855,
+    "bucketWilson95": [
+     0.8546,
+     0.9106
+    ],
+    "coverage": 0.2264,
+    "covered": 498,
+    "ece": null,
+    "financeCoverage": 0.0818,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.8494,
+    "leafWilson95": [
+     0.8153,
+     0.8781
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-2",
+   "value": 2.2,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 2.3,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.8894,
+    "bucketWilson95": [
+     0.8578,
+     0.9146
+    ],
+    "coverage": 0.2136,
+    "covered": 470,
+    "ece": null,
+    "financeCoverage": 0.0727,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.8553,
+    "leafWilson95": [
+     0.8206,
+     0.8842
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-2",
+   "value": 2.3,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 2.4,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.9101,
+    "bucketWilson95": [
+     0.8799,
+     0.9333
+    ],
+    "coverage": 0.2023,
+    "covered": 445,
+    "ece": null,
+    "financeCoverage": 0.0727,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.8742,
+    "leafWilson95": [
+     0.8401,
+     0.9018
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "EXP-2",
+   "value": 2.4,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 2.5,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.9163,
+    "bucketWilson95": [
+     0.8863,
+     0.9389
+    ],
+    "coverage": 0.1955,
+    "covered": 430,
+    "ece": null,
+    "financeCoverage": 0.0727,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.8814,
+    "leafWilson95": [
+     0.8474,
+     0.9086
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "EXP-2",
+   "value": 2.5,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 2.6,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.927,
+    "bucketWilson95": [
+     0.8977,
+     0.9484
+    ],
+    "coverage": 0.1868,
+    "covered": 411,
+    "ece": null,
+    "financeCoverage": 0.0636,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.8954,
+    "leafWilson95": [
+     0.862,
+     0.9214
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "EXP-2",
+   "value": 2.6,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 2.7,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.9392,
+    "bucketWilson95": [
+     0.9112,
+     0.9588
+    ],
+    "coverage": 0.1795,
+    "covered": 395,
+    "ece": null,
+    "financeCoverage": 0.0273,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.9089,
+    "leafWilson95": [
+     0.8764,
+     0.9334
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "EXP-2",
+   "value": 2.7,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 2.8,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.9423,
+    "bucketWilson95": [
+     0.9141,
+     0.9616
+    ],
+    "coverage": 0.1732,
+    "covered": 381,
+    "ece": null,
+    "financeCoverage": 0.0273,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.9134,
+    "leafWilson95": [
+     0.8809,
+     0.9377
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "EXP-2",
+   "value": 2.8,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 2.9,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.9458,
+    "bucketWilson95": [
+     0.9178,
+     0.9646
+    ],
+    "coverage": 0.1677,
+    "covered": 369,
+    "ece": null,
+    "financeCoverage": 0.0182,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.9187,
+    "leafWilson95": [
+     0.8863,
+     0.9425
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "EXP-2",
+   "value": 2.9,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 3.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.9497,
+    "bucketWilson95": [
+     0.9219,
+     0.968
+    ],
+    "coverage": 0.1627,
+    "covered": 358,
+    "ece": null,
+    "financeCoverage": 0.0182,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.9218,
+    "leafWilson95": [
+     0.8893,
+     0.9453
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "EXP-2",
+   "value": 3.0,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 3.1,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.9511,
+    "bucketWilson95": [
+     0.9232,
+     0.9693
+    ],
+    "coverage": 0.1582,
+    "covered": 348,
+    "ece": null,
+    "financeCoverage": 0.0182,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.9224,
+    "leafWilson95": [
+     0.8895,
+     0.9461
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "EXP-2",
+   "value": 3.1,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 3.2,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3",
+   "metrics": {
+    "bucketPrecision": 0.9515,
+    "bucketWilson95": [
+     0.9227,
+     0.9699
+    ],
+    "coverage": 0.15,
+    "covered": 330,
+    "ece": null,
+    "financeCoverage": 0.0182,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.9212,
+    "leafWilson95": [
+     0.8871,
+     0.9457
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "EXP-2",
+   "value": 3.2,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 2.1,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-3-diagnostic",
+   "metrics": {
+    "bucketPrecision": 0.88,
+    "bucketWilson95": [
+     0.8494,
+     0.9051
+    ],
+    "coverage": 0.2386,
+    "covered": 525,
+    "ece": null,
+    "financeCoverage": 0.0909,
+    "foldWeightNorms": [
+     87.9761,
+     87.7841,
+     89.5696,
+     88.0721,
+     88.2109
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.8419,
+    "leafWilson95": [
+     0.8082,
+     0.8706
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-2",
+   "value": 2.1,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.35,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-4",
+   "metrics": {
+    "bucketPrecision": 0.8069,
+    "bucketWilson95": [
+     0.776,
+     0.8344
+    ],
+    "coverage": 0.3177,
+    "covered": 699,
+    "ece": null,
+    "financeCoverage": 0.1636,
+    "foldWeightNorms": [
+     92.5088,
+     92.6462,
+     94.2327,
+     92.5864,
+     92.5835
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7597,
+    "leafWilson95": [
+     0.7266,
+     0.7899
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-0",
+   "value": 0.35,
+   "variable": "desc_dropout"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.65,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-4",
+   "metrics": {
+    "bucketPrecision": 0.792,
+    "bucketWilson95": [
+     0.7608,
+     0.82
+    ],
+    "coverage": 0.3277,
+    "covered": 721,
+    "ece": null,
+    "financeCoverage": 0.1727,
+    "foldWeightNorms": [
+     94.8113,
+     94.4062,
+     95.8582,
+     94.2504,
+     94.4907
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7448,
+    "leafWilson95": [
+     0.7117,
+     0.7753
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-0",
+   "value": 0.65,
+   "variable": "desc_dropout"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.85,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-4",
+   "metrics": {
+    "bucketPrecision": 0.795,
+    "bucketWilson95": [
+     0.7642,
+     0.8228
+    ],
+    "coverage": 0.3305,
+    "covered": 727,
+    "ece": null,
+    "financeCoverage": 0.1636,
+    "foldWeightNorms": [
+     94.9302,
+     94.6876,
+     96.0868,
+     94.4245,
+     94.6081
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7455,
+    "leafWilson95": [
+     0.7126,
+     0.7758
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 1
+   },
+   "parent": "EXP-0",
+   "value": 0.85,
+   "variable": "desc_dropout"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": false,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-5",
+   "metrics": {
+    "bucketPrecision": 0.7722,
+    "bucketWilson95": [
+     0.7391,
+     0.8022
+    ],
+    "coverage": 0.3073,
+    "covered": 676,
+    "ece": null,
+    "financeCoverage": 0.1818,
+    "foldWeightNorms": [
+     117.3319,
+     116.3006,
+     119.6969,
+     115.8303,
+     117.0152
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7278,
+    "leafWilson95": [
+     0.693,
+     0.76
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "EXP-0",
+   "value": false,
+   "variable": "alias_names_train"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": true,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-6",
+   "metrics": {
+    "bucketPrecision": 0.8851,
+    "bucketWilson95": [
+     0.8517,
+     0.9117
+    ],
+    "coverage": 0.1977,
+    "covered": 435,
+    "ece": null,
+    "financeCoverage": 0.0818,
+    "foldWeightNorms": [
+     93.9759,
+     93.697,
+     95.3377,
+     93.6285,
+     93.7579
+    ],
+    "keptFeatures": 2559,
+    "leafPrecision": 0.8414,
+    "leafWilson95": [
+     0.8041,
+     0.8727
+    ],
+    "n": 2200,
+    "prunedBytes": 111079,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "EXP-0",
+   "value": true,
+   "variable": "prune_in_loop"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": true,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": true,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-7",
+   "metrics": {
+    "bucketPrecision": 0.8829,
+    "bucketWilson95": [
+     0.8496,
+     0.9096
+    ],
+    "coverage": 0.2018,
+    "covered": 444,
+    "ece": null,
+    "financeCoverage": 0.0818,
+    "foldWeightNorms": [
+     93.9759,
+     93.697,
+     95.3377,
+     93.6285,
+     93.7579
+    ],
+    "keptFeatures": 2561,
+    "leafPrecision": 0.8423,
+    "leafWilson95": [
+     0.8055,
+     0.8733
+    ],
+    "n": 2200,
+    "prunedBytes": 111146,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "EXP-6",
+   "value": true,
+   "variable": "family_caps"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": 12,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-8",
+   "metrics": {
+    "bucketPrecision": 0.7657,
+    "bucketWilson95": [
+     0.7317,
+     0.7966
+    ],
+    "coverage": 0.2968,
+    "covered": 653,
+    "ece": null,
+    "financeCoverage": 0.1273,
+    "foldWeightNorms": [
+     80.2965,
+     80.2838,
+     80.1478,
+     80.0678,
+     79.4625
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7167,
+    "leafWilson95": [
+     0.6809,
+     0.7499
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1198,
+     1196,
+     1217,
+     1185,
+     1195
+    ],
+    "wronglyShownAsFinance": 4
+   },
+   "parent": "EXP-0",
+   "value": 12,
+   "variable": "fdroid_cap"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": 24,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-8",
+   "metrics": {
+    "bucketPrecision": 0.7953,
+    "bucketWilson95": [
+     0.7632,
+     0.824
+    ],
+    "coverage": 0.3064,
+    "covered": 674,
+    "ece": null,
+    "financeCoverage": 0.1455,
+    "foldWeightNorms": [
+     85.589,
+     85.9142,
+     86.578,
+     86.2156,
+     85.7179
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7418,
+    "leafWilson95": [
+     0.7075,
+     0.7734
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1390,
+     1397,
+     1432,
+     1402,
+     1410
+    ],
+    "wronglyShownAsFinance": 5
+   },
+   "parent": "EXP-0",
+   "value": 24,
+   "variable": "fdroid_cap"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": 36,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-8",
+   "metrics": {
+    "bucketPrecision": 0.8084,
+    "bucketWilson95": [
+     0.7767,
+     0.8366
+    ],
+    "coverage": 0.3014,
+    "covered": 663,
+    "ece": null,
+    "financeCoverage": 0.1273,
+    "foldWeightNorms": [
+     88.7301,
+     88.7121,
+     89.9079,
+     89.4594,
+     88.8579
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7557,
+    "leafWilson95": [
+     0.7215,
+     0.7868
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1502,
+     1505,
+     1543,
+     1515,
+     1527
+    ],
+    "wronglyShownAsFinance": 5
+   },
+   "parent": "EXP-0",
+   "value": 36,
+   "variable": "fdroid_cap"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": 36,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": false
+   },
+   "experiment": "EXP-9",
+   "metrics": {
+    "bucketPrecision": 0.81,
+    "bucketWilson95": [
+     0.7783,
+     0.838
+    ],
+    "coverage": 0.3014,
+    "covered": 663,
+    "ece": null,
+    "financeCoverage": 0.1273,
+    "foldWeightNorms": [
+     88.5982,
+     88.5932,
+     89.9142,
+     89.4761,
+     88.8759
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7602,
+    "leafWilson95": [
+     0.7262,
+     0.7911
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1502,
+     1505,
+     1543,
+     1515,
+     1527
+    ],
+    "wronglyShownAsFinance": 4
+   },
+   "parent": "EXP-8",
+   "value": false,
+   "variable": "wallet_split"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": true,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": false,
+    "fdroid_cap": 36,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": false,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "EXP-10",
+   "metrics": {
+    "bucketPrecision": 0.8077,
+    "bucketWilson95": [
+     0.7756,
+     0.8361
+    ],
+    "coverage": 0.2955,
+    "covered": 650,
+    "ece": null,
+    "financeCoverage": 0.1182,
+    "foldWeightNorms": [
+     86.9442,
+     86.0221,
+     87.0172,
+     87.9437,
+     86.0559
+    ],
+    "keptFeatures": null,
+    "leafPrecision": 0.7569,
+    "leafWilson95": [
+     0.7225,
+     0.7883
+    ],
+    "n": 2200,
+    "prunedBytes": null,
+    "trainRowsPerFold": [
+     1502,
+     1505,
+     1543,
+     1515,
+     1527
+    ],
+    "wronglyShownAsFinance": 4
+   },
+   "parent": "EXP-9",
+   "value": true,
+   "variable": "balance"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.35,
+    "epochs": 120,
+    "family_caps": true,
+    "fdroid_cap": 36,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 2.1,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": true,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": false
+   },
+   "experiment": "B1",
+   "metrics": {
+    "bucketPrecision": 0.8723,
+    "bucketWilson95": [
+     0.79,
+     0.9254
+    ],
+    "coverage": 0.0427,
+    "covered": 94,
+    "ece": null,
+    "financeCoverage": 0.0091,
+    "foldWeightNorms": [
+     83.0632,
+     82.7479,
+     84.3008,
+     83.6316,
+     83.4084
+    ],
+    "keptFeatures": 2525,
+    "leafPrecision": 0.8511,
+    "leafWilson95": [
+     0.7654,
+     0.9092
+    ],
+    "n": 2200,
+    "prunedBytes": 111321,
+    "trainRowsPerFold": [
+     1502,
+     1505,
+     1543,
+     1515,
+     1527
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "EXP-1..10",
+   "value": null,
+   "variable": "combined_winners"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.35,
+    "epochs": 120,
+    "family_caps": true,
+    "fdroid_cap": 36,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.01,
+    "margin": 1.9,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": true,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": false
+   },
+   "experiment": "B1-recalibrated",
+   "metrics": {
+    "bucketPrecision": 0.8889,
+    "bucketWilson95": [
+     0.8158,
+     0.9353
+    ],
+    "coverage": 0.0491,
+    "covered": 108,
+    "ece": null,
+    "financeCoverage": 0.0091,
+    "foldWeightNorms": [
+     83.0632,
+     82.7479,
+     84.3008,
+     83.6316,
+     83.4084
+    ],
+    "keptFeatures": 2525,
+    "leafPrecision": 0.8704,
+    "leafWilson95": [
+     0.7941,
+     0.9212
+    ],
+    "n": 2200,
+    "prunedBytes": 111321,
+    "trainRowsPerFold": [
+     1502,
+     1505,
+     1543,
+     1515,
+     1527
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "B1",
+   "value": 1.9,
+   "variable": "margin"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": true,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 2.0,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": true,
+    "seed": 20261229,
+    "tau": null,
+    "wallet_split": true
+   },
+   "experiment": "B1-fallback",
+   "metrics": {
+    "bucketPrecision": 0.8829,
+    "bucketWilson95": [
+     0.8496,
+     0.9096
+    ],
+    "coverage": 0.2018,
+    "covered": 444,
+    "ece": null,
+    "financeCoverage": 0.0818,
+    "foldWeightNorms": [
+     93.9759,
+     93.697,
+     95.3377,
+     93.6285,
+     93.7579
+    ],
+    "keptFeatures": 2561,
+    "leafPrecision": 0.8423,
+    "leafWilson95": [
+     0.8055,
+     0.8733
+    ],
+    "n": 2200,
+    "prunedBytes": 111146,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "B1",
+   "value": null,
+   "variable": "fallback"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": true,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 2.9,
+    "min_bucket_prob": 0.6,
+    "prune_in_loop": true,
+    "seed": 20261229,
+    "tau": 0.6,
+    "wallet_split": true
+   },
+   "experiment": "EXP-11",
+   "metrics": {
+    "bucketPrecision": 0.9362,
+    "bucketWilson95": [
+     0.9026,
+     0.9588
+    ],
+    "coverage": 0.1355,
+    "covered": 298,
+    "ece": 0.0756,
+    "financeCoverage": 0.0182,
+    "foldWeightNorms": [
+     93.9759,
+     93.697,
+     95.3377,
+     93.6285,
+     93.7579
+    ],
+    "keptFeatures": 2561,
+    "leafPrecision": 0.9027,
+    "leafWilson95": [
+     0.8637,
+     0.9314
+    ],
+    "n": 2200,
+    "prunedBytes": 111146,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "metricsAtB1Margin": {
+    "bucketPrecision": 0.8959,
+    "bucketWilson95": [
+     0.864,
+     0.9211
+    ],
+    "coverage": 0.2009,
+    "covered": 442,
+    "ece": 0.0921,
+    "financeCoverage": 0.0636,
+    "leafPrecision": 0.8575,
+    "leafWilson95": [
+     0.8218,
+     0.887
+    ],
+    "n": 2200,
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "B1",
+   "value": 0.6,
+   "variable": "tau"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": true,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 1.9,
+    "min_bucket_prob": 0.6,
+    "prune_in_loop": true,
+    "seed": 20261229,
+    "tau": 0.8,
+    "wallet_split": true
+   },
+   "experiment": "EXP-11",
+   "metrics": {
+    "bucketPrecision": 0.8872,
+    "bucketWilson95": [
+     0.8547,
+     0.9131
+    ],
+    "coverage": 0.2055,
+    "covered": 452,
+    "ece": 0.0762,
+    "financeCoverage": 0.0727,
+    "foldWeightNorms": [
+     93.9759,
+     93.697,
+     95.3377,
+     93.6285,
+     93.7579
+    ],
+    "keptFeatures": 2561,
+    "leafPrecision": 0.8518,
+    "leafWilson95": [
+     0.8161,
+     0.8816
+    ],
+    "n": 2200,
+    "prunedBytes": 111146,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "metricsAtB1Margin": {
+    "bucketPrecision": 0.8945,
+    "bucketWilson95": [
+     0.8621,
+     0.92
+    ],
+    "coverage": 0.1982,
+    "covered": 436,
+    "ece": 0.0752,
+    "financeCoverage": 0.0636,
+    "leafPrecision": 0.8578,
+    "leafWilson95": [
+     0.8219,
+     0.8875
+    ],
+    "n": 2200,
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "B1",
+   "value": 0.8,
+   "variable": "tau"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": true,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 1.7,
+    "min_bucket_prob": 0.5,
+    "prune_in_loop": true,
+    "seed": 20261229,
+    "tau": 1.0,
+    "wallet_split": true
+   },
+   "experiment": "EXP-11",
+   "metrics": {
+    "bucketPrecision": 0.883,
+    "bucketWilson95": [
+     0.8508,
+     0.909
+    ],
+    "coverage": 0.2136,
+    "covered": 470,
+    "ece": 0.0733,
+    "financeCoverage": 0.0727,
+    "foldWeightNorms": [
+     93.9759,
+     93.697,
+     95.3377,
+     93.6285,
+     93.7579
+    ],
+    "keptFeatures": 2561,
+    "leafPrecision": 0.8383,
+    "leafWilson95": [
+     0.8023,
+     0.8688
+    ],
+    "n": 2200,
+    "prunedBytes": 111146,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "metricsAtB1Margin": {
+    "bucketPrecision": 0.8995,
+    "bucketWilson95": [
+     0.867,
+     0.9248
+    ],
+    "coverage": 0.19,
+    "covered": 418,
+    "ece": 0.0634,
+    "financeCoverage": 0.0636,
+    "leafPrecision": 0.866,
+    "leafWilson95": [
+     0.83,
+     0.8954
+    ],
+    "n": 2200,
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "B1",
+   "value": 1.0,
+   "variable": "tau"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": true,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 1.4,
+    "min_bucket_prob": 0.0,
+    "prune_in_loop": true,
+    "seed": 20261229,
+    "tau": 1.25,
+    "wallet_split": true
+   },
+   "experiment": "EXP-11",
+   "metrics": {
+    "bucketPrecision": 0.8526,
+    "bucketWilson95": [
+     0.8198,
+     0.8802
+    ],
+    "coverage": 0.2405,
+    "covered": 529,
+    "ece": 0.2063,
+    "financeCoverage": 0.0909,
+    "foldWeightNorms": [
+     93.9759,
+     93.697,
+     95.3377,
+     93.6285,
+     93.7579
+    ],
+    "keptFeatures": 2561,
+    "leafPrecision": 0.8072,
+    "leafWilson95": [
+     0.7714,
+     0.8385
+    ],
+    "n": 2200,
+    "prunedBytes": 111146,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "metricsAtB1Margin": {
+    "bucketPrecision": 0.9107,
+    "bucketWilson95": [
+     0.8784,
+     0.9351
+    ],
+    "coverage": 0.1782,
+    "covered": 392,
+    "ece": 0.1842,
+    "financeCoverage": 0.0636,
+    "leafPrecision": 0.8776,
+    "leafWilson95": [
+     0.8414,
+     0.9064
+    ],
+    "n": 2200,
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "B1",
+   "value": 1.25,
+   "variable": "tau"
+  },
+  {
+   "config": {
+    "ablate": [
+     "pkg_sub"
+    ],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": true,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 1.7,
+    "min_bucket_prob": 0.5,
+    "prune_in_loop": true,
+    "seed": 20261229,
+    "tau": 1.0,
+    "wallet_split": true
+   },
+   "experiment": "EXP-12",
+   "metrics": {
+    "bucketPrecision": 0.877,
+    "bucketWilson95": [
+     0.843,
+     0.9045
+    ],
+    "coverage": 0.1995,
+    "covered": 439,
+    "ece": 0.0628,
+    "financeCoverage": 0.0455,
+    "foldWeightNorms": [
+     94.5054,
+     94.1711,
+     95.7585,
+     94.1646,
+     94.2608
+    ],
+    "keptFeatures": 2561,
+    "leafPrecision": 0.8337,
+    "leafWilson95": [
+     0.796,
+     0.8656
+    ],
+    "n": 2200,
+    "prunedBytes": 111172,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "EXP-11",
+   "value": true,
+   "variable": "ablate_pkg_sub"
+  },
+  {
+   "config": {
+    "ablate": [
+     "unicode"
+    ],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": true,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 1.7,
+    "min_bucket_prob": 0.5,
+    "prune_in_loop": true,
+    "seed": 20261229,
+    "tau": 1.0,
+    "wallet_split": true
+   },
+   "experiment": "EXP-13",
+   "metrics": {
+    "bucketPrecision": 0.8779,
+    "bucketWilson95": [
+     0.8451,
+     0.9046
+    ],
+    "coverage": 0.2123,
+    "covered": 467,
+    "ece": 0.0666,
+    "financeCoverage": 0.0727,
+    "foldWeightNorms": [
+     94.1349,
+     93.8795,
+     95.4428,
+     93.7933,
+     93.9564
+    ],
+    "keptFeatures": 2558,
+    "leafPrecision": 0.8351,
+    "leafWilson95": [
+     0.7988,
+     0.866
+    ],
+    "n": 2200,
+    "prunedBytes": 111179,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "EXP-11",
+   "value": true,
+   "variable": "ablate_unicode_cjk"
+  },
+  {
+   "config": {
+    "ablate": [
+     "main_act"
+    ],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": true,
+    "fdroid_cap": null,
+    "icon_cap": 0.12,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 1.7,
+    "min_bucket_prob": 0.5,
+    "prune_in_loop": true,
+    "seed": 20261229,
+    "tau": 1.0,
+    "wallet_split": true
+   },
+   "experiment": "EXP-14",
+   "metrics": {
+    "bucketPrecision": 0.8672,
+    "bucketWilson95": [
+     0.8334,
+     0.895
+    ],
+    "coverage": 0.2123,
+    "covered": 467,
+    "ece": 0.0615,
+    "financeCoverage": 0.0455,
+    "foldWeightNorms": [
+     94.8004,
+     94.5567,
+     96.0346,
+     94.4137,
+     94.6131
+    ],
+    "keptFeatures": 2561,
+    "leafPrecision": 0.8266,
+    "leafWilson95": [
+     0.7896,
+     0.8582
+    ],
+    "n": 2200,
+    "prunedBytes": 111094,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "parent": "EXP-11",
+   "value": true,
+   "variable": "ablate_main_act"
+  },
+  {
+   "config": {
+    "ablate": [],
+    "alias_names": true,
+    "aug_alpha": 0.0,
+    "balance": false,
+    "desc_dropout": 0.5,
+    "epochs": 80,
+    "family_caps": true,
+    "fdroid_cap": null,
+    "icon_cap": 0.0,
+    "l1": 0.0,
+    "l2": 0.001,
+    "margin": 1.7,
+    "min_bucket_prob": 0.5,
+    "prune_in_loop": true,
+    "seed": 20261229,
+    "tau": 1.0,
+    "wallet_split": true
+   },
+   "experiment": "EXP-15",
+   "metrics": {
+    "bucketPrecision": 0.883,
+    "bucketWilson95": [
+     0.8508,
+     0.909
+    ],
+    "coverage": 0.2136,
+    "covered": 470,
+    "ece": 0.0733,
+    "financeCoverage": 0.0727,
+    "foldWeightNorms": [
+     93.9759,
+     93.697,
+     95.3377,
+     93.6285,
+     93.7579
+    ],
+    "keptFeatures": 2561,
+    "leafPrecision": 0.8383,
+    "leafWilson95": [
+     0.8023,
+     0.8688
+    ],
+    "n": 2200,
+    "prunedBytes": 111146,
+    "trainRowsPerFold": [
+     1747,
+     1749,
+     1802,
+     1736,
+     1766
+    ],
+    "wronglyShownAsFinance": 0
+   },
+   "note": "Dev-CV has no icon statistics; metrics identical by construction. Plan rule: no measured lift -> icon weights zero in the candidate model.",
+   "parent": "EXP-11",
+   "value": 0.0,
+   "variable": "icon_cap"
+  }
+ ],
+ "seed": 20261229,
+ "version": 1,
+ "winners": {
+  "aliasNames": true,
+  "b1Metrics": {
+   "bucketPrecision": 0.8829,
+   "bucketWilson95": [
+    0.8496,
+    0.9096
+   ],
+   "coverage": 0.2018,
+   "covered": 444,
+   "ece": null,
+   "financeCoverage": 0.0818,
+   "foldWeightNorms": [
+    93.9759,
+    93.697,
+    95.3377,
+    93.6285,
+    93.7579
+   ],
+   "keptFeatures": 2561,
+   "leafPrecision": 0.8423,
+   "leafWilson95": [
+    0.8055,
+    0.8733
+   ],
+   "n": 2200,
+   "prunedBytes": 111146,
+   "trainRowsPerFold": [
+    1747,
+    1749,
+    1802,
+    1736,
+    1766
+   ],
+   "wronglyShownAsFinance": 0
+  },
+  "balance": false,
+  "descDropout": 0.35,
+  "epochs": 120,
+  "exp0Metrics": {
+   "bucketPrecision": 0.8,
+   "bucketWilson95": [
+    0.7689,
+    0.8279
+   ],
+   "coverage": 0.3205,
+   "covered": 705,
+   "ece": null,
+   "financeCoverage": 0.1727,
+   "foldWeightNorms": [
+    93.9759,
+    93.697,
+    95.3377,
+    93.6285,
+    93.7579
+   ],
+   "keptFeatures": null,
+   "leafPrecision": 0.7518,
+   "leafWilson95": [
+    0.7186,
+    0.7822
+   ],
+   "n": 2200,
+   "prunedBytes": null,
+   "trainRowsPerFold": [
+    1747,
+    1749,
+    1802,
+    1736,
+    1766
+   ],
+   "wronglyShownAsFinance": 1
+  },
+  "familyCaps": true,
+  "fdroidCap": 36,
+  "finalConfig": {
+   "ablate": [],
+   "alias_names": true,
+   "aug_alpha": 0.0,
+   "balance": false,
+   "desc_dropout": 0.5,
+   "epochs": 80,
+   "family_caps": true,
+   "fdroid_cap": null,
+   "icon_cap": 0.0,
+   "l1": 0.0,
+   "l2": 0.001,
+   "margin": 1.7,
+   "min_bucket_prob": 0.5,
+   "prune_in_loop": true,
+   "seed": 20261229,
+   "tau": 1.0,
+   "wallet_split": true
+  },
+  "finalMetrics": {
+   "bucketPrecision": 0.883,
+   "bucketWilson95": [
+    0.8508,
+    0.909
+   ],
+   "coverage": 0.2136,
+   "covered": 470,
+   "ece": 0.0733,
+   "financeCoverage": 0.0727,
+   "foldWeightNorms": [
+    93.9759,
+    93.697,
+    95.3377,
+    93.6285,
+    93.7579
+   ],
+   "keptFeatures": 2561,
+   "leafPrecision": 0.8383,
+   "leafWilson95": [
+    0.8023,
+    0.8688
+   ],
+   "n": 2200,
+   "prunedBytes": 111146,
+   "trainRowsPerFold": [
+    1747,
+    1749,
+    1802,
+    1736,
+    1766
+   ],
+   "wronglyShownAsFinance": 0
+  },
+  "finalRecord": "EXP-16",
+  "hierarchical": true,
+  "l2": 0.01,
+  "margin": 2.1,
+  "walletSplit": false
+ }
+}

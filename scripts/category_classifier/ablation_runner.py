@@ -23,8 +23,12 @@ DEV_CV = (
     / "category-dev-cv-v1.json"
 )
 
-# EXP-0: DW-6 base hyperparameters on unified Dev-CV.
-BASE_CONFIG = dict(DEFAULT_CV_CONFIG)
+# EXP-0: DW-6 base hyperparameters on unified Dev-CV,
+# post-hoc pruning (EXP-6 toggles in-loop pruning).
+# The executed CL-9/CL-10 suite lives in
+# run_ablations.py (parallel, OOF score reuse); this
+# module keeps the registry and single-run entry point.
+BASE_CONFIG = {**DEFAULT_CV_CONFIG, "prune_in_loop": False}
 
 # id -> (parent, variable, candidate values)
 EXPERIMENTS = {
@@ -41,13 +45,13 @@ EXPERIMENTS = {
     # recorded as "corpus".
     "EXP-5": ("EXP-0", "corpus", ["display-names"]),
     "EXP-6": ("EXP-0", "prune_in_loop", [True, False]),
-    "EXP-7": ("EXP-6", "ablate", [(), ("char",)]),
+    "EXP-7": ("EXP-6", "family_caps", [True]),
     "EXP-8": ("EXP-0", "corpus", ["fdroid-cap-24", "fdroid-cap-36"]),
     "EXP-9": ("EXP-8", "corpus", ["wallet-security-split"]),
     "EXP-10": ("EXP-9", "corpus", ["inverse-sqrt-balance"]),
     "EXP-11": ("B1", "tau", [0.6, 0.8, 1.0, 1.25]),
     "EXP-12": ("PREV", "ablate", [(), ("pkg_sub",)]),
-    "EXP-13": ("PREV", "ablate", [(), ("cjk",)]),
+    "EXP-13": ("PREV", "ablate", [(), ("unicode",)]),
     "EXP-14": ("PREV", "ablate", [(), ("main_act",)]),
     "EXP-15": ("PREV", "icon_cap", [0.12, 0.0]),
     "EXP-16": ("PREV", "augmentation_alpha",

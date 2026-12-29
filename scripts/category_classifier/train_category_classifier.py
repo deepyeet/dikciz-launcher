@@ -254,11 +254,14 @@ def load_augmentation():
 class LinearModel:
     """Sparse multinomial logistic regression, deterministic."""
 
-    def __init__(self, vocabulary, weights, bias):
+    def __init__(self, vocabulary, weights, bias, df=None):
         self.vocabulary = vocabulary
         self.index = {name: i for i, name in enumerate(vocabulary)}
         self.weights = weights  # [feature][domain]
         self.bias = bias
+        # Document frequency per feature (CL-9 EXP-7
+        # family pruning budget); empty for asset views.
+        self.df = df or {}
 
     def scores(self, features):
         scores = list(self.bias)
@@ -351,7 +354,7 @@ def train_model(rows, l2, l1=0.0, epochs=None, desc_dropout=None,
                         weights[feature_id][domain_id] = (
                             max(0.0, value - shrink) if value > 0
                             else min(0.0, value + shrink))
-    return LinearModel(vocabulary, weights, bias)
+    return LinearModel(vocabulary, weights, bias, df=dict(df))
 
 
 def evaluate(model, rows, margin_threshold, ablate=()):
@@ -445,7 +448,8 @@ REGIME_ABLATE = {
 
 
 def guarded_predict(model, row, margin_threshold, regime,
-                    bucket_temperature=None, min_bucket_prob=0.0):
+                    bucket_temperature=None, min_bucket_prob=0.0,
+                    ablate=()):
     """App verdict with popular masked and D29-2 guards.
 
     Returns predicted domain or None (abstain). Text
@@ -454,7 +458,8 @@ def guarded_predict(model, row, margin_threshold, regime,
     vetoes Finance in favour of password_auth
     suggest-only, exactly as DikcizCategoryClassifierV2.
     """
-    features = row_features(row, REGIME_ABLATE[regime])
+    features = row_features(
+        row, tuple(REGIME_ABLATE[regime]) + tuple(ablate))
     known = [f for f in features if f in model.index]
     encryption = matches_encryption(
         row.get("name") or "", row.get("packageName") or "")
@@ -637,24 +642,60 @@ def popular_asset(rows):
     return {"version": 1, "domains": DOMAINS, "apps": apps}
 
 
-def model_asset(model, margin_threshold):
+def model_asset(model, margin_threshold, family_caps=None,
+                char_min_df=0, icon_weights=None,
+                icon_cap=None):
     """Quantised, pruned weights fitting MODEL_MAX_BYTES.
 
     Features are kept by descending max absolute weight;
     per feature only domain weights with |w| >= 0.05 (top
     4) are stored. The keep-count is binary-searched so
     the serialised asset fits the cap deterministically.
+    CL-9 EXP-7: family_caps maps a feature family to its
+    maximum share of kept slots (char <= 30%, desc <= 12%)
+    and char_min_df drops rare char: grams before ranking.
     """
     def rank_key(i):
         name = model.vocabulary[i]
         factor = 0.35 if name.startswith("desc:") else \
             0.7 if name.startswith("char:") else 1.0
         return -factor * max(abs(w) for w in model.weights[i])
-    ranked = sorted(range(len(model.vocabulary)), key=rank_key)
+    ranked = sorted(
+        (i for i in range(len(model.vocabulary))
+         if not (char_min_df
+                 and model.vocabulary[i].startswith("char:")
+                 and model.df.get(model.vocabulary[i], 0)
+                 < char_min_df)),
+        key=rank_key)
+
+    def capped(keep):
+        """First keep ranked features under family caps.
+
+        Caps are shares of the kept-slot budget, applied
+        greedily in rank order; slots a capped family
+        cannot use fall through to later features.
+        """
+        if not family_caps:
+            return ranked[:keep]
+        limits = {
+            family: int(share * keep)
+            for family, share in family_caps.items()
+        }
+        counts = collections.Counter()
+        chosen = []
+        for position in ranked:
+            if len(chosen) >= keep:
+                break
+            family = model.vocabulary[position].split(":", 1)[0]
+            if family in limits and counts[family] >= limits[family]:
+                continue
+            counts[family] += 1
+            chosen.append(position)
+        return chosen
 
     def build(keep):
         features = {}
-        for position in ranked[:keep]:
+        for position in capped(keep):
             entries = [
                 (domain_id, model.weights[position][domain_id])
                 for domain_id in range(len(DOMAINS))
@@ -685,8 +726,10 @@ def model_asset(model, margin_threshold):
             "features": features,
             "manifestRoles": MANIFEST_ROLES,
             "androidCategoryToDomain": ANDROID_CATEGORY_TO_DOMAIN,
-            "iconWeights": ICON_WEIGHTS,
-            "iconTotalCap": ICON_TOTAL_CAP,
+            "iconWeights": (ICON_WEIGHTS if icon_weights is None
+                            else icon_weights),
+            "iconTotalCap": (ICON_TOTAL_CAP if icon_cap is None
+                             else icon_cap),
             "megaVendors": MEGA_VENDORS,
             "projectionHash": projection_hash(),
         }
@@ -992,9 +1035,14 @@ def hierarchical_scores(scores, temperature):
 
 def prune_quantise(model, margin_threshold, version=1,
                    bucket_temperature=None, min_bucket_prob=0.0,
-                   subword_morphemes=None, max_bytes=None):
+                   subword_morphemes=None, max_bytes=None,
+                   family_caps=None, char_min_df=0,
+                   icon_weights=None, icon_cap=None):
     """model_asset with CL-5/CL-8 options (v2 flat arrays)."""
-    asset, info = model_asset(model, margin_threshold)
+    asset, info = model_asset(
+        model, margin_threshold, family_caps=family_caps,
+        char_min_df=char_min_df, icon_weights=icon_weights,
+        icon_cap=icon_cap)
     if version == 2:
         from asset_codec_v2 import encode_model_v2
         asset = encode_model_v2(asset)

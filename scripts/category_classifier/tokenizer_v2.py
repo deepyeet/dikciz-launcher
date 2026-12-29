@@ -213,7 +213,9 @@ def row_features_v2(row, ablate=(), morphemes=None):
             features |= cjk_features(name)
     if "main_act" not in ablate:
         features |= main_act_features(
-            package_name, row.get("mainActivityClass"))
+            package_name,
+            row.get("mainActivityClass")
+            or row.get("mainActivity"))
     if "desc" not in ablate and row.get("descriptionTokens"):
         for token in row["descriptionTokens"]:
             features.add("desc:" + token)
