@@ -309,11 +309,6 @@ internal data class DikcizGestureContext(
     val startOnBottomChrome: Boolean = false,
     val startOnWidget: Boolean = false,
     /**
-     * The widget under the finger draws web content: it keeps a
-     * swipe that pages nowhere.
-     */
-    val startOnHtmlWidget: Boolean = false,
-    /**
      * Touch started on a bundled widget that declared a vertical
      * scroll region (agenda list). Vertical drags scroll the
      * widget while it can scroll that way; horizontal drags and
@@ -605,7 +600,8 @@ internal object DikcizGesturePrecedence {
      *    default); an explicit `edgeOnly: false` mapping takes
      *    that swipe over from paging.
      * 4. No neighbour that way: the mapping fires on empty
-     *    space. Widgets still own their touches.
+     *    space, never over a widget. The row end still gives
+     *    way under the finger either way (PageMotionRules).
      */
     fun resolve(
         gesture: DikcizGesture,

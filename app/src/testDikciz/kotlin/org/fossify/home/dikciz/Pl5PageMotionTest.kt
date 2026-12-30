@@ -125,7 +125,6 @@ class Pl5PageMotionTest {
                 startOnCards = rare(),
                 startOnChrome = rare(),
                 startOnWidget = random.nextBoolean(),
-                startOnHtmlWidget = random.nextInt(4) == 0,
                 startOnScrollableWidget = rare(),
                 widgetCanScrollUp = random.nextBoolean(),
                 widgetCanScrollDown = random.nextBoolean(),
@@ -283,7 +282,8 @@ class Pl5PageMotionTest {
         assertTrue(
             "seed $seed follows $decision",
             decision == DikcizGestureDecision.Paging(direction) ||
-                decision == DikcizGestureDecision.Ignore("unmapped"),
+                decision == DikcizGestureDecision.Ignore("unmapped") ||
+                decision == DikcizGestureDecision.Ignore("widget"),
         )
     }
 
@@ -297,7 +297,86 @@ class Pl5PageMotionTest {
             gestures: DikcizGesturesConfiguration = none,
         ) = PageMotionRules.follows(direction, gestures, context)
         assertTrue(follows(PageMoveDirection.Right, atRightEnd))
-        assertTrue(!follows(PageMoveDirection.Right, atRightEnd.copy(startOnHtmlWidget = true)))
+        // A widget at the end gives way too, HTML included:
+        // paging toward a neighbour already claims its swipes.
+        assertTrue(
+            follows(
+                PageMoveDirection.Right,
+                atRightEnd.copy(startOnWidget = true),
+            ),
+        )
+        // A mapped swipe blocked from firing over a widget
+        // gives way instead of going dead; it never fires.
+        val mappedLeft = DikcizGesturesConfiguration(
+            mapOf(
+                DikcizGesture.SwipeLeft to DikcizGestureMapping(
+                    DikcizGestureAction.OPEN_DRAWER,
+                ),
+            ),
+        )
+        assertTrue(
+            follows(
+                PageMoveDirection.Right,
+                atRightEnd.copy(startOnWidget = true),
+                mappedLeft,
+            ),
+        )
+        // On empty space the same mapping fires, so no drag.
+        assertTrue(!follows(PageMoveDirection.Right, atRightEnd, mappedLeft))
+        // An explicit takeover keeps its swipe where a
+        // neighbour exists, widget or not: that is not an end.
+        val takeoverLeft = DikcizGesturesConfiguration(
+            mapOf(
+                DikcizGesture.SwipeLeft to DikcizGestureMapping(
+                    DikcizGestureAction.OPEN_DRAWER,
+                    edgeOnly = false,
+                ),
+            ),
+        )
+        assertTrue(
+            !follows(
+                PageMoveDirection.Right,
+                DikcizGestureContext(
+                    startOnWidget = true,
+                    hasPageToRight = true,
+                ),
+                takeoverLeft,
+            ),
+        )
+        // A declared gesture region and content that can
+        // still scroll that way keep the swipe outright.
+        assertTrue(
+            !follows(
+                PageMoveDirection.Right,
+                atRightEnd.copy(
+                    startOnWidget = true,
+                    startOnWidgetGestureRegion = true,
+                ),
+            ),
+        )
+        assertTrue(
+            !follows(
+                PageMoveDirection.Up,
+                DikcizGestureContext(
+                    startOnWidget = true,
+                    startOnScrollableWidget = true,
+                    widgetCanScrollUp = true,
+                    hasPageBelow = true,
+                ),
+            ),
+        )
+        // At its scroll edge the same widget gives way.
+        assertTrue(
+            follows(
+                PageMoveDirection.Up,
+                DikcizGestureContext(
+                    startOnWidget = true,
+                    startOnScrollableWidget = true,
+                    widgetCanScrollUp = false,
+                    hasPageBelow = true,
+                ),
+            ),
+        )
         assertTrue(!follows(PageMoveDirection.Right, atRightEnd.copy(startOnDock = true)))
         // One page only: nothing to be at the end of.
         assertTrue(!follows(PageMoveDirection.Right, DikcizGestureContext()))
