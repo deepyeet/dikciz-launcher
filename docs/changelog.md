@@ -7,6 +7,37 @@ nav_order: 10
 
 # Changelog
 
+## [0.119.1] - 2026-12-31
+
+### Added
+
+- **Timed remote-access window.** Remote access can be
+  enabled for a bounded window (1 minute to 7 days from
+  the owner controls) and pauses itself when the window
+  ends, keeping tokens exactly like a manual pause. The
+  first look after expiry writes the pause down, so
+  turning the clock back cannot revive the window.
+  Pausing by hand or setting a new owner password
+  clears any pending deadline.
+- **Self-disable kill switch.** A remote credential can
+  disable itself with `remoteTokens` action
+  `selfDisable`, no grant needed: it switches off only
+  its own record (anything derived from it stops too)
+  until the owner re-enables it, and owner policy
+  cannot block the switch. The owner password pauses
+  all remote access the same way. This adds one
+  registry cell, `remoteTokens(action=selfDisable)`;
+  nobody gains authority over anything but itself.
+
+### Fixed
+
+- **Edge swipe starting on a widget.** At the end of a
+  page row, a swipe that starts on an HTML widget now
+  starts the page drag and settles back like a swipe
+  from empty space, instead of going dead. A mapped
+  swipe blocked over a widget behaves the same way and
+  still does not fire its mapping.
+
 ## [0.119.0] - 2026-12-30
 
 ### Added
