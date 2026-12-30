@@ -30,6 +30,8 @@ internal data class DikcizRemoteAccessAuthStatus(
     val valid: Boolean,
     val state: String,
     val file: String,
+    /** Timed-window deadline (epoch ms); 0 means no deadline. */
+    val enabledUntil: Long = 0,
 ) {
     fun toJson(): JSONObject {
         return JSONObject()
@@ -38,11 +40,13 @@ internal data class DikcizRemoteAccessAuthStatus(
             .put(KEY_VALID, valid)
             .put(KEY_STATE, state)
             .put(KEY_FILE, file)
+            .put(KEY_ENABLED_UNTIL, enabledUntil)
     }
 
     private companion object {
         const val KEY_CONFIGURED = "configured"
         const val KEY_ENABLED = "enabled"
+        const val KEY_ENABLED_UNTIL = "enabledUntil"
         const val KEY_FILE = "file"
         const val KEY_STATE = "state"
         const val KEY_VALID = "valid"
@@ -62,6 +66,7 @@ internal class DikcizRemoteAccessAuth(
     lineageStorage: LineageStorage? = null,
     logSink: LogSink? = null,
     private val verifyObserver: () -> Unit = {},
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     /**
      * Record-IO seam (FT-1): production uses [AndroidAtomicRecordStorage]
@@ -276,7 +281,9 @@ internal class DikcizRemoteAccessAuth(
             locked {
                 val current = readState().record
                 val present = current?.tokens?.find { it.id == token.id }
-                if (current?.enabled != true || present != token || !token.rules.isActive()) {
+                if (current?.let { materializeExpired(it) }?.isEffectivelyEnabled(clock()) != true ||
+                    present != token || !token.rules.isActive()
+                ) {
                     false
                 } else {
                     val currentRows = ensureLineage(current)?.rows.orEmpty()
@@ -317,7 +324,32 @@ internal class DikcizRemoteAccessAuth(
     private fun recordExists() = recordFile.exists() ||
         File(recordFile.path + ".bak").exists() || File(recordFile.path + ".new").exists()
 
-    fun status(): DikcizRemoteAccessAuthStatus = locked { readState().status(recordFile.absolutePath) }
+    fun status(): DikcizRemoteAccessAuthStatus = locked {
+        readState().record?.let { materializeExpired(it) }
+        readState().status(recordFile.absolutePath, clock())
+    }
+
+    /**
+     * Timed enablement: a window whose deadline has passed is a
+     * pause. The first observation under the record lock
+     * materialises it (persisted enabled=false, deadline
+     * cleared) so a later clock rollback cannot revive it, and
+     * restarts listeners/tsnet exactly like a manual pause.
+     * Returns the record as it stands after materialisation.
+     * Callers must hold [locked].
+     */
+    private fun materializeExpired(record: AuthRecord): AuthRecord {
+        if (!record.enabled || record.enabledUntil == 0L ||
+            clock() < record.enabledUntil
+        ) {
+            return record
+        }
+        val paused = record.copy(enabled = false, enabledUntil = 0)
+        writeRecord(paused)
+        log.info(EVENT_REMOTE_AUTH_EXPIRED, mapOf(FIELD_ACTOR to ACTOR_SYSTEM))
+        restartCallback?.invoke()
+        return paused
+    }
 
     /**
      * Resolve a bearer credential exactly once per request.
@@ -341,15 +373,17 @@ internal class DikcizRemoteAccessAuth(
         // means no remote owner access at all. Headerless is
         // never owner.
         val secret = parseBearerPassword(authorization) ?: return null
-        val record = locked { readState().record } ?: return null
-        if (!record.enabled) return null
+        val record = locked { readState().record?.let { materializeExpired(it) } }
+            ?: return null
+        if (!record.isEffectivelyEnabled(clock())) return null
         val tokenId = TOKEN_PATTERN.matchEntire(secret)?.groupValues?.get(1)
         if (tokenId != null) {
             val tokenAccess = locked {
                 // Re-read under the lock: grant only against the
                 // record as it stands now, never the snapshot.
-                val current = readState().record ?: return@locked null
-                if (!current.enabled) return@locked null
+                val current = readState().record?.let { materializeExpired(it) }
+                    ?: return@locked null
+                if (!current.isEffectivelyEnabled(clock())) return@locked null
                 val token = current.tokens.find {
                     it.id == tokenId && it.enabled && it.rules.isActive() &&
                         digestMatches(it.digest, secret)
@@ -365,8 +399,11 @@ internal class DikcizRemoteAccessAuth(
         }
         if (!verifies(record, secret)) return null
         return locked {
-            val current = readState().record ?: return@locked null
-            if (!current.enabled || current.verifier != record.verifier) {
+            val current = readState().record?.let { materializeExpired(it) }
+                ?: return@locked null
+            if (!current.isEffectivelyEnabled(clock()) ||
+                current.verifier != record.verifier
+            ) {
                 return@locked null
             }
             ownerAccess(current)
@@ -376,8 +413,8 @@ internal class DikcizRemoteAccessAuth(
     private fun ownerAccess(record: AuthRecord): DikcizRemoteAccess =
         DikcizRemoteAccess(OWNER_ID, "Owner", setOf(DikcizRemotePolicy.OWNER)) {
             locked {
-                val current = readState().record
-                current != null && current.enabled &&
+                val current = readState().record?.let { materializeExpired(it) }
+                current != null && current.isEffectivelyEnabled(clock()) &&
                     current.verifier == record.verifier
             }
         }
@@ -399,7 +436,7 @@ internal class DikcizRemoteAccessAuth(
         verifiedAccess: DikcizRemoteAccess? = null,
     ): JSONObject {
         if (commandType == DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_STATUS) {
-            return locked { readState().status(recordFile.absolutePath).toJson() }
+            return status().toJson()
         }
         val access = verifiedAccess ?: resolve(authorization)
             ?: throw DikcizRemoteAccessAuthException(ERROR_AUTH_REQUIRED, MESSAGE_AUTH_REQUIRED)
@@ -431,10 +468,34 @@ internal class DikcizRemoteAccessAuth(
             // it) still requires revoking them first. The actor
             // is the already-verified caller, captured before the
             // write flips enabled=false.
-            writeRecord(record.copy(enabled = enabled))
+            // Optional timed window on enable only. Absent means
+            // indefinite, exactly the pre-timer semantics; a
+            // deadline on disable is rejected rather than ignored
+            // so no caller believes a pause is timed.
+            val durationMinutes = if (request.has(KEY_DURATION_MINUTES)) {
+                if (!enabled) {
+                    throw DikcizRemoteAccessAuthException(
+                        ERROR_UNKNOWN_COMMAND, MESSAGE_DURATION_ON_DISABLE,
+                    )
+                }
+                DikcizNativeCommands.strictInteger(
+                    request.opt(KEY_DURATION_MINUTES), 1, MAXIMUM_DURATION_MINUTES,
+                )
+            } else {
+                0L
+            }
+            val updated = record.copy(
+                enabled = enabled,
+                enabledUntil = if (enabled && durationMinutes > 0) {
+                    clock() + durationMinutes * MILLIS_PER_MINUTE
+                } else {
+                    0
+                },
+            )
+            writeRecord(updated)
             log.info(EVENT_REMOTE_AUTH_CHANGED, mapOf(FIELD_ACTOR to access.id, FIELD_ENABLED to enabled))
             restartCallback?.invoke()
-            record.copy(enabled = enabled).let { RecordState.Valid(it).status(recordFile.absolutePath).toJson() }
+            RecordState.Valid(updated).status(recordFile.absolutePath, clock()).toJson()
         }
     }
 
@@ -801,9 +862,24 @@ internal class DikcizRemoteAccessAuth(
      * work again on resume, while resolve() refuses every
      * remote caller in between.
      */
-    fun setEnabledFromPhone(enabled: Boolean) = locked(write = true) {
+    fun setEnabledFromPhone(
+        enabled: Boolean,
+        durationMs: Long = 0,
+    ) = locked(write = true) {
+        require(durationMs in 0..MAXIMUM_DURATION_MS) {
+            "Timed window must be 0 to $MAXIMUM_DURATION_MS ms"
+        }
         val record = requireValidRecord()
-        writeRecord(record.copy(enabled = enabled))
+        writeRecord(
+            record.copy(
+                enabled = enabled,
+                enabledUntil = if (enabled && durationMs > 0) {
+                    clock() + durationMs
+                } else {
+                    0
+                },
+            ),
+        )
         log.info(EVENT_REMOTE_AUTH_CHANGED, mapOf(FIELD_ACTOR to ACTOR_PHONE, FIELD_ENABLED to enabled))
     }
 
@@ -839,7 +915,7 @@ internal class DikcizRemoteAccessAuth(
     }
 
     private fun requireValidRecord(): AuthRecord = when (val state = readState()) {
-        is RecordState.Valid -> state.record
+        is RecordState.Valid -> materializeExpired(state.record)
         RecordState.Missing -> throw DikcizRemoteAccessAuthException(ERROR_PASSWORD_NOT_CONFIGURED, MESSAGE_PASSWORD_NOT_CONFIGURED)
         RecordState.Invalid -> throw DikcizRemoteAccessAuthException(ERROR_RECORD_INVALID, MESSAGE_RECORD_INVALID)
     }
@@ -937,7 +1013,7 @@ internal class DikcizRemoteAccessAuth(
      */
     fun holdersOf(grants: Set<String>): List<Holder> = locked {
         val record = readState().record ?: return@locked emptyList()
-        if (!record.enabled) return@locked emptyList()
+        if (!record.isEffectivelyEnabled(clock())) return@locked emptyList()
         val rows = ensureLineage(record)?.rows.orEmpty()
         record.tokens
             .filter { it.enabled && it.id != OWNER_ID }
@@ -1051,10 +1127,21 @@ internal class DikcizRemoteAccessAuth(
             return RecordState.Invalid
         }
         val version = document.opt(KEY_VERSION)
-        if (version != RECORD_VERSION && version != TOKEN_RECORD_VERSION) return RecordState.Invalid
+        if (version != RECORD_VERSION && version != TOKEN_RECORD_VERSION &&
+            version != TIMED_RECORD_VERSION
+        ) {
+            return RecordState.Invalid
+        }
+        // v3 is written only while a timed window is set, so a
+        // deadline-free record stays v1/v2 and an old build fails
+        // closed on v3 instead of honouring the window forever.
         val expectedKeys = setOf(KEY_VERSION, KEY_ALGORITHM, KEY_COST, KEY_ENABLED, KEY_VERIFIER) +
-            if (version == TOKEN_RECORD_VERSION) setOf(KEY_TOKENS) else emptySet()
+            (if (document.has(KEY_TOKENS)) setOf(KEY_TOKENS) else emptySet()) +
+            (if (version == TIMED_RECORD_VERSION) setOf(KEY_ENABLED_UNTIL) else emptySet())
         if (document.keys().asSequence().toSet() != expectedKeys) {
+            return RecordState.Invalid
+        }
+        if (version != TIMED_RECORD_VERSION && document.has(KEY_ENABLED_UNTIL)) {
             return RecordState.Invalid
         }
         if (document.opt(KEY_ALGORITHM) != BCRYPT_ALGORITHM ||
@@ -1063,12 +1150,21 @@ internal class DikcizRemoteAccessAuth(
             return RecordState.Invalid
         }
         val enabled = document.opt(KEY_ENABLED) as? Boolean ?: return RecordState.Invalid
+        val enabledUntil = if (version == TIMED_RECORD_VERSION) {
+            val raw = document.opt(KEY_ENABLED_UNTIL)
+            if (raw !is Long && raw !is Int) return RecordState.Invalid
+            (raw as Number).toLong().also {
+                if (it <= 0) return RecordState.Invalid
+            }
+        } else {
+            0L
+        }
         val verifier = document.opt(KEY_VERIFIER) as? String ?: return RecordState.Invalid
         if (!BCRYPT_VERIFIER_PATTERN.matches(verifier)) {
             return RecordState.Invalid
         }
         val tokens = try {
-            if (version == TOKEN_RECORD_VERSION) {
+            if (document.has(KEY_TOKENS)) {
                 val rows = document.getJSONArray(KEY_TOKENS)
                 if (rows.length() > MAXIMUM_TOKENS) return RecordState.Invalid
                 (0 until rows.length()).map { TokenRecord.parse(rows.getJSONObject(it)) }.also { parsed ->
@@ -1104,22 +1200,44 @@ internal class DikcizRemoteAccessAuth(
         } catch (_: Exception) {
             return RecordState.Invalid
         }
-        return RecordState.Valid(AuthRecord(enabled = enabled, verifier = verifier, tokens = tokens))
+        return RecordState.Valid(
+            AuthRecord(
+                enabled = enabled, verifier = verifier, tokens = tokens,
+                enabledUntil = enabledUntil,
+            ),
+        )
     }
 
     private data class AuthRecord(
         val enabled: Boolean,
         val verifier: String,
         val tokens: List<TokenRecord> = emptyList(),
+        /** Timed-window deadline (epoch ms); 0 means indefinite. */
+        val enabledUntil: Long = 0,
     ) {
+        fun isEffectivelyEnabled(now: Long): Boolean =
+            enabled && (enabledUntil == 0L || now < enabledUntil)
+
         fun toJson(): JSONObject {
             return JSONObject()
-                .put(KEY_VERSION, if (tokens.isEmpty()) RECORD_VERSION else TOKEN_RECORD_VERSION)
+                .put(
+                    KEY_VERSION,
+                    when {
+                        enabledUntil != 0L -> TIMED_RECORD_VERSION
+                        tokens.isNotEmpty() -> TOKEN_RECORD_VERSION
+                        else -> RECORD_VERSION
+                    },
+                )
                 .put(KEY_ALGORITHM, BCRYPT_ALGORITHM)
                 .put(KEY_COST, BCRYPT_COST)
                 .put(KEY_ENABLED, enabled)
                 .put(KEY_VERIFIER, verifier)
-                .apply { if (tokens.isNotEmpty()) put(KEY_TOKENS, JSONArray(tokens.map(TokenRecord::toJson))) }
+                .apply {
+                    if (tokens.isNotEmpty()) {
+                        put(KEY_TOKENS, JSONArray(tokens.map(TokenRecord::toJson)))
+                    }
+                    if (enabledUntil != 0L) put(KEY_ENABLED_UNTIL, enabledUntil)
+                }
         }
     }
 
@@ -1201,12 +1319,12 @@ internal class DikcizRemoteAccessAuth(
     private sealed interface RecordState {
         val record: AuthRecord?
 
-        fun status(file: String): DikcizRemoteAccessAuthStatus
+        fun status(file: String, now: Long): DikcizRemoteAccessAuthStatus
 
         data object Missing : RecordState {
             override val record: AuthRecord? = null
 
-            override fun status(file: String): DikcizRemoteAccessAuthStatus {
+            override fun status(file: String, now: Long): DikcizRemoteAccessAuthStatus {
                 return DikcizRemoteAccessAuthStatus(false, false, true, STATE_UNCONFIGURED, file)
             }
         }
@@ -1214,7 +1332,7 @@ internal class DikcizRemoteAccessAuth(
         data object Invalid : RecordState {
             override val record: AuthRecord? = null
 
-            override fun status(file: String): DikcizRemoteAccessAuthStatus {
+            override fun status(file: String, now: Long): DikcizRemoteAccessAuthStatus {
                 return DikcizRemoteAccessAuthStatus(true, true, false, STATE_INVALID, file)
             }
         }
@@ -1222,9 +1340,13 @@ internal class DikcizRemoteAccessAuth(
         data class Valid(
             override val record: AuthRecord,
         ) : RecordState {
-            override fun status(file: String): DikcizRemoteAccessAuthStatus {
-                val state = if (record.enabled) STATE_ENABLED else STATE_DISABLED
-                return DikcizRemoteAccessAuthStatus(true, record.enabled, true, state, file)
+            override fun status(file: String, now: Long): DikcizRemoteAccessAuthStatus {
+                val effective = record.isEffectivelyEnabled(now)
+                val state = if (effective) STATE_ENABLED else STATE_DISABLED
+                return DikcizRemoteAccessAuthStatus(
+                    true, effective, true, state, file,
+                    enabledUntil = if (effective) record.enabledUntil else 0,
+                )
             }
         }
     }
@@ -1273,6 +1395,15 @@ internal class DikcizRemoteAccessAuth(
         }.getOrNull()
 
         const val ACTOR_PHONE = "phone"
+        const val ACTOR_SYSTEM = "system"
+        const val KEY_DURATION_MINUTES = "durationMinutes"
+        const val KEY_ENABLED_UNTIL = "enabledUntil"
+        const val EVENT_REMOTE_AUTH_EXPIRED = "remote_auth_expired"
+        const val MESSAGE_DURATION_ON_DISABLE =
+            "durationMinutes is only valid when enabling remote access"
+        const val MAXIMUM_DURATION_MINUTES = 10080L
+        const val MAXIMUM_DURATION_MS = MAXIMUM_DURATION_MINUTES * 60_000L
+        private const val MILLIS_PER_MINUTE = 60_000L
         const val BEARER_SCHEME = "Bearer"
         const val BEARER_PASSWORD_SYMBOLS = "-._~+/="
         const val BCRYPT_ALGORITHM = "bcrypt"
@@ -1333,6 +1464,7 @@ internal class DikcizRemoteAccessAuth(
         private val TOKEN_PATTERN = Regex("dkt1\\.([a-f0-9]{16})\\.[A-Za-z0-9_-]{43}")
         internal const val OWNER_ID = "owner"
         private const val TOKEN_RECORD_VERSION = 2
+        private const val TIMED_RECORD_VERSION = 3
         private const val MAXIMUM_TOKENS = 32
         private const val TOKEN_ID_BYTES = 8
         private const val TOKEN_SECRET_BYTES = 32
