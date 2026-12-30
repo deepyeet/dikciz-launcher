@@ -9263,7 +9263,6 @@ class DikcizHomeActivity : Activity() {
                 DikcizHomeGestureDetector.ACTIVATION_HEIGHT_DP,
             )
         var startOnWidget = false
-        var startOnHtmlWidget = false
         var scrollDeclaration: DikcizHtmlWidgetView
             .ScrollDeclaration? = null
         var nativeCanScrollUp = false
@@ -9288,7 +9287,6 @@ class DikcizHomeActivity : Activity() {
                 ) {
                     startOnWidget = true
                     val htmlView = child.findHtmlWidgetView()
-                    startOnHtmlWidget = htmlView != null
                     startOnWidgetGestureRegion =
                         htmlView?.isGestureRegionStart(rawX, rawY) == true
                     val declaration = htmlView?.scrollDeclaration
@@ -9358,7 +9356,6 @@ class DikcizHomeActivity : Activity() {
                 contains(launcherControl)) ||
                 (::bottomChromeRow.isInitialized && contains(bottomChromeRow)),
             startOnWidget = startOnWidget,
-            startOnHtmlWidget = startOnHtmlWidget,
             startOnScrollableWidget =
                 scrollDeclaration != null || nativeScrollable,
             widgetCanScrollUp =

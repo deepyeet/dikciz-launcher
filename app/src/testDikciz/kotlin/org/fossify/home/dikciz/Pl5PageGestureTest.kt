@@ -100,6 +100,64 @@ class Pl5PageGestureTest {
     }
 
     @Test
+    fun anEdgeSwipeOnAWidgetGivesWayInsteadOfGoingDead() {
+        // Rightmost page, finger starts on a widget and swipes
+        // toward the page that does not exist: the page drag
+        // is claimed so the row end can give way and settle
+        // back, exactly as on empty space.
+        val pages = Pages()
+        val detector = detector(
+            pages,
+            DikcizGestureContext(startOnWidget = true, hasPageToLeft = true),
+        )
+        detector.touch(MotionEvent.ACTION_DOWN, 300f, 900f)
+        assertFalse(detector.touch(MotionEvent.ACTION_MOVE, 300f - pagingSlop, 900f))
+        assertTrue(detector.touch(MotionEvent.ACTION_MOVE, 300f - pagingSlop - 1, 900f))
+        assertEquals(listOf("begin Right"), pages.events)
+        assertTrue(detector.touch(MotionEvent.ACTION_MOVE, 100f, 900f))
+        assertTrue(detector.touch(MotionEvent.ACTION_UP, 100f, 900f))
+        assertEquals("end", pages.events.last())
+        assertTrue(fired.isEmpty())
+
+        // A mapped swipe still never fires over a widget; at
+        // the end it gives way instead.
+        fired.clear()
+        val mappedPages = Pages()
+        val mapped = detector(
+            mappedPages,
+            DikcizGestureContext(startOnWidget = true, hasPageToLeft = true),
+            DikcizGesturesConfiguration(
+                mapOf(
+                    DikcizGesture.SwipeLeft to DikcizGestureMapping(
+                        DikcizGestureAction.OPEN_DRAWER,
+                    ),
+                ),
+            ),
+        )
+        mapped.touch(MotionEvent.ACTION_DOWN, 300f, 900f)
+        assertTrue(mapped.touch(MotionEvent.ACTION_MOVE, 100f, 900f))
+        mapped.touch(MotionEvent.ACTION_UP, 100f, 900f)
+        assertEquals(listOf("begin Right", "end"), mappedPages.events)
+        assertTrue(fired.isEmpty())
+
+        // A declared gesture region keeps the whole touch.
+        val regionPages = Pages()
+        val region = detector(
+            regionPages,
+            DikcizGestureContext(
+                startOnWidget = true,
+                startOnWidgetGestureRegion = true,
+                hasPageToLeft = true,
+            ),
+        )
+        region.touch(MotionEvent.ACTION_DOWN, 300f, 900f)
+        assertFalse(region.touch(MotionEvent.ACTION_MOVE, 100f, 900f))
+        region.touch(MotionEvent.ACTION_UP, 100f, 900f)
+        assertTrue(regionPages.events.isEmpty())
+        assertTrue(fired.isEmpty())
+    }
+
+    @Test
     fun aDiagonalWaitsForALongerSide() {
         val pages = Pages()
         val detector = detector(

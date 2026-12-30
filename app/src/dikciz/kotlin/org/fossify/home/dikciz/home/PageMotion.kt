@@ -105,8 +105,15 @@ internal object PageMotionRules {
     /**
      * Whether a swipe toward [direction] may start a page drag:
      * it pages, or it would do nothing at the end of a row,
-     * which then gives way. Mapped gestures, the app list and
-     * widgets keep their swipes.
+     * which then gives way. That includes a swipe starting on
+     * a widget: paging already claims widget swipes toward an
+     * existing neighbour, so the end of the row answers the
+     * same way instead of going dead under the finger, and a
+     * mapped swipe that widgets block from firing still only
+     * gives way, never fires. A widget that owns the swipe
+     * itself (a declared gesture region, or content that can
+     * still scroll that way), a mapped gesture that would
+     * fire, and the app list keep their swipes.
      */
     fun follows(
         direction: PageMoveDirection,
@@ -121,8 +128,8 @@ internal object PageMotionRules {
             is DikcizGestureDecision.Paging -> decision.direction == direction
             is DikcizGestureDecision.Fire -> false
             is DikcizGestureDecision.Ignore ->
-                decision.reason == "unmapped" &&
-                    !context.startOnHtmlWidget &&
+                (decision.reason == "unmapped" ||
+                    decision.reason == "widget") &&
                     // A swipe-up set to "nothing" stays nothing
                     // at the dock and the bottom edge (PL-4).
                     !(direction == PageMoveDirection.Down &&
