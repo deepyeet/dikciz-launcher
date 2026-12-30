@@ -360,6 +360,7 @@ internal object DikcizCommandRegistry {
         cell("remoteTokens", "action=update", "TOKENS", false, false, false, "standard", "standard", "tokens"),
         cell("remoteTokens", "action=revoke", "TOKENS", false, false, false, "standard", "standard", "tokens"),
         cell("remoteTokens", "action=rotate", "TOKENS", false, false, false, "standard", "standard", "tokens"),
+        cell("remoteTokens", "action=selfDisable", "TOKENS", false, false, false, "standard", "tokens", "tokens"),
         cell("requestDeviceAccess", "", "DEVICE_CONTROL", false, false, false, "standard", "standard", "device_control"),
         cell("reset", "", "CONFIG", false, true, false, "standard", "standard", "config"),
         cell("resourceControl", "target=widget", "AUDIT", false, false, false, "standard", "standard", "audit"),

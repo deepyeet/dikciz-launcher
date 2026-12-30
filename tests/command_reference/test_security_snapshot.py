@@ -69,7 +69,7 @@ def test_registry_covers_every_documented_command_type():
         "delta types already captured; empty the delta list")
     assert len(documented) == delta["capture"]["tools"] == 195
     assert documented | expected_types == set(BY_TYPE)
-    assert len(CELLS) == delta["expected"]["registryCells"] == 354
+    assert len(CELLS) == delta["expected"]["registryCells"] == 355
     assert delta["capture"]["registryCells"] == 350
     assert delta["expected"]["tools"] == 196
     # F5: every difference has a unit + discovery-change

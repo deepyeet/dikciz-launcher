@@ -12,6 +12,7 @@ import org.fossify.home.dikciz.DikcizRemotePolicy.ACTION_CATALOG
 import org.fossify.home.dikciz.DikcizRemotePolicy.ACTION_CREATE
 import org.fossify.home.dikciz.DikcizRemotePolicy.ACTION_LIST
 import org.fossify.home.dikciz.DikcizRemotePolicy.ACTION_REVOKE
+import org.fossify.home.dikciz.DikcizRemotePolicy.ACTION_SELF_DISABLE
 import org.fossify.home.dikciz.DikcizRemotePolicy.ACTION_UPDATE
 import org.fossify.home.dikciz.DikcizRemotePolicy.KEY_CREATED_AT
 import org.fossify.home.dikciz.DikcizRemotePolicy.KEY_DIGEST
@@ -568,6 +569,9 @@ internal class DikcizRemoteAccessAuth(
         if (!record.enabled && caller !is Caller.Phone) throw DikcizRemoteAccessAuthException(
             ERROR_AUTH_REQUIRED, "Enable owner authentication before managing tokens",
         )
+        if (action == ACTION_SELF_DISABLE) {
+            return selfDisable(record, rows, caller)
+        }
         if (lineage == null) throw DikcizRemoteAccessAuthException(
             ERROR_LINEAGE_UNAVAILABLE,
             "Token lineage could not be stamped; token administration is disabled until storage recovers",
@@ -745,6 +749,63 @@ internal class DikcizRemoteAccessAuth(
                 changed?.let { put("item", metadata(updatedRecord, lineageRows, it)) }
                 createdSecret?.let { put(KEY_TOKEN, it) }
             }
+    }
+
+    /**
+     * Self-disable kill switch. The caller comes from the
+     * verified credential, never a request id, so it cannot be
+     * aimed at another token. A token disables only its own
+     * record (kept for owner re-enable; descendants become
+     * effectively disabled through lineage). The owner
+     * password has no token record, so its self-disable is the
+     * global pause. The phone uses its switch/tile instead.
+     * Runs even when lineage is unavailable: disabling the
+     * caller's own record needs no lineage verdict.
+     */
+    private fun selfDisable(
+        record: AuthRecord,
+        rows: List<DikcizTokenLineageRow>,
+        caller: Caller,
+    ): JSONObject {
+        val access = caller.access ?: throw DikcizRemoteAccessAuthException(
+            ERROR_AUTH_REQUIRED,
+            "selfDisable is for remote credentials; use the phone switch",
+        )
+        if (access.id == OWNER_ID) {
+            val paused = record.copy(enabled = false, enabledUntil = 0)
+            writeRecord(paused)
+            log.info(
+                EVENT_REMOTE_AUTH_CHANGED,
+                mapOf(FIELD_ACTOR to access.id, FIELD_ENABLED to false),
+            )
+            restartCallback?.invoke()
+            return JSONObject()
+                .put(KEY_ACTION, ACTION_SELF_DISABLE)
+                .put("paused", true)
+                .put(
+                    "status",
+                    RecordState.Valid(paused)
+                        .status(recordFile.absolutePath, clock()).toJson(),
+                )
+        }
+        val index = record.tokens.indexOfFirst { it.id == access.id }
+        if (index < 0) throw DikcizRemoteAccessAuthException(
+            "remote_token_not_found", "Access token not found",
+        )
+        val disabled = record.tokens[index].copy(enabled = false)
+        val updated = record.tokens.toMutableList()
+            .also { it[index] = disabled }
+        val updatedRecord = record.copy(tokens = updated)
+        writeRecord(updatedRecord)
+        log.info("remote_token_changed", mapOf(
+            FIELD_ACTOR to caller.label, KEY_ACTION to ACTION_SELF_DISABLE,
+            KEY_ID to disabled.id,
+            KEY_PERMISSIONS to disabled.permissions.sorted(),
+            FIELD_ENABLED to false,
+        ))
+        return JSONObject()
+            .put(KEY_ACTION, ACTION_SELF_DISABLE)
+            .put("item", metadata(updatedRecord, rows, disabled))
     }
 
     /**
