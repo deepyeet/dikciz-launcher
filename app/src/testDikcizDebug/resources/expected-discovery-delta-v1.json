@@ -8,7 +8,7 @@
   },
   "expected": {
     "tools": 196,
-    "registryCells": 354
+    "registryCells": 355
   },
   "tools": [
     "frecency_find_act"
@@ -46,7 +46,8 @@
     "frecency_shortcut_launch.userSerial",
     "frecency_shortcut_pin.userSerial",
     "frecency_widget_manage.topCount",
-    "frecency_widget_manage.showSearch"
+    "frecency_widget_manage.showSearch",
+    "frecency_remote_auth_enable.durationMinutes"
   ],
   "descriptions": [
     "frecency_snapshot",
@@ -78,7 +79,9 @@
     "frecency_backup_preview",
     "frecency_config_seed",
     "frecency_shell",
-    "frecency_shell_stream"
+    "frecency_shell_stream",
+    "frecency_remote_auth_enable",
+    "frecency_remote_auth_status"
   ],
   "answerOnly": [
     "compact answer compact",
@@ -130,7 +133,8 @@
     "frecency_launcher_catalogue result widgetTypes",
     "frecency_appearance_get result organization",
     "frecency_frecency_explain shadowEval coldStartPrior",
-    "frecency_appearance_get result backBehavior"
+    "frecency_appearance_get result backBehavior",
+    "frecency_remote_auth_status result enabledUntil"
   ],
   "units": {
     "description:frecency_appearance_set": {
@@ -580,6 +584,22 @@
     "frecency_appearance_get result backBehavior": {
       "unit": "D30-1",
       "discoveryChange": "answer-only: appearanceGet scope=drawer document/effective backBehavior (one_press|layered); descriptions of frecency_appearance_get/frecency_appearance_set name it, no input-schema property, cell or grant added"
+    },
+    "frecency_remote_auth_enable.durationMinutes": {
+      "unit": "TIMED-PAIRING",
+      "discoveryChange": "discovery change: timed remote-access window (frecency_remote_auth_enable.durationMinutes, enabledUntil in status answers, descriptions of frecency_remote_auth_enable/status) and remoteTokens action=selfDisable kill switch (registry 354 to 355, description of frecency_remote_tokens)"
+    },
+    "description:frecency_remote_auth_enable": {
+      "unit": "TIMED-PAIRING",
+      "discoveryChange": "discovery change: timed remote-access window (frecency_remote_auth_enable.durationMinutes, enabledUntil in status answers, descriptions of frecency_remote_auth_enable/status) and remoteTokens action=selfDisable kill switch (registry 354 to 355, description of frecency_remote_tokens)"
+    },
+    "description:frecency_remote_auth_status": {
+      "unit": "TIMED-PAIRING",
+      "discoveryChange": "discovery change: timed remote-access window (frecency_remote_auth_enable.durationMinutes, enabledUntil in status answers, descriptions of frecency_remote_auth_enable/status) and remoteTokens action=selfDisable kill switch (registry 354 to 355, description of frecency_remote_tokens)"
+    },
+    "frecency_remote_auth_status result enabledUntil": {
+      "unit": "TIMED-PAIRING",
+      "discoveryChange": "answer-only; not a capture deviation"
     }
   }
 }

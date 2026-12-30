@@ -973,7 +973,11 @@ internal object DikcizPolicy {
         }
         if (type == "remoteTokens") {
             val action = call.request?.optString("action")
-            if (action == "revoke" || action == "rotate") return true
+            if (action == "revoke" || action == "rotate" ||
+                action == "selfDisable"
+            ) {
+                return true
+            }
         }
         return false
     }

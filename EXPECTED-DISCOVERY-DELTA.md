@@ -1,6 +1,6 @@
 # Expected discovery delta
 
-Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capture: 196 tools, 354 registry cells. The captured file is unchanged until the post-install capture; this list is the complete expected difference, with no remainder in either direction.
+Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capture: 196 tools, 355 registry cells. The captured file is unchanged until the post-install capture; this list is the complete expected difference, with no remainder in either direction.
 
 Capture procedure: `docs/discovery-capture-runbook.md`. The JVM synthetic dump must not be used to close this delta.
 
@@ -153,3 +153,15 @@ Capture procedure: `docs/discovery-capture-runbook.md`. The JVM synthetic dump m
 The D29-10 review applied the two D29-10 rows ahead of capture: only the `frecency_shell` and `frecency_shell_stream` sections of `docs/command-reference.md` (and the matching `docs/token-permissions.md` sections) were taken from a fresh generator run, so no document still calls root the default. D29-12 took only the description paragraphs of `frecency_appearance_get` and `frecency_appearance_set` (`appearanceGet`/`appearanceSet` in the permission reference); their schemas and cell tables stay as captured, so the `mode` and `drawer` scope rows are still pending. Every other row is still pending.
 
 At capture: review the live diff against List A only. Any List A difference not listed here, and any listed List A difference absent from the capture, is a finding. List B appearing in answers is expected and must not be treated as a capture deviation.
+
+### Timed window and self-disable (TIMED-PAIRING)
+
+| Field | Unit | Discovery-change line |
+|---|---|---|
+| `frecency_remote_auth_enable.durationMinutes` | TIMED-PAIRING | timed window length on resume |
+| `description:frecency_remote_auth_enable` | TIMED-PAIRING | description names durationMinutes auto-pause |
+| `description:frecency_remote_auth_status` | TIMED-PAIRING | description names effective enabled and enabledUntil |
+| `description:frecency_remote_tokens` | TIMED-PAIRING | description names action=selfDisable kill switch |
+| `frecency_remote_auth_status result enabledUntil` | TIMED-PAIRING | answer-only; not a capture deviation |
+
+Registry cell `remoteTokens(action=selfDisable)` (354 to 355 cells).

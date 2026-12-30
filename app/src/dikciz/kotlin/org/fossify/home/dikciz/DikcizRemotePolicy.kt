@@ -122,6 +122,7 @@ internal object DikcizRemotePolicy {
     const val ACTION_UPDATE = "update"
     const val ACTION_REVOKE = "revoke"
     const val ACTION_ROTATE = "rotate"
+    const val ACTION_SELF_DISABLE = "selfDisable"
     const val KEY_ID = "id"
     const val KEY_NAME = "name"
     const val KEY_PERMISSIONS = "permissions"
@@ -277,9 +278,9 @@ internal object DikcizRemotePolicy {
         DikcizNativeCommands.Definition(TYPE_INFO, "frecency_remote_access_info",
             "Read the verified caller identity, effective grants, expiresAt and requestsPerMinute. Local owner bindings need no bearer token. Does not return credentials or verifiers.", emptyMap()),
         DikcizNativeCommands.Definition(TYPE_TOKENS, "frecency_remote_tokens",
-            "Remote access-token administration. Explicit command/action grants can delegate these operations. Creating/updating/rotating credentials can confer full owner authority. catalog lists finite permission grants. list returns metadata; create requires name and permissions and returns its generated token once. update requires id and optional name/permissions/enabled/expiry/rate rules; rotate requires id and returns a replacement token once, invalidating the previous secret immediately; revoke requires id. Optional expiresAt is epoch milliseconds (0 means none), requestsPerMinute is 0..10000 (0 means unlimited). Authentication must be enabled before a remote caller creates tokens; the phone owner may administer tokens while paused. Pausing authentication (remoteAuthDisable / MCP tile) keeps every token intact and refuses all remote callers until resumed; only clearing authentication on the phone requires revoking tokens first. Local owner bindings, full-owner credentials and explicit remoteTokens operation grants can administer tokens.",
+            "Remote access-token administration. Explicit command/action grants can delegate these operations. Creating/updating/rotating credentials can confer full owner authority. catalog lists finite permission grants. list returns metadata; create requires name and permissions and returns its generated token once. update requires id and optional name/permissions/enabled/expiry/rate rules; rotate requires id and returns a replacement token once, invalidating the previous secret immediately; revoke requires id. selfDisable takes no id and no grant: any authenticated token disables only itself (descendants effectively disabled, owner can re-enable); the owner password pauses all remote access. Optional expiresAt is epoch milliseconds (0 means none), requestsPerMinute is 0..10000 (0 means unlimited). Authentication must be enabled before a remote caller creates tokens; the phone owner may administer tokens while paused. Pausing authentication (remoteAuthDisable / MCP tile) keeps every token intact and refuses all remote callers until resumed; only clearing authentication on the phone requires revoking tokens first. Local owner bindings, full-owner credentials and explicit remoteTokens operation grants can administer tokens.",
             mapOf(
-                KEY_ACTION to text(16).put("enum", JSONArray(listOf(ACTION_CATALOG, ACTION_LIST, ACTION_CREATE, ACTION_UPDATE, ACTION_REVOKE, ACTION_ROTATE))),
+                KEY_ACTION to text(16).put("enum", JSONArray(listOf(ACTION_CATALOG, ACTION_LIST, ACTION_CREATE, ACTION_UPDATE, ACTION_REVOKE, ACTION_ROTATE, ACTION_SELF_DISABLE))),
                 KEY_ID to text(ID_CHARACTERS).put("pattern", "^[a-f0-9]{16}$"),
                 KEY_NAME to text(MAXIMUM_NAME_CHARACTERS).put("minLength", 1),
                 KEY_PERMISSIONS to JSONObject().put(KEY_TYPE, "array").put("minItems", 1).put("maxItems", MAXIMUM_PERMISSION_COUNT)
@@ -316,7 +317,11 @@ internal object DikcizRemotePolicy {
     private val catalogueDocument by lazy { JSONArray(GRANTS.map { grant ->
         val access = DikcizRemoteAccess("catalogue", "Grant definition", setOf(grant.id)) { true }
         val tools = if (grant.id.startsWith("command.")) grant.tools else
-            DikcizMcpControlPlane.TOOL_COMMANDS.filter { (_, type) -> permits(access, type, null) }.keys
+            DikcizMcpControlPlane.TOOL_COMMANDS.filter { (_, type) ->
+                // selfDisable makes remoteTokens visible to every
+                // token; no bundle grant gains the tool thereby.
+                type != TYPE_TOKENS && permits(access, type, null)
+            }.keys
         val expandedBaseline = if (grant.id == SEARCH_READ) setOf("frecency_search_read", "frecency_search_query") else emptySet()
         JSONObject().put(KEY_ID, grant.id).put("title", grant.title).put("description", grant.description)
             .put("tools", JSONArray((tools - BASE_TOOLS + expandedBaseline).sorted()))
@@ -325,7 +330,7 @@ internal object DikcizRemotePolicy {
     fun validate(request: JSONObject) {
         val action = request.optString(KEY_ACTION)
         val fields = when (action) {
-            ACTION_CATALOG, ACTION_LIST -> setOf(KEY_ACTION)
+            ACTION_CATALOG, ACTION_LIST, ACTION_SELF_DISABLE -> setOf(KEY_ACTION)
             ACTION_CREATE -> setOf(KEY_ACTION, KEY_NAME, KEY_PERMISSIONS) + DikcizTokenRules.KEYS
             ACTION_UPDATE -> setOf(KEY_ACTION, KEY_ID, KEY_NAME, KEY_PERMISSIONS, KEY_ENABLED) + DikcizTokenRules.KEYS
             ACTION_REVOKE, ACTION_ROTATE -> setOf(KEY_ACTION, KEY_ID)
@@ -406,6 +411,18 @@ internal object DikcizRemotePolicy {
 
     private fun permitsSingle(access: DikcizRemoteAccess, type: String, request: JSONObject?): Boolean {
         if (access.isOwner) return true
+        // Self-disable kill switch: any authenticated token may
+        // disable only itself, with no grant. It subtracts the
+        // caller's own authority and nothing else; the caller is
+        // taken from the verified credential, never a request id.
+        // A null request is catalogue visibility for that one
+        // action (filterCatalogue restricts the schema to it).
+        if (type == TYPE_TOKENS &&
+            (request == null ||
+                request.optString(KEY_ACTION) == ACTION_SELF_DISABLE)
+        ) {
+            return true
+        }
         // T5: policy authoring is owner-only. Explicit
         // command.policy* grants are inert for scoped tokens (and
         // hidden from their catalogue): a token that could rewrite
@@ -682,6 +699,22 @@ internal object DikcizRemotePolicy {
             if (!explicit && name == "frecency_file_manage") {
                 tool.getJSONObject("annotations").put("readOnlyHint", true).put("destructiveHint", false)
                 tool.put("description", "Read file metadata or search accessible files. Only stat and search are permitted by this token. Protected credential paths remain inaccessible.")
+            }
+            if (!explicit && name == "frecency_remote_tokens") {
+                // Visible only for the self-disable kill switch:
+                // do not advertise administration this token
+                // cannot use.
+                val keep = properties.keys().asSequence()
+                    .filter { it != KEY_ACTION }.toList()
+                keep.forEach(properties::remove)
+                properties.getJSONObject(KEY_ACTION)
+                    .put("enum", JSONArray(listOf(ACTION_SELF_DISABLE)))
+                tool.put(
+                    "description",
+                    "Disable your own access token (action selfDisable, no arguments). " +
+                        "Descendants are effectively disabled; the owner can re-enable. " +
+                        "Token administration needs an explicit grant this token does not hold.",
+                )
             }
             if (name == "frecency_restart" && PERMISSION_LAUNCHER_SAFE_MODE in access.permissions &&
                 !DikcizRemoteCapabilities.permits(access, type, JSONObject())

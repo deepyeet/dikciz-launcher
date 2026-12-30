@@ -2269,7 +2269,9 @@ internal class DikcizMcpControlPlane private constructor(
             DikcizAutomationControlPlane.TYPE_CONTROL_STATUS to emptySet(),
             DikcizAutomationControlPlane.TYPE_OPEN_AUTOMATION_SETUP to emptySet(),
             DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_STATUS to emptySet(),
-            DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_ENABLE to emptySet(),
+            DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_ENABLE to setOf(
+                DikcizRemoteAccessAuth.KEY_DURATION_MINUTES,
+            ),
             DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_DISABLE to emptySet(),
             DikcizAutomationControlPlane.TYPE_RESET to emptySet(),
             DikcizAutomationControlPlane.TYPE_WAIT_FOR to setOf(
@@ -2553,8 +2555,8 @@ internal class DikcizMcpControlPlane private constructor(
             ToolDefinition("frecency_automation_status", "Read Frecency automation status", "Read automation event types, widget subscription fields, Android access state and inactive widget units.", emptyList(), true),
             ToolDefinition("frecency_automation_dispatch", "Dispatch Frecency actions", "Run the typed action array used by HTML widgets. Action fields: frecency://docs/guides/actions-state; Accessibility actions and humanized gestures: frecency://docs/guides/actions-ui.", listOf(sourceWidgetAddressArgument(), actionsArgument()), false),
             ToolDefinition(TOOL_CONTROL_STATUS, "Read Frecency control status", "Read the complete local command contract, limits, transports, and safe-mode state.", emptyList(), true),
-            ToolDefinition(TOOL_REMOTE_AUTH_STATUS, "Read remote auth status", "Read remote WebSocket and MCP bearer-auth state without exposing its verifier.", emptyList(), true),
-            ToolDefinition(TOOL_REMOTE_AUTH_ENABLE, "Resume remote bearer authentication", "Resume remote access: require the existing phone-configured bearer authentication and access tokens (kept intact while paused) on both remote control planes.", emptyList(), false),
+            ToolDefinition(TOOL_REMOTE_AUTH_STATUS, "Read remote auth status", "Read remote WebSocket and MCP bearer-auth state without exposing its verifier. enabled/state are effective values; enabledUntil is the timed-window deadline in epoch milliseconds (0 means no deadline).", emptyList(), true),
+            ToolDefinition(TOOL_REMOTE_AUTH_ENABLE, "Resume remote bearer authentication", "Resume remote access: require the existing phone-configured bearer authentication and access tokens (kept intact while paused) on both remote control planes. Optional durationMinutes (1 to 10080) makes the window timed: remote access auto-pauses at the deadline, tokens kept. Without it the window is indefinite. Owner credential only; while paused, resume is phone-only.", listOf(ToolArgument(DikcizRemoteAccessAuth.KEY_DURATION_MINUTES, "Timed window length in minutes, 1 to 10080. Omit for indefinite.", SCHEMA_TYPE_INTEGER, false, minimum = 1, maximum = DikcizRemoteAccessAuth.MAXIMUM_DURATION_MINUTES.toInt())), false),
             ToolDefinition(TOOL_REMOTE_AUTH_DISABLE, "Pause remote bearer auth", "Pause remote access: every remote caller is refused (fail closed, never headerless) while the verifier and all access tokens are retained intact for resume. Pausing never requires revoking tokens; only clearing authentication on the phone does.", emptyList(), false),
             ToolDefinition("frecency_config_reset", "Reset Frecency configuration", "Restore the bundled Frecency configuration while retaining permitted unknown root namespaces. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace. While quarantined, owner + discardQuarantined=true required, raw archived first.", listOf(expectedRevisionArgument(), allowWithoutUndoArgument(), discardQuarantinedArgument()), false),
             ToolDefinition(
