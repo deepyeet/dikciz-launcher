@@ -48,6 +48,7 @@ internal object ConfigKeyEnumeration {
             "categoryOrganization" to DikcizCategoryOrganization::class.java,
             "drawerOrganization" to DikcizDrawerOrganization::class.java,
             "drawerNavigation" to DikcizDrawerNavigation::class.java,
+            "knownApps" to DikcizKnownAppsSettings::class.java,
         )
         fieldNames(HomeConfiguration::class.java).forEach { field ->
             when {

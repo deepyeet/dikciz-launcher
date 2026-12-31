@@ -60,6 +60,11 @@ internal data class HomeConfiguration(
     val drawerNavigation:
         org.fossify.home.dikciz.drawer.DikcizDrawerNavigation =
         org.fossify.home.dikciz.drawer.DikcizDrawerNavigation(),
+    // Release A known-apps filing switch
+    // (launcher.knownApps): sibling namespace older
+    // builds copy verbatim; absent means on.
+    val knownApps: DikcizKnownAppsSettings =
+        DikcizKnownAppsSettings(),
     // P1.5 quarantine tiers (spec v2.1 Decision 1). Empty/null on a
     // clean load; the clean expanded document never contains these.
     val quarantinedPages: List<QuarantinedPage> = emptyList(),

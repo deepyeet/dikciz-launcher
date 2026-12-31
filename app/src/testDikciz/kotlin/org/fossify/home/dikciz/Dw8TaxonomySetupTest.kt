@@ -172,6 +172,26 @@ class Dw8TaxonomySetupTest {
     }
 
     @Test
+    fun theKnownAppsSwitchPersists() {
+        val activity = settingsOnApps()
+        assertTrue(
+            activity.homeConfiguration!!.knownApps
+                .effectiveAutoFile,
+        )
+
+        activity.automationViews
+            .getValue("settings:item:known-apps-auto-file")
+            .performClick()
+        device.idle()
+
+        assertEquals(
+            false,
+            HomeConfigStore(context).loadOrCreate()
+                .knownApps.autoFile,
+        )
+    }
+
+    @Test
     fun cancelOnThePreviewChangesNothing() {
         val activity = settingsOnApps()
         val before = device.privateConfig.readBytes()

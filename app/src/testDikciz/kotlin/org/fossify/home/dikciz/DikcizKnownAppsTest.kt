@@ -3,6 +3,7 @@ package org.fossify.home.dikciz
 import android.content.ComponentName
 import java.io.File
 import java.io.IOException
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -207,8 +208,10 @@ class DikcizKnownAppsTest {
                 drawerOrganization = DikcizDrawerOrganization(
                     taxonomyAxis = DikcizTaxonomyAxis.Purpose,
                     autoCategorizeNewApps = autoCategorize,
-                    knownAppsAutoFile = knownAppsAutoFile,
                     excludedMemberships = excluded,
+                ),
+                knownApps = DikcizKnownAppsSettings(
+                    autoFile = knownAppsAutoFile,
                 ),
                 frecency = base.frecency.copy(
                     hidden = hidden.toList(),
@@ -335,17 +338,27 @@ class DikcizKnownAppsTest {
 
     @Test
     fun switchDefaultsOnAndRoundTrips() {
-        assertTrue(
-            DikcizDrawerOrganization().effectiveKnownAppsAutoFile,
-        )
+        assertTrue(DikcizKnownAppsSettings().effectiveAutoFile)
         assertFalse(
-            DikcizDrawerOrganization(knownAppsAutoFile = false)
-                .effectiveKnownAppsAutoFile,
+            DikcizKnownAppsSettings(autoFile = false)
+                .effectiveAutoFile,
         )
         val store = store()
         val off = configuration(knownAppsAutoFile = false)
-        val document = store.configurationDocument(off).toString()
-        assertTrue(document.contains("knownAppsAutoFile"))
+        val document = store.configurationDocument(off)
+        val launcher = document.getJSONObject("launcher")
+        // The switch lives in its own sibling namespace,
+        // never in the frozen drawerOrganization shape
+        // older builds quarantine on unknown keys.
+        assertEquals(
+            false,
+            launcher.getJSONObject("knownApps")
+                .getBoolean("autoFile"),
+        )
+        assertFalse(
+            launcher.optJSONObject("drawerOrganization")
+                ?.has("knownAppsAutoFile") ?: false,
+        )
         store.save(
             off,
             DikcizUndoContext.system(
@@ -354,14 +367,124 @@ class DikcizKnownAppsTest {
         )
         assertEquals(
             false,
-            store.loadOrCreate().drawerOrganization
-                .knownAppsAutoFile,
+            store.loadOrCreate().knownApps.autoFile,
         )
         // Absent writes nothing: untouched configs keep
         // their bytes and load under 0.119.1 rules.
         val absent = store.configurationDocument(configuration())
             .toString()
-        assertFalse(absent.contains("knownAppsAutoFile"))
+        assertFalse(absent.contains("knownApps"))
+    }
+
+    @Test
+    fun knownNeverDisplacesHigherTierAtCaps() {
+        // Member cap: one slot left in Finance; a popular
+        // app with no usage beats a known app used daily.
+        val filler = (1 until
+            DikcizCategoriesConfiguration.MAXIMUM_COMPONENTS)
+            .map { "com.filler$it/com.filler$it.Main" }
+        val finance = DikcizAppCategory(
+            "finance", "Finance", filler,
+        )
+        val popular = DikcizOrganizeApp(
+            component = "com.chase.sig.android/com.chase.Main",
+            packageName = "com.chase.sig.android",
+            label = "Chase",
+            verdict = classifier.appVerdict(
+                DikcizAppClassifierSignals(
+                    "com.chase.sig.android", "Chase",
+                ),
+            ),
+            frecency = 0.0,
+        )
+        assertEquals(
+            DikcizCategoryTierV2.EXACT_POPULAR_APP,
+            popular.verdict.tier,
+        )
+        val known = DikcizOrganizeApp(
+            component = "app.phantom/app.phantom.Main",
+            packageName = "app.phantom",
+            label = "Phantom",
+            verdict = classifier.appVerdict(
+                DikcizAppClassifierSignals(
+                    "app.phantom", "Phantom",
+                ),
+            ),
+            frecency = 1000.0,
+        )
+        assertEquals(
+            DikcizCategoryTierV2.KNOWN_APP, known.verdict.tier,
+        )
+        assertEquals("Finance", bucket(known.verdict.domain))
+        val placed = DikcizCategoryAutoOrganizer.planSwitch(
+            configuration(categories = listOf(finance)),
+            DikcizTaxonomyAxis.Purpose,
+            listOf(known, popular),
+        ).configuration
+        val members = DikcizCategories.effective(placed)
+            .single { it.title == "Finance" }.components
+        assertTrue(popular.component in members)
+        assertFalse(known.component in members)
+
+        // Category cap: one slot left; a bucket only a
+        // known app wants opens after a stronger bucket.
+        val full = (1 until
+            DikcizCategoriesConfiguration.MAXIMUM_CATEGORIES)
+            .map {
+                DikcizAppCategory(
+                    "cat$it", "Cat $it",
+                    listOf("com.x$it/com.x$it.Main"),
+                )
+            }
+        val knownOnly = knownApp()
+        val stronger = DikcizOrganizeApp(
+            component = "com.spotify.music/com.spotify.Main",
+            packageName = "com.spotify.music",
+            label = "Spotify",
+            verdict = classifier.appVerdict(
+                DikcizAppClassifierSignals(
+                    "com.spotify.music", "Spotify",
+                ),
+            ),
+        )
+        assertTrue(
+            stronger.verdict.tier !=
+                DikcizCategoryTierV2.KNOWN_APP,
+        )
+        val switched = DikcizCategoryAutoOrganizer.planSwitch(
+            configuration(categories = full),
+            DikcizTaxonomyAxis.Purpose,
+            listOf(knownOnly, stronger),
+        ).configuration
+        val names = DikcizCategories.effective(switched)
+            .map { it.title }
+        assertTrue(bucket(stronger.verdict.domain) in names)
+        assertFalse(bucket(knownOnly.verdict.domain) in names)
+    }
+
+    @Test
+    fun shareRestoreKeepsKnownAppsSwitchOff() {
+        val live = JSONObject(
+            """{"launcher":{"knownApps":
+                {"version":1,"autoFile":false}}}""",
+        )
+        val staged = JSONObject(
+            """{"launcher":{"home":{}}}""",
+        )
+        val merged = DikcizBackupV3.mergeLiveLearning(
+            live, staged,
+        )
+        assertEquals(
+            false,
+            merged.getJSONObject("launcher")
+                .getJSONObject("knownApps")
+                .getBoolean("autoFile"),
+        )
+        // A shared layout never carries the switch.
+        val shared = DikcizBackupV3.shareConfiguration(live)
+        assertFalse(
+            shared.getJSONObject("launcher").has("knownApps"),
+        )
     }
 
     private fun launchable(packageName: String, label: String) =

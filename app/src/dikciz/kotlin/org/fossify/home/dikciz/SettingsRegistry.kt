@@ -1109,7 +1109,7 @@ internal object SettingsRegistry {
             null,
             R.string.dikciz_settings_known_apps_auto_file,
             R.string.dikciz_settings_known_apps_auto_file_subtitle,
-            "drawerOrganization.knownAppsAutoFile",
+            "knownApps.autoFile",
         ),
         SettingsRow(
             id = "settings:item:app-names",

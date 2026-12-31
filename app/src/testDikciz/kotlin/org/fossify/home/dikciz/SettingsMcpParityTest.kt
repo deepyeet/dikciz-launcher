@@ -311,7 +311,7 @@ class SettingsMcpParityTest {
             setOf(
                 "drawerOrganization.taxonomyAxis",
                 "drawerOrganization.autoCategorizeNewApps",
-                "drawerOrganization.knownAppsAutoFile",
+                "knownApps.autoFile",
                 "categoryOrganization.dismissedSuggestions",
                 "appNames",
             ),

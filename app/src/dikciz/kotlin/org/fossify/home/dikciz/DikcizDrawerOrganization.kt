@@ -104,12 +104,6 @@ internal data class DikcizDrawerOrganization(
     /** Null = no taxonomy chosen (manual/legacy categories). */
     val taxonomyAxis: DikcizTaxonomyAxis? = null,
     val autoCategorizeNewApps: Boolean? = null,
-    /**
-     * File known-apps table answers automatically. Null
-     * is on: the smart default for this switch, written
-     * only when the owner changes it.
-     */
-    val knownAppsAutoFile: Boolean? = null,
     val sectionCollapseMode: DrawerSectionCollapseMode? = null,
     val withinCategorySort: DrawerAppSortMode? = null,
     val categoryOrder: DrawerCategoryOrderMode? = null,
@@ -133,9 +127,6 @@ internal data class DikcizDrawerOrganization(
     val effectiveAutoCategorizeNewApps: Boolean
         get() = autoCategorizeNewApps ?: false
 
-    /** Absent is on (smart default); off is suggest-only. */
-    val effectiveKnownAppsAutoFile: Boolean
-        get() = knownAppsAutoFile ?: true
 
     val effectiveSectionCollapseMode: DrawerSectionCollapseMode
         get() = sectionCollapseMode
@@ -237,7 +228,6 @@ internal object DikcizDrawerOrganizationCodec {
     const val CATEGORY_PRESENTATION_KEY = "categoryPresentation"
     const val TAXONOMY_AXIS_KEY = "taxonomyAxis"
     const val AUTO_CATEGORIZE_KEY = "autoCategorizeNewApps"
-    const val KNOWN_APPS_AUTO_FILE_KEY = "knownAppsAutoFile"
     const val SECTION_COLLAPSE_MODE_KEY = "sectionCollapseMode"
     const val WITHIN_CATEGORY_SORT_KEY = "withinCategorySort"
     const val CATEGORY_ORDER_KEY = "categoryOrder"
@@ -248,8 +238,7 @@ internal object DikcizDrawerOrganizationCodec {
     const val VERSION = 1
     private val KEYS = setOf(
         VERSION_KEY, CATEGORY_PRESENTATION_KEY, TAXONOMY_AXIS_KEY,
-        AUTO_CATEGORIZE_KEY, KNOWN_APPS_AUTO_FILE_KEY,
-        SECTION_COLLAPSE_MODE_KEY,
+        AUTO_CATEGORIZE_KEY, SECTION_COLLAPSE_MODE_KEY,
         WITHIN_CATEGORY_SORT_KEY, CATEGORY_ORDER_KEY,
         GESTURE_FILTER_MODE_KEY, EXCLUDED_KEY,
     )
@@ -295,15 +284,6 @@ internal object DikcizDrawerOrganizationCodec {
             } else {
                 null
             },
-            knownAppsAutoFile = if (
-                document.has(KNOWN_APPS_AUTO_FILE_KEY)
-            ) {
-                DikcizStrictJson.optionalBoolean(
-                    document, KNOWN_APPS_AUTO_FILE_KEY, here, true,
-                )
-            } else {
-                null
-            },
             sectionCollapseMode = enumValue(
                 document, SECTION_COLLAPSE_MODE_KEY, here,
                 DrawerSectionCollapseMode::fromPersistedValue,
@@ -344,9 +324,6 @@ internal object DikcizDrawerOrganizationCodec {
         }
         autoCategorizeNewApps?.let {
             document.put(AUTO_CATEGORIZE_KEY, it)
-        }
-        knownAppsAutoFile?.let {
-            document.put(KNOWN_APPS_AUTO_FILE_KEY, it)
         }
         sectionCollapseMode?.let {
             document.put(SECTION_COLLAPSE_MODE_KEY, it.persistedValue)
@@ -474,9 +451,8 @@ internal object DikcizDrawerOrganizationCodec {
  * expose as `document.organization` with `scope=drawer`
  * (D29-12): how the drawer is laid out, and nothing that files,
  * moves, creates or deletes. They live in two config objects, so
- * one write edits both at once. `taxonomyAxis`,
- * `autoCategorizeNewApps` and `knownAppsAutoFile` are
- * deliberately not here (they refile
+ * one write edits both at once. `taxonomyAxis` and
+ * `autoCategorizeNewApps` are deliberately not here (they refile
  * apps), and no count, name, pin or exclusion is ever read.
  */
 internal object DikcizDrawerLayoutKeys {
@@ -598,8 +574,7 @@ internal object DikcizDrawerLayoutKeys {
         val message = "document.$ORGANIZATION_KEY has an unknown key: $name (allowed: " +
             "${KEYS.joinToString(", ")})"
         val refiles = name == DikcizDrawerOrganizationCodec.TAXONOMY_AXIS_KEY ||
-            name == DikcizDrawerOrganizationCodec.AUTO_CATEGORIZE_KEY ||
-            name == DikcizDrawerOrganizationCodec.KNOWN_APPS_AUTO_FILE_KEY
+            name == DikcizDrawerOrganizationCodec.AUTO_CATEGORIZE_KEY
         return if (refiles) {
             "$message. It files apps, so it is not a layout key; change it on the phone in $APPS_PAGE"
         } else {

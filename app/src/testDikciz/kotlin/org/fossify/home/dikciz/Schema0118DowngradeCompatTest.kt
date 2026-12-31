@@ -53,13 +53,21 @@ class Schema0118DowngradeCompatTest {
         }
         // Only siblings a 0.118 build copies verbatim may
         // sit beside the frozen strict namespaces and home:
-        // smartDefaults (0.118 itself) and drawerNavigation
-        // (the one 0.119 addition).
+        // smartDefaults (0.118 itself), drawerNavigation
+        // (the one 0.119 addition) and knownApps (the
+        // known-apps filing switch, a sibling precisely so
+        // the frozen drawerOrganization shape is untouched).
         assertKeySubset(
             "launcher",
             FROZEN_LAUNCHER_KEYS.keys + "home" +
-                "smartDefaults" + "drawerNavigation",
+                "smartDefaults" + "drawerNavigation" +
+                "knownApps",
             launcher,
+        )
+        assertEquals(
+            false,
+            launcher.getJSONObject("knownApps")
+                .getBoolean("autoFile"),
         )
         assertEquals(
             "layered",
@@ -81,6 +89,7 @@ class Schema0118DowngradeCompatTest {
             DrawerBackMode.Layered,
             loaded.drawerNavigation.effectiveBackBehavior,
         )
+        assertEquals(false, loaded.knownApps.autoFile)
     }
 
     @Test
@@ -95,6 +104,8 @@ class Schema0118DowngradeCompatTest {
             before.getJSONObject("drawerNavigation").toString()
         val stampBefore =
             before.getJSONObject("smartDefaults").toString()
+        val knownAppsBefore =
+            before.getJSONObject("knownApps").toString()
 
         // A 0.118 reader knows smartDefaults but not
         // drawerNavigation: it copies the unknown sibling
@@ -130,6 +141,10 @@ class Schema0118DowngradeCompatTest {
         assertEquals(
             stampBefore,
             after.getJSONObject("smartDefaults").toString(),
+        )
+        assertEquals(
+            knownAppsBefore,
+            after.getJSONObject("knownApps").toString(),
         )
     }
 
@@ -189,6 +204,9 @@ class Schema0118DowngradeCompatTest {
             ),
             drawerNavigation = DikcizDrawerNavigation(
                 backBehavior = DrawerBackMode.Layered,
+            ),
+            knownApps = DikcizKnownAppsSettings(
+                autoFile = false,
             ),
         )
         return DikcizSmartDefaultsMigration.withStamp(

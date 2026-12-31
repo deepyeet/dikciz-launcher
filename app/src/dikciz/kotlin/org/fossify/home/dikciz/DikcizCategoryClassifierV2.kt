@@ -35,7 +35,7 @@ internal enum class DikcizCategoryTierV2(
      * manifest tiers, so it never changes an answer that
      * files automatically today. It files automatically
      * itself unless the owner turns
-     * `drawerOrganization.knownAppsAutoFile` off; the
+     * `launcher.knownApps.autoFile` off; the
      * organiser applies that switch.
      */
     KNOWN_APP(75, "high", true),

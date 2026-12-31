@@ -77,7 +77,7 @@ internal object DikcizSmartDefaults {
         "drawerOrganization.categoryPresentation",
         "drawerOrganization.taxonomyAxis",
         "drawerOrganization.autoCategorizeNewApps",
-        "drawerOrganization.knownAppsAutoFile",
+        "knownApps.autoFile",
         "drawerOrganization.sectionCollapseMode",
         "drawerOrganization.withinCategorySort",
         "drawerOrganization.categoryOrder",
@@ -340,19 +340,18 @@ internal object DikcizSmartDefaults {
                     )
                 }
                 if (audience == Audience.TurnOnAll &&
-                    org.knownAppsAutoFile == false
+                    config.knownApps.autoFile == false
                 ) {
                     changes += Change(
-                        "drawerOrganization.knownAppsAutoFile",
+                        "knownApps.autoFile",
                         R.string
                             .dikciz_smart_change_known_apps,
                         false,
                     )
                     config = config.copy(
-                        drawerOrganization = config
-                            .drawerOrganization.copy(
-                                knownAppsAutoFile = true,
-                            ),
+                        knownApps = config.knownApps.copy(
+                            autoFile = true,
+                        ),
                     )
                 }
                 if (org.categoryOrder !=
@@ -637,16 +636,14 @@ internal object DikcizSmartDefaults {
                     config
                 }
             }
-            "drawerOrganization.knownAppsAutoFile" -> {
-                if (config.drawerOrganization
-                        .knownAppsAutoFile == true &&
+            "knownApps.autoFile" -> {
+                if (config.knownApps.autoFile == true &&
                     previous == false
                 ) {
                     config.copy(
-                        drawerOrganization = config
-                            .drawerOrganization.copy(
-                                knownAppsAutoFile = false,
-                            ),
+                        knownApps = config.knownApps.copy(
+                            autoFile = false,
+                        ),
                     )
                 } else {
                     config
@@ -742,7 +739,7 @@ internal object DikcizSmartDefaults {
             R.string.dikciz_smart_change_within_sort
         "drawerOrganization.autoCategorizeNewApps" ->
             R.string.dikciz_smart_change_auto_categorize
-        "drawerOrganization.knownAppsAutoFile" ->
+        "knownApps.autoFile" ->
             R.string.dikciz_smart_change_known_apps
         "drawerOrganization.categoryOrder" ->
             R.string.dikciz_smart_change_category_order

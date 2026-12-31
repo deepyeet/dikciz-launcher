@@ -23,6 +23,8 @@ class SmartDefaultsTest {
         categories: DikcizCategoriesConfiguration =
             DikcizCategoriesConfiguration(),
         widgets: List<HomeWidget> = emptyList(),
+        knownApps: DikcizKnownAppsSettings =
+            DikcizKnownAppsSettings(),
     ) = HomeConfiguration(
         version = 1,
         limits = DikcizLimits(
@@ -53,6 +55,7 @@ class SmartDefaultsTest {
         drawerOrganization = drawerOrganization,
         categoryOrganization = categoryOrganization,
         categories = categories,
+        knownApps = knownApps,
     )
 
     private fun frequent(
@@ -172,56 +175,48 @@ class SmartDefaultsTest {
     fun knownAppsAutoFileDefaultsOnAndTurnOnAllRestoresIt() {
         // Absent is on; Existing and Fresh leave a stored
         // false (the owner's choice) alone.
-        assertTrue(
-            DikcizDrawerOrganization().effectiveKnownAppsAutoFile,
-        )
+        assertTrue(DikcizKnownAppsSettings().effectiveAutoFile)
         for (audience in listOf(
             DikcizSmartDefaults.Audience.Existing,
             DikcizSmartDefaults.Audience.Fresh,
         )) {
             val result = DikcizSmartDefaults.apply(
                 base(
-                    drawerOrganization = DikcizDrawerOrganization(
-                        knownAppsAutoFile = false,
+                    knownApps = DikcizKnownAppsSettings(
+                        autoFile = false,
                     ),
                 ),
                 audience,
             )
             assertEquals(
                 false,
-                result.configuration.drawerOrganization
-                    .knownAppsAutoFile,
+                result.configuration.knownApps.autoFile,
             )
             assertTrue(
                 result.changes.none {
-                    it.id ==
-                        "drawerOrganization.knownAppsAutoFile"
+                    it.id == "knownApps.autoFile"
                 },
             )
         }
         val turnedOn = DikcizSmartDefaults.apply(
             base(
-                drawerOrganization = DikcizDrawerOrganization(
-                    knownAppsAutoFile = false,
+                knownApps = DikcizKnownAppsSettings(
+                    autoFile = false,
                 ),
             ),
             DikcizSmartDefaults.Audience.TurnOnAll,
         )
         assertEquals(
             true,
-            turnedOn.configuration.drawerOrganization
-                .knownAppsAutoFile,
+            turnedOn.configuration.knownApps.autoFile,
         )
         val change = turnedOn.changes.single {
-            it.id == "drawerOrganization.knownAppsAutoFile"
+            it.id == "knownApps.autoFile"
         }
         val reverted = DikcizSmartDefaults.revert(
             turnedOn.configuration, listOf(change),
         )
-        assertEquals(
-            false,
-            reverted.drawerOrganization.knownAppsAutoFile,
-        )
+        assertEquals(false, reverted.knownApps.autoFile)
     }
 
     @Test

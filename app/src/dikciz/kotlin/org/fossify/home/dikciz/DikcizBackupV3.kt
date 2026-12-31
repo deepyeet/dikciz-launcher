@@ -672,6 +672,22 @@ internal object DikcizBackupV3 {
         } else {
             resultLauncher.remove("smartDefaults")
         }
+        // The known-apps filing switch is the phone's own
+        // choice, never shared: a share restore keeps the
+        // live value (or its absence, which means on)
+        // instead of silently turning filing back on.
+        val liveKnownApps = live.optJSONObject("launcher")
+            ?.opt(DikcizKnownAppsCodec.NAMESPACE_KEY)
+        if (liveKnownApps != null) {
+            resultLauncher.put(
+                DikcizKnownAppsCodec.NAMESPACE_KEY,
+                liveKnownApps,
+            )
+        } else {
+            resultLauncher.remove(
+                DikcizKnownAppsCodec.NAMESPACE_KEY,
+            )
+        }
         val liveStates = mutableMapOf<String, JSONObject>()
         collectWidgetState(live, liveStates)
         applyWidgetState(result, liveStates)

@@ -1636,8 +1636,8 @@ internal class FrecencySettingsHost(
         "drawer.searchHidden" -> configuration.drawer.searchHidden
         "drawerOrganization.autoCategorizeNewApps" ->
             configuration.drawerOrganization.effectiveAutoCategorizeNewApps
-        "drawerOrganization.knownAppsAutoFile" ->
-            configuration.drawerOrganization.effectiveKnownAppsAutoFile
+        "knownApps.autoFile" ->
+            configuration.knownApps.effectiveAutoFile
         else -> false
     }
 
@@ -1774,9 +1774,9 @@ internal class FrecencySettingsHost(
                         autoCategorizeNewApps = enabled,
                     ),
                 )
-                "drawerOrganization.knownAppsAutoFile" -> current.copy(
-                    drawerOrganization = current.drawerOrganization.copy(
-                        knownAppsAutoFile = enabled,
+                "knownApps.autoFile" -> current.copy(
+                    knownApps = current.knownApps.copy(
+                        autoFile = enabled,
                     ),
                 )
                 else -> current
