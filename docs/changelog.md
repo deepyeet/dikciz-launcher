@@ -7,7 +7,7 @@ nav_order: 10
 
 # Changelog
 
-## [Unreleased]
+## [0.120.0] - 2026-12-31
 
 ### Added
 
@@ -27,6 +27,14 @@ nav_order: 10
   like the popular-app table. Rolling back does not
   move apps filed this way; each automatic filing is
   one saved change you can undo in the app.
+
+### Fixed
+
+- **Widget scrolling and moving.** A scrollable widget
+  scrolled down now scrolls back up on swipe-down
+  instead of paging away, and a widget dragged over a
+  free hole at an odd offset can land there instead of
+  being refused.
 
 ## [0.119.1] - 2026-12-31
 
