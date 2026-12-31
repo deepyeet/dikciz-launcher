@@ -721,6 +721,11 @@
     },
     {
       "location": "assets/categories",
+      "name": "known-apps-v1.json",
+      "reason": "bundled classifier asset (Release A known-apps table), not a store"
+    },
+    {
+      "location": "assets/categories",
       "name": "classifier-model-v1.json",
       "reason": "bundled classifier asset (DW-6), not a store"
     },

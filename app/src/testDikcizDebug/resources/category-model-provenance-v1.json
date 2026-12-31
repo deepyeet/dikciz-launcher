@@ -5,6 +5,12 @@
    "decision": "base model retained: retrained model failed the locked ship gate",
    "sha256": "55a4f06e3d59d1ae6ee9ee4a06676958bb7debd07b39045deab794c77436a9ea"
   },
+  "known-apps-v1.json": {
+   "bytes": 70050,
+   "financePackages": 353,
+   "packages": 2609,
+   "sha256": "cfef62bf8d4d12d6c9596f0e9e00067dfcad427876a94d1f53897e0882ed438b"
+  },
   "popular-apps-v1.json": {
    "bytes": 65535,
    "packages": 2258,
@@ -412,6 +418,11 @@
    "selection": "fine category maps to exactly one domain; Wallet split and broad Security only by per-package audit; English name+summary; not in alias catalog; locked-test developers excluded; training cap 36/domain by stable hash; popular then filled audited-security first to the 64 KB cap",
    "sha256": "c93fdba11e2c45be8677086e3b191931b7ba567133255398bb0905796e1d6ab5",
    "url": "https://f-droid.org/repo/index-v2.json"
+  },
+  "knownAppsSnapshot": {
+   "packages": 3241,
+   "selection": "high-confidence rows absent from popular-apps; base bucket to anchor domain, five purpose_leaf overrides (browser, app store, podcast, book/comic, translate); Entertainment maps to the Media anchor",
+   "sha256": "955e25dda32646dc28d6633236d506afd0ac80e09f9ab94f43b1dcdd005bc595"
   },
   "lockedTest": {
    "developersExcluded": 491,
