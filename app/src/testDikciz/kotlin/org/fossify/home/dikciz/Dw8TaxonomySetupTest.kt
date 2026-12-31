@@ -192,6 +192,26 @@ class Dw8TaxonomySetupTest {
     }
 
     @Test
+    fun theStudentSwitchPersists() {
+        val activity = settingsOnApps()
+        assertTrue(
+            activity.homeConfiguration!!.embeddingStudent
+                .effectiveSuggestions,
+        )
+
+        activity.automationViews
+            .getValue("settings:item:student-suggestions")
+            .performClick()
+        device.idle()
+
+        assertEquals(
+            false,
+            HomeConfigStore(context).loadOrCreate()
+                .embeddingStudent.suggestions,
+        )
+    }
+
+    @Test
     fun cancelOnThePreviewChangesNothing() {
         val activity = settingsOnApps()
         val before = device.privateConfig.readBytes()

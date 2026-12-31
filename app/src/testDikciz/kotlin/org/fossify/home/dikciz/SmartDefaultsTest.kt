@@ -25,6 +25,8 @@ class SmartDefaultsTest {
         widgets: List<HomeWidget> = emptyList(),
         knownApps: DikcizKnownAppsSettings =
             DikcizKnownAppsSettings(),
+        embeddingStudent: DikcizEmbeddingStudentSettings =
+            DikcizEmbeddingStudentSettings(),
     ) = HomeConfiguration(
         version = 1,
         limits = DikcizLimits(
@@ -56,6 +58,7 @@ class SmartDefaultsTest {
         categoryOrganization = categoryOrganization,
         categories = categories,
         knownApps = knownApps,
+        embeddingStudent = embeddingStudent,
     )
 
     private fun frequent(
@@ -217,6 +220,61 @@ class SmartDefaultsTest {
             turnedOn.configuration, listOf(change),
         )
         assertEquals(false, reverted.knownApps.autoFile)
+    }
+
+    @Test
+    fun studentSuggestionsDefaultOnAndTurnOnAllRestores() {
+        assertTrue(
+            DikcizEmbeddingStudentSettings()
+                .effectiveSuggestions,
+        )
+        for (audience in listOf(
+            DikcizSmartDefaults.Audience.Existing,
+            DikcizSmartDefaults.Audience.Fresh,
+        )) {
+            val result = DikcizSmartDefaults.apply(
+                base(
+                    embeddingStudent =
+                        DikcizEmbeddingStudentSettings(
+                            suggestions = false,
+                        ),
+                ),
+                audience,
+            )
+            assertEquals(
+                false,
+                result.configuration.embeddingStudent
+                    .suggestions,
+            )
+            assertTrue(
+                result.changes.none {
+                    it.id == "embeddingStudent.suggestions"
+                },
+            )
+        }
+        val turnedOn = DikcizSmartDefaults.apply(
+            base(
+                embeddingStudent =
+                    DikcizEmbeddingStudentSettings(
+                        suggestions = false,
+                    ),
+            ),
+            DikcizSmartDefaults.Audience.TurnOnAll,
+        )
+        assertEquals(
+            true,
+            turnedOn.configuration.embeddingStudent
+                .suggestions,
+        )
+        val change = turnedOn.changes.single {
+            it.id == "embeddingStudent.suggestions"
+        }
+        val reverted = DikcizSmartDefaults.revert(
+            turnedOn.configuration, listOf(change),
+        )
+        assertEquals(
+            false, reverted.embeddingStudent.suggestions,
+        )
     }
 
     @Test
