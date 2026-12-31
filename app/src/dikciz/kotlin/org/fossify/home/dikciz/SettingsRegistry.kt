@@ -1111,6 +1111,15 @@ internal object SettingsRegistry {
             R.string.dikciz_settings_known_apps_auto_file_subtitle,
             "knownApps.autoFile",
         ),
+        switchRow(
+            "settings:item:student-suggestions",
+            SettingsScreenId.APPS,
+            null,
+            R.string.dikciz_settings_student_suggestions,
+            R.string
+                .dikciz_settings_student_suggestions_subtitle,
+            "embeddingStudent.suggestions",
+        ),
         SettingsRow(
             id = "settings:item:app-names",
             screen = SettingsScreenId.APPS,

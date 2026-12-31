@@ -688,6 +688,19 @@ internal object DikcizBackupV3 {
                 DikcizKnownAppsCodec.NAMESPACE_KEY,
             )
         }
+        // Same for the student suggestion switch.
+        val liveStudent = live.optJSONObject("launcher")
+            ?.opt(DikcizEmbeddingStudentCodec.NAMESPACE_KEY)
+        if (liveStudent != null) {
+            resultLauncher.put(
+                DikcizEmbeddingStudentCodec.NAMESPACE_KEY,
+                liveStudent,
+            )
+        } else {
+            resultLauncher.remove(
+                DikcizEmbeddingStudentCodec.NAMESPACE_KEY,
+            )
+        }
         val liveStates = mutableMapOf<String, JSONObject>()
         collectWidgetState(live, liveStates)
         applyWidgetState(result, liveStates)

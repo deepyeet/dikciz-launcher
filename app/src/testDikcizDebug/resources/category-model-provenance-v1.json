@@ -5,6 +5,13 @@
    "decision": "base model retained: retrained model failed the locked ship gate",
    "sha256": "55a4f06e3d59d1ae6ee9ee4a06676958bb7debd07b39045deab794c77436a9ea"
   },
+  "embedding-student-v1.bin": {
+   "bytes": 4111282,
+   "decision": "distilled MiniLM student, suggest-only; pooled thresholds; sealed gate decides merge",
+   "dimension": 48,
+   "labels": 20,
+   "sha256": "35dd293e08f6e62561674faef245deb8609656447f6d56119c618b320a12a165"
+  },
   "known-apps-v1.json": {
    "bytes": 70050,
    "financePackages": 353,
@@ -373,6 +380,12 @@
    "sampleWeight": 0.35,
    "sha256": "ed96831f3c20dfaa398c248b009d4d15cc30854501986f7273fca0107aaf6a99",
    "synthetic": true
+  },
+  "embeddingStudent": {
+   "packages": 2751,
+   "selection": "train+held-out rows of the frozen snapshot, title+package training text, label+package at prediction; n-gram and word-piece tables, int8 rows",
+   "sha256": "955e25dda32646dc28d6633236d506afd0ac80e09f9ab94f43b1dcdd005bc595",
+   "teacher": "all-MiniLM-L6-v2 (Apache-2.0)"
   },
   "fdroidIndex": {
    "bytes": 81248751,

@@ -40,6 +40,14 @@ internal enum class DikcizCategoryTierV2(
      */
     KNOWN_APP(75, "high", true),
 
+    /**
+     * The embedding student: name resembles known
+     * apps. Suggest-only, always; it sits below the
+     * encryption name rule, so an encryption name is
+     * never Finance from this tier.
+     */
+    NAME_EMBEDDING(70, "medium", false),
+
     /** The keyword model alone clears its margin. */
     MODEL_FEATURE_HIT(60, "medium", false),
 
@@ -300,6 +308,13 @@ internal class DikcizMemberCentroid private constructor(
 
 internal class DikcizCategoryClassifierV2(
     val model: DikcizCategoryModel,
+    /**
+     * The embedding student, or null (the default
+     * everywhere automatic filing is decided, and
+     * when the owner turned its suggestions off).
+     * With null every verdict is unchanged.
+     */
+    val student: DikcizStudentDecider? = null,
 ) {
     /**
      * The keyword model's prediction, or null when no text
@@ -453,6 +468,14 @@ internal class DikcizCategoryClassifierV2(
                 "Name says encryption",
             )
         }
+        student?.decide(signals.label, signals.packageName)
+            ?.let { domain ->
+                return verdict(
+                    DikcizCategoryTierV2.NAME_EMBEDDING,
+                    domain,
+                    "Name resembles known apps",
+                )
+            }
         if (hit != null) {
             return verdict(
                 DikcizCategoryTierV2.MODEL_FEATURE_HIT,

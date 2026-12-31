@@ -520,4 +520,6 @@
     <string name="dikciz_settings_app_rules_summary_note">Note</string>
     <string name="dikciz_settings_app_rules_summary_none">No rules set</string>
     <string name="dikciz_settings_learned_edit_rules">Edit rules</string>
+    <string name="dikciz_settings_student_suggestions">Suggest similar apps</string>
+    <string name="dikciz_settings_student_suggestions_subtitle">Suggest a category for unlabelled apps whose name resembles known apps. Suggestions only; nothing is filed automatically.</string>
 </resources>

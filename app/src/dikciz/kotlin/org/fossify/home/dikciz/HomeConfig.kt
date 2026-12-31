@@ -65,6 +65,11 @@ internal data class HomeConfiguration(
     // builds copy verbatim; absent means on.
     val knownApps: DikcizKnownAppsSettings =
         DikcizKnownAppsSettings(),
+    // Release B student suggestion switch
+    // (launcher.embeddingStudent): sibling namespace
+    // older builds copy verbatim; absent means on.
+    val embeddingStudent: DikcizEmbeddingStudentSettings =
+        DikcizEmbeddingStudentSettings(),
     // P1.5 quarantine tiers (spec v2.1 Decision 1). Empty/null on a
     // clean load; the clean expanded document never contains these.
     val quarantinedPages: List<QuarantinedPage> = emptyList(),

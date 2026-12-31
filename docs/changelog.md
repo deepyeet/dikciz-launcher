@@ -28,6 +28,19 @@ nav_order: 10
   move apps filed this way; each automatic filing is
   one saved change you can undo in the app.
 
+- **Similar-name category suggestions.** For apps no
+  table labels, category suggestions now also use a
+  small bundled embedding model distilled from
+  MiniLM, reading only the app label and package
+  name, shown with a **Similar** badge and as the
+  `NAME_EMBEDDING` evidence tier (score 70) to
+  automation. It only ever suggests, never files,
+  abstains unless it is confident, and sits below
+  the encryption-name rule, so it never calls an
+  encryption-named app Finance. **Settings > Apps >
+  Suggest similar apps** turns it off. It adds about
+  4 MB to the app.
+
 ## [0.119.1] - 2026-12-31
 
 ### Added

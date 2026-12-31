@@ -1638,6 +1638,8 @@ internal class FrecencySettingsHost(
             configuration.drawerOrganization.effectiveAutoCategorizeNewApps
         "knownApps.autoFile" ->
             configuration.knownApps.effectiveAutoFile
+        "embeddingStudent.suggestions" ->
+            configuration.embeddingStudent.effectiveSuggestions
         else -> false
     }
 
@@ -1778,6 +1780,10 @@ internal class FrecencySettingsHost(
                     knownApps = current.knownApps.copy(
                         autoFile = enabled,
                     ),
+                )
+                "embeddingStudent.suggestions" -> current.copy(
+                    embeddingStudent = current.embeddingStudent
+                        .copy(suggestions = enabled),
                 )
                 else -> current
             }

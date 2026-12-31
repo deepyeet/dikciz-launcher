@@ -78,6 +78,7 @@ internal object DikcizSmartDefaults {
         "drawerOrganization.taxonomyAxis",
         "drawerOrganization.autoCategorizeNewApps",
         "knownApps.autoFile",
+        "embeddingStudent.suggestions",
         "drawerOrganization.sectionCollapseMode",
         "drawerOrganization.withinCategorySort",
         "drawerOrganization.categoryOrder",
@@ -352,6 +353,22 @@ internal object DikcizSmartDefaults {
                         knownApps = config.knownApps.copy(
                             autoFile = true,
                         ),
+                    )
+                }
+                if (audience == Audience.TurnOnAll &&
+                    config.embeddingStudent.suggestions == false
+                ) {
+                    changes += Change(
+                        "embeddingStudent.suggestions",
+                        R.string
+                            .dikciz_smart_change_student,
+                        false,
+                    )
+                    config = config.copy(
+                        embeddingStudent = config
+                            .embeddingStudent.copy(
+                                suggestions = true,
+                            ),
                     )
                 }
                 if (org.categoryOrder !=
@@ -649,6 +666,20 @@ internal object DikcizSmartDefaults {
                     config
                 }
             }
+            "embeddingStudent.suggestions" -> {
+                if (config.embeddingStudent.suggestions == true &&
+                    previous == false
+                ) {
+                    config.copy(
+                        embeddingStudent = config
+                            .embeddingStudent.copy(
+                                suggestions = false,
+                            ),
+                    )
+                } else {
+                    config
+                }
+            }
             "drawerOrganization.categoryOrder" -> {
                 if (config.drawerOrganization.categoryOrder ==
                     DrawerCategoryOrderMode.Smart &&
@@ -741,6 +772,8 @@ internal object DikcizSmartDefaults {
             R.string.dikciz_smart_change_auto_categorize
         "knownApps.autoFile" ->
             R.string.dikciz_smart_change_known_apps
+        "embeddingStudent.suggestions" ->
+            R.string.dikciz_smart_change_student
         "drawerOrganization.categoryOrder" ->
             R.string.dikciz_smart_change_category_order
         "categoryOrganization.drawerBrowseMode" ->

@@ -268,6 +268,7 @@ internal fun categoryTierBadge(suggestion: DikcizCategorySuggestion): Int? =
             } else {
                 R.string.dikciz_category_badge_similar
             }
+        DikcizCategoryTierV2.NAME_EMBEDDING,
         DikcizCategoryTierV2.MODEL_FEATURE_HIT,
         DikcizCategoryTierV2.MEMBER_CENTROID,
         -> R.string.dikciz_category_badge_similar
@@ -293,8 +294,27 @@ internal fun DikcizHomeActivity.categoryEvidence(
     val signals = appFeatureExtractor.extract(visible, ownerText) {
         it !in model.popular
     }
+    // The student joins only here, the suggestion
+    // path (dialog, drawer, category_suggest), and
+    // only while its switch is on. Automatic filing
+    // paths construct the classifier without it.
+    // categoryEvidence runs on a worker at all three
+    // callers, so loading the pack here is safe.
+    val student = if (
+        configuration.embeddingStudent.effectiveSuggestions
+    ) {
+        DikcizEmbeddingStudentAssets.forCurrentThread(this) {
+            errorClass ->
+            dikcizLogger.warn(
+                "embedding_student_unavailable",
+                mapOf("errorClass" to errorClass),
+            )
+        }
+    } else {
+        null
+    }
     return DikcizCategoryEvidenceSource(
-        classifier = DikcizCategoryClassifierV2(model),
+        classifier = DikcizCategoryClassifierV2(model, student),
         signalsFor = { app ->
             signals[app.serializedTargetKey]
                 ?: DikcizAppFeatureExtractor.basicSignals(

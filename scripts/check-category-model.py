@@ -58,6 +58,10 @@ from train_category_classifier import (  # noqa: E402
 POPULAR = ROOT / "app/src/dikciz/assets/categories/popular-apps-v1.json"
 KNOWN = ROOT / "app/src/dikciz/assets/categories/known-apps-v1.json"
 MODEL = ROOT / "app/src/dikciz/assets/categories/classifier-model-v1.json"
+STUDENT = (
+    ROOT / "app/src/dikciz/assets/categories"
+    / "embedding-student-v1.bin"
+)
 EVAL = ROOT / "app/src/testDikcizDebug/resources/category-eval-v2.json"
 PROVENANCE = (
     ROOT / "app/src/testDikcizDebug/resources"
@@ -437,6 +441,69 @@ def main():
         print(f"locked test v3: {len(rows)} rows, "
               f"Finance {buckets.get("Finance", 0)}, "
               f"Security {buckets.get("Security & Privacy", 0)}")
+
+    # Embedding student pack: header, size formula,
+    # CRC, bucket names, thresholds, provenance hash.
+    import struct as _struct
+    import zlib as _zlib
+    pack = STUDENT.read_bytes()
+    check(len(pack) <= 5_000_000, "student pack > 5 MB cap")
+    check(pack[:4] == b"DKEM", "student pack magic")
+    if len(pack) >= 68 and pack[:4] == b"DKEM":
+        version, bits, dim, labels = _struct.unpack_from(
+            "<HBBH", pack, 4)
+        n_ngram, n_piece = _struct.unpack_from("<II", pack, 12)
+        total_len, = _struct.unpack_from("<I", pack, 28)
+        tau_finance, tau_abstain = _struct.unpack_from(
+            "<dd", pack, 32)
+        check(version == 1 and bits == 8, "student version/bits")
+        check(labels == 20 and dim > 0, "student labels/dim")
+        check(total_len == len(pack), "student length field")
+        check(0 <= tau_finance <= 1, "student tauFinance range")
+        check(0 <= tau_abstain <= 1, "student tauAbstain range")
+        check(pack[48:64] == b"\x00" * 16, "student reserved")
+        stored_crc, = _struct.unpack_from(
+            "<I", pack, len(pack) - 4)
+        check(
+            _zlib.crc32(pack[:-4]) & 0xFFFFFFFF == stored_crc,
+            "student CRC-32",
+        )
+        offset = 64
+        names = []
+        for _ in range(20):
+            length = pack[offset]
+            offset += 1
+            names.append(
+                pack[offset:offset + length].decode("utf-8"))
+            offset += length
+        check(
+            names == [
+                "AI", "Communication", "Dev", "Education",
+                "Entertainment", "Finance", "Food & Dining",
+                "Games", "Health", "Home", "Media", "News",
+                "Photos & Camera", "Productivity", "Security",
+                "Shopping", "Social", "System", "Travel",
+                "Utilities",
+            ],
+            "student bucket names/order",
+        )
+        expected = (
+            offset + (n_ngram + n_piece) * (12 + dim + 20)
+            + 80 * dim + 80 + 4
+        )
+        check(expected == len(pack), "student size formula")
+        check(
+            assets.get("embedding-student-v1.bin", {})
+            .get("sha256")
+            == hashlib.sha256(pack).hexdigest(),
+            "student sha256 != provenance",
+        )
+        print(
+            f"embedding student: {len(pack)} B, d={dim}, "
+            f"{n_ngram} n-grams, {n_piece} pieces, "
+            f"tauFinance={tau_finance:.4f}, "
+            f"tauAbstain={tau_abstain:.4f}"
+        )
 
     # Audited label tables still line up with the catalog.
     catalog = json.loads(ALIAS_CATALOG.read_text(encoding="utf-8"))

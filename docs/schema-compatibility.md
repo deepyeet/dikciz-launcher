@@ -35,6 +35,7 @@ Each of these is copied verbatim by builds that predate it, and omitted entirely
 | `launcher.drawerOrganization` | 0.117 | 0.115-0.116 keep it verbatim; drawer organisation falls back to alphabetical/custom. |
 | `launcher.smartDefaults` | 0.118 | 0.115-0.117 keep the stamp verbatim; no migration runs there. |
 | `launcher.drawerNavigation` | 0.119 | 0.115-0.118 keep it verbatim; Back/swipe uses that build's behaviour. Absent means one-press exit at the drawer top. |
+| `launcher.embeddingStudent` | unreleased | 0.115-0.119 keep it verbatim and ignore it; similar-name suggestions are that build's behaviour (none). Absent means suggestions on. Sibling for the same frozen-namespace reason as `launcher.knownApps`; the smart-features stamp caveat there applies the same way. |
 | `launcher.knownApps` | unreleased | 0.115-0.119 keep it verbatim and ignore it; known-apps filing is that build's behaviour. Absent means automatic filing on. It is a sibling because `launcher.drawerOrganization` is frozen: a new key there would quarantine the whole namespace on downgrade. If Turn on all smart features recorded turning it back on, the stamp names a switch older builds do not know, so they treat the stamp as malformed and show the smart-features offer; nothing else changes. |
 
 ## Upgrade, undo, restore, downgrade

@@ -35,4 +35,5 @@
     <string name="dikciz_smart_change_known_apps">Known apps are filed into categories automatically</string>
     <string name="dikciz_smart_change_category_order">Categories order themselves smartly</string>
     <string name="dikciz_smart_change_grouped">The app list browses grouped by category</string>
+    <string name="dikciz_smart_change_student">Similar-name apps are suggested a category</string>
 </resources>

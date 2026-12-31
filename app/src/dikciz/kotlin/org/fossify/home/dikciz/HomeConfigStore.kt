@@ -513,6 +513,8 @@ internal class HomeConfigStore(
             drawerOrganization = bundledConfiguration.drawerOrganization,
             drawerNavigation = bundledConfiguration.drawerNavigation,
             knownApps = bundledConfiguration.knownApps,
+            embeddingStudent =
+                bundledConfiguration.embeddingStudent,
             // Reset is Fresh: the bundled stamp (applied,
             // notice done) replaces any previous one.
             launcherNamespaces =
@@ -1920,6 +1922,10 @@ internal class HomeConfigStore(
             knownApps = DikcizKnownAppsCodec.parseOptional(
                 launcher, LAUNCHER_NAMESPACE_KEY,
             ),
+            embeddingStudent =
+                DikcizEmbeddingStudentCodec.parseOptional(
+                    launcher, LAUNCHER_NAMESPACE_KEY,
+                ),
             launcherBackground = DikcizLauncherBackgroundCodec.parseOptional(
                 home,
                 "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY",
@@ -2737,6 +2743,11 @@ internal class HomeConfigStore(
             "$LAUNCHER_NAMESPACE_KEY." +
                 DikcizKnownAppsCodec.NAMESPACE_KEY,
         )
+        DikcizEmbeddingStudentCodec.validate(
+            configuration.embeddingStudent,
+            "$LAUNCHER_NAMESPACE_KEY." +
+                DikcizEmbeddingStudentCodec.NAMESPACE_KEY,
+        )
         DikcizProfilesCodec.validateAgainstPages(
             configuration.profiles,
             configuration.pages.map(HomePage::id).toSet() +
@@ -3230,6 +3241,16 @@ internal class HomeConfigStore(
                             },
                         )
                     }
+                    if (!configuration.embeddingStudent.isDefault) {
+                        put(
+                            DikcizEmbeddingStudentCodec
+                                .NAMESPACE_KEY,
+                            with(DikcizEmbeddingStudentCodec) {
+                                configuration.embeddingStudent
+                                    .toJson()
+                            },
+                        )
+                    }
                 },
             )
         }
@@ -3354,6 +3375,16 @@ internal class HomeConfigStore(
                             DikcizKnownAppsCodec.NAMESPACE_KEY,
                             with(DikcizKnownAppsCodec) {
                                 configuration.knownApps.toJson()
+                            },
+                        )
+                    }
+                    if (!configuration.embeddingStudent.isDefault) {
+                        put(
+                            DikcizEmbeddingStudentCodec
+                                .NAMESPACE_KEY,
+                            with(DikcizEmbeddingStudentCodec) {
+                                configuration.embeddingStudent
+                                    .toJson()
                             },
                         )
                     }
@@ -4832,6 +4863,25 @@ internal class HomeConfigStore(
             },
         )
         launcherNamespace(
+            DikcizEmbeddingStudentCodec.NAMESPACE_KEY,
+            DikcizEmbeddingStudentSettings(),
+            {
+                DikcizEmbeddingStudentCodec.validate(
+                    DikcizEmbeddingStudentCodec.parseOptional(
+                        launcher,
+                        LAUNCHER_NAMESPACE_KEY,
+                    ),
+                    "$LAUNCHER_NAMESPACE_KEY." +
+                        DikcizEmbeddingStudentCodec.NAMESPACE_KEY,
+                )
+            },
+            {
+                expandedLauncher.remove(
+                    DikcizEmbeddingStudentCodec.NAMESPACE_KEY,
+                )
+            },
+        )
+        launcherNamespace(
             DikcizKnownAppsCodec.NAMESPACE_KEY,
             DikcizKnownAppsSettings(),
             {
@@ -4988,6 +5038,9 @@ internal class HomeConfigStore(
         NamespaceParent.LAUNCHER to
             DikcizKnownAppsCodec.NAMESPACE_KEY ->
             configuration.knownApps
+        NamespaceParent.LAUNCHER to
+            DikcizEmbeddingStudentCodec.NAMESPACE_KEY ->
+            configuration.embeddingStudent
         NamespaceParent.HOME to DikcizLauncherBackgroundCodec.BACKGROUND_KEY ->
             configuration.launcherBackground
         NamespaceParent.HOME to DikcizStyleCodec.STYLE_DEFAULTS_KEY ->
