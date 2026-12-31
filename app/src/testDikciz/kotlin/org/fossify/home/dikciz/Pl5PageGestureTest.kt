@@ -158,6 +158,50 @@ class Pl5PageGestureTest {
     }
 
     @Test
+    fun aSwipeDownOnAScrolledWidgetScrollsItBack() {
+        // A native list (Google Calendar) scrolled down from
+        // its top: a swipe-down is the list scrolling back,
+        // never paging or the row-end give-way, even with a
+        // page below and none above.
+        val pages = Pages()
+        val scrolling = detector(
+            pages,
+            DikcizGestureContext(
+                startOnWidget = true,
+                startOnScrollableWidget = true,
+                widgetCanScrollUp = true,
+                widgetCanScrollDown = true,
+                hasPageBelow = true,
+            ),
+        )
+        scrolling.touch(MotionEvent.ACTION_DOWN, 300f, 500f)
+        assertFalse(scrolling.touch(MotionEvent.ACTION_MOVE, 300f, 900f))
+        scrolling.touch(MotionEvent.ACTION_UP, 300f, 900f)
+        assertTrue(pages.events.isEmpty())
+        assertTrue(fired.isEmpty())
+
+        // At the list's top edge the same swipe-down gives
+        // way instead: the edge answers, the middle scrolls.
+        val edgePages = Pages()
+        val atEdge = detector(
+            edgePages,
+            DikcizGestureContext(
+                startOnWidget = true,
+                startOnScrollableWidget = true,
+                widgetCanScrollUp = false,
+                widgetCanScrollDown = true,
+                hasPageBelow = true,
+            ),
+        )
+        atEdge.touch(MotionEvent.ACTION_DOWN, 300f, 500f)
+        assertTrue(atEdge.touch(MotionEvent.ACTION_MOVE, 300f, 900f))
+        assertEquals(listOf("begin Up"), edgePages.events)
+        atEdge.touch(MotionEvent.ACTION_UP, 300f, 900f)
+        assertEquals("end", edgePages.events.last())
+        assertTrue(fired.isEmpty())
+    }
+
+    @Test
     fun aDiagonalWaitsForALongerSide() {
         val pages = Pages()
         val detector = detector(

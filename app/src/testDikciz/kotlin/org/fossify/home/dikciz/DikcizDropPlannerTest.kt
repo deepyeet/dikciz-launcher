@@ -117,6 +117,100 @@ class DikcizDropPlannerTest {
     }
 
     @Test
+    fun twoByTwoLandsInFreeTwoByThreeHoleAtOddOffset() {
+        // The only free space is columns 1-2, rows 0-2 (2x3)
+        // plus the dragged widget's own cell. Aiming the 2x2
+        // widget at that hole snaps its anchor to column 0,
+        // onto the left neighbour; the planner must still
+        // offer the hole itself instead of refusing.
+        val holePage = page(
+            listOf(
+                item("left", 0, 0, columnSpan = 1, rowSpan = 3),
+                item("right", 3, 0, columnSpan = 5, rowSpan = 3),
+                item("bottom", 0, 3, columnSpan = 6, rowSpan = 3),
+                item("dragged", 6, 4),
+            ),
+        )
+        val result = plan(
+            DropRequest(
+                dragged = dragged(
+                    sourceCell = DikcizGridRectangle(6, 4, 2, 2),
+                ),
+                page = holePage,
+                pointerColumn = 2,
+                pointerRow = 1,
+                grabColumnOffset = 1,
+                grabRowOffset = 1,
+            ),
+        )
+        assertEquals(
+            DropPlan.MoveToCell(
+                pageIndex = 0,
+                cell = DikcizGridRectangle(1, 0, 2, 2),
+                userSerial = 0L,
+            ),
+            result,
+        )
+        // Aiming one row lower lands one row lower in the
+        // same hole, not back on the lattice.
+        val lower = plan(
+            DropRequest(
+                dragged = dragged(
+                    sourceCell = DikcizGridRectangle(6, 4, 2, 2),
+                ),
+                page = holePage,
+                pointerColumn = 2,
+                pointerRow = 2,
+                grabColumnOffset = 1,
+                grabRowOffset = 1,
+            ),
+        )
+        assertEquals(
+            DropPlan.MoveToCell(
+                pageIndex = 0,
+                cell = DikcizGridRectangle(1, 1, 2, 2),
+                userSerial = 0L,
+            ),
+            lower,
+        )
+    }
+
+    @Test
+    fun fallbackNeverTeleportsToAHoleBesideTheAim() {
+        // Same 2x3 hole at columns 1-2, but the finger aims
+        // at the occupied right block: no fitting anchor sits
+        // under the finger, so the drop is still refused
+        // rather than jumping into the hole.
+        val holePage = page(
+            listOf(
+                item("left", 0, 0, columnSpan = 1, rowSpan = 3),
+                item("right", 3, 0, columnSpan = 5, rowSpan = 3),
+                item("bottom", 0, 3, columnSpan = 6, rowSpan = 3),
+                item("dragged", 6, 4),
+            ),
+        )
+        val result = plan(
+            DropRequest(
+                dragged = dragged(
+                    sourceCell = DikcizGridRectangle(6, 4, 2, 2),
+                ),
+                page = holePage,
+                pointerColumn = 5,
+                pointerRow = 1,
+                grabColumnOffset = 1,
+                grabRowOffset = 1,
+            ),
+        )
+        assertEquals(
+            DropPlan.Rejected(
+                DropRejection.Collision,
+                gridFailure = DikcizGridFailure.GridCollision,
+            ),
+            result,
+        )
+    }
+
+    @Test
     fun originCellIsNoOp() {
         val result = plan(
             DropRequest(

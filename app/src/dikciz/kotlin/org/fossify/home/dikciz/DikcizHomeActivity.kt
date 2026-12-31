@@ -9272,12 +9272,12 @@ class DikcizHomeActivity : Activity() {
         var startOnWidgetGestureRegion = false
         var widgetScrollUnknown = false
         // A page taller than the screen scrolls before anything
-        // else takes an upward swipe.
-        if (::pageScrollView.isInitialized && contains(pageScrollView) &&
-            pageScrollView.canScrollVertically(1)
-        ) {
-            nativeScrollable = true
-            nativeCanScrollDown = true
+        // else takes a vertical swipe, either way it can still
+        // scroll; at its edge the swipe pages instead.
+        if (::pageScrollView.isInitialized && contains(pageScrollView)) {
+            nativeCanScrollUp = pageScrollView.canScrollVertically(-1)
+            nativeCanScrollDown = pageScrollView.canScrollVertically(1)
+            nativeScrollable = nativeCanScrollUp || nativeCanScrollDown
         }
         if (::widgetContainer.isInitialized) {
             for (index in 0 until widgetContainer.childCount) {
@@ -9291,21 +9291,31 @@ class DikcizHomeActivity : Activity() {
                         htmlView?.isGestureRegionStart(rawX, rawY) == true
                     val declaration = htmlView?.scrollDeclaration
                     if (htmlView != null && declaration == null) {
-                        when (
-                            htmlView.canScrollUpwardAt(rawX, rawY, gestureTouchSerial)
-                        ) {
-                            true -> {
-                                nativeScrollable = true
-                                nativeCanScrollDown = true
-                            }
-                            null -> widgetScrollUnknown = true
-                            false -> Unit
+                        val directions = htmlView.scrollDirectionsAt(
+                            rawX, rawY, gestureTouchSerial,
+                        )
+                        if (directions == null) {
+                            widgetScrollUnknown = true
+                        } else if (directions.any) {
+                            nativeScrollable = true
+                            nativeCanScrollUp =
+                                nativeCanScrollUp || directions.canScrollUp
+                            nativeCanScrollDown =
+                                nativeCanScrollDown || directions.canScrollDown
                         }
-                    } else if (htmlView == null &&
-                        child.hasScrollableContentAt(rawX, rawY)
-                    ) {
-                        nativeScrollable = true
-                        nativeCanScrollDown = true
+                    } else if (htmlView == null) {
+                        // A native widget (Google Calendar's list):
+                        // probe both ways, so a swipe-down scrolls
+                        // it back toward the top instead of paging,
+                        // and only its edge gives way.
+                        val directions = child.scrollDirectionsAt(rawX, rawY)
+                        if (directions.any) {
+                            nativeScrollable = true
+                            nativeCanScrollUp =
+                                nativeCanScrollUp || directions.canScrollUp
+                            nativeCanScrollDown =
+                                nativeCanScrollDown || directions.canScrollDown
+                        }
                     }
                     if (htmlView != null && declaration != null) {
                         scrollDeclaration = declaration

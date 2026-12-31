@@ -1,5 +1,7 @@
 package org.fossify.home.dikciz
 
+import kotlin.math.abs
+
 /**
  * Pure drop planning (P2.3-T1): given what is being
  * dragged, the page under the finger, and where the
@@ -12,7 +14,10 @@ package org.fossify.home.dikciz
  * combine is aimed with the finger and arms after the
  * hover time, swap trades cells with an equal-span
  * neighbour on the same page, plain placement follows
- * the dragged item's anchor snapped to the span lattice,
+ * the dragged item's anchor snapped to the span lattice
+ * (falling back to the nearest fitting anchor around the
+ * aim when the lattice spot is taken, so a 2x2 widget can
+ * still land in a free 2x3 hole at an odd offset),
  * and a locked target widget is never a combine or swap
  * partner. New surfaces (drawer, dock, Frequent,
  * shortcut rows, HTML cells, group members) drag an item
@@ -311,6 +316,55 @@ internal object DikcizDropPlanner {
         return candidate.takeIf { DikcizGridLayoutEngine.isWithinBounds(grid, it) }
     }
 
+    /**
+     * The fitting anchor nearest the finger's aim (pointer
+     * minus grab offset, before lattice snapping), searching
+     * one cell around the aim. Null when nothing there fits
+     * under the finger.
+     */
+    private fun nearestFittingAnchor(
+        request: DropRequest,
+        occupied: List<DikcizGridRectangle>,
+    ): DikcizGridRectangle? {
+        val grid = request.page.grid
+        val span = request.dragged.span
+        val aimColumn = (request.pointerColumn - request.grabColumnOffset)
+            .coerceIn(0, grid.columns - span.columnSpan)
+        val aimRow = (request.pointerRow - request.grabRowOffset)
+            .coerceIn(0, grid.rows - span.rowSpan)
+        val anchors = mutableListOf<DikcizGridRectangle>()
+        for (row in aimRow - 1..aimRow + 1) {
+            for (column in aimColumn - 1..aimColumn + 1) {
+                anchors += DikcizGridRectangle(
+                    column = column,
+                    row = row,
+                    columnSpan = span.columnSpan,
+                    rowSpan = span.rowSpan,
+                )
+            }
+        }
+        return anchors
+            .filter { cell ->
+                DikcizGridLayoutEngine.isWithinBounds(grid, cell) &&
+                    cell.containsCell(
+                        request.pointerColumn,
+                        request.pointerRow,
+                    ) &&
+                    !DikcizGridLayoutEngine.collides(cell, occupied)
+            }
+            .minWithOrNull(
+                compareBy(
+                    { cell ->
+                        abs(cell.column - aimColumn) +
+                            abs(cell.row - aimRow)
+                    },
+                    { cell -> abs(cell.column - aimColumn) },
+                    { cell -> cell.row },
+                    { cell -> cell.column },
+                ),
+            )
+    }
+
     private fun placementPlanDetailed(
         request: DropRequest,
         pointerItem: DropPageItem?,
@@ -347,6 +401,31 @@ internal object DikcizDropPlanner {
                     userSerial = dragged.userSerial,
                 ),
                 candidateCell = candidate,
+                requiredSpan = span,
+            )
+        }
+        // The lattice spot is taken, but the space the finger
+        // is actually aiming at may still fit: a 2x2 widget
+        // over a free 2x3 hole at an odd column snaps onto a
+        // neighbour and would be refused with nowhere to land.
+        // Offer the nearest fitting anchor around the aim
+        // instead. It must sit under the finger, so the drop
+        // never teleports to a hole beside the aim.
+        nearestFittingAnchor(request, occupied)?.let { cell ->
+            val plan = if (dragged.sourcePageIndex == page.index &&
+                cell == dragged.sourceCell
+            ) {
+                DropPlan.NoOpOrigin
+            } else {
+                DropPlan.MoveToCell(
+                    pageIndex = page.index,
+                    cell = cell,
+                    userSerial = dragged.userSerial,
+                )
+            }
+            return DropPlanDetails(
+                plan = plan,
+                candidateCell = cell,
                 requiredSpan = span,
             )
         }
