@@ -7,6 +7,25 @@ nav_order: 10
 
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Known-apps category suggestions.** Category
+  suggestions now also use a bundled table of 2,609
+  labelled apps the popular-app table lacks, shown
+  with a **Known** badge in **Review suggestions**
+  and as the `KNOWN_APP` evidence tier (score 75)
+  to automation. It sits below the popular-app and
+  manifest evidence, so nothing that filed
+  automatically before changes, and it never calls
+  an encryption-named app Finance. Suggestions stay
+  suggest-only until you apply them. The table
+  publishes package names and their categories only,
+  like the popular-app table; no configuration key
+  is added, and rolling back does not move apps you
+  filed from these suggestions.
+
 ## [0.119.1] - 2026-12-31
 
 ### Added
