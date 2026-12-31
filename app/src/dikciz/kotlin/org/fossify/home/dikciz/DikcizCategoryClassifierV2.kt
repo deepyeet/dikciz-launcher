@@ -33,9 +33,12 @@ internal enum class DikcizCategoryTierV2(
      * The package is in the known-apps table: labelled,
      * but not in the audited popular table. Below the
      * manifest tiers, so it never changes an answer that
-     * files automatically today.
+     * files automatically today. It files automatically
+     * itself unless the owner turns
+     * `drawerOrganization.knownAppsAutoFile` off; the
+     * organiser applies that switch.
      */
-    KNOWN_APP(75, "high", false),
+    KNOWN_APP(75, "high", true),
 
     /** The keyword model alone clears its margin. */
     MODEL_FEATURE_HIT(60, "medium", false),

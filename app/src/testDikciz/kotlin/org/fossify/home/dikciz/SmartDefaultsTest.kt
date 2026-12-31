@@ -169,6 +169,62 @@ class SmartDefaultsTest {
     }
 
     @Test
+    fun knownAppsAutoFileDefaultsOnAndTurnOnAllRestoresIt() {
+        // Absent is on; Existing and Fresh leave a stored
+        // false (the owner's choice) alone.
+        assertTrue(
+            DikcizDrawerOrganization().effectiveKnownAppsAutoFile,
+        )
+        for (audience in listOf(
+            DikcizSmartDefaults.Audience.Existing,
+            DikcizSmartDefaults.Audience.Fresh,
+        )) {
+            val result = DikcizSmartDefaults.apply(
+                base(
+                    drawerOrganization = DikcizDrawerOrganization(
+                        knownAppsAutoFile = false,
+                    ),
+                ),
+                audience,
+            )
+            assertEquals(
+                false,
+                result.configuration.drawerOrganization
+                    .knownAppsAutoFile,
+            )
+            assertTrue(
+                result.changes.none {
+                    it.id ==
+                        "drawerOrganization.knownAppsAutoFile"
+                },
+            )
+        }
+        val turnedOn = DikcizSmartDefaults.apply(
+            base(
+                drawerOrganization = DikcizDrawerOrganization(
+                    knownAppsAutoFile = false,
+                ),
+            ),
+            DikcizSmartDefaults.Audience.TurnOnAll,
+        )
+        assertEquals(
+            true,
+            turnedOn.configuration.drawerOrganization
+                .knownAppsAutoFile,
+        )
+        val change = turnedOn.changes.single {
+            it.id == "drawerOrganization.knownAppsAutoFile"
+        }
+        val reverted = DikcizSmartDefaults.revert(
+            turnedOn.configuration, listOf(change),
+        )
+        assertEquals(
+            false,
+            reverted.drawerOrganization.knownAppsAutoFile,
+        )
+    }
+
+    @Test
     fun autoCategorizeNeedsTwoCategoriesForExisting() {
         val result = DikcizSmartDefaults.apply(
             base(),

@@ -19,12 +19,14 @@ nav_order: 10
   to automation. It sits below the popular-app and
   manifest evidence, so nothing that filed
   automatically before changes, and it never calls
-  an encryption-named app Finance. Suggestions stay
-  suggest-only until you apply them. The table
+  an encryption-named app Finance. Known apps file
+  automatically by default, like the popular table;
+  **Settings > Apps > File known apps** turns that
+  off and leaves them as suggestions only. The table
   publishes package names and their categories only,
-  like the popular-app table; no configuration key
-  is added, and rolling back does not move apps you
-  filed from these suggestions.
+  like the popular-app table. Rolling back does not
+  move apps filed this way; each automatic filing is
+  one saved change you can undo in the app.
 
 ## [0.119.1] - 2026-12-31
 

@@ -15,7 +15,8 @@ import org.junit.rules.TemporaryFolder
 /**
  * Release A known-apps tier: the shipped table, its place
  * below the manifest tiers, the encryption veto, fail-soft
- * loading, and that it suggests without filing.
+ * loading, and automatic filing behind its default-on
+ * switch.
  */
 class DikcizKnownAppsTest {
 
@@ -91,7 +92,7 @@ class DikcizKnownAppsTest {
         assertEquals(DikcizCategoryTierV2.KNOWN_APP, verdict.tier)
         assertEquals(75, verdict.tier.score)
         assertEquals("high", verdict.tier.confidence)
-        assertFalse(verdict.tier.autoAssignEligible)
+        assertTrue(verdict.tier.autoAssignEligible)
         assertEquals("Productivity", bucket(verdict.domain))
     }
 
@@ -163,6 +164,7 @@ class DikcizKnownAppsTest {
         )
         assertEquals(DikcizAppDomain.PasswordAuth, vetoed.domain)
         assertFalse(vetoed.tier.autoAssignEligible)
+        assertTrue(bucket(vetoed.domain) != "Finance")
         // A non-Finance known answer still beats the name
         // rule: the table knows this mail app.
         val mail = known.appVerdict(
@@ -188,12 +190,31 @@ class DikcizKnownAppsTest {
 
     private fun configuration(
         autoCategorize: Boolean? = null,
-    ): HomeConfiguration = store().loadOrCreate().copy(
-        drawerOrganization = DikcizDrawerOrganization(
-            taxonomyAxis = DikcizTaxonomyAxis.Purpose,
-            autoCategorizeNewApps = autoCategorize,
-        ),
-    )
+        knownAppsAutoFile: Boolean? = null,
+        categories: List<DikcizAppCategory> = emptyList(),
+        pins: List<DikcizCategoryMembership> = emptyList(),
+        dismissed: List<DikcizCategoryMembership> = emptyList(),
+        excluded: List<DikcizCategoryMembership> = emptyList(),
+        hidden: Set<String> = emptySet(),
+    ): HomeConfiguration {
+        val base = store().loadOrCreate()
+        return DikcizCategories.withCategories(base, categories)
+            .copy(
+                categoryOrganization = DikcizCategoryOrganization(
+                    pinnedMemberships = pins,
+                    dismissedSuggestions = dismissed,
+                ),
+                drawerOrganization = DikcizDrawerOrganization(
+                    taxonomyAxis = DikcizTaxonomyAxis.Purpose,
+                    autoCategorizeNewApps = autoCategorize,
+                    knownAppsAutoFile = knownAppsAutoFile,
+                    excludedMemberships = excluded,
+                ),
+                frecency = base.frecency.copy(
+                    hidden = hidden.toList(),
+                ),
+            )
+    }
 
     private fun knownApp() = DikcizOrganizeApp(
         component = "ai.granola/ai.granola.Main",
@@ -205,26 +226,142 @@ class DikcizKnownAppsTest {
     )
 
     @Test
-    fun knownAppIsSuggestedNotFiled() {
+    fun knownAppFilesAutomaticallyUnlessSwitchOff() {
         val app = knownApp()
-        val fresh = configuration()
-        assertSame(
-            fresh,
-            DikcizCategoryAutoOrganizer.organizeFresh(
-                fresh, listOf(app),
+        fun members(configuration: HomeConfiguration) =
+            DikcizCategories.effective(configuration)
+                .associate { it.title to it.components }
+        val filed = mapOf(
+            "Productivity" to listOf(app.component),
+        )
+        // Default on (absent): all three paths file it.
+        assertEquals(
+            filed,
+            members(
+                DikcizCategoryAutoOrganizer.organizeFresh(
+                    configuration(), listOf(app),
+                ),
             ),
         )
-        assertNull(
-            DikcizCategoryAutoOrganizer.classifyNewApp(
-                configuration(autoCategorize = true), listOf(app),
+        assertEquals(
+            filed,
+            members(
+                DikcizCategoryAutoOrganizer.classifyNewApp(
+                    configuration(autoCategorize = true),
+                    listOf(app),
+                )!!,
             ),
         )
         val plan = DikcizCategoryAutoOrganizer.planSwitch(
             configuration(), DikcizTaxonomyAxis.Purpose,
             listOf(app),
         )
-        assertEquals(1, plan.preview.ungroupedCount)
-        assertEquals(0, plan.preview.assignedCount)
+        assertEquals(1, plan.preview.assignedCount)
+        assertEquals(0, plan.preview.ungroupedCount)
+        // Switch off: suggest-only on every path.
+        val off = configuration(knownAppsAutoFile = false)
+        assertSame(
+            off,
+            DikcizCategoryAutoOrganizer.organizeFresh(
+                off, listOf(app),
+            ),
+        )
+        assertNull(
+            DikcizCategoryAutoOrganizer.classifyNewApp(
+                configuration(
+                    autoCategorize = true,
+                    knownAppsAutoFile = false,
+                ),
+                listOf(app),
+            ),
+        )
+        val offPlan = DikcizCategoryAutoOrganizer.planSwitch(
+            off, DikcizTaxonomyAxis.Purpose, listOf(app),
+        )
+        assertEquals(0, offPlan.preview.assignedCount)
+        assertEquals(1, offPlan.preview.ungroupedCount)
+        // The new-app path still needs its own switch.
+        assertNull(
+            DikcizCategoryAutoOrganizer.classifyNewApp(
+                configuration(autoCategorize = false), listOf(app),
+            ),
+        )
+    }
+
+    @Test
+    fun autoFilingRespectsOwnerDecisions() {
+        val app = knownApp()
+        val member = DikcizCategoryMembership(
+            "productivity", app.component,
+        )
+        val custom = DikcizAppCategory(
+            "custom", "Custom", listOf(app.component),
+        )
+        // Pinned elsewhere: never moved.
+        val pinned = configuration(
+            categories = listOf(custom), pins = listOf(member),
+        )
+        assertSame(
+            pinned,
+            DikcizCategoryAutoOrganizer.organizeFresh(
+                pinned, listOf(app),
+            ),
+        )
+        // Dismissed, hand-removed and hidden: never filed.
+        for (before in listOf(
+            configuration(dismissed = listOf(member)),
+            configuration(excluded = listOf(member)),
+            configuration(hidden = setOf(app.packageName)),
+        )) {
+            assertSame(
+                before,
+                DikcizCategoryAutoOrganizer.organizeFresh(
+                    before, listOf(app),
+                ),
+            )
+            assertNull(
+                DikcizCategoryAutoOrganizer.classifyNewApp(
+                    before.copy(
+                        drawerOrganization = before
+                            .drawerOrganization.copy(
+                                autoCategorizeNewApps = true,
+                            ),
+                    ),
+                    listOf(app),
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun switchDefaultsOnAndRoundTrips() {
+        assertTrue(
+            DikcizDrawerOrganization().effectiveKnownAppsAutoFile,
+        )
+        assertFalse(
+            DikcizDrawerOrganization(knownAppsAutoFile = false)
+                .effectiveKnownAppsAutoFile,
+        )
+        val store = store()
+        val off = configuration(knownAppsAutoFile = false)
+        val document = store.configurationDocument(off).toString()
+        assertTrue(document.contains("knownAppsAutoFile"))
+        store.save(
+            off,
+            DikcizUndoContext.system(
+                "testSeed", skipJournalReason = "test",
+            ),
+        )
+        assertEquals(
+            false,
+            store.loadOrCreate().drawerOrganization
+                .knownAppsAutoFile,
+        )
+        // Absent writes nothing: untouched configs keep
+        // their bytes and load under 0.119.1 rules.
+        val absent = store.configurationDocument(configuration())
+            .toString()
+        assertFalse(absent.contains("knownAppsAutoFile"))
     }
 
     private fun launchable(packageName: String, label: String) =

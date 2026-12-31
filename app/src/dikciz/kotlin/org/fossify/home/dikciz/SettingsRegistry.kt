@@ -1103,6 +1103,14 @@ internal object SettingsRegistry {
             R.string.dikciz_settings_auto_categorize_subtitle,
             "drawerOrganization.autoCategorizeNewApps",
         ),
+        switchRow(
+            "settings:item:known-apps-auto-file",
+            SettingsScreenId.APPS,
+            null,
+            R.string.dikciz_settings_known_apps_auto_file,
+            R.string.dikciz_settings_known_apps_auto_file_subtitle,
+            "drawerOrganization.knownAppsAutoFile",
+        ),
         SettingsRow(
             id = "settings:item:app-names",
             screen = SettingsScreenId.APPS,

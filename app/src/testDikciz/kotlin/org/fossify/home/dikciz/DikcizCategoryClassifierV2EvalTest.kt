@@ -253,6 +253,7 @@ class DikcizCategoryClassifierV2EvalTest {
                 DikcizCategoryTierV2.EXACT_POPULAR_APP,
                 DikcizCategoryTierV2.MANIFEST_AND_MODEL,
                 DikcizCategoryTierV2.EXPLICIT_MANIFEST_ROLE,
+                DikcizCategoryTierV2.KNOWN_APP,
             ),
             DikcizCategoryTierV2.entries.filter { it.autoAssignEligible },
         )

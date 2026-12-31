@@ -8,7 +8,9 @@ package org.fossify.home.dikciz
  *
  * All three obey the same rules. Only
  * [DikcizCategoryTierV2.autoAssignEligible] verdicts move
- * anything. Manual pins are never moved or removed. A
+ * anything, and known-apps verdicts only while
+ * `drawerOrganization.knownAppsAutoFile` is on (the
+ * default); off, they are suggestions only. Manual pins are never moved or removed. A
  * hand-removed or dismissed (category, copy) pair is never
  * re-added. A category holds at most
  * [DikcizCategoriesConfiguration.MAXIMUM_COMPONENTS]
@@ -261,7 +263,13 @@ internal object DikcizCategoryAutoOrganizer {
         createMissing: Boolean,
     ): Placement {
         val byBucket = apps
-            .filter { it.verdict.tier.autoAssignEligible }
+            .filter { app ->
+                app.verdict.tier.autoAssignEligible &&
+                    (app.verdict.tier !=
+                        DikcizCategoryTierV2.KNOWN_APP ||
+                        configuration.drawerOrganization
+                            .effectiveKnownAppsAutoFile)
+            }
             .groupBy { app ->
                 app.verdict.domain?.let { DikcizTaxonomy.project(it, axis) }
             }
