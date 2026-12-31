@@ -29,6 +29,14 @@ internal enum class DikcizCategoryTierV2(
     /** An unambiguous manifest role or Android category. */
     EXPLICIT_MANIFEST_ROLE(80, "high", true),
 
+    /**
+     * The package is in the known-apps table: labelled,
+     * but not in the audited popular table. Below the
+     * manifest tiers, so it never changes an answer that
+     * files automatically today.
+     */
+    KNOWN_APP(75, "high", false),
+
     /** The keyword model alone clears its margin. */
     MODEL_FEATURE_HIT(60, "medium", false),
 
@@ -416,6 +424,23 @@ internal class DikcizCategoryClassifierV2(
                 DikcizCategoryTierV2.EXPLICIT_MANIFEST_ROLE,
                 role.second,
                 "Android ${role.first}",
+            )
+        }
+        // Known apps sit above the encryption name rule,
+        // with one veto: an encryption name is never
+        // Finance from this table. The check script bars
+        // encryption-named packages from Finance rows, but
+        // the label can still say encryption where the
+        // package does not; only the audited popular table
+        // may call such an app Finance.
+        val known = model.known[signals.packageName]
+        if (known != null &&
+            !(encryption && bucket(known) == FINANCE_BUCKET)
+        ) {
+            return verdict(
+                DikcizCategoryTierV2.KNOWN_APP,
+                known,
+                "Known app",
             )
         }
         if (encryption) {

@@ -1,0 +1,413 @@
+package org.fossify.home.dikciz
+
+import android.content.ComponentName
+import java.io.File
+import java.io.IOException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/**
+ * Release A known-apps tier: the shipped table, its place
+ * below the manifest tiers, the encryption veto, fail-soft
+ * loading, and that it suggests without filing.
+ */
+class DikcizKnownAppsTest {
+
+    @get:Rule
+    val temporary = TemporaryFolder()
+
+    private var storeCount = 0
+
+    private val model = DikcizShippedCategoryModel.model
+    private val classifier = DikcizCategoryClassifierV2(model)
+
+    private fun store(): HomeConfigStore {
+        storeCount += 1
+        val assets = listOf(
+            File("src/dikciz/assets"),
+            File("app/src/dikciz/assets"),
+        ).first { it.isDirectory }
+        return HomeConfigStore(
+            HomeStorageEnvironment(
+                sharedStorageRoot =
+                    temporary.newFolder("shared$storeCount"),
+                appPrivateFilesDir =
+                    temporary.newFolder("files$storeCount"),
+                hasSharedStorageAccess = { true },
+                openAsset = { name ->
+                    File(assets, name).inputStream()
+                },
+            ),
+        )
+    }
+
+    private fun assetText(name: String): String = listOf(
+        File("src/dikciz/assets/$name"),
+        File("app/src/dikciz/assets/$name"),
+    ).first { it.isFile }.readText()
+
+    private fun withKnown(
+        known: Map<String, DikcizAppDomain>,
+    ) = DikcizCategoryClassifierV2(
+        DikcizCategoryModel(
+            popular = model.popular,
+            bias = model.bias,
+            features = model.features,
+            marginThreshold = model.marginThreshold,
+            manifestRoles = model.manifestRoles,
+            androidCategories = model.androidCategories,
+            iconWeights = model.iconWeights,
+            iconCap = model.iconCap,
+            megaVendors = model.megaVendors,
+            known = known,
+        ),
+    )
+
+    private fun bucket(domain: DikcizAppDomain?): String? =
+        domain?.let {
+            DikcizTaxonomy.project(it, DikcizTaxonomyAxis.Purpose)
+        }
+
+    @Test
+    fun shippedTableShape() {
+        assertEquals(2609, model.known.size)
+        assertEquals(
+            353,
+            model.known.values.count { bucket(it) == "Finance" },
+        )
+        assertTrue(
+            model.known.keys.intersect(model.popular.keys)
+                .isEmpty(),
+        )
+        val verdict = classifier.appVerdict(
+            DikcizAppClassifierSignals("ai.granola", "Granola"),
+        )
+        assertEquals(DikcizCategoryTierV2.KNOWN_APP, verdict.tier)
+        assertEquals(75, verdict.tier.score)
+        assertEquals("high", verdict.tier.confidence)
+        assertFalse(verdict.tier.autoAssignEligible)
+        assertEquals("Productivity", bucket(verdict.domain))
+    }
+
+    @Test
+    fun popularAndManifestBeatKnown() {
+        val contradicting = withKnown(
+            mapOf(
+                "com.chase.sig.android" to DikcizAppDomain.News,
+                "zzqxv.qqzvj" to DikcizAppDomain.News,
+            ),
+        )
+        val popular = contradicting.appVerdict(
+            DikcizAppClassifierSignals(
+                "com.chase.sig.android", "Chase",
+            ),
+        )
+        assertEquals(
+            DikcizCategoryTierV2.EXACT_POPULAR_APP, popular.tier,
+        )
+        assertEquals(DikcizAppDomain.Banking, popular.domain)
+        val role = contradicting.appVerdict(
+            DikcizAppClassifierSignals(
+                "zzqxv.qqzvj",
+                label = "",
+                manifestFlags = DikcizManifestFlags(
+                    capabilities = setOf(DikcizAppCapability.DIAL),
+                ),
+            ),
+        )
+        assertEquals(
+            DikcizCategoryTierV2.EXPLICIT_MANIFEST_ROLE, role.tier,
+        )
+        assertEquals(DikcizAppDomain.DialerContacts, role.domain)
+    }
+
+    @Test
+    fun everyAutoFiledAnswerIsUnchanged() {
+        // A known table contradicting every popular package
+        // changes no popular verdict: known sits below it.
+        // (The eval rows are all popular packages.)
+        val contradicting = withKnown(
+            model.popular.keys.associateWith {
+                DikcizAppDomain.News
+            },
+        )
+        for (packageName in model.popular.keys) {
+            val signals =
+                DikcizAppClassifierSignals(packageName, "x")
+            assertEquals(
+                packageName,
+                classifier.appVerdict(signals),
+                contradicting.appVerdict(signals),
+            )
+        }
+    }
+
+    @Test
+    fun encryptionNameIsNeverFinanceFromKnown() {
+        val known = withKnown(
+            mapOf(
+                "org.example.bank" to DikcizAppDomain.Banking,
+                "org.example.mail" to DikcizAppDomain.Email,
+            ),
+        )
+        val vetoed = known.appVerdict(
+            DikcizAppClassifierSignals(
+                "org.example.bank", "PGP Bank",
+            ),
+        )
+        assertEquals(DikcizAppDomain.PasswordAuth, vetoed.domain)
+        assertFalse(vetoed.tier.autoAssignEligible)
+        // A non-Finance known answer still beats the name
+        // rule: the table knows this mail app.
+        val mail = known.appVerdict(
+            DikcizAppClassifierSignals(
+                "org.example.mail", "Encrypted Mail",
+            ),
+        )
+        assertEquals(DikcizCategoryTierV2.KNOWN_APP, mail.tier)
+        assertEquals(DikcizAppDomain.Email, mail.domain)
+        // No shipped known Finance row matches the lexicon
+        // by package (the check script gates this too).
+        for ((packageName, domain) in model.known) {
+            if (bucket(domain) == "Finance") {
+                assertFalse(
+                    packageName,
+                    DikcizClassifierLexicon.matchesEncryption(
+                        "", packageName,
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun configuration(
+        autoCategorize: Boolean? = null,
+    ): HomeConfiguration = store().loadOrCreate().copy(
+        drawerOrganization = DikcizDrawerOrganization(
+            taxonomyAxis = DikcizTaxonomyAxis.Purpose,
+            autoCategorizeNewApps = autoCategorize,
+        ),
+    )
+
+    private fun knownApp() = DikcizOrganizeApp(
+        component = "ai.granola/ai.granola.Main",
+        packageName = "ai.granola",
+        label = "Granola",
+        verdict = classifier.appVerdict(
+            DikcizAppClassifierSignals("ai.granola", "Granola"),
+        ),
+    )
+
+    @Test
+    fun knownAppIsSuggestedNotFiled() {
+        val app = knownApp()
+        val fresh = configuration()
+        assertSame(
+            fresh,
+            DikcizCategoryAutoOrganizer.organizeFresh(
+                fresh, listOf(app),
+            ),
+        )
+        assertNull(
+            DikcizCategoryAutoOrganizer.classifyNewApp(
+                configuration(autoCategorize = true), listOf(app),
+            ),
+        )
+        val plan = DikcizCategoryAutoOrganizer.planSwitch(
+            configuration(), DikcizTaxonomyAxis.Purpose,
+            listOf(app),
+        )
+        assertEquals(1, plan.preview.ungroupedCount)
+        assertEquals(0, plan.preview.assignedCount)
+    }
+
+    private fun launchable(packageName: String, label: String) =
+        DikcizLaunchableApp(
+            label = label,
+            component = ComponentName(
+                packageName, "$packageName.Main",
+            ),
+            packageName = packageName,
+            componentString = "$packageName/$packageName.Main",
+            userSerialNumber = 0,
+        )
+
+    @Test
+    fun pinnedDismissedAndExcludedStaySuppressed() {
+        val app = launchable("ai.granola", "Granola")
+        val component = app.serializedTargetKey
+        fun suggest(
+            organization: DikcizCategoryOrganization =
+                DikcizCategoryOrganization(),
+            drawerOrganization: DikcizDrawerOrganization =
+                DikcizDrawerOrganization(),
+        ) = DikcizCategorySuggester.suggest(
+            listOf(app),
+            emptyList(),
+            DikcizShippedCategoryModel.evidence(),
+            organization = organization,
+            drawerOrganization = drawerOrganization,
+        ) { emptyList() }.single()
+        val plain = suggest()
+        assertEquals(DikcizCategoryTierV2.KNOWN_APP, plain.tier)
+        assertEquals("Productivity", plain.suggestedNewCategory)
+        val member =
+            DikcizCategoryMembership("productivity", component)
+        for (suppressed in listOf(
+            suggest(
+                organization = DikcizCategoryOrganization(
+                    pinnedMemberships = listOf(member),
+                ),
+            ),
+            suggest(
+                organization = DikcizCategoryOrganization(
+                    dismissedSuggestions = listOf(member),
+                ),
+            ),
+            suggest(
+                drawerOrganization = DikcizDrawerOrganization(
+                    excludedMemberships = listOf(member),
+                ),
+            ),
+        )) {
+            assertNull(suppressed.categoryId)
+            assertNull(suppressed.suggestedNewCategory)
+            assertEquals(DikcizCategoryTierV2.NONE, suppressed.tier)
+        }
+    }
+
+    @Test
+    fun missingOrMalformedKnownTableKeepsRest() {
+        val popular = assetText(
+            DikcizCategoryModelAssets.POPULAR_ASSET,
+        )
+        val keyword = assetText(
+            DikcizCategoryModelAssets.MODEL_ASSET,
+        )
+        for (knownText in listOf<String?>(null, "{broken", "")) {
+            val logs = mutableListOf<String>()
+            val parsed = DikcizCategoryModelAssets.parse(
+                popular, keyword, knownText,
+            ) { logs += it }
+            assertTrue(parsed.known.isEmpty())
+            assertEquals(model.popular, parsed.popular)
+            assertTrue(parsed.features.isNotEmpty())
+            if (knownText != null) {
+                assertEquals(1, logs.size)
+            }
+        }
+        // Through load(): a missing known asset is logged
+        // and the rest still loads and caches.
+        DikcizCategoryModelAssets.resetForTest()
+        try {
+            val logs = mutableListOf<String>()
+            val loaded = DikcizCategoryModelAssets.load(
+                log = { logs += it },
+            ) { name ->
+                if (name == DikcizCategoryModelAssets.KNOWN_ASSET) {
+                    throw IOException("missing")
+                }
+                assetText(name).byteInputStream()
+            }
+            assertTrue(loaded.known.isEmpty())
+            assertEquals(model.popular, loaded.popular)
+            assertEquals(listOf("known:IOException"), logs)
+        } finally {
+            DikcizCategoryModelAssets.resetForTest()
+        }
+    }
+
+    @Test
+    fun unknownDomainNameIsRejected() {
+        val logs = mutableListOf<String>()
+        val parsed = DikcizCategoryModelAssets.parse(
+            assetText(DikcizCategoryModelAssets.POPULAR_ASSET),
+            assetText(DikcizCategoryModelAssets.MODEL_ASSET),
+            """{"apps":{"a.b":0},"domains":["nope"],"version":1}""",
+        ) { logs += it }
+        assertTrue(parsed.known.isEmpty())
+        assertEquals(
+            listOf("known:IllegalArgumentException"), logs,
+        )
+        val outOfRange = DikcizCategoryModelAssets.parse(
+            assetText(DikcizCategoryModelAssets.POPULAR_ASSET),
+            assetText(DikcizCategoryModelAssets.MODEL_ASSET),
+            """{"apps":{"a.b":9},"domains":["news"],"version":1}""",
+        )
+        assertTrue(outOfRange.known.isEmpty())
+    }
+
+    @Test
+    fun loadingChangesNoConfigurationByte() {
+        val store = store()
+        val configuration = store.loadOrCreate()
+        val before = store.configurationDocument(configuration)
+            .toString()
+        DikcizCategoryModelAssets.resetForTest()
+        try {
+            val loaded = DikcizCategoryModelAssets.load { name ->
+                assetText(name).byteInputStream()
+            }
+            assertEquals(2609, loaded.known.size)
+            DikcizCategoryClassifierV2(loaded).appVerdict(
+                DikcizAppClassifierSignals("ai.granola", "Granola"),
+            )
+        } finally {
+            DikcizCategoryModelAssets.resetForTest()
+        }
+        assertEquals(
+            before,
+            store.configurationDocument(configuration).toString(),
+        )
+    }
+
+    @Test
+    fun configurationWrittenAfterAcceptLoadsUnder0191Rules() {
+        // Accepting a known suggestion writes only a category
+        // and a pin: no tier, no new key, nothing 0.119.1
+        // would reject or quarantine.
+        val app = launchable("ai.granola", "Granola")
+        val suggestion = DikcizCategorySuggester.suggest(
+            listOf(app),
+            emptyList(),
+            DikcizShippedCategoryModel.evidence(),
+        ) { emptyList() }.single()
+        val applied = applyCategorySuggestionsTo(
+            categories = emptyList(),
+            organization = DikcizCategoryOrganization(),
+            selected = listOf(suggestion),
+            unselected = emptyList(),
+        )
+        assertEquals(1, applied.applied)
+        val store = store()
+        val configuration = DikcizCategories.withCategories(
+            store.loadOrCreate(), applied.categories,
+        ).copy(categoryOrganization = applied.organization)
+        val document = store.configurationDocument(configuration)
+            .toString()
+        assertFalse(document.contains("KNOWN_APP"))
+        assertFalse(document.contains("knownApps"))
+        store.save(
+            configuration,
+            DikcizUndoContext.system(
+                "testSeed", skipJournalReason = "test",
+            ),
+        )
+        val loaded = store.loadOrCreate()
+        assertEquals(
+            applied.categories.map { it.id },
+            DikcizCategories.effective(loaded).map { it.id },
+        )
+        assertEquals(
+            applied.organization.pinnedMemberships,
+            loaded.categoryOrganization.pinnedMemberships,
+        )
+        assertTrue(loaded.quarantinedNamespaces.isEmpty())
+    }
+}
