@@ -512,6 +512,7 @@ internal class HomeConfigStore(
             categoryOrganization = bundledConfiguration.categoryOrganization,
             drawerOrganization = bundledConfiguration.drawerOrganization,
             drawerNavigation = bundledConfiguration.drawerNavigation,
+            knownApps = bundledConfiguration.knownApps,
             // Reset is Fresh: the bundled stamp (applied,
             // notice done) replaces any previous one.
             launcherNamespaces =
@@ -1884,6 +1885,7 @@ internal class HomeConfigStore(
                     DikcizCategoryOrganizationCodec.CATEGORY_ORGANIZATION_KEY,
                     DikcizDrawerOrganizationCodec.DRAWER_ORGANIZATION_KEY,
                     org.fossify.home.dikciz.drawer.DikcizDrawerNavigationCodec.NAMESPACE_KEY,
+                    DikcizKnownAppsCodec.NAMESPACE_KEY,
                 ),
                 LAUNCHER_NAMESPACE_KEY,
             ),
@@ -1913,6 +1915,9 @@ internal class HomeConfigStore(
                 launcher, LAUNCHER_NAMESPACE_KEY,
             ),
             drawerNavigation = org.fossify.home.dikciz.drawer.DikcizDrawerNavigationCodec.parseOptional(
+                launcher, LAUNCHER_NAMESPACE_KEY,
+            ),
+            knownApps = DikcizKnownAppsCodec.parseOptional(
                 launcher, LAUNCHER_NAMESPACE_KEY,
             ),
             launcherBackground = DikcizLauncherBackgroundCodec.parseOptional(
@@ -2727,6 +2732,11 @@ internal class HomeConfigStore(
             configuration.drawerNavigation,
             "$LAUNCHER_NAMESPACE_KEY." + org.fossify.home.dikciz.drawer.DikcizDrawerNavigationCodec.NAMESPACE_KEY,
         )
+        DikcizKnownAppsCodec.validate(
+            configuration.knownApps,
+            "$LAUNCHER_NAMESPACE_KEY." +
+                DikcizKnownAppsCodec.NAMESPACE_KEY,
+        )
         DikcizProfilesCodec.validateAgainstPages(
             configuration.profiles,
             configuration.pages.map(HomePage::id).toSet() +
@@ -3210,6 +3220,16 @@ internal class HomeConfigStore(
                             },
                         )
                     }
+                    // Known-apps switch exists only once set
+                    // (absent is on, the smart default).
+                    if (!configuration.knownApps.isDefault) {
+                        put(
+                            DikcizKnownAppsCodec.NAMESPACE_KEY,
+                            with(DikcizKnownAppsCodec) {
+                                configuration.knownApps.toJson()
+                            },
+                        )
+                    }
                 },
             )
         }
@@ -3324,6 +3344,16 @@ internal class HomeConfigStore(
                             org.fossify.home.dikciz.drawer.DikcizDrawerNavigationCodec.NAMESPACE_KEY,
                             with(org.fossify.home.dikciz.drawer.DikcizDrawerNavigationCodec) {
                                 configuration.drawerNavigation.toJson()
+                            },
+                        )
+                    }
+                    // Known-apps switch exists only once set
+                    // (absent is on, the smart default).
+                    if (!configuration.knownApps.isDefault) {
+                        put(
+                            DikcizKnownAppsCodec.NAMESPACE_KEY,
+                            with(DikcizKnownAppsCodec) {
+                                configuration.knownApps.toJson()
                             },
                         )
                     }
@@ -4801,6 +4831,25 @@ internal class HomeConfigStore(
                 expandedLauncher.remove(org.fossify.home.dikciz.drawer.DikcizDrawerNavigationCodec.NAMESPACE_KEY)
             },
         )
+        launcherNamespace(
+            DikcizKnownAppsCodec.NAMESPACE_KEY,
+            DikcizKnownAppsSettings(),
+            {
+                DikcizKnownAppsCodec.validate(
+                    DikcizKnownAppsCodec.parseOptional(
+                        launcher,
+                        LAUNCHER_NAMESPACE_KEY,
+                    ),
+                    "$LAUNCHER_NAMESPACE_KEY." +
+                        DikcizKnownAppsCodec.NAMESPACE_KEY,
+                )
+            },
+            {
+                expandedLauncher.remove(
+                    DikcizKnownAppsCodec.NAMESPACE_KEY,
+                )
+            },
+        )
         if (home.has(DikcizLauncherBackgroundCodec.BACKGROUND_KEY)) {
             try {
                 DikcizLauncherBackgroundCodec.parseOptional(
@@ -4936,6 +4985,9 @@ internal class HomeConfigStore(
             configuration.drawerOrganization
         NamespaceParent.LAUNCHER to org.fossify.home.dikciz.drawer.DikcizDrawerNavigationCodec.NAMESPACE_KEY ->
             configuration.drawerNavigation
+        NamespaceParent.LAUNCHER to
+            DikcizKnownAppsCodec.NAMESPACE_KEY ->
+            configuration.knownApps
         NamespaceParent.HOME to DikcizLauncherBackgroundCodec.BACKGROUND_KEY ->
             configuration.launcherBackground
         NamespaceParent.HOME to DikcizStyleCodec.STYLE_DEFAULTS_KEY ->

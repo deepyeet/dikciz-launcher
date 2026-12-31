@@ -8,6 +8,7 @@ internal object DikcizShippedCategoryModel {
         DikcizCategoryModelAssets.parse(
             asset(DikcizCategoryModelAssets.POPULAR_ASSET),
             asset(DikcizCategoryModelAssets.MODEL_ASSET),
+            asset(DikcizCategoryModelAssets.KNOWN_ASSET),
         )
     }
 

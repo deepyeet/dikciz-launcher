@@ -11,9 +11,13 @@ import org.json.JSONObject
  * The bundled classifier assets (DW-6 output) as the
  * on-device classifier reads them (DW-7). Parsed once per
  * process, never on the main thread. A missing or
- * malformed asset reads as [DikcizCategoryModel.EMPTY]:
- * the model tiers abstain, nothing crashes and nothing is
- * cached, so a later call retries.
+ * malformed popular/model asset reads as
+ * [DikcizCategoryModel.EMPTY]: the model tiers abstain,
+ * nothing crashes and nothing is cached, so a later call
+ * retries. A missing or malformed known-apps asset alone
+ * reads as an empty known table, cached with the model,
+ * and logs with a `known:` prefix so it is not mistaken
+ * for the whole model being unavailable.
  */
 internal class DikcizFeatureWeights(
     /** [DikcizAppDomain] ordinals, parallel to [weights]. */
@@ -41,6 +45,13 @@ internal class DikcizCategoryModel(
     val iconCap: Double,
     /** Vendors too broad for a same-developer link. */
     val megaVendors: Set<String>,
+    /**
+     * Exact package -> anchor domain for labelled apps the
+     * popular table lacks. Separate from [popular]: a
+     * weaker source, its own tier, and a bad known-apps
+     * asset leaves this empty without touching the rest.
+     */
+    val known: Map<String, DikcizAppDomain> = emptyMap(),
 ) {
     companion object {
         /** Knows nothing: every model-backed tier abstains. */
@@ -60,6 +71,7 @@ internal class DikcizCategoryModel(
 
 internal object DikcizCategoryModelAssets {
     const val POPULAR_ASSET = "categories/popular-apps-v1.json"
+    const val KNOWN_ASSET = "categories/known-apps-v1.json"
     const val MODEL_ASSET = "categories/classifier-model-v1.json"
 
     /** Plan invariant I-9: no asset may raise this. */
@@ -85,6 +97,12 @@ internal object DikcizCategoryModelAssets {
             load(log) { name -> context.assets.open(name) }
         }
 
+    /** Tests only: forget the parsed model. */
+    @Synchronized
+    internal fun resetForTest() {
+        cached = null
+    }
+
     /** Worker threads only. */
     @Synchronized
     fun load(
@@ -96,6 +114,8 @@ internal object DikcizCategoryModelAssets {
             parse(
                 read(openAsset, POPULAR_ASSET),
                 read(openAsset, MODEL_ASSET),
+                knownText(openAsset, log),
+                log,
             )
         } catch (exception: IOException) {
             log(exception::class.java.simpleName)
@@ -111,7 +131,29 @@ internal object DikcizCategoryModelAssets {
         return model ?: DikcizCategoryModel.EMPTY
     }
 
-    fun parse(popularText: String, modelText: String): DikcizCategoryModel {
+    /**
+     * The known-apps table is optional evidence: a missing
+     * or malformed asset is logged and reads as no table,
+     * so the popular table and keyword model still load.
+     * The result is cached with the model, so a damaged
+     * asset is not re-read on every call.
+     */
+    private fun knownText(
+        openAsset: (String) -> InputStream,
+        log: (String) -> Unit,
+    ): String? = try {
+        read(openAsset, KNOWN_ASSET)
+    } catch (exception: IOException) {
+        log("known:" + exception::class.java.simpleName)
+        null
+    }
+
+    fun parse(
+        popularText: String,
+        modelText: String,
+        knownText: String? = null,
+        log: (String) -> Unit = {},
+    ): DikcizCategoryModel {
         val popular = JSONObject(popularText)
         val model = JSONObject(modelText)
         require(popular.getInt("version") == VERSION) { "popular version" }
@@ -138,7 +180,42 @@ internal object DikcizCategoryModelAssets {
             megaVendors = model.getJSONArray("megaVendors").let { array ->
                 (0 until array.length()).map { array.getString(it) }.toSet()
             },
+            known = knownApps(knownText, log),
         )
+    }
+
+    /**
+     * Package -> domain from the known-apps asset, or empty
+     * when the asset is absent or malformed. Domain names
+     * are resolved through [domain], so an unknown name is
+     * rejected rather than remapped by position.
+     */
+    private fun knownApps(
+        knownText: String?,
+        log: (String) -> Unit,
+    ): Map<String, DikcizAppDomain> {
+        if (knownText == null) return emptyMap()
+        return try {
+            val known = JSONObject(knownText)
+            require(known.getInt("version") == VERSION) {
+                "known version"
+            }
+            val knownDomains = domains(known)
+            val apps = known.getJSONObject("apps")
+            apps.keys().asSequence().associateWith { name ->
+                val index = apps.getInt(name)
+                require(index in knownDomains.indices) {
+                    "known domain index"
+                }
+                knownDomains[index]
+            }
+        } catch (exception: JSONException) {
+            log("known:" + exception::class.java.simpleName)
+            emptyMap()
+        } catch (exception: IllegalArgumentException) {
+            log("known:" + exception::class.java.simpleName)
+            emptyMap()
+        }
     }
 
     private fun read(

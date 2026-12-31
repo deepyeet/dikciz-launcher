@@ -32,6 +32,7 @@
     <string name="dikciz_smart_change_frequent_ranking">Frequent ranks dynamically</string>
     <string name="dikciz_smart_change_within_sort">Apps sort smartly inside categories</string>
     <string name="dikciz_smart_change_auto_categorize">New apps are filed into categories automatically</string>
+    <string name="dikciz_smart_change_known_apps">Known apps are filed into categories automatically</string>
     <string name="dikciz_smart_change_category_order">Categories order themselves smartly</string>
     <string name="dikciz_smart_change_grouped">The app list browses grouped by category</string>
 </resources>

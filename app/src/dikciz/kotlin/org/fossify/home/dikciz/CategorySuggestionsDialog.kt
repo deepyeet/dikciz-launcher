@@ -260,6 +260,8 @@ internal fun categoryTierBadge(suggestion: DikcizCategorySuggestion): Int? =
         DikcizCategoryTierV2.MANIFEST_AND_MODEL,
         DikcizCategoryTierV2.EXPLICIT_MANIFEST_ROLE,
         -> R.string.dikciz_category_badge_manifest
+        DikcizCategoryTierV2.KNOWN_APP ->
+            R.string.dikciz_category_badge_known
         DikcizCategoryTierV2.DEVELOPER_OR_GRAPH_LINK ->
             if (suggestion.coUsed) {
                 R.string.dikciz_category_badge_co_used

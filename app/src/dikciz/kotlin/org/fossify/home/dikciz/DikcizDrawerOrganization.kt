@@ -127,6 +127,7 @@ internal data class DikcizDrawerOrganization(
     val effectiveAutoCategorizeNewApps: Boolean
         get() = autoCategorizeNewApps ?: false
 
+
     val effectiveSectionCollapseMode: DrawerSectionCollapseMode
         get() = sectionCollapseMode
             ?: DrawerSectionCollapseMode.Remember

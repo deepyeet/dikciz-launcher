@@ -4,8 +4,15 @@
 Enforces the honesty and size contract from plan
 section 4.2 / invariant I-9:
 
-- byte caps: popular-apps <= 64 KB, model <= 128 KB,
-  combined <= 192 KB (raw, as shipped in the APK);
+- byte caps: popular-apps <= 64 KB, known-apps <= 96 KB,
+  model <= 128 KB, combined <= 288 KB (raw, as shipped
+  in the APK);
+- known-apps is real packages only, disjoint from
+  popular-apps case-insensitively, with the same domain
+  list; no known row whose package name matches the
+  encryption lexicon is labelled Finance (no allow list:
+  unlike the audited popular table, this table is built
+  from labels, so such a row is a labelling error);
 - popular-apps is real packages only: strict package
   regex, zero case-insensitive duplicates, valid domain
   indexes, domain order identical to the Kotlin
@@ -49,6 +56,7 @@ from train_category_classifier import (  # noqa: E402
 )
 
 POPULAR = ROOT / "app/src/dikciz/assets/categories/popular-apps-v1.json"
+KNOWN = ROOT / "app/src/dikciz/assets/categories/known-apps-v1.json"
 MODEL = ROOT / "app/src/dikciz/assets/categories/classifier-model-v1.json"
 EVAL = ROOT / "app/src/testDikcizDebug/resources/category-eval-v2.json"
 PROVENANCE = (
@@ -159,29 +167,59 @@ def main():
             errors.append(message)
 
     popular_bytes = POPULAR.read_bytes().strip()
+    known_bytes = KNOWN.read_bytes().strip()
     model_bytes = MODEL.read_bytes().strip()
     check(
         len(popular_bytes) <= 64 * 1024,
         f"popular-apps {len(popular_bytes)} B > 64 KB cap",
     )
     check(
+        len(known_bytes) <= 96 * 1024,
+        f"known-apps {len(known_bytes)} B > 96 KB cap",
+    )
+    check(
         len(model_bytes) <= 128 * 1024,
         f"classifier model {len(model_bytes)} B > 128 KB cap",
     )
     check(
-        len(popular_bytes) + len(model_bytes) <= 192 * 1024,
-        "combined classifier assets > 192 KB cap",
+        len(popular_bytes) + len(known_bytes)
+        + len(model_bytes) <= 288 * 1024,
+        "combined classifier assets > 288 KB cap",
     )
-    popular = json.loads(popular_bytes)
+    def no_duplicate_keys(pairs):
+        document = {}
+        for key, value in pairs:
+            check(
+                key not in document,
+                f"duplicate JSON key {key!r} in category asset",
+            )
+            document[key] = value
+        return document
+
+    popular = json.loads(
+        popular_bytes, object_pairs_hook=no_duplicate_keys
+    )
+    known = json.loads(
+        known_bytes, object_pairs_hook=no_duplicate_keys
+    )
     model = json.loads(model_bytes)
     provenance = json.loads(PROVENANCE.read_text(encoding="utf-8"))
     fixture = json.loads(EVAL.read_text(encoding="utf-8"))
 
     check(popular.get("version") == 1, "popular-apps version != 1")
+    check(known.get("version") == 1, "known-apps version != 1")
+    check(
+        set(known) == {"apps", "domains", "version"},
+        "known-apps carries fields beyond apps/domains/version",
+    )
     check(model.get("version") == 1, "model version != 1")
     check(
         popular.get("domains") == DOMAINS == kotlin_domains(),
         "popular-apps domains drifted from DikcizAppDomain",
+    )
+    check(
+        known.get("domains") == DOMAINS == kotlin_domains(),
+        "known-apps domains drifted from DikcizAppDomain",
     )
     check(
         model.get("domains") == DOMAINS,
@@ -217,8 +255,39 @@ def main():
             f"{package}: bad domain index {domain_index!r}",
         )
 
+    known_apps = known.get("apps", {})
+    check(
+        len(known_apps) == 2609,
+        f"known-apps package count {len(known_apps)} != 2609",
+    )
+    for package, domain_index in known_apps.items():
+        check(
+            bool(PACKAGE_RE.match(package)),
+            f"bad known packageName {package!r}",
+        )
+        lower = package.lower()
+        check(
+            lower not in seen_lower,
+            f"known package {package} duplicates "
+            f"{seen_lower.get(lower)} in popular/known",
+        )
+        seen_lower[lower] = package
+        check(
+            isinstance(domain_index, int)
+            and 0 <= domain_index < len(DOMAINS),
+            f"{package}: bad known domain index {domain_index!r}",
+        )
+        if isinstance(domain_index, int) and                 0 <= domain_index < len(DOMAINS):
+            check(
+                not (DOMAINS[domain_index] in FINANCE_DOMAINS
+                     and matches_encryption_package(package)),
+                f"{package}: known Finance row matches the "
+                "encryption lexicon",
+            )
+
     # No raw prose in shipped assets.
-    for name, asset in (("popular", popular), ("model", model)):
+    for name, asset in (("popular", popular), ("known", known),
+                        ("model", model)):
         text = json.dumps(asset)
         check(
             '"summary"' not in text and '"description"' not in text,
@@ -280,6 +349,11 @@ def main():
         assets.get("popular-apps-v1.json", {}).get("sha256")
         == hashlib.sha256(popular_bytes).hexdigest(),
         "popular-apps sha256 != provenance",
+    )
+    check(
+        assets.get("known-apps-v1.json", {}).get("sha256")
+        == hashlib.sha256(known_bytes).hexdigest(),
+        "known-apps sha256 != provenance",
     )
     check(
         assets.get("classifier-model-v1.json", {}).get("sha256")
@@ -426,7 +500,8 @@ def main():
         return 1
     print(
         f"check-category-model OK: popular {len(apps)} packages "
-        f"{len(popular_bytes)} B, model {len(features)} features "
+        f"{len(popular_bytes)} B, known {len(known_apps)} packages "
+        f"{len(known_bytes)} B, model {len(features)} features "
         f"{len(model_bytes)} B, held-out {len(held_out)} real rows, "
         f"margin {margin} > icon cap {ICON_TOTAL_CAP}"
     )

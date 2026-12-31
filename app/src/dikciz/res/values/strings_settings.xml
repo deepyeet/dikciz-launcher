@@ -296,6 +296,8 @@
     <string name="dikciz_settings_taxonomy_not_chosen">Not chosen</string>
     <string name="dikciz_settings_auto_categorize">Group new apps</string>
     <string name="dikciz_settings_auto_categorize_subtitle">File a newly installed app when Frecency is sure. Does nothing with No categories.</string>
+    <string name="dikciz_settings_known_apps_auto_file">File known apps</string>
+    <string name="dikciz_settings_known_apps_auto_file_subtitle">File apps from the known-apps table automatically. Turn off to only suggest them.</string>
     <string name="dikciz_taxonomy_purpose">Purpose</string>
     <string name="dikciz_taxonomy_purpose_description">By what you open an app to do</string>
     <string name="dikciz_taxonomy_life_context">Life context</string>

@@ -8,7 +8,9 @@ package org.fossify.home.dikciz
  *
  * All three obey the same rules. Only
  * [DikcizCategoryTierV2.autoAssignEligible] verdicts move
- * anything. Manual pins are never moved or removed. A
+ * anything, and known-apps verdicts only while
+ * `launcher.knownApps.autoFile` is on (the
+ * default); off, they are suggestions only. Manual pins are never moved or removed. A
  * hand-removed or dismissed (category, copy) pair is never
  * re-added. A category holds at most
  * [DikcizCategoriesConfiguration.MAXIMUM_COMPONENTS]
@@ -251,7 +253,9 @@ internal object DikcizCategoryAutoOrganizer {
     /**
      * Adds each sure app of [apps] to the category for its
      * bucket, most used first then A-Z, creating
-     * categories in the axis' own order when allowed.
+     * categories in the axis' own order when allowed,
+     * except buckets only known-apps answers want, which
+     * open last so they never take a stronger tier's slot.
      */
     private fun place(
         configuration: HomeConfiguration,
@@ -261,13 +265,36 @@ internal object DikcizCategoryAutoOrganizer {
         createMissing: Boolean,
     ): Placement {
         val byBucket = apps
-            .filter { it.verdict.tier.autoAssignEligible }
+            .filter { app ->
+                app.verdict.tier.autoAssignEligible &&
+                    (app.verdict.tier !=
+                        DikcizCategoryTierV2.KNOWN_APP ||
+                        configuration.knownApps
+                            .effectiveAutoFile)
+            }
             .groupBy { app ->
                 app.verdict.domain?.let { DikcizTaxonomy.project(it, axis) }
             }
         val result = categories.toMutableList()
         var overflow = 0
-        for (bucket in DikcizTaxonomy.buckets(axis)) {
+        // Stronger evidence first at both caps: a bucket
+        // only known-apps answers want opens after every
+        // bucket a stronger tier wants, and inside a
+        // bucket known answers sort after stronger ones,
+        // so the table can never displace them.
+        val orderedBuckets = DikcizTaxonomy.buckets(axis)
+            .sortedBy { bucket ->
+                val id = DikcizCategories.covering(result, bucket)
+                    ?.id
+                    ?: DikcizCategories.newCategoryId(bucket, result)
+                val wanted = byBucket[bucket].orEmpty()
+                    .filterNot { isDeclined(configuration, id, it) }
+                wanted.isNotEmpty() && wanted.all {
+                    it.verdict.tier ==
+                        DikcizCategoryTierV2.KNOWN_APP
+                }
+            }
+        for (bucket in orderedBuckets) {
             val wanted = byBucket[bucket] ?: continue
             val existing = DikcizCategories.covering(result, bucket)
             if (existing == null && !createMissing) continue
@@ -276,7 +303,11 @@ internal object DikcizCategoryAutoOrganizer {
             val allowed = wanted
                 .filterNot { isDeclined(configuration, id, it) }
                 .sortedWith(
-                    compareByDescending<DikcizOrganizeApp> { it.frecency }
+                    compareBy<DikcizOrganizeApp> {
+                        it.verdict.tier ==
+                            DikcizCategoryTierV2.KNOWN_APP
+                    }
+                        .thenByDescending { it.frecency }
                         .thenBy { it.label.lowercase() }
                         .thenBy { it.component },
                 )

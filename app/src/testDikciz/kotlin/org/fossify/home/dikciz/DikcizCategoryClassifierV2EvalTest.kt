@@ -245,7 +245,7 @@ class DikcizCategoryClassifierV2EvalTest {
         assertEquals(DikcizCategoryTierV2.EXACT_POPULAR_APP, verdict.tier)
         assertEquals(DikcizAppDomain.Banking, verdict.domain)
         assertEquals(
-            listOf(100, 85, 80, 60, 45, 40, 0),
+            listOf(100, 85, 80, 75, 60, 45, 40, 0),
             DikcizCategoryTierV2.entries.map { it.score },
         )
         assertEquals(
@@ -253,6 +253,7 @@ class DikcizCategoryClassifierV2EvalTest {
                 DikcizCategoryTierV2.EXACT_POPULAR_APP,
                 DikcizCategoryTierV2.MANIFEST_AND_MODEL,
                 DikcizCategoryTierV2.EXPLICIT_MANIFEST_ROLE,
+                DikcizCategoryTierV2.KNOWN_APP,
             ),
             DikcizCategoryTierV2.entries.filter { it.autoAssignEligible },
         )

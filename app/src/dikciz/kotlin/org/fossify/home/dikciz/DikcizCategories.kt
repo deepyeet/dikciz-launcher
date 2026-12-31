@@ -515,7 +515,7 @@ internal data class DikcizCategorySuggestion(
     val suggestedNewCategory: String?,
     /**
      * Ordinal encoding of [tier] only
-     * (100/85/80/60/45/40/0), kept for existing MCP consumers. Not a probability
+     * (100/85/80/75/60/45/40/0), kept for existing MCP consumers. Not a probability
      * and not calibrated; gaps carry no meaning.
      */
     val score: Int,

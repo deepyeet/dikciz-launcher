@@ -194,6 +194,7 @@ class CategorySuggestionsDialogPictureTest : UiStageTest() {
         assertEquals("Popular", badge(DikcizCategoryTierV2.EXACT_POPULAR_APP))
         assertEquals("Manifest", badge(DikcizCategoryTierV2.MANIFEST_AND_MODEL))
         assertEquals("Manifest", badge(DikcizCategoryTierV2.EXPLICIT_MANIFEST_ROLE))
+        assertEquals("Known", badge(DikcizCategoryTierV2.KNOWN_APP))
         assertEquals("Co-used", badge(DikcizCategoryTierV2.DEVELOPER_OR_GRAPH_LINK, coUsed = true))
         assertEquals("Similar", badge(DikcizCategoryTierV2.DEVELOPER_OR_GRAPH_LINK))
         assertEquals("Similar", badge(DikcizCategoryTierV2.MODEL_FEATURE_HIT))
