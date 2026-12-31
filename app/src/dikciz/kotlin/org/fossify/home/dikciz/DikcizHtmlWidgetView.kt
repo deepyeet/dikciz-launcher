@@ -142,17 +142,25 @@ internal class DikcizHtmlWidgetView(
 
     // PL-4.3: what the last touch-down probe found, per touch.
     private var scrollProbeTouch = NO_PROBE
-    private var scrollProbeResult: Boolean? = null
+    private var scrollProbeResult: DikcizScrollDirections? = null
 
     /**
-     * Whether the content under a finger can still move up (a
-     * widget without a [scrollDeclaration]), so a swipe-up
-     * scrolls it instead of opening the app list. Reads layout
-     * only. Asked once per touch ([touchSerial]); null until
-     * the page answers.
+     * Which way the content under a finger can still scroll
+     * (a widget without a [scrollDeclaration]), so a vertical
+     * drag scrolls it while it can and pages only at its
+     * edge, either way. Reads layout only. Asked once per
+     * touch ([touchSerial]); null until the page answers.
      */
-    fun canScrollUpwardAt(rawX: Float, rawY: Float, touchSerial: Long): Boolean? {
-        if (webView.canScrollVertically(1)) return true
+    fun scrollDirectionsAt(
+        rawX: Float,
+        rawY: Float,
+        touchSerial: Long,
+    ): DikcizScrollDirections? {
+        val webDirections = DikcizScrollDirections(
+            canScrollUp = webView.canScrollVertically(-1),
+            canScrollDown = webView.canScrollVertically(1),
+        )
+        if (webDirections.any) return webDirections
         if (scrollProbeTouch != touchSerial) {
             scrollProbeTouch = touchSerial
             scrollProbeResult = null
@@ -164,7 +172,13 @@ internal class DikcizHtmlWidgetView(
             val y = (rawY - location[1]) / scale
             webView.evaluateJavascript("($SCROLL_PROBE_SCRIPT)($x,$y)") { value ->
                 if (scrollProbeTouch == touchSerial) {
-                    scrollProbeResult = value == "true"
+                    // The page answers "up,down" as 0/1 flags;
+                    // anything else reads as cannot scroll.
+                    val flags = value?.trim('"')?.split(",")
+                    scrollProbeResult = DikcizScrollDirections(
+                        canScrollUp = flags?.getOrNull(0) == "1",
+                        canScrollDown = flags?.getOrNull(1) == "1",
+                    )
                 }
             }
         }
@@ -1226,14 +1240,18 @@ internal class DikcizHtmlWidgetView(
         const val REASON_APP_MENU_REJECTED = "app_menu_rejected"
         const val COMMAND_SCROLL_REGION = "scrollRegion"
         const val NO_PROBE = -1L
+        // Answers "up,down" as 0/1 flags. An iframe's inside
+        // is unreadable, so it keeps the old answer: it can
+        // scroll down (a swipe-up is its), up unknown as no.
         const val SCROLL_PROBE_SCRIPT = "function(x,y){" +
-            "var e=document.elementFromPoint(x,y);" +
+            "var e=document.elementFromPoint(x,y),u=0,d=0;" +
             "while(e&&e!==document.body&&e!==document.documentElement){" +
-            "if(e.tagName==='IFRAME')return true;" +
+            "if(e.tagName==='IFRAME')return '0,1';" +
             "var o=getComputedStyle(e).overflowY;" +
-            "if((o==='auto'||o==='scroll')&&" +
-            "e.scrollTop+e.clientHeight<e.scrollHeight-1)return true;" +
-            "e=e.parentElement;}return false;}"
+            "if(o==='auto'||o==='scroll'){" +
+            "if(e.scrollTop>1)u=1;" +
+            "if(e.scrollTop+e.clientHeight<e.scrollHeight-1)d=1;}" +
+            "e=e.parentElement;}return u+','+d;}"
         const val COMMAND_GESTURE_REGION = "gestureRegion"
         const val CONTENT_HEIGHT_REQUEST_JAVASCRIPT = "window.dikciz?.fitContent?.()"
         const val EMPTY_DOCUMENT_BYTES = 0

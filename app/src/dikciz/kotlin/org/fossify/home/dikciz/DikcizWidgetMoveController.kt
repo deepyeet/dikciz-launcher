@@ -792,6 +792,15 @@ internal fun DikcizHomeActivity.pointerCell(activeMove: ActiveWidgetMove): Pair<
     )
 }
 
+/**
+ * Where the dragged widget's anchor is being aimed, before
+ * any lattice snapping. Only the grab offset is derived
+ * from this, so the drop planner sees the true aim: it
+ * snaps to the span lattice itself, and can still fall
+ * back to a fitting odd-offset hole (a free 2x3 space for
+ * a 2x2 widget) when the lattice spot is taken. Snapping
+ * here as well would erase that aim.
+ */
 internal fun DikcizHomeActivity.moveCandidateCell(activeMove: ActiveWidgetMove): DikcizGridRectangle {
     val grid = nativeGrid()
     val draggedX = activeMove.initialBounds.x +
@@ -804,12 +813,8 @@ internal fun DikcizHomeActivity.moveCandidateCell(activeMove: ActiveWidgetMove):
     )
     val cell = activeMove.initialCell
     return cell.copy(
-        column = DikcizGridLayoutEngine.snapAnchor(
-            column, cell.columnSpan, grid.columns,
-        ),
-        row = DikcizGridLayoutEngine.snapAnchor(
-            row, cell.rowSpan, grid.rows,
-        ),
+        column = column.coerceIn(0, grid.columns - cell.columnSpan),
+        row = row.coerceIn(0, grid.rows - cell.rowSpan),
     )
 }
 
