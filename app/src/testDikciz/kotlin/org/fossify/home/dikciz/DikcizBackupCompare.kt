@@ -19,12 +19,14 @@ import org.json.JSONObject
  * widget ids.
  *
  * Week mode additionally allows, without comment, only:
- * launch-history files that still load and do not shrink
- * (unless the launch-event log was at its 4,000-event cap),
- * saved widget state, and category entries added for apps
- * installed or filed automatically during the week. Every
- * other difference is listed by name for the owner to confirm
- * as their own change.
+ * launch-history files that still load through their real
+ * schema and do not shrink by entry count (the launch-event
+ * log may shrink only as cap rollover, with both counts near
+ * its cap), and saved widget state. History that appears
+ * from nowhere, an includesHistory flip, and category
+ * additions are never silent: additions are listed by
+ * component name for the owner to confirm, and every other
+ * difference is listed by name the same way.
  */
 internal object DikcizBackupCompare {
     enum class Mode { MOVE, WEEK }
@@ -39,9 +41,100 @@ internal object DikcizBackupCompare {
         "reEnrolmentManifest", "omitted",
     )
 
-    /** DikcizLaunchEventLog.MAXIMUM_EVENTS, the history cap. */
-    private const val LAUNCH_EVENT_CAP = 4000
     private const val LAUNCH_EVENTS_FILE = "frecency-events.json"
+
+    /**
+     * Cap rollover keeps the event log at its cap; a shrink
+     * is rollover only while both counts stay within this
+     * fraction of the cap. A drop below it is listed for
+     * confirmation (retention pruning can do that, but it is
+     * not silent).
+     */
+    private const val ROLLOVER_NEAR_CAP_FRACTION = 20
+
+    fun parseMode(raw: String?): Mode =
+        when (raw?.trim()?.lowercase()) {
+            null, "", "move" -> Mode.MOVE
+            "week" -> Mode.WEEK
+            else -> throw IllegalArgumentException(
+                "FRECENCY_BACKUP_COMPARE_MODE must be move or week",
+            )
+        }
+
+    /**
+     * Real archives only: the payload must pass the same
+     * [DikcizBackupV3.parsePayload] validation restore uses
+     * (top-level keys, documents, manifest, and history rows:
+     * known names only, no duplicates, sha256 of the bytes),
+     * plus the file-row checks restore preview applies
+     * (exact row keys, no duplicate paths, safe known-root
+     * paths, sha256 of the bytes) and a real schema load of
+     * every history store. Anything else is refused, never
+     * compared as if it were a backup.
+     */
+    fun validatePayload(payload: JSONObject) {
+        val parsed = DikcizBackupV3.parsePayload(payload)
+        validateFileRows(parsed)
+        for (index in 0 until parsed.history.length()) {
+            val row = parsed.history.getJSONObject(index)
+            val name = row.getString("name")
+            val data = DikcizBackupV3.decodeBase64(
+                row.getString("data"),
+            )
+            if (historyMetric(name, data) == null) {
+                DikcizNativeCommands.invalid(
+                    "Invalid backup history schema: $name",
+                )
+            }
+        }
+    }
+
+    private fun validateFileRows(parsed: DikcizBackupV3.Parsed) {
+        val roots = if (parsed.version == 1) {
+            setOf(
+                "pages", "scripts", "widget-library", "themes",
+                "fonts", "wallpapers", "automation",
+            )
+        } else {
+            DikcizBackupV3.ROOTS
+        }
+        val seen = mutableSetOf<String>()
+        for (index in 0 until parsed.files.length()) {
+            val row = parsed.files.getJSONObject(index)
+            if (row.keys().asSequence().toSet() !=
+                setOf("path", "sha256", "data")
+            ) {
+                DikcizNativeCommands.invalid("Invalid file manifest")
+            }
+            val path = row.getString("path")
+            val parts = path.split('/')
+            val knownRoot = path in DikcizBackupV3.ROOT_FILES ||
+                parts.first() in roots ||
+                DikcizBackupV3.isLegacyIgnoredPath(path)
+            if (!knownRoot || '\\' in path ||
+                path.toByteArray(Charsets.UTF_8).size > 2048 ||
+                parts.any {
+                    it.isEmpty() || it == "." || it == ".." ||
+                        it.any(Char::isISOControl)
+                }
+            ) {
+                DikcizNativeCommands.invalid("Unsafe backup path")
+            }
+            if (!seen.add(path)) {
+                DikcizNativeCommands.invalid("Duplicate backup path")
+            }
+            val data = DikcizBackupV3.decodeBase64(
+                row.getString("data"),
+            )
+            if (DikcizBackupCodec.digest(data) !=
+                row.getString("sha256")
+            ) {
+                DikcizNativeCommands.invalid(
+                    "Invalid backup file bytes",
+                )
+            }
+        }
+    }
 
     fun compare(
         first: JSONObject,
@@ -70,8 +163,10 @@ internal object DikcizBackupCompare {
         a.remove("history")
         b.remove("history")
         if (a.opt("includesHistory") != b.opt("includesHistory")) {
-            val path = "includesHistory"
-            if (mode == Mode.WEEK) allowed += path else unexpected += path
+            // Both modes: history appearing or vanishing as a
+            // whole is a decision to confirm, never a silent
+            // Week allowance.
+            unexpected += "includesHistory"
         }
         a.remove("includesHistory")
         b.remove("includesHistory")
@@ -89,15 +184,30 @@ internal object DikcizBackupCompare {
         return Result(unexpected.sorted(), allowed.sorted())
     }
 
+    /**
+     * Rows keyed by [key]; duplicate keys and malformed rows
+     * are flagged by name instead of silently keeping the
+     * last row.
+     */
     private fun rowsBy(
         rows: JSONArray?,
         key: String,
+        prefix: String,
+        unexpected: MutableList<String>,
     ): Map<String, JSONObject> {
         if (rows == null) return emptyMap()
         val result = mutableMapOf<String, JSONObject>()
         for (index in 0 until rows.length()) {
-            val row = rows.optJSONObject(index) ?: continue
-            result[row.optString(key)] = row
+            val row = rows.optJSONObject(index)
+            val name = row?.opt(key) as? String
+            if (row == null || name.isNullOrEmpty()) {
+                unexpected += "$prefix[$index]"
+                continue
+            }
+            if (result.put(name, row) != null) {
+                val label = "$prefix[$name] (duplicate)"
+                if (label !in unexpected) unexpected += label
+            }
         }
         return result
     }
@@ -109,6 +219,21 @@ internal object DikcizBackupCompare {
         } catch (ignored: IllegalArgumentException) {
             null
         }
+
+    /** A row whose sha256 does not match its own bytes. */
+    private fun checkSha(
+        label: String,
+        row: JSONObject,
+        data: ByteArray,
+        unexpected: MutableList<String>,
+    ) {
+        if (row.optString("sha256") !=
+            DikcizBackupCodec.digest(data)
+        ) {
+            val shaLabel = "$label.sha256"
+            if (shaLabel !in unexpected) unexpected += shaLabel
+        }
+    }
 
     private fun isWidgetStatePath(path: String): Boolean {
         val parts = path.split('/')
@@ -124,12 +249,20 @@ internal object DikcizBackupCompare {
         unexpected: MutableList<String>,
         allowed: MutableList<String>,
     ) {
-        val a = rowsBy(first, "path")
-        val b = rowsBy(second, "path")
+        val a = rowsBy(first, "path", "files", unexpected)
+        val b = rowsBy(second, "path", "files", unexpected)
         for (path in (a.keys + b.keys).sorted()) {
             val label = "files[$path]"
             val rowA = a[path]
             val rowB = b[path]
+            val dataA = rowA?.let { decode(it) }
+            val dataB = rowB?.let { decode(it) }
+            if (rowA != null && dataA != null) {
+                checkSha(label, rowA, dataA, unexpected)
+            }
+            if (rowB != null && dataB != null) {
+                checkSha(label, rowB, dataB, unexpected)
+            }
             if (rowA == null || rowB == null) {
                 if (mode == Mode.WEEK && isWidgetStatePath(path)) {
                     allowed += label
@@ -138,18 +271,11 @@ internal object DikcizBackupCompare {
                 }
                 continue
             }
-            val dataA = decode(rowA)
-            val dataB = decode(rowB)
             if (dataA == null || dataB == null) {
                 unexpected += "$label.data"
                 continue
             }
-            if (dataA.contentEquals(dataB)) {
-                if (rowA.optString("sha256") != rowB.optString("sha256")) {
-                    unexpected += "$label.sha256"
-                }
-                continue
-            }
+            if (dataA.contentEquals(dataB)) continue
             if (mode == Mode.WEEK && isWidgetStatePath(path)) {
                 allowed += label
                 continue
@@ -187,28 +313,45 @@ internal object DikcizBackupCompare {
         unexpected: MutableList<String>,
         allowed: MutableList<String>,
     ) {
-        val a = rowsBy(first, "name")
-        val b = rowsBy(second, "name")
+        val a = rowsBy(first, "name", "history", unexpected)
+        val b = rowsBy(second, "name", "history", unexpected)
         for (name in (a.keys + b.keys).sorted()) {
             val label = "history[$name]"
             val rowA = a[name]
             val rowB = b[name]
+            if (name !in DikcizBackupV3.HISTORY_FILES) {
+                unexpected += "$label (unknown)"
+                continue
+            }
+            val dataA = rowA?.let { decode(it) }
+            val dataB = rowB?.let { decode(it) }
+            if (rowA != null && dataA != null) {
+                checkSha(label, rowA, dataA, unexpected)
+            }
+            if (rowB != null && dataB != null) {
+                checkSha(label, rowB, dataB, unexpected)
+            }
             if (rowB == null) {
                 // History present before and absent after is
                 // data loss in both modes.
                 unexpected += label
                 continue
             }
-            val dataB = decode(rowB)
-            if (dataB == null || parseJson(dataB) !is JSONObject) {
+            if (dataB == null) {
                 unexpected += "$label.data"
                 continue
             }
+            val metricB = historyMetric(name, dataB)
+            if (mode == Mode.WEEK && metricB == null) {
+                unexpected += "$label.data (schema)"
+            }
             if (rowA == null) {
-                if (mode == Mode.WEEK) allowed += label else unexpected += label
+                // Appearing history is never a silent Week
+                // allowance: the first backup either carried
+                // it or the owner confirms why it exists now.
+                unexpected += label
                 continue
             }
-            val dataA = decode(rowA)
             if (dataA == null) {
                 unexpected += "$label.data"
                 continue
@@ -224,11 +367,20 @@ internal object DikcizBackupCompare {
                 }
                 continue
             }
-            // Week: history may grow or roll over at its cap,
-            // but must not shrink below what was restored.
-            val atCap = name == LAUNCH_EVENTS_FILE &&
-                eventCount(dataA) >= LAUNCH_EVENT_CAP
-            if (dataB.size < dataA.size && !atCap) {
+            val metricA = historyMetric(name, dataA)
+            if (metricA == null) {
+                unexpected += "$label.data (schema)"
+                continue
+            }
+            if (metricB == null) continue
+            // Week: growth is judged by entry count through
+            // the real schema, never by byte size, which a
+            // longer package name could inflate while entries
+            // are lost.
+            val shrank = metricB < metricA
+            val rollover = name == LAUNCH_EVENTS_FILE &&
+                rolloverShrink(metricA, metricB)
+            if (shrank && !rollover) {
                 unexpected += "$label.data (shrank)"
             } else {
                 allowed += label
@@ -236,9 +388,225 @@ internal object DikcizBackupCompare {
         }
     }
 
-    private fun eventCount(data: ByteArray): Int {
-        val json = parseJson(data) as? JSONObject ?: return 0
-        return json.optJSONArray("events")?.length() ?: 0
+    private fun rolloverShrink(before: Long, after: Long): Boolean {
+        val cap = DikcizLaunchEventLog.MAXIMUM_EVENTS.toLong()
+        val nearCap = cap - cap / ROLLOVER_NEAR_CAP_FRACTION
+        return before in nearCap..cap && after in nearCap..cap
+    }
+
+    /**
+     * Load one history store through its real schema and
+     * return its entry count (event count, counter sum or
+     * edge count), or null when it does not load cleanly:
+     * unknown name, wrong shape, or rows the real loader
+     * would drop. Dock stability is derived daily state with
+     * no count to protect, so a clean load counts as zero on
+     * both sides.
+     */
+    private fun historyMetric(name: String, data: ByteArray): Long? {
+        val text = data.toString(Charsets.UTF_8)
+        val document = runCatching { JSONObject(text) }.getOrNull()
+            ?: return null
+        return when (name) {
+            LAUNCH_EVENTS_FILE -> eventMetric(document, text)
+            "frecency-signals.json" -> signalsMetric(document)
+            "frecency-seasonal.json" -> seasonalMetric(document, text)
+            "frecency-dock-stability.json" ->
+                if (dockLoads(document)) 0L else null
+            "control/share-pair-ranking.json" ->
+                sharePairMetric(document, text)
+            "app-graph-v1.json" -> graphMetric(document, text)
+            else -> null
+        }
+    }
+
+    private fun keysOf(document: JSONObject): Set<String> =
+        document.keys().asSequence().toSet()
+
+    private fun isIntegral(value: Any?): Boolean =
+        value is Int || value is Long
+
+    private fun eventMetric(
+        document: JSONObject,
+        text: String,
+    ): Long? {
+        if (keysOf(document) != setOf("version", "events") ||
+            document.opt("version") != 1
+        ) {
+            return null
+        }
+        val events = document.optJSONArray("events") ?: return null
+        if (events.length() > DikcizLaunchEventLog.MAXIMUM_EVENTS) {
+            return null
+        }
+        for (index in 0 until events.length()) {
+            val row = events.optJSONObject(index) ?: return null
+            if (!keysOf(row).containsAll(setOf("p", "t", "s")) ||
+                (keysOf(row) - setOf("p", "t", "s", "q", "r", "v", "c", "b"))
+                    .isNotEmpty() ||
+                !isIntegral(row.opt("t")) ||
+                row.optLong("t") < 0 ||
+                row.has("q") && (!isIntegral(row.opt("q")) ||
+                    row.optInt("q") !in 0..64) ||
+                row.has("r") && (!isIntegral(row.opt("r")) ||
+                    row.optInt("r") < -1) ||
+                row.has("c") && row.opt("c") !is Boolean ||
+                row.has("v") && row.opt("v") !is String ||
+                row.has("b") && row.opt("b") !is String
+            ) {
+                return null
+            }
+        }
+        // The real loader drops rows with an invalid package
+        // or source; a clean load keeps every row.
+        val decoded = DikcizLaunchEventLog.decode(text)
+        if (decoded.size != events.length()) return null
+        return decoded.size.toLong()
+    }
+
+    private fun signalsMetric(document: JSONObject): Long? {
+        if ((keysOf(document) - setOf("search", "notifications"))
+                .isNotEmpty()
+        ) {
+            return null
+        }
+        var total = 0L
+        for (kind in keysOf(document)) {
+            val byPackage = document.optJSONObject(kind)
+                ?: return null
+            for (packageName in keysOf(byPackage)) {
+                if (!DikcizFrecencyCodec.isValidPackage(packageName)) {
+                    return null
+                }
+                val byDay = byPackage.optJSONObject(packageName)
+                    ?: return null
+                for (day in keysOf(byDay)) {
+                    val count = byDay.opt(day)
+                    if (day.toLongOrNull() == null ||
+                        day.toLong() < 0 || !isIntegral(count) ||
+                        (count as Number).toLong() <= 0
+                    ) {
+                        return null
+                    }
+                    total += (count as Number).toLong()
+                }
+            }
+        }
+        return total
+    }
+
+    private fun seasonalMetric(
+        document: JSONObject,
+        text: String,
+    ): Long? {
+        if (keysOf(document) != setOf("version", "packages") ||
+            document.opt("version") != 1
+        ) {
+            return null
+        }
+        val packages = document.optJSONObject("packages")
+            ?: return null
+        for (packageName in keysOf(packages)) {
+            val row = packages.optJSONObject(packageName)
+                ?: return null
+            for (month in keysOf(row)) {
+                val count = row.opt(month)
+                if (month.toIntOrNull() !in 0..11 ||
+                    !isIntegral(count) ||
+                    (count as Number).toLong() <= 0
+                ) {
+                    return null
+                }
+            }
+        }
+        val decoded = DikcizSeasonalMemory.decode(text)
+        if (decoded.size != packages.length()) return null
+        return decoded.values.sumOf { months ->
+            months.values.sum().toLong()
+        }
+    }
+
+    private fun dockLoads(document: JSONObject): Boolean {
+        if ((keysOf(document) -
+            setOf("order", "epochDay", "churnSpent", "variablePackage"))
+                .isNotEmpty()
+        ) {
+            return false
+        }
+        val order = document.optJSONArray("order") ?: return false
+        val seen = mutableSetOf<String>()
+        for (index in 0 until order.length()) {
+            val packageName = order.opt(index) as? String
+                ?: return false
+            if (!DikcizFrecencyCodec.isValidPackage(packageName) ||
+                !seen.add(packageName)
+            ) {
+                return false
+            }
+        }
+        if (!isIntegral(document.opt("epochDay")) ||
+            document.optLong("epochDay") < -1 ||
+            !isIntegral(document.opt("churnSpent")) ||
+            document.optInt("churnSpent") < 0
+        ) {
+            return false
+        }
+        val variable = document.opt("variablePackage")
+        return variable == null ||
+            variable is String &&
+            DikcizFrecencyCodec.isValidPackage(variable)
+    }
+
+    private fun sharePairMetric(
+        document: JSONObject,
+        text: String,
+    ): Long? {
+        if (keysOf(document) != setOf("version", "pairs") ||
+            document.opt("version") != 1
+        ) {
+            return null
+        }
+        val pairs = document.optJSONArray("pairs") ?: return null
+        for (index in 0 until pairs.length()) {
+            val row = pairs.optJSONObject(index) ?: return null
+            if (keysOf(row) != setOf("s", "c", "t", "n", "u") ||
+                !isIntegral(row.opt("n")) ||
+                row.optInt("n") !in 1..DikcizSharePairStore.MAXIMUM_COUNT ||
+                !isIntegral(row.opt("u")) || row.optLong("u") < 0
+            ) {
+                return null
+            }
+        }
+        // The real loader prunes invalid and over-cap rows; a
+        // clean load keeps every row.
+        val decoded = DikcizSharePairStore.decode(text)
+        if (decoded.size != pairs.length()) return null
+        return decoded.sumOf { it.count.toLong() }
+    }
+
+    private fun graphMetric(
+        document: JSONObject,
+        text: String,
+    ): Long? {
+        if (keysOf(document) != setOf("v", "t", "k", "e") ||
+            document.opt("v") != 1
+        ) {
+            return null
+        }
+        val keys = document.optJSONArray("k") ?: return null
+        val edges = document.optJSONArray("e") ?: return null
+        // The real loader fails closed to an empty engine on
+        // any corruption, so a clean load reproduces exactly
+        // the claimed node and edge counts.
+        val engine = DikcizAppGraphEngine.fromSerialized(
+            text, System.currentTimeMillis(),
+        )
+        if (engine.nodeCount != keys.length() ||
+            engine.edgeCount != edges.length()
+        ) {
+            return null
+        }
+        return engine.edgeCount.toLong()
     }
 
     private fun compareDocuments(
@@ -249,9 +617,21 @@ internal object DikcizBackupCompare {
         fun byCollection(rows: JSONArray?): Map<String, List<String>> {
             if (rows == null) return emptyMap()
             val grouped = mutableMapOf<String, MutableList<String>>()
+            val seen = mutableSetOf<Pair<String, String>>()
             for (index in 0 until rows.length()) {
-                val row = rows.optJSONObject(index) ?: continue
-                grouped.getOrPut(row.optString("collection")) { mutableListOf() } +=
+                val row = rows.optJSONObject(index)
+                if (row == null) {
+                    unexpected += "searchDocuments[$index]"
+                    continue
+                }
+                val identity = row.optString("collection") to
+                    row.optString("id")
+                if (!seen.add(identity)) {
+                    val label = "searchDocuments" +
+                        "[${identity.first}] (duplicate)"
+                    if (label !in unexpected) unexpected += label
+                }
+                grouped.getOrPut(identity.first) { mutableListOf() } +=
                     DikcizCanonicalJson.canonicalize(row)
             }
             return grouped.mapValues { it.value.sorted() }
@@ -266,10 +646,14 @@ internal object DikcizBackupCompare {
     }
 
     /**
-     * Category membership is compared by category id so added
-     * entries can be allowed in Week mode without naming the
-     * apps. Removes the subtree from both payloads; the rest
-     * of the configuration is diffed generically.
+     * Category membership is compared by category id. Week
+     * mode flags everything the id map would otherwise hide:
+     * category and component order, duplicate ids and
+     * components, and keys outside the real schema. Added
+     * components are listed by name for confirmation, never
+     * silently allowed. Removes the subtree from both
+     * payloads; the rest of the configuration is diffed
+     * generically.
      */
     private fun compareCategories(
         a: JSONObject,
@@ -297,20 +681,44 @@ internal object DikcizBackupCompare {
             diff(prefix, categoriesA, categoriesB, mode, unexpected, allowed)
             return
         }
+        val before = unexpected.size
+        compareCategoriesWeek(
+            prefix, categoriesA, categoriesB, unexpected,
+        )
+        // Real schema load: patterns, lengths and caps the
+        // name-level checks above do not cover. Only named
+        // when nothing more specific already was.
+        val schemaLoads = runCatching {
+            DikcizCategoriesCodec.parse(categoriesA, prefix)
+            DikcizCategoriesCodec.parse(categoriesB, prefix)
+        }.isSuccess
+        if (!schemaLoads && unexpected.size == before) {
+            unexpected += "$prefix (schema)"
+        }
+    }
+
+    private fun compareCategoriesWeek(
+        prefix: String,
+        categoriesA: JSONObject,
+        categoriesB: JSONObject,
+        unexpected: MutableList<String>,
+    ) {
+        for (key in (keysOf(categoriesA) + keysOf(categoriesB))
+            .sorted()
+        ) {
+            if (key !in setOf("version", "categories")) {
+                unexpected += "$prefix.$key"
+            }
+        }
         if (categoriesA.opt("version") != categoriesB.opt("version")) {
             unexpected += "$prefix.version"
         }
-        fun byId(root: JSONObject): Map<String, JSONObject> {
-            val rows = root.optJSONArray("categories") ?: return emptyMap()
-            val result = mutableMapOf<String, JSONObject>()
-            for (index in 0 until rows.length()) {
-                val row = rows.optJSONObject(index) ?: continue
-                result[row.optString("id")] = row
-            }
-            return result
-        }
-        val rowsA = byId(categoriesA)
-        val rowsB = byId(categoriesB)
+        val rowsA = categoryRows(prefix, categoriesA, unexpected)
+        val rowsB = categoryRows(prefix, categoriesB, unexpected)
+        val common = rowsA.keys.intersect(rowsB.keys)
+        val orderA = rowsA.keys.filter { it in common }
+        val orderB = rowsB.keys.filter { it in common }
+        if (orderA != orderB) unexpected += "$prefix.order"
         for (id in (rowsA.keys + rowsB.keys).sorted()) {
             val label = "$prefix[$id]"
             val rowA = rowsA[id]
@@ -319,24 +727,102 @@ internal object DikcizBackupCompare {
                 unexpected += label
                 continue
             }
-            if (rowA.optString("title") != rowB.optString("title")) {
-                unexpected += "$label.title"
+            compareCategoryRow(label, rowA, rowB, unexpected)
+        }
+    }
+
+    /**
+     * Category rows by id in list order; duplicate ids
+     * (case-insensitive, as the codec refuses them) and
+     * malformed rows are flagged, first row wins.
+     */
+    private fun categoryRows(
+        prefix: String,
+        root: JSONObject,
+        unexpected: MutableList<String>,
+    ): Map<String, JSONObject> {
+        val rows = root.optJSONArray("categories")
+        if (rows == null) {
+            val label = "$prefix.categories"
+            if (label !in unexpected) unexpected += label
+            return emptyMap()
+        }
+        val result = linkedMapOf<String, JSONObject>()
+        val seenLower = mutableSetOf<String>()
+        for (index in 0 until rows.length()) {
+            val row = rows.optJSONObject(index)
+            val id = row?.opt("id") as? String
+            if (row == null || id.isNullOrEmpty()) {
+                unexpected += "$prefix.categories[$index]"
+                continue
             }
-            fun components(row: JSONObject): Set<String> {
-                val array = row.optJSONArray("components")
-                    ?: return emptySet()
-                return (0 until array.length())
-                    .map { array.optString(it) }.toSet()
+            if (!seenLower.add(id.lowercase())) {
+                val label = "$prefix[$id] (duplicate)"
+                if (label !in unexpected) unexpected += label
+                continue
             }
-            val before = components(rowA)
-            val after = components(rowB)
-            if ((after - before).isNotEmpty()) {
-                allowed += "$label.components (additions)"
-            }
-            if ((before - after).isNotEmpty()) {
-                unexpected += "$label.components (removals)"
+            result[id] = row
+        }
+        return result
+    }
+
+    private fun compareCategoryRow(
+        label: String,
+        rowA: JSONObject,
+        rowB: JSONObject,
+        unexpected: MutableList<String>,
+    ) {
+        for (key in (keysOf(rowA) + keysOf(rowB)).sorted()) {
+            if (key !in setOf("id", "title", "components")) {
+                unexpected += "$label.$key"
             }
         }
+        if (rowA.opt("title") != rowB.opt("title")) {
+            unexpected += "$label.title"
+        }
+        val before = components(label, rowA, unexpected)
+        val after = components(label, rowB, unexpected)
+        val common = before.toSet().intersect(after.toSet())
+        if (before.filter { it in common } !=
+            after.filter { it in common }
+        ) {
+            unexpected += "$label.components.order"
+        }
+        if ((before.toSet() - after.toSet()).isNotEmpty()) {
+            unexpected += "$label.components (removals)"
+        }
+        for (component in (after.toSet() - before.toSet()).sorted()) {
+            unexpected +=
+                "$label.components[$component] (addition - confirm)"
+        }
+    }
+
+    private fun components(
+        label: String,
+        row: JSONObject,
+        unexpected: MutableList<String>,
+    ): List<String> {
+        val array = row.optJSONArray("components")
+        if (array == null) {
+            val name = "$label.components"
+            if (name !in unexpected) unexpected += name
+            return emptyList()
+        }
+        val result = mutableListOf<String>()
+        val seenCopies = mutableSetOf<String>()
+        for (index in 0 until array.length()) {
+            val component = array.opt(index) as? String
+            if (component.isNullOrEmpty()) {
+                unexpected += "$label.components[$index]"
+                continue
+            }
+            if (!seenCopies.add(dikcizCopyKey(component))) {
+                val name = "$label.components (duplicate)"
+                if (name !in unexpected) unexpected += name
+            }
+            result += component
+        }
+        return result
     }
 
     private fun normalizeWidgetIds(value: Any?) {

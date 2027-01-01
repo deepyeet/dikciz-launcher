@@ -86,13 +86,19 @@ make backup-compare
 
 `move` is strict: the second backup must equal the first
 except creation time, archive id, source app, the re-enable
-list, the omitted list and Android widget ids. `week` also
-allows launch-history files that still load and do not shrink
-(unless the launch-event log was at its cap), saved widget
-state, and category entries added during the week; every
-other difference is listed by name to confirm. The output
-names keys and file paths from your own backup, so treat it
-as private.
+list, the omitted list and Android widget ids. Both archives
+must first pass the same validation restore applies;
+duplicate rows, a sha256 that does not match its bytes, and
+unknown history names are refused, not compared. `week`
+also allows launch-history files that still load through
+their real schema and do not shrink by entry count (the
+launch-event log may shrink only as cap rollover, with both
+counts near its cap), and saved widget state. History that
+appears from nowhere, an includes-history flip, category
+order or duplicate changes, and category entries added
+during the week are listed by name to confirm, as is every
+other difference. The output names keys and file paths from
+your own backup, so treat it as private.
 
 ## On the phone
 
