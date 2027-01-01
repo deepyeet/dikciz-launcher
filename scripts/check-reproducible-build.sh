@@ -71,7 +71,7 @@ build_one() {
     if [ "$isolated" -eq 1 ]; then
         gradle_home_args=(-g "$work/gradle-home-$name")
     fi
-    echo "building $name in $dir"
+    echo "building $name in $dir" >&2
     (
         cd "$dir"
         ./gradlew "${gradle_home_args[@]}" :app:assembleDikcizRelease \
