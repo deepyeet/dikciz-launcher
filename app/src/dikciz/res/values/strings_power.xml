@@ -99,6 +99,13 @@ Calls that change something may be refused until it is repaired.</string>
     <string name="dikciz_access_lifecycle_subtitle">Expiry, rotation and listener health</string>
     <string name="dikciz_access_allowed_heading">What may be done</string>
     <string name="dikciz_bridges_title">Bridges</string>
+    <string name="dikciz_assistant_title">Assistant app</string>
+    <string name="dikciz_assistant_current_default">Text and links go to Muse when it is installed, otherwise Android asks which app to use.</string>
+    <string name="dikciz_assistant_current_chosen">Text and links go to %1$s.</string>
+    <string name="dikciz_assistant_choose">Choose assistant app</string>
+    <string name="dikciz_assistant_choose_subtitle">Where shared text and links are sent</string>
+    <string name="dikciz_assistant_use_default">Use Muse (default)</string>
+    <string name="dikciz_assistant_none">No app on this phone accepts shared text.</string>
     <string name="dikciz_access_bridges_subtitle">%1$d of %2$d on</string>
     <string name="dikciz_privileged_title">Accessibility, notifications &amp; Shizuku</string>
     <string name="dikciz_access_privileged_subtitle">Accessibility %1$s · Notifications %2$s · Shizuku %3$s</string>
