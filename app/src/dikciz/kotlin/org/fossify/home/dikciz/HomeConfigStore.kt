@@ -513,6 +513,7 @@ internal class HomeConfigStore(
             drawerOrganization = bundledConfiguration.drawerOrganization,
             drawerNavigation = bundledConfiguration.drawerNavigation,
             knownApps = bundledConfiguration.knownApps,
+            assistant = bundledConfiguration.assistant,
             // Reset is Fresh: the bundled stamp (applied,
             // notice done) replaces any previous one.
             launcherNamespaces =
@@ -1886,6 +1887,7 @@ internal class HomeConfigStore(
                     DikcizDrawerOrganizationCodec.DRAWER_ORGANIZATION_KEY,
                     org.fossify.home.dikciz.drawer.DikcizDrawerNavigationCodec.NAMESPACE_KEY,
                     DikcizKnownAppsCodec.NAMESPACE_KEY,
+                    DikcizAssistantCodec.NAMESPACE_KEY,
                 ),
                 LAUNCHER_NAMESPACE_KEY,
             ),
@@ -1918,6 +1920,9 @@ internal class HomeConfigStore(
                 launcher, LAUNCHER_NAMESPACE_KEY,
             ),
             knownApps = DikcizKnownAppsCodec.parseOptional(
+                launcher, LAUNCHER_NAMESPACE_KEY,
+            ),
+            assistant = DikcizAssistantCodec.parseOptional(
                 launcher, LAUNCHER_NAMESPACE_KEY,
             ),
             launcherBackground = DikcizLauncherBackgroundCodec.parseOptional(
@@ -2737,6 +2742,11 @@ internal class HomeConfigStore(
             "$LAUNCHER_NAMESPACE_KEY." +
                 DikcizKnownAppsCodec.NAMESPACE_KEY,
         )
+        DikcizAssistantCodec.validate(
+            configuration.assistant,
+            "$LAUNCHER_NAMESPACE_KEY." +
+                DikcizAssistantCodec.NAMESPACE_KEY,
+        )
         DikcizProfilesCodec.validateAgainstPages(
             configuration.profiles,
             configuration.pages.map(HomePage::id).toSet() +
@@ -3230,6 +3240,14 @@ internal class HomeConfigStore(
                             },
                         )
                     }
+                    if (!configuration.assistant.isDefault) {
+                        put(
+                            DikcizAssistantCodec.NAMESPACE_KEY,
+                            with(DikcizAssistantCodec) {
+                                configuration.assistant.toJson()
+                            },
+                        )
+                    }
                 },
             )
         }
@@ -3354,6 +3372,14 @@ internal class HomeConfigStore(
                             DikcizKnownAppsCodec.NAMESPACE_KEY,
                             with(DikcizKnownAppsCodec) {
                                 configuration.knownApps.toJson()
+                            },
+                        )
+                    }
+                    if (!configuration.assistant.isDefault) {
+                        put(
+                            DikcizAssistantCodec.NAMESPACE_KEY,
+                            with(DikcizAssistantCodec) {
+                                configuration.assistant.toJson()
                             },
                         )
                     }
@@ -4832,6 +4858,25 @@ internal class HomeConfigStore(
             },
         )
         launcherNamespace(
+            DikcizAssistantCodec.NAMESPACE_KEY,
+            DikcizAssistantSettings(),
+            {
+                DikcizAssistantCodec.validate(
+                    DikcizAssistantCodec.parseOptional(
+                        launcher,
+                        LAUNCHER_NAMESPACE_KEY,
+                    ),
+                    "$LAUNCHER_NAMESPACE_KEY." +
+                        DikcizAssistantCodec.NAMESPACE_KEY,
+                )
+            },
+            {
+                expandedLauncher.remove(
+                    DikcizAssistantCodec.NAMESPACE_KEY,
+                )
+            },
+        )
+        launcherNamespace(
             DikcizKnownAppsCodec.NAMESPACE_KEY,
             DikcizKnownAppsSettings(),
             {
@@ -4988,6 +5033,9 @@ internal class HomeConfigStore(
         NamespaceParent.LAUNCHER to
             DikcizKnownAppsCodec.NAMESPACE_KEY ->
             configuration.knownApps
+        NamespaceParent.LAUNCHER to
+            DikcizAssistantCodec.NAMESPACE_KEY ->
+            configuration.assistant
         NamespaceParent.HOME to DikcizLauncherBackgroundCodec.BACKGROUND_KEY ->
             configuration.launcherBackground
         NamespaceParent.HOME to DikcizStyleCodec.STYLE_DEFAULTS_KEY ->

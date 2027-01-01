@@ -341,6 +341,23 @@ private fun DikcizHomeActivity.bridgeSection(
             )
         }
     }
+    if (bridge == DikcizBridges.BRIDGE_MUSE) {
+        // G9: where text and links are sent, chosen here.
+        val assistant = DikcizAssistantChoice.read(this)
+        body.text(
+            assistant.component?.let {
+                getString(R.string.dikciz_assistant_current_chosen, it)
+            } ?: getString(R.string.dikciz_assistant_current_default),
+            muted = true,
+        )
+        body.link(
+            getString(R.string.dikciz_assistant_choose),
+            getString(R.string.dikciz_assistant_choose_subtitle),
+            null,
+        ) {
+            showAssistantChoiceSettings()
+        }
+    }
     if (bridge == DikcizBridges.BRIDGE_SHARE) {
         body.text(DikcizBridgeUx.shareInboxText(resources, input.shareInboxCount))
     }
@@ -1466,5 +1483,64 @@ private fun DikcizHomeActivity.fileIndexSection(
             message = getString(R.string.dikciz_data_index_disable_message),
             verb = getString(R.string.dikciz_data_index_disable_verb),
         ) { write(DikcizDataSurfaceUiPatch.fileIndexEnabledPatch(false)) },
+    )
+}
+
+/**
+ * G9 picker: every exported handler for shared text, plus the
+ * default. Choosing saves `launcher.assistant` at once; the
+ * default clears it. Archive protection and notification
+ * counts do not follow this choice.
+ */
+internal fun DikcizHomeActivity.showAssistantChoiceSettings() {
+    val body = SettingsPageBody(this)
+    val current = DikcizAssistantChoice.read(this).component
+    body.link(
+        getString(R.string.dikciz_assistant_use_default),
+        getString(R.string.dikciz_assistant_current_default),
+        null,
+    ) {
+        DikcizAssistantChoice.save(this, null)
+        showBridgesSettings(settingsBack = SettingsBack.Keep)
+    }
+    val intent = android.content.Intent(
+        android.content.Intent.ACTION_SEND,
+    ).setType("text/plain")
+    val handlers = runCatching {
+        packageManager.queryIntentActivities(intent, 0)
+            .filter { it.activityInfo.exported }
+            .map {
+                android.content.ComponentName(
+                    it.activityInfo.packageName, it.activityInfo.name,
+                ) to it.loadLabel(packageManager).toString()
+            }
+            .distinctBy { it.first.flattenToString() }
+            .sortedBy { it.second.lowercase() }
+    }.getOrDefault(emptyList())
+    if (handlers.isEmpty()) {
+        body.text(getString(R.string.dikciz_assistant_none))
+    }
+    for ((component, label) in handlers) {
+        if (FrecencyPackages.isOwn(component.packageName)) continue
+        val flat = component.flattenToString()
+        body.link(label, flat, null) {
+            DikcizAssistantChoice.save(this, component)
+            showBridgesSettings(settingsBack = SettingsBack.Keep)
+        }
+        if (flat == current) {
+            body.text(
+                getString(
+                    R.string.dikciz_assistant_current_chosen, flat,
+                ),
+                muted = true,
+            )
+        }
+    }
+    showActiveDialog(
+        settingsPage(getString(R.string.dikciz_assistant_title), body.view),
+        policyDialog = true,
+        settingsBack = SettingsBack.To {
+            showBridgesSettings(settingsBack = SettingsBack.Keep)
+        },
     )
 }

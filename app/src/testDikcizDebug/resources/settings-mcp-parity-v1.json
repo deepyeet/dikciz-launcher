@@ -239,6 +239,7 @@
   "drawerNavigation.backBehavior": {"kind": "command", "command": "appearanceSet", "field": "drawer.backBehavior"},
   "drawerOrganization.autoCategorizeNewApps": {"kind": "config", "command": "configReplace"},
   "knownApps.autoFile": {"kind": "config", "command": "configReplace"},
+  "assistant.component": {"kind": "config", "command": "configReplace"},
   "drawerOrganization.categoryOrder": {"kind": "command", "command": "appearanceSet", "field": "drawer.organization.categoryOrder"},
   "drawerOrganization.categoryPresentation": {"kind": "command", "command": "appearanceSet", "field": "drawer.organization.categoryPresentation"},
   "drawerOrganization.excludedMemberships": {"kind": "command", "command": "categoryManage"},

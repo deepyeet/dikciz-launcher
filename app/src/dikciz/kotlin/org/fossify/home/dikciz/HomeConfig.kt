@@ -65,6 +65,11 @@ internal data class HomeConfiguration(
     // builds copy verbatim; absent means on.
     val knownApps: DikcizKnownAppsSettings =
         DikcizKnownAppsSettings(),
+    // G9 assistant choice (launcher.assistant): sibling
+    // namespace older builds copy verbatim; absent means
+    // the Muse app when installed, else a chooser.
+    val assistant: DikcizAssistantSettings =
+        DikcizAssistantSettings(),
     // P1.5 quarantine tiers (spec v2.1 Decision 1). Empty/null on a
     // clean load; the clean expanded document never contains these.
     val quarantinedPages: List<QuarantinedPage> = emptyList(),

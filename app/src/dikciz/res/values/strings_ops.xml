@@ -28,6 +28,11 @@
     <string name="dikciz_backup_restored">Restored. Return to Home to view the restored layout.</string>
     <string name="dikciz_backup_done">Done</string>
     <string name="dikciz_backup_checklist">Set up again on this phone:</string>
+    <string name="dikciz_backup_move_preview">This backup was made by the old Frecency app. Restoring here keeps this app in its own private storage and does not write to the folder of the old app, so going back stays safe. Keep the old app installed for seven days, and set this app as Home last.</string>
+    <string name="dikciz_backup_move_keep_old">Keep the old app installed for seven days. If anything is wrong, make it your Home app again; its data is untouched.</string>
+    <string name="dikciz_backup_move_tailscale">Tailscale: turn Power mode off in the old app and remove its old node before reusing its name here, so client addresses do not change.</string>
+    <string name="dikciz_backup_move_private">This app keeps its home in private storage during the trial and does not write to the /sdcard/Frecency folder of the old app.</string>
+    <string name="dikciz_backup_move_home_last">Set this app as your Home app (do this last)</string>
     <string name="dikciz_ops_title">Diagnostics</string>
     <string name="dikciz_ops_choose_section">Choose section</string>
     <string name="dikciz_ops_debugger">Automation debugger</string>

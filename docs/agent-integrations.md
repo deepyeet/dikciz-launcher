@@ -14,6 +14,8 @@ The Android APK is the MCP server. Each owner supplies a reachable phone endpoin
 
 The launcher's assistant button opens the Muse app (`com.facebook.aura`) when installed, and falls back to the app drawer otherwise. There is no built-in chat or provider configuration in the launcher.
 
+Where shared text and links are sent can be changed on the phone: **Settings**, **Power and automation**, **Bridges**, **Choose assistant app** lists every app that accepts shared text. The choice is stored as `launcher.assistant` (`{"version": 1, "component": "package/class"}`) in the configuration document. With no choice, text and links go to Muse when it is installed and otherwise Android shows a chooser. Only text and link sends follow the choice: launching, dictation and the Ask notification stay with Muse, and archive protection and pending-notification counts stay tied to the Muse package, so a chosen app inherits neither. Command names (`museOpen`, `museStatus`) do not change; `museStatus` reports `assistantComponent` and `assistantMode`.
+
 
 ## Find procedures and tool contracts
 

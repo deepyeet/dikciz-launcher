@@ -83,7 +83,9 @@
     "frecency_shell_stream",
     "frecency_remote_auth_enable",
     "frecency_remote_auth_status",
-    "frecency_category_manage"
+    "frecency_category_manage",
+    "description:frecency_muse_open",
+    "description:frecency_muse_status"
   ],
   "answerOnly": [
     "compact answer compact",
@@ -140,7 +142,10 @@
     "frecency_frecency_explain shadowEval lessInfluenced pairedCandidates",
     "frecency_frecency_explain shadowEval influenced pairedCandidates",
     "frecency_category_manage action=propose result proposed",
-    "frecency_category_manage action=propose result skipped"
+    "frecency_category_manage action=propose result skipped",
+    "frecency_backup_restore result sourcePackage",
+    "frecency_muse_status result assistantComponent",
+    "frecency_muse_status result assistantMode"
   ],
   "units": {
     "description:frecency_appearance_set": {
@@ -629,6 +634,26 @@
     },
     "frecency_category_manage action=propose result skipped": {
       "unit": "C4",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "frecency_backup_restore result sourcePackage": {
+      "unit": "R3",
+      "discoveryChange": "answer-only; not a capture deviation: restore result names the archive source package so the move checklist can tell a cross-package restore from a same-package one"
+    },
+    "description:frecency_muse_open": {
+      "unit": "G9",
+      "discoveryChange": "discovery change: description names the launcher.assistant choice for text and link sends, with chooser fallback when Muse is absent"
+    },
+    "description:frecency_muse_status": {
+      "unit": "G9",
+      "discoveryChange": "discovery change: description names assistantComponent and assistantMode from launcher.assistant"
+    },
+    "frecency_muse_status result assistantComponent": {
+      "unit": "G9",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "frecency_muse_status result assistantMode": {
+      "unit": "G9",
       "discoveryChange": "answer-only; not a capture deviation"
     }
   }

@@ -320,9 +320,17 @@ test-tooling-native-python: ## Native: pytest suites, search corpus, discipline,
 	printf "\ntest-tooling-native-python: all checks passed\n"
 test-tooling-native-node: ## Native: widget-js harness (D29-5 removed the JS scorer and its parity checks)
 	@$(NODE) --test tests/widget-js/frecency-apps.test.mjs
-test-tooling-native-gradle: ## Native: JVM unit tests, detekt, merged manifest (21) and debug assemble via host Gradle
-	@$(GRADLE) :app:testDikcizDebugUnitTest :app:detekt :app:processDikcizDebugManifest :app:assembleDikcizDebug -Dkotlin.incremental=false --max-workers=2 --no-daemon
+test-tooling-native-gradle: ## Native: JVM unit tests, detekt, merged manifests (21 each) and both debug assembles (old + moved) via host Gradle
+	@$(GRADLE) :app:testDikcizDebugUnitTest :app:detekt :app:processDikcizDebugManifest :app:processDikcizMovedDebugManifest :app:assembleDikcizDebug :app:assembleDikcizMovedDebug -Dkotlin.incremental=false --max-workers=2 --no-daemon
 	@$(PYTHON) scripts/check-merged-manifest.py app/build/intermediates/merged_manifests/dikcizDebug/processDikcizDebugManifest/AndroidManifest.xml
+	@$(PYTHON) scripts/check-merged-manifest.py app/build/intermediates/merged_manifests/dikcizMovedDebug/processDikcizMovedDebugManifest/AndroidManifest.xml
+# The archive paths and password arrive by environment, which
+# Gradle does not track as task inputs: without the clean, a
+# second comparison could be UP-TO-DATE and compare nothing.
+.PHONY: backup-compare
+backup-compare: ## Compare two real backups by key name only (FRECENCY_BACKUP_A/B/PASSWORD, FRECENCY_BACKUP_COMPARE_MODE=move|week)
+	@test -n "$$FRECENCY_BACKUP_A" -a -n "$$FRECENCY_BACKUP_B" -a -n "$$FRECENCY_BACKUP_PASSWORD" || { echo "set FRECENCY_BACKUP_A, FRECENCY_BACKUP_B and FRECENCY_BACKUP_PASSWORD" >&2; exit 2; }
+	@$(GRADLE) :app:cleanTestDikcizDebugUnitTest :app:testDikcizDebugUnitTest --tests org.fossify.home.dikciz.DikcizBackupCompareTest.compareRealArchivesFromEnvironment -Dkotlin.incremental=false --max-workers=2 --no-daemon
 test-tooling-docker: audit-compose ## Docker-only constituents: compose isolation and upstream refresh
 	@$(DEV_RUN) bash scripts/test-upstream-refresh.sh
 check-images: emulator-ready ## Check both local lab images, installing the pinned release once the SDK license is accepted

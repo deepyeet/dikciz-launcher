@@ -178,3 +178,8 @@ Registry cell `remoteTokens(action=selfDisable)` (354 to 355 cells).
 | `frecency_category_suggest` | C4 | discovery change: description of frecency_category_suggest names propose-for-owner-review instead of direct assign for launcher.edit.v7 |
 | `frecency_category_manage action=propose result proposed` | C4 | answer-only; not a capture deviation |
 | `frecency_category_manage action=propose result skipped` | C4 | answer-only; not a capture deviation |
+| `frecency_backup_restore result sourcePackage` | R3 | answer-only; not a capture deviation: restore result names the archive source package so the move checklist can tell a cross-package restore from a same-package one |
+| `description:frecency_muse_open` | G9 | discovery change: description names the launcher.assistant choice for text and link sends, with chooser fallback when Muse is absent |
+| `description:frecency_muse_status` | G9 | discovery change: description names assistantComponent and assistantMode from launcher.assistant |
+| `frecency_muse_status result assistantComponent` | G9 | answer-only; not a capture deviation |
+| `frecency_muse_status result assistantMode` | G9 | answer-only; not a capture deviation |

@@ -8,7 +8,7 @@ permalink: /discovery-capture-runbook/
 
 This runbook closes the expected discovery delta after a release is installed on a phone. It is a procedure only: nothing here is captured, regenerated or emptied until the steps run against the installed build.
 
-> **Anti-fake rule.** The JVM synthetic dump (`-Ddikciz.docsDiscoveryDir=.testing`) and hand-editing `.testing/mcp-command-discovery.json`, `.testing/remote-grant-discovery.json`, `docs/command-reference.md` or `docs/token-permissions.md` are prohibited for closing the expected delta. The synthetic dump is for offline generator unit-testing only. The only valid capture is a live one from the installed signed release APK (`eu.psyb0t.dikciz.launcher`, not the `.debug` package), verified in step 1. A rehearsal against a debug build on the emulator writes to a scratch folder, never to `.testing/`, and proves only the output shapes in step 2.
+> **Anti-fake rule.** The JVM synthetic dump (`-Ddikciz.docsDiscoveryDir=.testing`) and hand-editing `.testing/mcp-command-discovery.json`, `.testing/remote-grant-discovery.json`, `docs/command-reference.md` or `docs/token-permissions.md` are prohibited for closing the expected delta. The synthetic dump is for offline generator unit-testing only. The only valid capture is a live one from the installed signed release APK (`io.github.deepyeet.frecency` for the moved app, or `eu.psyb0t.dikciz.launcher` for a pre-move release; never a `.debug` package), verified in step 1. A rehearsal against a debug build on the emulator writes to a scratch folder, never to `.testing/`, and proves only the output shapes in step 2.
 
 The current expected delta lives in `EXPECTED-DISCOVERY-DELTA.md` at the repository root, with its machine-checked form in `app/src/testDikcizDebug/resources/expected-discovery-delta-v1.json`. Read both before starting; the counts and rows there are the audit target, not this page. For the current delta the capture baseline is 195 tools / 350 registry cells and the expected capture is 196 tools / 355 registry cells.
 
@@ -22,7 +22,7 @@ python3 scripts/frecency-control.py mcp frecency_device_info --host "$H" --port 
 
 Verify in the answer's `structuredContent.application`:
 
-- `packageName` is `eu.psyb0t.dikciz.launcher` (a `.debug` suffix means the wrong build; stop).
+- `packageName` is the release package being captured: `io.github.deepyeet.frecency` after the move, `eu.psyb0t.dikciz.launcher` before it (a `.debug` suffix means the wrong build; stop).
 - `versionName` is the release being captured, whatever that release is. Record it, with the repository commit the capture will be audited against. There is no fixed version in this runbook: if the installed version is not the release whose delta is being closed, stop.
 
 A capture from the wrong build is worse than no capture.

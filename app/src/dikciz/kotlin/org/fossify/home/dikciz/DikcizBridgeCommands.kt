@@ -290,7 +290,8 @@ internal object DikcizBridgeCommands {
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_MUSE_STATUS, "frecency_muse_status",
             "Muse app presence as verified at runtime: installed, version, launchable, exported SEND/PROCESS_TEXT/VIEW handlers " +
-                "in the Muse package, bridge enabled, whether an owner-configured chat deep-link template is set, " +
+                "in the Muse package, bridge enabled, the assistant choice from launcher.assistant (assistantComponent, " +
+                "assistantMode), whether an owner-configured chat deep-link template is set, " +
                 "dictation recognizer availability and Ask-Muse notification state. No Muse API or deep-link scheme " +
                 "is assumed or invented: deep links use only the owner's template, resolved package-pinned. " +
                 "Explicit command.museStatus grant only.",
@@ -298,9 +299,11 @@ internal object DikcizBridgeCommands {
         ),
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_MUSE_OPEN, "frecency_muse_open",
-            "Open Muse: launch; shareText/processText to Muse's exported handlers when one exists; deepLink expands the " +
-                "owner-configured template (bridgesUpdate muse{deepLinkTemplate}) with chatId/text and resolves it " +
-                "package-pinned to Muse only; dictate starts the system speech recognizer and hands the transcript to " +
+            "Open Muse: launch; shareText/processText send text to the assistant chosen on the phone " +
+                "(launcher.assistant component), else to Muse's exported handlers, else to a system chooser when Muse " +
+                "is absent; deepLink expands the owner-configured template (bridgesUpdate muse{deepLinkTemplate}) with " +
+                "chatId/text and resolves it package-pinned to the chosen assistant package, else Muse only; dictate " +
+                "starts the system speech recognizer and hands the transcript to " +
                 "Muse; askNotification posts Frecency's Ask-Muse notification (type/dictate/open actions). Every " +
                 "unavailable surface falls back to a plain launch or reports why, never a claimed success. Requires " +
                 "the Muse bridge enabled on the phone. Explicit command.museOpen grant only.",
@@ -2175,8 +2178,19 @@ internal object DikcizBridgeCommands {
         val state = DikcizBridges.state()
         val launch = context.packageManager
             .getLaunchIntentForPackage(DikcizBridges.MUSE_PACKAGE)
+        val assistant = DikcizAssistantChoice.read(context)
         return presenceJson(context, DikcizBridges.MUSE_PACKAGE)
             .put("bridgeEnabled", state.muse.enabled)
+            .put(
+                "assistantComponent",
+                assistant.component ?: JSONObject.NULL,
+            )
+            .put(
+                "assistantMode",
+                DikcizAssistantChoice.mode(
+                    assistant, launch != null,
+                ).name.lowercase(),
+            )
             .put("launchable", launch != null)
             .put(
                 "shareHandlers",
@@ -2274,18 +2288,31 @@ internal object DikcizBridgeCommands {
         }
         val launch = context.packageManager
             .getLaunchIntentForPackage(DikcizBridges.MUSE_PACKAGE)
-            ?: throw DikcizAutomationRequestException(
-                "bridge_target_unavailable",
-                "Muse is not visible or not installed",
-            )
+        // G9: only where text and links are sent follows the
+        // assistant choice; launch, dictate and the Ask
+        // notification stay with Muse and still need it.
+        val assistant = DikcizAssistantChoice.read(context)
+        val assistantMode = DikcizAssistantChoice.mode(
+            assistant, launch != null,
+        )
         if (action == "deepLink") {
             return openMuseDeepLink(
                 context, launch, text, chatId,
+                assistant, assistantMode,
+            )
+        }
+        if (launch == null &&
+            !(action in setOf("shareText", "processText") &&
+                !text.isNullOrEmpty())
+        ) {
+            throw DikcizAutomationRequestException(
+                "bridge_target_unavailable",
+                "Muse is not visible or not installed",
             )
         }
         if (action == "dictate") {
             if (!dictationAvailable(context)) {
-                startActivity(context, launch)
+                startActivity(context, launch!!)
                 return JSONObject()
                     .put("state", "launched")
                     .put("action", "launch")
@@ -2325,7 +2352,7 @@ internal object DikcizBridgeCommands {
                 }
         }
         if (action == "launch" || text.isNullOrEmpty()) {
-            startActivity(context, launch)
+            startActivity(context, launch!!)
             return JSONObject()
                 .put("state", "launched")
                 .put("action", "launch")
@@ -2336,8 +2363,34 @@ internal object DikcizBridgeCommands {
         } else {
             Intent.ACTION_SEND
         }
-        val handler = museHandlers(context, handlerAction).firstOrNull()
-        if (handler == null) {
+        val chosen = assistant.componentName()
+            .takeIf { assistantMode == DikcizAssistantMode.Chosen }
+        val handler = chosen
+            ?: museHandlers(context, handlerAction).firstOrNull()
+        if (handler == null ||
+            assistantMode == DikcizAssistantMode.Chooser
+        ) {
+            // No choice and no Muse: offer a chooser rather
+            // than failing the send.
+            val send = Intent(handlerAction).setType("text/plain")
+            if (action == "processText") {
+                send.putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+                send.putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+            } else {
+                send.putExtra(Intent.EXTRA_TEXT, text)
+            }
+            if (launch == null) {
+                startActivity(
+                    context,
+                    Intent.createChooser(send, null),
+                )
+                return JSONObject()
+                    .put("state", "chooser_shown")
+                    .put("action", action)
+                    .put("fallback", true)
+                    .put("reason", "no_assistant_chosen_muse_absent")
+                    .put("textDigest", DikcizBridges.sha256Hex(text))
+            }
             startActivity(context, launch)
             return JSONObject()
                 .put("state", "launched")
@@ -2376,11 +2429,21 @@ internal object DikcizBridgeCommands {
      */
     private fun openMuseDeepLink(
         context: Context,
-        launch: Intent,
+        launch: Intent?,
         text: String?,
         chatId: String?,
+        assistant: DikcizAssistantSettings =
+            DikcizAssistantSettings(),
+        assistantMode: DikcizAssistantMode =
+            DikcizAssistantMode.DefaultMuse,
     ): JSONObject {
         fun fallback(reason: String): JSONObject {
+            if (launch == null) {
+                throw DikcizAutomationRequestException(
+                    "bridge_target_unavailable",
+                    "Muse is not visible or not installed",
+                )
+            }
             startActivity(context, launch)
             return JSONObject()
                 .put("state", "launched")
@@ -2395,16 +2458,36 @@ internal object DikcizBridgeCommands {
         ) ?: return fallback("deep_link_template_unexpandable")
         val uri = runCatching { Uri.parse(expanded) }.getOrNull()
             ?: return fallback("deep_link_uri_invalid")
+        val targetPackage = assistant.componentName()
+            ?.takeIf { assistantMode == DikcizAssistantMode.Chosen }
+            ?.packageName ?: DikcizBridges.MUSE_PACKAGE
         val intent = Intent(Intent.ACTION_VIEW, uri)
             .addCategory(Intent.CATEGORY_BROWSABLE)
-            .setPackage(DikcizBridges.MUSE_PACKAGE)
+            .setPackage(targetPackage)
         val handler = runCatching {
             context.packageManager.queryIntentActivities(intent, 0)
                 .filter { it.activityInfo.exported }
                 .firstOrNull()
-        }.getOrNull() ?: return fallback(
-            "no_exported_view_handler_for_deep_link_in_muse_package",
-        )
+        }.getOrNull()
+        if (handler == null) {
+            if (assistantMode == DikcizAssistantMode.Chooser) {
+                val view = Intent(Intent.ACTION_VIEW, uri)
+                    .addCategory(Intent.CATEGORY_BROWSABLE)
+                startActivity(
+                    context,
+                    Intent.createChooser(view, null),
+                )
+                return JSONObject()
+                    .put("state", "chooser_shown")
+                    .put("action", "deepLink")
+                    .put("fallback", true)
+                    .put("reason", "no_assistant_chosen_muse_absent")
+                    .put("uriDigest", DikcizBridges.sha256Hex(expanded))
+            }
+            return fallback(
+                "no_exported_view_handler_for_deep_link_in_assistant_package",
+            )
+        }
         intent.setComponent(
             ComponentName(
                 handler.activityInfo.packageName,
