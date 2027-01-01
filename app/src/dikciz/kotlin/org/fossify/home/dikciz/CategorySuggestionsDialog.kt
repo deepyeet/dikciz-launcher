@@ -162,8 +162,18 @@ internal fun buildCategorySuggestionsDialog(
             // (D29-3).
             val uiRow = UiRow(context).configure(
                 title = row.label,
-                subtitle = (listOfNotNull(categoryTierBadge(row)?.let(context::getString)) + row.reasons)
-                    .joinToString(" · "),
+                // C4: agent rows carry an Agent badge and
+                // the client's name; the reason is untrusted
+                // plain text in a TextView, never markup.
+                subtitle = (listOfNotNull(
+                    row.agentClient?.let { client ->
+                        context.getString(
+                            R.string.dikciz_category_review_agent,
+                            client,
+                        )
+                    } ?: categoryTierBadge(row)
+                        ?.let(context::getString),
+                ) + row.reasons).joinToString(" · "),
                 iconDrawable = iconFor(row),
                 trailing = UiRowTrailing.Switch,
                 switchChecked = true,
@@ -341,6 +351,7 @@ internal fun categoryReview(
     apps: List<DikcizLaunchableApp>,
     ownPackageName: String,
     evidence: DikcizCategoryEvidenceSource,
+    agentProposals: List<DikcizCategoryProposal> = emptyList(),
 ): DikcizCategoryReview {
     val categories = DikcizCategories.effective(configuration)
     val grouped = DikcizCategories.groupedCopyKeys(categories)
@@ -366,8 +377,41 @@ internal fun categoryReview(
     val ungroupedByKey = ungrouped.associateBy {
         it.serializedTargetKey
     }
+    // C4: waiting agent proposals join the same sheet.
+    // Rows the owner has since decided, hidden or filed
+    // are dropped here as well as at propose time; an
+    // agent row replaces a classifier row for the same
+    // app and category, and an app with an agent row is
+    // no longer listed as abstained.
+    val agentRows = agentProposals.mapNotNull { proposal ->
+        if (DikcizCategoryProposals.skipReason(
+                configuration, proposal.categoryId,
+                proposal.categoryTitle, proposal.component,
+                ownPackageName,
+            ) != null
+        ) {
+            null
+        } else {
+            DikcizCategoryProposals.suggestion(
+                proposal,
+                byKey[proposal.component]?.label
+                    ?: proposal.packageName,
+            )
+        }
+    }
+    val agentKeys = agentRows.mapTo(mutableSetOf()) { row ->
+        dikcizCopyKey(row.component) to
+            row.targetTitle?.lowercase()
+    }
+    val agentComponents = agentRows.mapTo(mutableSetOf()) {
+        dikcizCopyKey(it.component)
+    }
     return DikcizCategoryReview(
-        suggestions = all.filter { it.targetTitle != null },
+        suggestions = agentRows + all.filter {
+            it.targetTitle != null &&
+                (dikcizCopyKey(it.component) to
+                    it.targetTitle?.lowercase()) !in agentKeys
+        },
         // A suppressed row is not an abstention: the
         // classifier was confident and the owner already
         // decided that membership (pin, dismissal or
@@ -375,7 +419,8 @@ internal fun categoryReview(
         // suggestion" would be untrue and would keep the
         // Suggest pill up forever for a dismissed app.
         abstained = all.filter {
-            it.targetTitle == null &&
+            dikcizCopyKey(it.component) !in agentComponents &&
+                it.targetTitle == null &&
                 it.reasons.none { reason ->
                     reason.startsWith("Suppressed")
                 }
@@ -470,11 +515,16 @@ internal fun DikcizHomeActivity.showCategorySuggestionsDialog() {
     categoryReviewLoading = true
     dockExecutor.execute {
         val review = runCatching {
+            val now = System.currentTimeMillis()
             categoryReview(
                 configuration = configuration,
                 apps = apps,
                 ownPackageName = ownPackageName,
                 evidence = categoryEvidence(configuration, apps),
+                agentProposals = DikcizCategoryProposals.live(
+                    DikcizCategoryProposals.file(filesDir),
+                    now, remoteAccessAuth.liveTokenIds(now),
+                ),
             )
         }.onFailure {
             dikcizLogger.warn(
@@ -527,11 +577,36 @@ private fun DikcizHomeActivity.presentCategorySuggestions(
         iconFor = { suggestion -> icon(suggestion.component) },
         onApply = { selected, unselected ->
             overlayHostOrNull()?.dismiss(entry)
-            applyCategorySuggestions(selected, unselected)
+            // C4: resolved agent rows leave the store;
+            // Undo puts them back.
+            var removed = emptyList<DikcizCategoryProposal>()
+            val applied = applyCategorySuggestions(
+                selected, unselected,
+            ) {
+                DikcizCategoryProposals.restore(
+                    DikcizCategoryProposals.file(filesDir),
+                    removed, System.currentTimeMillis(),
+                )
+            }
+            if (applied) {
+                removed = DikcizCategoryProposals.remove(
+                    DikcizCategoryProposals.file(filesDir),
+                    (selected + unselected)
+                        .mapNotNull { it.agentProposalId }
+                        .toSet(),
+                )
+            }
         },
         onDismiss = { unselected ->
             overlayHostOrNull()?.dismiss(entry)
             dismissCategorySuggestions(unselected)
+            if (!isSafeMode) {
+                DikcizCategoryProposals.remove(
+                    DikcizCategoryProposals.file(filesDir),
+                    unselected.mapNotNull { it.agentProposalId }
+                        .toSet(),
+                )
+            }
         },
         abstained = review.abstained,
         abstainedIconFor = { app -> icon(app.component) },
@@ -711,9 +786,10 @@ private fun DikcizHomeActivity.dismissCategorySuggestions(
 private fun DikcizHomeActivity.applyCategorySuggestions(
     selected: List<DikcizCategorySuggestion>,
     unselected: List<DikcizCategorySuggestion>,
-) {
-    if (selected.isEmpty() || isSafeMode) return
-    val previous = homeConfiguration ?: return
+    onUndo: () -> Unit = {},
+): Boolean {
+    if (selected.isEmpty() || isSafeMode) return false
+    val previous = homeConfiguration ?: return false
     var applied = 0
     val updated = updateConfiguration { configuration ->
         val result = applyCategorySuggestionsTo(
@@ -731,7 +807,7 @@ private fun DikcizHomeActivity.applyCategorySuggestions(
             drawerOrganization = result.drawerOrganization,
         )
     }
-    if (!updated) return
+    if (!updated) return false
     refreshDock(userInitiated = true)
     DikcizMessages.showUndo(
         this,
@@ -747,6 +823,8 @@ private fun DikcizHomeActivity.applyCategorySuggestions(
                 drawerOrganization = previous.drawerOrganization,
             )
         }
+        onUndo()
         refreshDock(userInitiated = true)
     }
+    return true
 }

@@ -1220,6 +1220,24 @@ internal class DikcizRemoteAccessAuth(
     }
 
     /**
+     * C4: ids of tokens still in force at [now] (present,
+     * enabled, unexpired), for withdrawing category
+     * proposals whose token expired, was disabled or was
+     * revoked. Null when the record cannot be read, so
+     * callers defer withdrawal instead of guessing.
+     */
+    fun liveTokenIds(now: Long): Set<String>? = locked {
+        val record = readState().record ?: return@locked null
+        record.tokens
+            .filter { token ->
+                token.enabled &&
+                    (token.rules.expiresAt == 0L ||
+                        token.rules.expiresAt > now)
+            }
+            .mapTo(mutableSetOf()) { it.id }
+    }
+
+    /**
      * T10: revoke expired tokens the caller may administer (owner/
      * phone: all expired; scoped: expired descendants, never self
      * implicitly). Returns revoked ids. Descendants of a pruned

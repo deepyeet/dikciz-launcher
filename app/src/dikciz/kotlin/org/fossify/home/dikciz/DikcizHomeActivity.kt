@@ -6391,7 +6391,12 @@ class DikcizHomeActivity : Activity() {
                 )
             }
             val updated = try {
-                transform(current)
+                // C4 freeze: see DikcizCategoryFreeze.
+                DikcizCategoryFreeze.freeze(
+                    current, transform(current),
+                    command.actor
+                        ?: command.access?.let(DikcizActor::token),
+                )
             } catch (exception: HomeConfigException) {
                 throw automationFailure(
                     exception.message ?: MESSAGE_CONFIGURATION_SAVE_FAILED,
@@ -11224,7 +11229,13 @@ class DikcizHomeActivity : Activity() {
         val updatedConfiguration = try {
             homeConfigStore.withConfigurationLock {
                 currentConfiguration = homeConfigStore.loadOrCreate()
-                val updated = transform(currentConfiguration)
+                // C4 freeze: see DikcizCategoryFreeze. Owner
+                // UI edits pass through untouched.
+                val updated = DikcizCategoryFreeze.freeze(
+                    currentConfiguration,
+                    transform(currentConfiguration),
+                    DikcizActorContext.current(),
+                )
                 dikcizLogger.debug(
                     EVENT_CONFIGURATION_SAVE_STARTED,
                     mapOf(FIELD_PAGE_COUNT to updated.pages.size),

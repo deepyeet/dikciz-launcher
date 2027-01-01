@@ -1,6 +1,6 @@
 # Expected discovery delta
 
-Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capture: 196 tools, 355 registry cells. The captured file is unchanged until the post-install capture; this list is the complete expected difference, with no remainder in either direction.
+Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capture: 196 tools, 356 registry cells. The captured file is unchanged until the post-install capture; this list is the complete expected difference, with no remainder in either direction.
 
 Capture procedure: `docs/discovery-capture-runbook.md`. The JVM synthetic dump must not be used to close this delta.
 
@@ -167,3 +167,13 @@ At capture: review the live diff against List A only. Any List A difference not 
 Registry cell `remoteTokens(action=selfDisable)` (354 to 355 cells).
 | `frecency_frecency_explain shadowEval lessInfluenced pairedCandidates` | C6 | answer-only; not a capture deviation: pairedCandidates gains lessInfluenced and influenced launch-source groups that partition the trials and sum to the totals |
 | `frecency_frecency_explain shadowEval influenced pairedCandidates` | C6 | answer-only; not a capture deviation: pairedCandidates gains lessInfluenced and influenced launch-source groups that partition the trials and sum to the totals |
+
+### Agent category proposals (C4)
+
+| Field / description | Unit | Discovery-change line |
+|---|---|---|
+| `frecency_category_manage.proposals` | C4 | discovery change: frecency_category_manage action=propose with proposals [{component, reason}]; new registry cell categoryManage(action=propose), registry 355 to 356; new permission name command.categoryManage.action.propose; launcher.edit.v7 narrowed to propose-only for categories |
+| `frecency_category_manage` | C4 | discovery change: description of frecency_category_manage names action=propose, owner Review suggestions apply, and launcher.edit.v7 propose-only narrowing |
+| `frecency_category_suggest` | C4 | discovery change: description of frecency_category_suggest names propose-for-owner-review instead of direct assign for launcher.edit.v7 |
+| `frecency_category_manage action=propose result proposed` | C4 | answer-only; not a capture deviation |
+| `frecency_category_manage action=propose result skipped` | C4 | answer-only; not a capture deviation |
