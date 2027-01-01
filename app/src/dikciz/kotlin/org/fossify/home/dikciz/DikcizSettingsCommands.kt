@@ -15,7 +15,9 @@ import org.json.JSONObject
  *    validation.
  *  - limitsSet, controlPortsSet, tsnetSet:
  *    sensitive, owner-only, explicit grants inert for scoped tokens.
- *  - appearance themeFile: get is explicit-grant only (scope guard);
+ *  - appearance themeFile/mode/drawer: explicit-grant only (scope
+ *    guard, O1=B); launcher bundles reach widgetDefault/background
+ *    only, as their descriptions promise.
  *    write is omitted this tranche (no undo pre-image for theme
  *    files), so appearanceSet scope=themeFile always fails closed.
  *  - controlPortsSet has no listen-address field by construction:
@@ -115,7 +117,9 @@ internal object DikcizSettingsCommands {
                 "effective shows what applies), themeFile " +
                 "(one theme document by themeId; explicit " +
                 "command.appearanceGet grant only, never bundle " +
-                "authority). launcher.read.v5 for the non-themeFile scopes.",
+                "authority). launcher.read.v5 for the widgetDefault/background " +
+                "scopes; mode, drawer and themeFile are explicit " +
+                "command.appearanceGet grant only, never bundle authority.",
             mapOf(
                 "scope" to enumeration(*APPEARANCE_SCOPES.toTypedArray()),
                 "themeId" to text(128),
@@ -124,8 +128,10 @@ internal object DikcizSettingsCommands {
         ),
         DikcizNativeCommands.Definition(
             TYPE_APPEARANCE_SET, "frecency_appearance_set",
-            "Write appearance by scope: widgetDefault, background, " +
-                "mode or drawer (launcher.edit.v6). document is the style/background " +
+            "Write appearance by scope: widgetDefault or background " +
+                "(launcher.edit.v6), mode or drawer (explicit " +
+                "command.appearanceSet grant only, never bundle authority). " +
+                "document is the style/background " +
                 "object ({color #RRGGBB, wallpaper file name, fit crop|fit|stretch, dim 0-80} for " +
                 "scope=background; fit and dim act on the wallpaper file), or {mode light|dark|system, reduceMotion, " +
                 "haptics, iconSize, iconShape, themedIcons, labelLines} for scope=mode, " +

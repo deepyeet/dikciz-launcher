@@ -54,7 +54,7 @@ Muse connector ──HTTPS──▶ frecency.<tailnet>.ts.net:443/mcp
 
 Native libs are stored uncompressed in the current APK, so the delta is
 the full `.so`. Legacy packaging deflates every native lib (tsnet
-contributes 7.90 MB compressed; ML Kit compresses too), making the APK
+contributes 7.90 MB compressed), making the APK
 27.6 MB *smaller* than today's despite adding tsnet — at the cost of
 extracting native libs at install/update and losing mmap-from-APK.
 That is a separate decision from this spike; it is not enabled here.

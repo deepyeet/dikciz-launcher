@@ -1,4 +1,31 @@
 {
+ "appearanceDocumentKeys": {
+  "drawer": [
+   "backBehavior",
+   "layout",
+   "openKeyboard",
+   "organization",
+   "searchHidden",
+   "showSuggestions"
+  ],
+  "drawer.organization": [
+   "browseMode",
+   "categoryOrder",
+   "categoryPresentation",
+   "gestureFilterMode",
+   "sectionCollapseMode",
+   "withinCategorySort"
+  ],
+  "mode": [
+   "haptics",
+   "iconShape",
+   "iconSize",
+   "labelLines",
+   "mode",
+   "reduceMotion",
+   "themedIcons"
+  ]
+ },
  "baseGrants": {
   "OWNER": [],
   "PERMISSION_AGENT_CARDS_POST": [
@@ -686,17 +713,6 @@
    "widgetAllowed": false
   },
   {
-   "bucket": "LAUNCHER",
-   "policyFamily": "layoutMutation",
-   "predicate": "widgetType=categories",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "type": "addWidget",
-   "widgetAllowed": false
-  },
-  {
    "bucket": "APPS",
    "policyFamily": "apps",
    "predicate": "action=launch",
@@ -1360,6 +1376,50 @@
    "bucket": "LAUNCHER.appearance",
    "policyFamily": "settings",
    "predicate": "scope=background",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "type": "appearanceSet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.appearance",
+   "policyFamily": "settings",
+   "predicate": "scope=mode",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "type": "appearanceGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.appearance",
+   "policyFamily": "settings",
+   "predicate": "scope=mode",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "type": "appearanceSet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.drawer",
+   "policyFamily": "settings",
+   "predicate": "scope=drawer",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "type": "appearanceGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.drawer",
+   "policyFamily": "settings",
+   "predicate": "scope=drawer",
    "readOnly": false,
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
@@ -2695,6 +2755,17 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
+   "type": "remoteTokens",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "TOKENS",
+   "policyFamily": "tokens",
+   "predicate": "action=selfDisable",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "tokens",
    "type": "remoteTokens",
    "widgetAllowed": false
   },
@@ -4396,7 +4467,6 @@
   "addWidget": [
    "command.addWidget",
    "command.addWidget.widgetType.appGroup",
-   "command.addWidget.widgetType.categories",
    "command.addWidget.widgetType.html",
    "command.addWidget.widgetType.suggestions"
   ],
@@ -5187,6 +5257,14 @@
      "authorities": null,
      "exported": "false",
      "name": ".dikciz.DikcizOperationsActivity",
+     "permission": null,
+     "removed": false,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": "true",
+     "name": ".dikciz.DikcizPinRequestActivity",
      "permission": null,
      "removed": false,
      "tag": "activity"
@@ -6003,8 +6081,7 @@
    "widgetType": [
     "html",
     "appGroup",
-    "suggestions",
-    "categories"
+    "suggestions"
    ]
   },
   "frecency_agent_card_manage": {
@@ -6659,17 +6736,16 @@
      "type": "string"
     },
     "title": {
-     "description": "Optional appGroup/categories label. Omit it to use the default label.",
+     "description": "Optional appGroup label. Omit it to use the default label.",
      "maxLength": 8192,
      "type": "string"
     },
     "widgetType": {
-     "description": "Item type to create: html, appGroup, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list).",
+     "description": "Item type to create: html, appGroup, or suggestions (next-app suggestions widget, span-aware). The categories widget was removed; placed legacy copies migrate on load to grouped drawer browsing.",
      "enum": [
       "html",
       "appGroup",
-      "suggestions",
-      "categories"
+      "suggestions"
      ],
      "maxLength": 256,
      "type": "string"
@@ -11045,7 +11121,7 @@
      "type": "string"
     },
     "title": {
-     "description": "Optional appGroup/categories label. Omit it to use the default label.",
+     "description": "Optional appGroup label. Omit it to use the default label.",
      "maxLength": 8192,
      "type": "string"
     }
@@ -11515,7 +11591,7 @@
      "type": "string"
     },
     "title": {
-     "description": "Optional appGroup/categories label. Omit it to use the default label.",
+     "description": "Optional appGroup label. Omit it to use the default label.",
      "maxLength": 8192,
      "type": "string"
     },
@@ -12669,7 +12745,7 @@
      "type": "string"
     },
     "command": {
-     "description": "Command run by Frecency. Root is requested by default.",
+     "description": "Command run by Frecency. Runs in the app sandbox by default; pass root=true or backend=root (with the phone-only Root gate on) for su.",
      "maxLength": 8192,
      "type": "string"
     },
@@ -12945,7 +13021,7 @@
      "type": "integer"
     },
     "command": {
-     "description": "Command run by Frecency. Root is requested by default.",
+     "description": "Command run by Frecency. Runs in the app sandbox by default; pass root=true or backend=root (with the phone-only Root gate on) for su.",
      "maxLength": 8192,
      "type": "string"
     },
@@ -14236,7 +14312,7 @@
     },
     "options": {
      "additionalProperties": false,
-     "description": "Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions, appGroup and categories render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider widgets reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag.",
+     "description": "Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions and appGroup render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider widgets reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag.",
      "properties": {
       "columns": {
        "description": "Icon-grid columns 2 to 8, or null for auto.",
@@ -14261,10 +14337,6 @@
      "description": "Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package.",
      "maxLength": 80,
      "type": "string"
-    },
-    "showSearch": {
-     "description": "Categories widget search-field visibility for widgetManage patch (default true).",
-     "type": "boolean"
     },
     "showTitle": {
      "description": "HTML widget native title label visibility for widgetManage patch (default false).",
@@ -14298,15 +14370,9 @@
      "type": "object"
     },
     "title": {
-     "description": "Optional appGroup/categories label. Omit it to use the default label.",
+     "description": "Optional appGroup label. Omit it to use the default label.",
      "maxLength": 8192,
      "type": "string"
-    },
-    "topCount": {
-     "description": "Categories widget top-frecency row size for widgetManage patch: 0 to 16, or null for one row of the effective column count.",
-     "maximum": 16,
-     "minimum": 0,
-     "type": "integer"
     },
     "widgetAddress": {
      "description": "Stable Frecency widget address in 1H2V-widget-id form.",

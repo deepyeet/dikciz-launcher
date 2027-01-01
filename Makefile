@@ -280,24 +280,44 @@ PYTHON ?= python3
 NODE ?= node
 GRADLE ?= ./gradlew
 .PHONY: test-tooling-native test-tooling-native-python test-tooling-native-node test-tooling-native-gradle test-tooling-docker lint-native
-test-tooling-native: test-tooling-native-python test-tooling-native-node test-tooling-native-gradle lint-native ## Run gate-G tooling checks with host tools, no docker (5A.1)
+test-tooling-native: ## Run gate-G tooling checks with host tools, no docker (5A.1); every constituent runs even if an earlier one fails (D1)
+	@status=0; for target in test-tooling-native-python test-tooling-native-node test-tooling-native-gradle lint-native; do \
+	printf "\n==> %s\n" "$$target"; \
+	if $(MAKE) --no-print-directory "$$target"; then printf "PASS: %s\n" "$$target"; \
+	else printf "FAIL: %s\n" "$$target"; status=1; fi; \
+	done; \
+	if [ $$status -ne 0 ]; then printf "\ntest-tooling-native: FAILURES above\n"; exit 1; fi; \
+	printf "\ntest-tooling-native: all constituents passed\n"
 # 5A.2: Android Lint correctness/security/performance/a11y/RTL
 # gate. check-lint-baseline.py pins the shrink-only baseline
 # counts and the app/lint.xml ignore set; lintDikcizDebug with
 # warningsAsErrors fails on any finding not in the baseline.
-lint-native: ## Native: Android Lint vs shrink-only baseline (5A.2)
-	@$(PYTHON) scripts/check-lint-baseline.py
-	@$(GRADLE) :app:lintDikcizDebug -Dkotlin.incremental=false --max-workers=2 --no-daemon
-test-tooling-native-python: ## Native: pytest suites, search corpus, discipline, aliases, semantic-settings ratchet, private-store fates
-	@$(PYTHON) -m pytest -q tests/search tests/command_reference tests/configurable-widget-provider tests/private_store_fates tests/public_prep
-	@$(PYTHON) scripts/check-private-store-fates.py
-	@$(PYTHON) scripts/generate-frecency-search.py --check
-	@$(PYTHON) scripts/check-detekt-discipline.py
-	@$(PYTHON) scripts/check-ui-kit.py
-	@$(PYTHON) scripts/check-app-aliases.py
-	@$(PYTHON) scripts/check-category-model.py
-	@$(PYTHON) scripts/check-graph-prior.py
-	@$(PYTHON) scripts/gen-semantic-settings-inventory.py --check
+lint-native: ## Native: Android Lint vs shrink-only baseline (5A.2); both checks run even if the first fails (D1)
+	@status=0; for check in \
+		"$(PYTHON) scripts/check-lint-baseline.py" \
+		"$(GRADLE) :app:lintDikcizDebug -Dkotlin.incremental=false --max-workers=2 --no-daemon"; do \
+	printf "\n==> %s\n" "$$check"; \
+	if eval "$$check"; then printf "PASS: %s\n" "$$check"; \
+	else printf "FAIL: %s\n" "$$check"; status=1; fi; \
+	done; \
+	if [ $$status -ne 0 ]; then printf "\nlint-native: FAILURES above\n"; exit 1; fi
+test-tooling-native-python: ## Native: pytest suites, search corpus, discipline, aliases, semantic-settings ratchet, private-store fates; every check runs, failures fail at the end (D1)
+	@status=0; for check in \
+		"$(PYTHON) -m pytest -q tests/search tests/command_reference tests/configurable-widget-provider tests/private_store_fates tests/public_prep" \
+		"$(PYTHON) scripts/check-private-store-fates.py" \
+		"$(PYTHON) scripts/generate-frecency-search.py --check" \
+		"$(PYTHON) scripts/check-detekt-discipline.py" \
+		"$(PYTHON) scripts/check-ui-kit.py" \
+		"$(PYTHON) scripts/check-app-aliases.py" \
+		"$(PYTHON) scripts/check-category-model.py" \
+		"$(PYTHON) scripts/check-graph-prior.py" \
+		"$(PYTHON) scripts/gen-semantic-settings-inventory.py --check"; do \
+	printf "\n==> %s\n" "$$check"; \
+	if eval "$$check"; then printf "PASS: %s\n" "$$check"; \
+	else printf "FAIL: %s\n" "$$check"; status=1; fi; \
+	done; \
+	if [ $$status -ne 0 ]; then printf "\ntest-tooling-native-python: FAILURES above\n"; exit 1; fi; \
+	printf "\ntest-tooling-native-python: all checks passed\n"
 test-tooling-native-node: ## Native: widget-js harness (D29-5 removed the JS scorer and its parity checks)
 	@$(NODE) --test tests/widget-js/frecency-apps.test.mjs
 test-tooling-native-gradle: ## Native: JVM unit tests, detekt, merged manifest (21) and debug assemble via host Gradle
@@ -305,14 +325,6 @@ test-tooling-native-gradle: ## Native: JVM unit tests, detekt, merged manifest (
 	@$(PYTHON) scripts/check-merged-manifest.py app/build/intermediates/merged_manifests/dikcizDebug/processDikcizDebugManifest/AndroidManifest.xml
 test-tooling-docker: audit-compose ## Docker-only constituents: compose isolation and upstream refresh
 	@$(DEV_RUN) bash scripts/test-upstream-refresh.sh
-
-# The archive paths and password arrive by environment, which
-# Gradle does not track as task inputs: without the clean, a
-# second comparison could be UP-TO-DATE and compare nothing.
-.PHONY: backup-compare
-backup-compare: ## Compare two real backups by key name only (FRECENCY_BACKUP_A/B/PASSWORD, FRECENCY_BACKUP_COMPARE_MODE=move|week)
-	@test -n "$$FRECENCY_BACKUP_A" -a -n "$$FRECENCY_BACKUP_B" -a -n "$$FRECENCY_BACKUP_PASSWORD" || { echo "set FRECENCY_BACKUP_A, FRECENCY_BACKUP_B and FRECENCY_BACKUP_PASSWORD" >&2; exit 2; }
-	@$(GRADLE) :app:cleanTestDikcizDebugUnitTest :app:testDikcizDebugUnitTest --tests org.fossify.home.dikciz.DikcizBackupCompareTest.compareRealArchivesFromEnvironment -Dkotlin.incremental=false --max-workers=2 --no-daemon
 check-images: emulator-ready ## Check both local lab images, installing the pinned release once the SDK license is accepted
 build: GRADLE_TASK := :app:assembleDikcizDebug
 build: gradle ## Build the Dikciz debug APK using the local lab image
