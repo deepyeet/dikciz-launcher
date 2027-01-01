@@ -1,0 +1,26 @@
+{
+  "comment": "Deterministic fake tokens only; shared Kotlin/Python pairing-code vectors.",
+  "vectors": [
+    {
+      "token": "dkt1.0123456789abcdef.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "code": "0Q8W-614K-Y00G-4NEW-013Y",
+      "normalized": "0Q8W614KY00G4NEW013Y"
+    },
+    {
+      "token": "dkt1.0000000000000000.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "code": "8Z9D-TPJ8-1J4S-XXVE-K9PQ",
+      "normalized": "8Z9DTPJ81J4SXXVEK9PQ"
+    },
+    {
+      "token": "dkt1.ffffffffffffffff.__________________________________________8",
+      "code": "18QZ-HFNY-6Y3N-WPE8-7PN2",
+      "normalized": "18QZHFNY6Y3NWPE87PN2"
+    },
+    {
+      "token": "dkt1.7f3a000000000001.AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dw",
+      "code": "RGD5-GKHK-JZDB-RYV0-ATEY",
+      "normalized": "RGD5GKHKJZDBRYV0ATEY"
+    }
+  ],
+  "invalidCheck": "0Q8W614KY00G4NEW0130"
+}

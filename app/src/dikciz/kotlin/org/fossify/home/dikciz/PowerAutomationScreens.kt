@@ -589,13 +589,48 @@ internal fun DikcizHomeActivity.showRemoteAccessAuthSettings(settingsBack: Setti
             confirmation.fill(REMOTE_AUTH_PASSWORD_CLEAR_CHARACTER)
         }
     }
+    val pairingRow = body.link(
+        getString(R.string.dikciz_pairing_open),
+        getString(R.string.dikciz_pairing_open_subtitle),
+        null,
+    ) {
+        showPairingSettings(
+            settingsBack = SettingsBack.To(
+                settingsReopen(this::showRemoteAccessAuthSettings),
+            ),
+        )
+    }
+    body.armedSwitch(
+        getString(R.string.dikciz_pairing_switch),
+        getString(R.string.dikciz_pairing_switch_subtitle),
+        checked = DikcizPairingSwitch.isOn(this),
+        enabled = true,
+        semanticID = "policy:pairing:enabled",
+    ) {
+        val next = !DikcizPairingSwitch.isOn(this)
+        if (DikcizPairingSwitch.setOn(this, next)) {
+            if (!next) remoteAccessAuth.cancelPairingClaim()
+            showRemoteAccessAuthSettings(SettingsBack.Keep)
+        }
+    }
     val tokensRow = body.link(
         getString(R.string.dikciz_tokens_manage),
         getString(R.string.dikciz_tokens_manage_subtitle),
         null,
     ) {
         var firstTokenDialog = true
-        DikcizRemoteTokensSettings(this, remoteAccessAuth) { tokenDialog, views ->
+        DikcizRemoteTokensSettings(
+            this, remoteAccessAuth,
+            onReplace = { replaceId, replaceName ->
+                showPairingSettings(
+                    replaceTokenId = replaceId,
+                    replaceName = replaceName,
+                    settingsBack = SettingsBack.To(
+                        settingsReopen(this::showRemoteAccessAuthSettings),
+                    ),
+                )
+            },
+        ) { tokenDialog, views ->
             showActiveDialog(tokenDialog, policyDialog = true, settingsBack = if (firstTokenDialog) {
                 SettingsBack.To(settingsReopen(this::showRemoteAccessAuthSettings))
             } else {
@@ -670,6 +705,7 @@ internal fun DikcizHomeActivity.showRemoteAccessAuthSettings(settingsBack: Setti
         onShown = {
             clearRemoteAuthAutomationViews()
             registerAutomationView("remote-auth:tokens", tokensRow)
+            registerAutomationView("remote-auth:pairing", pairingRow)
             registerAutomationView(SEMANTIC_REMOTE_AUTH_PASSWORD, passwordInput)
             registerAutomationView(SEMANTIC_REMOTE_AUTH_PASSWORD_CONFIRMATION, confirmationInput)
             registerAutomationView(SEMANTIC_REMOTE_AUTH_ENABLED, authEnabled)

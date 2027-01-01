@@ -36,6 +36,7 @@ import org.json.JSONObject
 internal class DikcizRemoteTokensSettings(
     private val context: DikcizHomeActivity,
     private val auth: DikcizRemoteAccessAuth,
+    private val onReplace: ((String, String) -> Unit)? = null,
     private val showDialog: (android.app.Dialog, () -> Map<String, View>) -> Unit,
 ) {
     private fun text(id: Int, vararg args: Any): String = context.getString(id, *args)
@@ -113,6 +114,33 @@ internal class DikcizRemoteTokensSettings(
             } catch (exception: Exception) {
                 error(exception)
             }
+        }
+        // C2: notice before expiry with one-tap Extend 30
+        // days (only the date moves), and Replace with a
+        // limited token on full-owner tokens (the old token
+        // is revoked only after the new client connects).
+        val expiry = item.optLong(DikcizTokenRules.KEY_EXPIRES)
+        val now = System.currentTimeMillis()
+        if (expiry != 0L && expiry <= now + 7L * 24 * 60 * 60 * 1000) {
+            actions.text(text(R.string.dikciz_tokens_extend_notice, name))
+            views["remote-tokens:$id:extend"] =
+                actions.button(text(R.string.dikciz_tokens_extend), null) {
+                    try {
+                        auth.extendTokenFromPhone(id)
+                        show()
+                    } catch (exception: Exception) {
+                        error(exception)
+                    }
+                }
+        }
+        val permissions = item.getJSONArray(KEY_PERMISSIONS)
+        val isOwnerToken = (0 until permissions.length())
+            .any { permissions.getString(it) == DikcizRemotePolicy.OWNER }
+        if (isOwnerToken && onReplace != null) {
+            views["remote-tokens:$id:replace"] =
+                actions.button(
+                    text(R.string.dikciz_tokens_replace_limited), null,
+                ) { onReplace.invoke(id, name) }
         }
     }
 
