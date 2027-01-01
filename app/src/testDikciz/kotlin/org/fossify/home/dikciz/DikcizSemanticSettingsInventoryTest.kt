@@ -100,7 +100,7 @@ class DikcizSemanticSettingsInventoryTest {
     }
 
     @Test
-    fun all46PinnedSemanticSettingsValuesMatchConstantsAndRegistry() {
+    fun all48PinnedSemanticSettingsValuesMatchConstantsAndRegistry() {
         val stream = javaClass.getResourceAsStream(
             "/semantic-settings-values-v1.json",
         ) ?: error("semantic-settings-values-v1.json missing")
@@ -109,7 +109,7 @@ class DikcizSemanticSettingsInventoryTest {
         )
         val pinned = json.keys().asSequence()
             .associateWith { json.getString(it) }
-        assertEquals(46, pinned.size)
+        assertEquals(48, pinned.size)
 
         val definedValues = linkedMapOf<String, String>()
         DikcizHomeActivity::class.java.declaredFields.forEach { field ->
@@ -131,10 +131,14 @@ class DikcizSemanticSettingsInventoryTest {
             }
         }
         // Top-level constants in PowerAutomationScreens.kt
-        // (settings:automation:stop-all) live on the file class.
-        Class.forName(
+        // (settings:automation:stop-all) and
+        // RootAccessScreens.kt (settings:item:termux) live
+        // on their file classes.
+        listOf(
             "org.fossify.home.dikciz.PowerAutomationScreensKt",
-        ).declaredFields.forEach { field ->
+            "org.fossify.home.dikciz.RootAccessScreensKt",
+        ).flatMap { Class.forName(it).declaredFields.toList() }
+            .forEach { field ->
             if (field.name.startsWith("SEMANTIC_SETTINGS_") &&
                 java.lang.reflect.Modifier.isStatic(field.modifiers) &&
                 field.type == String::class.java
