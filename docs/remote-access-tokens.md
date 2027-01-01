@@ -10,6 +10,25 @@ parent: "Remote control"
 
 If a client only reads SMS, give it a token that only reads SMS. Give each client its own token so you can cut one off independently. HTTP, WebSocket and MCP check its grants even when the client calls a hidden tool by name. The phone still needs the underlying Android permission.
 
+## Connect a client by typing its code
+
+The client makes its own secret and shows a short code; you type the code into the phone and choose what the client may do and for how long. The code is a fingerprint of the secret, not the secret, so anyone may read it. There is no unauthenticated pairing endpoint: the client's first ordinary authenticated login claims the grants you chose. Pairing never grants full owner access, shell, files, whole-configuration replace, backups or token management, and every paired token expires. You can turn pairing off on the phone under **Remote access**, **Allow pairing**; existing clients keep working.
+
+One path that works for anyone with a USB cable:
+
+```bash
+adb forward tcp:19002 tcp:19002
+python3 scripts/frecency-control.py pair --token-file ~/.config/frecency/token --host 127.0.0.1 --port 19002
+# Type the code it prints on the phone: Settings, Remote access, Connect a client.
+# Choose Look only, Organise home, Operate this phone or Custom, and for how long, then tap Connect.
+export FRECENCY_REMOTE_BEARER_TOKEN="$(cat ~/.config/frecency/token)"
+python3 scripts/frecency-control.py mcp-tools --host 127.0.0.1 --port 19002
+```
+
+`pair` refuses to overwrite an existing token file, writes the new one with mode `0600`, never prints the token, waits up to ten minutes, and deletes the file it created if the client does not connect for any reason. Keep the token file private. When it connects, the phone shows the client name, the last four characters of its id and where it connected from, and the client prints the same id ending. If the phone says connected and your client says it is not, tap **Disconnect** on the phone.
+
+Before a paired token expires, **Manage access tokens** offers **Extend 30 days**, which moves only the expiry date so your own client does not pair again. On a full-owner token, **Replace with a limited token** opens the same pairing flow and revokes the old token only after the new client has connected.
+
 ## Set up a client
 
 The [illustrated token workflow](screens.md#remote-access-tokens) shows creation, grants, Manage, editing and revocation. After creating a token, copy its one-time secret to the client before closing the dialog. The gallery omits secrets.
