@@ -772,11 +772,8 @@ internal object DikcizBridges {
         )
     }
 
-    /** Release and debug packages; both providers are own. */
-    val OWN_PACKAGES = listOf(
-        "eu.psyb0t.dikciz.launcher",
-        "eu.psyb0t.dikciz.launcher.debug",
-    )
+    /** Every Frecency package, current and future; all providers are own. */
+    val OWN_PACKAGES: List<String> = FrecencyPackages.ALL
 
     /**
      * B1: Frecency's own content authorities (the package itself
