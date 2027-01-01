@@ -116,6 +116,7 @@ class SettingsConfigKeyCoverageTest {
             "frecency.dontLearn" to "settings:item:learned-not-learned",
             "frecency.weights" to "settings:item:ranking-weight-launch",
             "profiles.profiles" to "settings:item:profiles",
+            "assistant.component" to "settings:bridges",
         )
     }
 }

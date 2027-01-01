@@ -84,8 +84,8 @@
     "frecency_remote_auth_enable",
     "frecency_remote_auth_status",
     "frecency_category_manage",
-    "description:frecency_muse_open",
-    "description:frecency_muse_status"
+    "frecency_muse_open",
+    "frecency_muse_status"
   ],
   "answerOnly": [
     "compact answer compact",

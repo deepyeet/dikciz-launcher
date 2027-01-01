@@ -78,6 +78,7 @@ class DikcizAssistantSettingsTest {
                     "launcher",
                 )
                 fail("accepted $document")
+            // detekt: expected refusal for a malformed assistant document
             } catch (expected: HomeConfigException) {
                 // strict namespace: quarantine, never guess
             }
