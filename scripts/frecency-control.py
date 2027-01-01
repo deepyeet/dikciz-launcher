@@ -133,6 +133,17 @@ TYPE_HELLO = "hello"
 TYPE_RESULT = "result"
 WEBSOCKET_ACCEPT_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 WEBSOCKET_PATH = "/v1/automation"
+# C2 typed-code pairing. The client makes its own token secret
+# and shows a short code; the owner types the code into the
+# phone. The code is a fingerprint, not the secret, and there
+# is no unauthenticated pairing endpoint: the first ordinary
+# authenticated MCP login claims the grants chosen on the phone.
+PAIR_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+PAIR_PREFIX = "frecency-pair-v1\n"
+PAIR_WAIT_SECONDS = 600.0
+PAIR_POLL_SECONDS = 2.0
+PAIR_PROBE_TIMEOUT_SECONDS = 5.0
+TOOL_REMOTE_ACCESS_INFO = "frecency_remote_access_info"
 
 EXIT_CLIENT_FAILURE = 1
 EXIT_REMOTE_REJECTION = 2
@@ -279,6 +290,9 @@ def receive_exact(connection: socket.socket, size: int) -> bytes:
 
 
 def remote_authorization(arguments: argparse.Namespace) -> str | None:
+    pair_token = getattr(arguments, "pair_token", None)
+    if pair_token is not None:
+        return f"Bearer {pair_token}"
     token = os.environ.get(arguments.bearer_token_env)
     if token is None and arguments.bearer_token_env == DEFAULT_BEARER_TOKEN_ENV:
         token = os.environ.get(LEGACY_BEARER_TOKEN_ENV)
@@ -929,6 +943,168 @@ def maybe_write_png(arguments: argparse.Namespace, response: dict[str, Any]) -> 
     write_png(png_base64, png_path, arguments.overwrite)
 
 
+def pair_code_for_token(token: str) -> str:
+    """Grouped pairing code for a client-made token.
+
+    Shared with the phone and pinned by
+    tests/fixtures/pairing-vectors.json: 20 Crockford base32
+    characters, the first 19 carrying the first 95 bits of
+    SHA-256("frecency-pair-v1\n" + token), the last the first
+    5 bits of SHA-256 over those 19 characters.
+    """
+    digest = hashlib.sha256((PAIR_PREFIX + token).encode("utf-8")).digest()
+    body = _pair_encode_bits(digest, 19)
+    check = PAIR_ALPHABET[hashlib.sha256(body.encode("ascii")).digest()[0] >> 3]
+    code = body + check
+    return "-".join(code[index:index + 4] for index in range(0, 20, 4))
+
+
+def _pair_encode_bits(data: bytes, characters: int) -> str:
+    out: list[str] = []
+    buffer = 0
+    bits = 0
+    index = 0
+    while len(out) < characters:
+        buffer = (buffer << 8) | data[index]
+        index += 1
+        bits += 8
+        while bits >= 5 and len(out) < characters:
+            bits -= 5
+            out.append(PAIR_ALPHABET[(buffer >> bits) & 0x1F])
+        buffer &= (1 << bits) - 1
+    return "".join(out)
+
+
+def normalize_pair_code(code: str) -> str | None:
+    cleaned = "".join(
+        character for character in code.upper()
+        if character != "-" and not character.isspace()
+    )
+    if len(cleaned) != 20 or any(c not in PAIR_ALPHABET for c in cleaned):
+        return None
+    return cleaned
+
+
+def pair_code_has_valid_check(code: str) -> bool:
+    normalized = normalize_pair_code(code)
+    if normalized is None:
+        return False
+    body = normalized[:19]
+    check = PAIR_ALPHABET[hashlib.sha256(body.encode("ascii")).digest()[0] >> 3]
+    return normalized[19] == check
+
+
+def _new_pair_token() -> str:
+    token_id = secrets.token_bytes(8).hex()
+    secret = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii").rstrip("=")
+    return f"dkt1.{token_id}.{secret}"
+
+
+def _probe_paired(arguments: argparse.Namespace, expected_id: str) -> bool:
+    """One authenticated MCP probe; True only for our own id."""
+    probe = argparse.Namespace(**vars(arguments))
+    probe.timeout_seconds = min(
+        float(getattr(arguments, "timeout_seconds", PAIR_PROBE_TIMEOUT_SECONDS)),
+        PAIR_PROBE_TIMEOUT_SECONDS,
+    )
+    try:
+        result = call_mcp(
+            probe,
+            METHOD_TOOLS_CALL,
+            {KEY_NAME: TOOL_REMOTE_ACCESS_INFO, KEY_ARGUMENTS: {}},
+        )
+    except (FrecencyControlError, OSError):
+        return False
+    structured = result.get("structuredContent")
+    if not isinstance(structured, dict):
+        content = result.get(KEY_CONTENT)
+        structured = {}
+        if isinstance(content, list):
+            for item in content:
+                if isinstance(item, dict) and isinstance(item.get("text"), str):
+                    try:
+                        parsed = json.loads(item["text"])
+                    except json.JSONDecodeError:
+                        continue
+                    if isinstance(parsed, dict):
+                        structured = parsed
+                        break
+    return structured.get(KEY_ID) == expected_id
+
+
+def pair_client(arguments: argparse.Namespace) -> int:
+    """Create a token file, show its code, wait to connect.
+
+    Refuses to overwrite an existing token file. The token is
+    never printed or logged. If the client does not connect
+    within ten minutes, whatever the cause, the file created
+    here is deleted and the owner is told to run pair again.
+    """
+    token_file = Path(arguments.token_file).expanduser()
+    if token_file.exists() or token_file.is_symlink():
+        raise FrecencyControlError(
+            "token file already exists; refusing to overwrite it",
+        )
+    token = _new_pair_token()
+    expected_id = token.split(".")[1]
+    token_file.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        descriptor = os.open(
+            token_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600,
+        )
+    except FileExistsError as exception:
+        raise FrecencyControlError(
+            "token file already exists; refusing to overwrite it",
+        ) from exception
+    created_identity: tuple[int, int] | None = None
+    connected = False
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+            output.write(token + "\n")
+            output.flush()
+            os.fsync(output.fileno())
+        stat = token_file.stat()
+        created_identity = (stat.st_dev, stat.st_ino)
+        # Belt and braces if the umask or a racing chmod left
+        # wider bits than the 0600 requested at creation.
+        os.chmod(token_file, 0o600)
+        sys.stdout.write(
+            "Type this code on the phone: Settings, Remote access, "
+            "Connect a client.\n"
+            f"{pair_code_for_token(token)}\n"
+            "Waiting for the phone to connect this client. "
+            "The code is not a secret; the token file is.\n",
+        )
+        sys.stdout.flush()
+        arguments.pair_token = token
+        deadline = time.monotonic() + PAIR_WAIT_SECONDS
+        while True:
+            if _probe_paired(arguments, expected_id):
+                connected = True
+                break
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            time.sleep(min(PAIR_POLL_SECONDS, remaining))
+    except KeyboardInterrupt:
+        connected = False
+    finally:
+        arguments.pair_token = None
+        if not connected and created_identity is not None:
+            try:
+                stat = token_file.stat()
+                if (stat.st_dev, stat.st_ino) == created_identity:
+                    token_file.unlink()
+            except OSError:
+                pass
+    if connected:
+        sys.stdout.write(f"Connected, id ends {expected_id[-4:]}\n")
+        return EXIT_SUCCESS
+    sys.stdout.write("Not connected. Run pair again.\n")
+    return EXIT_CLIENT_FAILURE
+
+
+
 def add_connection_arguments(
     parser: argparse.ArgumentParser,
     default_port: int,
@@ -1016,6 +1192,16 @@ def parse_arguments() -> argparse.Namespace:
     resource_read.add_argument("--pretty", action="store_true")
     add_connection_arguments(resource_read, DEFAULT_MCP_PORT)
 
+    pair = subparsers.add_parser(
+        "pair",
+        help="create a token file and connect it by typing its code on the phone",
+    )
+    pair.add_argument(
+        "--token-file", required=True, type=Path,
+        help="new token file to create with mode 0600; never overwritten",
+    )
+    add_connection_arguments(pair, DEFAULT_MCP_PORT)
+
     arguments = parser.parse_args()
     if getattr(arguments, "stream_raw", False):
         is_stream = (
@@ -1081,6 +1267,8 @@ def main() -> int:
             params = {} if arguments.cursor is None else {"cursor": arguments.cursor}
             emit_json(call_mcp(arguments, METHOD_RESOURCES_LIST, params), arguments.pretty)
             return EXIT_SUCCESS
+        if arguments.operation == "pair":
+            return pair_client(arguments)
         if arguments.operation == "mcp-read":
             emit_json(call_mcp(arguments, METHOD_RESOURCES_READ, {"uri": arguments.uri}), arguments.pretty)
             return EXIT_SUCCESS
