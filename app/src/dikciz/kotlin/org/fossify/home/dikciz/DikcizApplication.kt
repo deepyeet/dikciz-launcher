@@ -15,6 +15,7 @@ internal open class DikcizApplication : FossifyApp() {
         // data, so what is found on disk was left by an earlier build and nothing else.
         runCatching { DikcizInstallState.record(this) }
         DikcizPowerMode.attach(this)
+        DikcizPairingSwitch.attach(this)
         DikcizWebWidgetContext.attach(this)
         super.onCreate()
         // P1-T4: crash capture + crash-loop guard install FIRST,

@@ -68,6 +68,14 @@ internal class DikcizRemoteAccessAuth(
     logSink: LogSink? = null,
     private val verifyObserver: () -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis,
+    // C2 pairing gates. Production reads the phone switches;
+    // tests drive them directly. Both fail closed for pairing
+    // only: ordinary logins are governed by the record itself
+    // and by whether any listener is running.
+    private val powerModeOn: () -> Boolean = { DikcizPowerMode.isOn() },
+    private val pairingEnabled: () -> Boolean = {
+        DikcizPairingSwitch.isOn()
+    },
 ) {
     /**
      * Record-IO seam (FT-1): production uses [AndroidAtomicRecordStorage]
@@ -256,6 +264,16 @@ internal class DikcizRemoteAccessAuth(
         rows: List<DikcizTokenLineageRow>,
         token: TokenRecord,
     ): DikcizTokenAttenuation.EffectiveState {
+        // A token whose lineage row never committed is a crash
+        // between the lineage intent and its commit (pairing
+        // included): fail closed until the owner revokes or
+        // re-grants it, never silently owner-created.
+        val ownRow = rows.firstOrNull { it.tokenId == token.id }
+        if (ownRow != null && !ownRow.committed) {
+            return DikcizTokenAttenuation.EffectiveState(
+                false, REASON_LINEAGE_UNCOMMITTED,
+            )
+        }
         val byId = record.tokens.associateBy(TokenRecord::id)
         return DikcizTokenAttenuation.effectiveState(
             token.id,
@@ -369,7 +387,10 @@ internal class DikcizRemoteAccessAuth(
      * digests are cheap SHA-256 and stay under the lock, where
      * lineage/effective-state evaluation already ran.
      */
-    fun resolve(authorization: String?): DikcizRemoteAccess? {
+    fun resolve(
+        authorization: String?,
+        sourceAddress: String? = null,
+    ): DikcizRemoteAccess? {
         // Fail closed: no password configured, or auth disabled,
         // means no remote owner access at all. Headerless is
         // never owner.
@@ -379,19 +400,29 @@ internal class DikcizRemoteAccessAuth(
         if (!record.isEffectivelyEnabled(clock())) return null
         val tokenId = TOKEN_PATTERN.matchEntire(secret)?.groupValues?.get(1)
         if (tokenId != null) {
-            val tokenAccess = locked {
+            val tokenAccess = locked(write = true) {
                 // Re-read under the lock: grant only against the
                 // record as it stands now, never the snapshot.
                 val current = readState().record?.let { materializeExpired(it) }
                     ?: return@locked null
                 if (!current.isEffectivelyEnabled(clock())) return@locked null
-                val token = current.tokens.find {
-                    it.id == tokenId && it.enabled && it.rules.isActive() &&
-                        digestMatches(it.digest, secret)
-                } ?: return@locked null
-                val rows = ensureLineage(current)?.rows.orEmpty()
-                if (!effectiveState(current, rows, token).enabled) return@locked null
-                accessFor(current, rows, token)
+                val existing = current.tokens.find { it.id == tokenId }
+                if (existing != null) {
+                    // An existing id never consults a pairing
+                    // claim, even if the typed code fingerprints
+                    // a different secret carrying the same id.
+                    if (!existing.enabled || !existing.rules.isActive() ||
+                        !digestMatches(existing.digest, secret)
+                    ) {
+                        return@locked null
+                    }
+                    val rows = ensureLineage(current)?.rows.orEmpty()
+                    if (!effectiveState(current, rows, existing).enabled) {
+                        return@locked null
+                    }
+                    return@locked accessFor(current, rows, existing)
+                }
+                consumePairingClaim(current, tokenId, secret, sourceAddress)
             }
             if (tokenAccess != null) return tokenAccess
             // Fall through to the owner verify, as before: a
@@ -498,6 +529,362 @@ internal class DikcizRemoteAccessAuth(
             restartCallback?.invoke()
             RecordState.Valid(updated).status(recordFile.absolutePath, clock()).toJson()
         }
+    }
+
+
+    /**
+     * C2: the owner typed a client's pairing code on this
+     * phone and chose its name, grants and duration. Holds at
+     * most one claim, in memory only, for ten minutes; a new
+     * claim replaces the old and process death loses it. The
+     * code itself is never stored or logged, only a hash of
+     * its fingerprint body. With no record yet, an enabled
+     * record is created whose verifier is for a random
+     * password that is then discarded, so password login
+     * stays impossible until the owner sets a password and
+     * only the paired bearer token can log in.
+     */
+    fun beginPairingClaim(
+        codeInput: String,
+        name: String,
+        permissions: Set<String>,
+        durationMs: Long,
+        replaceTokenId: String? = null,
+    ): DikcizPairingState.Waiting {
+        if (!pairingEnabled()) {
+            throw DikcizRemoteAccessAuthException(
+                ERROR_PAIRING_DISABLED,
+                "Pairing is turned off on this phone",
+            )
+        }
+        if (!powerModeOn()) {
+            throw DikcizRemoteAccessAuthException(
+                ERROR_PAIRING_DISABLED,
+                "Power mode is off on this phone",
+            )
+        }
+        val normalized = FrecencyPairCode.normalize(codeInput)
+        if (normalized == null || !FrecencyPairCode.hasValidCheck(normalized)) {
+            throw DikcizRemoteAccessAuthException(
+                ERROR_PAIRING_CHECK_CODE, "Check the code",
+            )
+        }
+        val trimmedName = name.trim()
+        try {
+            DikcizRemotePolicy.validateName(trimmedName)
+        } catch (exception: DikcizAutomationRequestException) {
+            throw DikcizRemoteAccessAuthException(
+                ERROR_PAIRING_INVALID,
+                exception.message ?: "Choose a name for this client",
+            )
+        }
+        val grants = try {
+            DikcizRemotePolicy.permissionSet(JSONArray(permissions.toList()))
+        } catch (exception: DikcizAutomationRequestException) {
+            throw DikcizRemoteAccessAuthException(
+                ERROR_PAIRING_INVALID,
+                exception.message ?: "Choose what this client may do",
+            )
+        }
+        if (!DikcizPairingChoice.grantsAllowed(grants)) {
+            throw DikcizRemoteAccessAuthException(
+                ERROR_PAIRING_INVALID,
+                "Pairing cannot grant owner, shell, file, " +
+                    "whole-configuration, backup or token-" +
+                    "management access",
+            )
+        }
+        if (durationMs !in 1..MAXIMUM_PAIRING_DURATION_MS) {
+            throw DikcizRemoteAccessAuthException(
+                ERROR_PAIRING_INVALID,
+                "Choose how long this client may connect",
+            )
+        }
+        if (replaceTokenId != null &&
+            !Regex("[a-f0-9]{16}").matches(replaceTokenId)
+        ) {
+            throw DikcizRemoteAccessAuthException(
+                ERROR_PAIRING_INVALID, "Access token not found",
+            )
+        }
+        // Hash the discarded random password outside the lock;
+        // it is only needed when no record exists yet, and the
+        // plaintext is cleared either way.
+        val discarded = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(
+                ByteArray(TOKEN_SECRET_BYTES).also(RANDOM::nextBytes),
+            ).toCharArray()
+        val discardedVerifier = try {
+            BCrypt.withDefaults().hashToString(BCRYPT_COST, discarded)
+        } finally {
+            discarded.fill(PASSWORD_CLEAR_CHARACTER)
+        }
+        val waiting = locked(write = true) {
+            val record = when (val state = readState()) {
+                RecordState.Missing -> {
+                    val created = AuthRecord(
+                        enabled = true,
+                        verifier = discardedVerifier,
+                        tokens = emptyList(),
+                    )
+                    writeRecord(created)
+                    created
+                }
+                RecordState.Invalid -> throw DikcizRemoteAccessAuthException(
+                    ERROR_RECORD_INVALID, MESSAGE_RECORD_INVALID,
+                )
+                is RecordState.Valid -> materializeExpired(state.record)
+            }
+            if (!record.isEffectivelyEnabled(clock())) {
+                throw DikcizRemoteAccessAuthException(
+                    ERROR_PAIRING_DISABLED,
+                    "Remote access is paused. Resume it before " +
+                        "connecting a client",
+                )
+            }
+            if (replaceTokenId != null) {
+                val replaced = record.tokens.find { it.id == replaceTokenId }
+                if (replaced == null ||
+                    DikcizRemotePolicy.OWNER !in replaced.permissions
+                ) {
+                    throw DikcizRemoteAccessAuthException(
+                        ERROR_PAIRING_INVALID,
+                        "Only a full-owner token can be replaced " +
+                            "this way",
+                    )
+                }
+            }
+            val claim = PairingClaim(
+                recordPath = recordFile.absolutePath,
+                bodyHash = FrecencyPairCode.bodyHash(
+                    normalized.substring(
+                        0, FrecencyPairCode.BODY_CHARACTERS,
+                    ),
+                ),
+                name = trimmedName,
+                permissions = grants,
+                durationMs = durationMs,
+                claimExpiresAt = clock() + PAIRING_CLAIM_MS,
+                replaceTokenId = replaceTokenId,
+            )
+            synchronized(PAIRING_LOCK) {
+                pairingClaim = claim
+                pairingConnected = null
+            }
+            DikcizPairingState.Waiting(claim.name, claim.claimExpiresAt)
+        }
+        restartCallback?.invoke()
+        return waiting
+    }
+
+    /** What the pairing screen should show for this record. */
+    fun pairingState(): DikcizPairingState = synchronized(PAIRING_LOCK) {
+        val claim = pairingClaim
+        if (claim != null && claim.recordPath == recordFile.absolutePath) {
+            if (clock() < claim.claimExpiresAt) {
+                return@synchronized DikcizPairingState.Waiting(
+                    claim.name, claim.claimExpiresAt,
+                )
+            }
+            pairingClaim = null
+        }
+        val connected = pairingConnected
+        if (connected != null &&
+            connected.recordPath == recordFile.absolutePath
+        ) {
+            DikcizPairingState.Connected(
+                connected.name, connected.tokenId,
+                connected.sourceAddress, connected.connectedAt,
+            )
+        } else {
+            DikcizPairingState.Idle
+        }
+    }
+
+    /** Cancel a pending claim; a connected client is kept. */
+    fun cancelPairingClaim() {
+        synchronized(PAIRING_LOCK) {
+            if (pairingClaim?.recordPath == recordFile.absolutePath) {
+                pairingClaim = null
+            }
+        }
+    }
+
+    /** Forget the connected notice without revoking. */
+    fun dismissPairingConnected() {
+        synchronized(PAIRING_LOCK) {
+            if (pairingConnected?.recordPath == recordFile.absolutePath) {
+                pairingConnected = null
+            }
+        }
+    }
+
+    /**
+     * Disconnect the client the pairing screen is showing:
+     * revoke its token. This is the owner's remedy when the
+     * phone says connected and their client says it is not.
+     */
+    fun disconnectPairing(): Boolean {
+        val connected = synchronized(PAIRING_LOCK) {
+            val current = pairingConnected
+            if (current?.recordPath == recordFile.absolutePath) {
+                pairingConnected = null
+                current
+            } else {
+                null
+            }
+        } ?: return false
+        return try {
+            tokenCommandFromPhone(
+                JSONObject().put(KEY_ACTION, ACTION_REVOKE)
+                    .put(KEY_ID, connected.tokenId),
+            )
+            true
+        } catch (_: DikcizRemoteAccessAuthException) {
+            // Already revoked or record gone: disconnected.
+            false
+        }
+    }
+
+    /**
+     * One-tap Extend 30 days from the token manager: only the
+     * expiry date moves, from the later of now and the
+     * current expiry, so the owner's own client never has to
+     * pair again. Name, grants, enabled state and rate stay.
+     */
+    fun extendTokenFromPhone(tokenId: String): JSONObject =
+        locked(write = true) {
+            val record = requireValidRecord()
+            val index = record.tokens.indexOfFirst { it.id == tokenId }
+            if (index < 0) {
+                throw DikcizRemoteAccessAuthException(
+                    "remote_token_not_found", "Access token not found",
+                )
+            }
+            val previous = record.tokens[index]
+            if (previous.rules.expiresAt == 0L) {
+                throw DikcizRemoteAccessAuthException(
+                    ERROR_PAIRING_INVALID,
+                    "This token does not expire",
+                )
+            }
+            val extended = previous.copy(
+                rules = previous.rules.copy(
+                    expiresAt = maxOf(clock(), previous.rules.expiresAt) +
+                        EXTEND_MS,
+                ),
+            )
+            val updated = record.tokens.toMutableList()
+                .also { it[index] = extended }
+            val updatedRecord = record.copy(tokens = updated)
+            writeRecord(updatedRecord)
+            val rows = ensureLineage(updatedRecord)?.rows.orEmpty()
+            log.info(
+                "remote_token_changed",
+                mapOf(
+                    FIELD_ACTOR to ACTOR_PHONE,
+                    KEY_ACTION to "extend",
+                    KEY_ID to extended.id,
+                    KEY_PERMISSIONS to extended.permissions.sorted(),
+                    FIELD_ENABLED to extended.enabled,
+                ),
+            )
+            JSONObject().put(KEY_ACTION, "extend")
+                .put("item", metadata(updatedRecord, rows, extended))
+        }
+
+    /**
+     * First ordinary login with a client-made secret whose
+     * fingerprint matches the pending claim. Caller holds the
+     * record write lock and has already established that no
+     * stored token carries this id, the record is effectively
+     * enabled, and the secret is token-shaped. Lineage intent
+     * is durable before the token record, then committed, in
+     * the same order as ACTION_CREATE; any failure leaves no
+     * usable token. The claim is cleared by the first match.
+     */
+    // detekt: boundary - any lineage/record write failure fails the login closed and leaves no usable token
+    @Suppress("TooGenericExceptionCaught")
+    private fun consumePairingClaim(
+        record: AuthRecord,
+        tokenId: String,
+        secret: String,
+        sourceAddress: String?,
+    ): DikcizRemoteAccess? {
+        if (!pairingEnabled() || !powerModeOn()) return null
+        val claim = synchronized(PAIRING_LOCK) { pairingClaim }
+            ?: return null
+        if (claim.recordPath != recordFile.absolutePath) return null
+        if (clock() >= claim.claimExpiresAt) {
+            cancelPairingClaim()
+            return null
+        }
+        if (!FrecencyPairCode.bodiesMatch(claim.bodyHash, secret)) {
+            return null
+        }
+        if (record.tokens.size >= MAXIMUM_TOKENS) return null
+        val lineage = ensureLineage(record) ?: return null
+        val now = clock()
+        val token = TokenRecord(
+            tokenId, claim.name, claim.permissions, true, now,
+            digest(secret),
+            DikcizTokenRules(expiresAt = now + claim.durationMs),
+        )
+        var lineageRows = lineage.rows.filter { it.tokenId != tokenId } +
+            DikcizTokenLineageRow(
+                tokenId, null, committed = false, createdAt = now,
+            )
+        try {
+            lineageStore.write(lineage.copy(rows = lineageRows))
+        } catch (_: Exception) {
+            log.warn("token_lineage_unavailable", emptyMap())
+            return null
+        }
+        val updatedTokens = record.tokens
+            .filter { it.id != claim.replaceTokenId } + token
+        val updatedRecord = record.copy(tokens = updatedTokens)
+        try {
+            writeRecord(updatedRecord)
+        } catch (_: Exception) {
+            // Prepared lineage without a token is pruned on the
+            // next lineage read; the claim stays for a retry
+            // inside its ten minutes.
+            return null
+        }
+        // The token record exists now. Clear the claim even if
+        // the lineage commit fails: an uncommitted row fails
+        // closed in effectiveState, and a retained claim could
+        // never be consulted again for this existing id.
+        synchronized(PAIRING_LOCK) {
+            if (pairingClaim === claim) pairingClaim = null
+            pairingConnected = PairingConnected(
+                recordPath = recordFile.absolutePath,
+                name = claim.name,
+                tokenId = tokenId,
+                sourceAddress = sourceAddress,
+                connectedAt = now,
+            )
+        }
+        lineageRows = lineageRows.map { row ->
+            if (row.tokenId == tokenId) row.copy(committed = true) else row
+        }
+        try {
+            lineageStore.write(lineage.copy(rows = lineageRows))
+        } catch (_: Exception) {
+            log.warn("token_lineage_unavailable", emptyMap())
+            return null
+        }
+        log.info(
+            EVENT_REMOTE_PAIRING_CONNECTED,
+            mapOf(
+                FIELD_ACTOR to ACTOR_PHONE,
+                KEY_ACTION to "pair",
+                KEY_ID to tokenId,
+                KEY_PERMISSIONS to claim.permissions.sorted(),
+                FIELD_ENABLED to true,
+            ),
+        )
+        return accessFor(updatedRecord, lineageRows, token)
     }
 
     fun tokenCommandFromPhone(request: JSONObject): JSONObject = locked(write = true) {
@@ -959,6 +1346,14 @@ internal class DikcizRemoteAccessAuth(
             recordFile.absolutePath, recordFingerprint(),
             RecordState.Missing,
         )
+        synchronized(PAIRING_LOCK) {
+            if (pairingClaim?.recordPath == recordFile.absolutePath) {
+                pairingClaim = null
+            }
+            if (pairingConnected?.recordPath == recordFile.absolutePath) {
+                pairingConnected = null
+            }
+        }
         log.info(EVENT_REMOTE_AUTH_CLEARED, mapOf(FIELD_ACTOR to ACTOR_PHONE))
     }
 
@@ -1507,6 +1902,46 @@ internal class DikcizRemoteAccessAuth(
         const val ERROR_LINEAGE_UNAVAILABLE = "remote_token_lineage_unavailable"
         const val ERROR_LINEAGE_MISSING = "remote_token_lineage_missing"
         private val RECORD_LOCK = Any()
+        const val REASON_LINEAGE_UNCOMMITTED = "lineage_uncommitted"
+        const val ERROR_PAIRING_CHECK_CODE = "pairing_check_code"
+        const val ERROR_PAIRING_DISABLED = "pairing_disabled"
+        const val ERROR_PAIRING_INVALID = "pairing_invalid"
+        const val EVENT_REMOTE_PAIRING_CONNECTED =
+            "remote_pairing_connected"
+        const val PAIRING_CLAIM_MS = 10L * 60 * 1000
+        const val MAXIMUM_PAIRING_DURATION_MS =
+            366L * 24 * 60 * 60 * 1000
+        const val EXTEND_MS = 30L * 24 * 60 * 60 * 1000
+
+        /**
+         * The one pending pairing claim and the last connected
+         * notice, process-global because several auth instances
+         * share one record file, bound to that file's path so
+         * fixtures never leak claims into each other. Memory
+         * only: never persisted, never backed up, and the code
+         * is held only as a hash of its fingerprint body.
+         */
+        private val PAIRING_LOCK = Any()
+        private var pairingClaim: PairingClaim? = null
+        private var pairingConnected: PairingConnected? = null
+
+        private data class PairingClaim(
+            val recordPath: String,
+            val bodyHash: ByteArray,
+            val name: String,
+            val permissions: Set<String>,
+            val durationMs: Long,
+            val claimExpiresAt: Long,
+            val replaceTokenId: String?,
+        )
+
+        private data class PairingConnected(
+            val recordPath: String,
+            val name: String,
+            val tokenId: String,
+            val sourceAddress: String?,
+            val connectedAt: Long,
+        )
 
         private data class CachedRecord(
             val path: String,

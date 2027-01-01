@@ -35,6 +35,7 @@ internal object DikcizInstallState {
     const val PRIVATE_HOME_DIRECTORY = "home"
     private const val KEY_PLACE = "storagePlace"
     private const val KEY_POWER = "powerMode"
+    private const val KEY_PAIRING = "pairingEnabled"
     private const val KEY_GRAPH_REPLAY = "graph_replay_version"
     private const val KEY_SMART_DEFAULTS_SEEN = "smart_defaults_seen"
 
@@ -132,6 +133,17 @@ internal object DikcizInstallState {
     /** Synchronous: a stop or start that follows must already see the new value, also after a kill. */
     fun setPowerOn(context: Context, on: Boolean): Boolean =
         preferences(context).edit().putBoolean(KEY_POWER, on).commit()
+
+    /**
+     * C2: typed-code pairing is on unless the owner turned it
+     * off. Private install state only: no configuration,
+     * backup or remote command can carry the value.
+     */
+    fun pairingOn(context: Context): Boolean =
+        preferences(context).getBoolean(KEY_PAIRING, true)
+
+    fun setPairingOn(context: Context, on: Boolean): Boolean =
+        preferences(context).edit().putBoolean(KEY_PAIRING, on).commit()
 
     /** The adopted shared folder becomes this install's home. One write: either applied or not. */
     fun adoptSharedStorage(context: Context): Boolean =
