@@ -10,8 +10,7 @@
 # scripts/check-detekt-discipline.py. The baseline is never
 # regenerated in CI to hide a finding.
 #
-# Never triggers pipeline.yml release or signing paths; no
-# secrets, safe on fork PRs.
+# No secrets and no signing paths; safe on fork PRs.
 name: detekt
 
 on:

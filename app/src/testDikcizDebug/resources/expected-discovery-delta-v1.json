@@ -138,8 +138,8 @@
   ],
   "units": {
     "description:frecency_appearance_set": {
-      "unit": "PL-9.4/D29-12",
-      "discoveryChange": "discovery change: description of frecency_appearance_set names background fit and dim and the six scope=drawer organization layout keys"
+      "unit": "PL-9.4/D29-12/D3",
+      "discoveryChange": "discovery change: description of frecency_appearance_set names background fit and dim and the six scope=drawer organization layout keys; D3 (O1=B): description states mode/drawer are explicit command.appearance* grant only, never bundle authority"
     },
     "settings:gesture-action:<kind> IDs": {
       "unit": "PL-9.3",
@@ -490,8 +490,8 @@
       "discoveryChange": "answer-only; not a capture deviation"
     },
     "description:frecency_appearance_get": {
-      "unit": "PL-1.9/PL-4.2/D29-12",
-      "discoveryChange": "discovery change: appearance scope=mode and scope=drawer cells (registry 351 to 355) and description; the description names the six scope=drawer organization layout keys"
+      "unit": "PL-1.9/PL-4.2/D29-12/D3",
+      "discoveryChange": "discovery change: appearance scope=mode and scope=drawer cells (registry 351 to 355) and description; the description names the six scope=drawer organization layout keys; D3 (O1=B): description states mode/drawer are explicit command.appearance* grant only, never bundle authority"
     },
     "description:frecency_config_get": {
       "unit": "PL-2.5/PL-4.2",

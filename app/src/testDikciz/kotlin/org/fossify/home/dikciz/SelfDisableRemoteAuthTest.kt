@@ -53,6 +53,7 @@ class SelfDisableRemoteAuthTest {
                     JSONObject().put("action", "selfDisable"),
                 )
                 fail("disabled token must not resolve")
+            // detekt: disabled token must not resolve; auth refusal is the assertion
             } catch (_: DikcizRemoteAccessAuthException) {
                 // expected: auth required
             }
@@ -78,6 +79,7 @@ class SelfDisableRemoteAuthTest {
                         .put("id", otherId),
                 )
                 fail("selfDisable with an id must be rejected")
+            // detekt: selfDisable aimed at another token is rejected; rejection is the assertion
             } catch (_: DikcizAutomationRequestException) {
                 // validation: only the action field is accepted
             }
@@ -144,6 +146,7 @@ class SelfDisableRemoteAuthTest {
                     JSONObject().put("action", "selfDisable"),
                 )
                 fail("phone selfDisable must be refused")
+            // detekt: phone caller is refused selfDisable; refusal is the assertion
             } catch (_: DikcizRemoteAccessAuthException) {
                 // expected
             }
@@ -165,6 +168,7 @@ class SelfDisableRemoteAuthTest {
                         JSONObject().put("action", action),
                     )
                     fail("$action must still need the admin grant")
+                // detekt: other token actions still need the admin grant; denial is the assertion
                 } catch (_: DikcizAutomationRequestException) {
                     // grant denial (create also fails validation
                     // first; either way it does not execute)

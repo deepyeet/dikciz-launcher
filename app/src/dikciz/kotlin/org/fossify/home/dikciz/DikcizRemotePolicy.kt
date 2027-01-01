@@ -459,12 +459,18 @@ internal object DikcizRemotePolicy {
         // owner and every other token out until physical phone
         // access. Explicit grants are inert for scoped tokens.
         if (type in setOf("remoteAuthEnable", "remoteAuthDisable")) return false
-        // Appearance scope guard (get and set): themeFile is never
-        // bundle authority. Only an explicit command.appearance*
-        // grant (all-operations or .scope.themeFile) passes; a null
-        // request is catalogue visibility for the bundle scopes.
+        // Appearance scope guard (get and set): themeFile, mode
+        // and drawer are never bundle authority (O1=B, D3: the
+        // launcher.read.v5/v6 and launcher.edit.v6/v7 descriptions
+        // promise only widgetDefault/background, so those four
+        // grants must not reach mode/drawer). Only an explicit
+        // command.appearance* grant (all-operations or
+        // .scope.<scope>) passes; a null request is catalogue
+        // visibility for the bundle scopes. Full-owner tokens are
+        // unaffected (isOwner returns above).
         if (type in setOf("appearanceGet", "appearanceSet") &&
-            request?.optString("scope") == "themeFile"
+            request?.optString("scope") in
+            setOf("themeFile", "mode", "drawer")
         ) {
             return DikcizRemoteCapabilities.permits(access, type, request)
         }

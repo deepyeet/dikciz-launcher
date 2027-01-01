@@ -1,6 +1,6 @@
 # Frecency
 
-Frecency is a programmable Android launcher for one owner: fast
+Frecency is a programmable Android launcher for one owner:
 frecency-ranked app search, HTML data widgets, and a local automation
 core (typed actions, event journal, policy) that the owner
 and their own agents can drive over MCP, HTTP and WebSocket. It is a

@@ -15,6 +15,16 @@
 # target, so it can never touch a physical phone. It also
 # refuses to start without enough free disk for the
 # emulator image and snapshots.
+#
+# Storage (D4, 2027-01-02): a new install keeps its home
+# folder in private storage (files/home, readable via
+# run-as on the debug build) behind a welcome flow; shared
+# /sdcard/Frecency is adopted only by earlier installs.
+# The script therefore completes the welcome flow when it
+# appears, seeds the pre-stamp document into whichever
+# home folder the install actually uses, and clears only
+# the smart-defaults seen mirror (not pm clear, which
+# would delete the pages tree and re-enter welcome).
 set -euo pipefail
 
 AVD="${1:-muse_api35}"
@@ -83,12 +93,105 @@ grant_storage() {
 }
 
 launch() {
+    # Force-stop first: as HOME holder the app can restart
+    # itself and then ignore a seeded config pushed
+    # afterwards ("Activity not started" delivery to the
+    # running instance, migration never runs).
+    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
     adb shell am start -n "$PKG/$ACTIVITY" >/dev/null
     sleep 5
 }
 
+# Tap the centre of the first node with exactly this text.
+# Returns non-zero when the text is not on screen.
+tap_text() {
+    adb shell uiautomator dump /sdcard/window_dump.xml \
+        >/dev/null 2>&1 || return 1
+    adb pull /sdcard/window_dump.xml "$OUT/window_dump.xml" \
+        >/dev/null 2>&1 || return 1
+    local tap_xy
+    tap_xy="$(python3 - "$OUT/window_dump.xml" "$1" <<'PY'
+import re
+import sys
+
+text = open(sys.argv[1]).read()
+for match in re.finditer(
+    r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text
+):
+    if match.group(1) == sys.argv[2]:
+        x = (int(match.group(2)) + int(match.group(4))) // 2
+        y = (int(match.group(3)) + int(match.group(5))) // 2
+        print(x, y)
+        break
+PY
+)"
+    if [ -z "$tap_xy" ]; then
+        return 1
+    fi
+    # shellcheck disable=SC2086 # tap_xy is two integers from the dump
+    adb shell input tap $tap_xy
+    sleep 3
+}
+
+# A fresh install shows the welcome flow and writes no
+# config until it finishes. Walk it when present; an
+# already-set-up AVD simply has none of these texts.
+complete_welcome() {
+    tap_text "Start" || return 0
+    for _ in 1 2 3 4 5; do
+        tap_text "Next" || break
+    done
+    tap_text "Skip" || true
+    sleep 2
+}
+
+config_place() {
+    if adb shell run-as "$PKG" test -f files/home/config.json \
+            2>/dev/null; then
+        echo private
+    elif adb shell test -f /sdcard/Frecency/config.json; then
+        echo shared
+    else
+        echo none
+    fi
+}
+
 pull_config() {
-    adb pull /sdcard/Frecency/config.json "$1" >/dev/null
+    # The app may be mid-rewrite right after launch; retry
+    # until the pulled document is non-empty valid JSON.
+    local place
+    place="$(config_place)"
+    for _ in $(seq 1 15); do
+        if [ "$place" = private ]; then
+            adb shell run-as "$PKG" cat files/home/config.json \
+                >"$1" 2>/dev/null || true
+        elif [ "$place" = shared ]; then
+            adb pull /sdcard/Frecency/config.json "$1" \
+                >/dev/null 2>&1 || true
+        fi
+        if [ -s "$1" ] && python3 -m json.tool "$1" >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep 2
+        place="$(config_place)"
+    done
+    echo "could not pull a valid config.json to $1" >&2
+    return 1
+}
+
+push_config() {
+    local place
+    place="$(config_place)"
+    if [ "$place" = private ]; then
+        adb push "$1" /data/local/tmp/seed-config.json >/dev/null
+        adb shell run-as "$PKG" cp \
+            /data/local/tmp/seed-config.json files/home/config.json
+    elif [ "$place" = shared ]; then
+        adb push "$1" /sdcard/Frecency/config.json >/dev/null
+    else
+        echo "no config.json home folder to seed" >&2
+        return 1
+    fi
 }
 
 # Fresh install once, to obtain a valid starter document
@@ -97,6 +200,7 @@ adb install -r "$APK" >"$OUT/install.log"
 adb shell cmd role add-role-holder android.app.role.HOME "$PKG" || true
 grant_storage
 launch
+complete_welcome
 pull_config "$OUT/starter-config.json"
 
 # Seed a pre-stamp existing-install document: no
@@ -120,12 +224,14 @@ with open(sys.argv[2], "w") as handle:
     json.dump(root, handle, indent=2)
 PY
 
-# Clear install state (the seen mirror) so the seeded
-# document migrates, then push it as the live config.
-adb shell pm clear "$PKG" >/dev/null
-grant_storage
-adb shell mkdir -p /sdcard/Frecency
-adb push "$OUT/seed-config.json" /sdcard/Frecency/config.json >/dev/null
+# Seed it and clear only the seen mirror, so the
+# migration (not the offer) runs. Force-stop around the
+# seed so no running instance reloads it early with the
+# mirror still set.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+push_config "$OUT/seed-config.json"
+adb shell run-as "$PKG" sed -i '/smart_defaults_seen/d' \
+    shared_prefs/frecency_install_state.xml || true
 launch
 pull_config "$OUT/upgraded-config.json"
 
@@ -144,30 +250,11 @@ print("upgrade leg ok: stamp applied/pending, keyboard on")
 PY
 
 # Undo all from the notice card, found by its label.
-adb shell uiautomator dump /sdcard/window_dump.xml >/dev/null
-adb pull /sdcard/window_dump.xml "$OUT/window_dump.xml" >/dev/null
-tap_xy="$(python3 - "$OUT/window_dump.xml" <<'PY'
-import re
-import sys
-
-text = open(sys.argv[1]).read()
-for match in re.finditer(
-    r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text
-):
-    if "Undo all" in match.group(1):
-        x = (int(match.group(2)) + int(match.group(4))) // 2
-        y = (int(match.group(3)) + int(match.group(5))) // 2
-        print(x, y)
-        break
-PY
-)"
-if [ -z "$tap_xy" ]; then
+if ! tap_text "Undo all"; then
     echo "notice card Undo all not found; see $OUT/window_dump.xml" >&2
     exit 1
 fi
-# shellcheck disable=SC2086 # tap_xy is two integers from the dump
-adb shell input tap $tap_xy
-sleep 3
+sleep 2
 pull_config "$OUT/undone-config.json"
 
 python3 - "$OUT/undone-config.json" <<'PY'
@@ -179,7 +266,7 @@ with open(sys.argv[1]) as handle:
 stamp = launcher["smartDefaults"]
 assert stamp["state"] == "declined", stamp
 assert stamp["notice"] == "done", stamp
-assert launcher["drawer"].get("openKeyboard") in (False, None)
+assert launcher.get("drawer", {}).get("openKeyboard") in (False, None)
 assert launcher["drawerNavigation"]["backBehavior"] == "layered"
 print("undo leg ok: stamp declined/done, keyboard restored")
 PY
