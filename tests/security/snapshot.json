@@ -1252,6 +1252,17 @@
    "widgetAllowed": false
   },
   {
+   "bucket": "LAUNCHER.categories",
+   "policyFamily": "layoutMutation",
+   "predicate": "action=propose",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "type": "categoryManage",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "DEVICE_CONTROL.dnd",
    "policyFamily": "deviceControl",
    "predicate": "",
