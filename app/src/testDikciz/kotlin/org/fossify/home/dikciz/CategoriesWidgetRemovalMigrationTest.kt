@@ -478,7 +478,7 @@ class CategoriesWidgetRemovalMigrationTest {
 
     @Test
     fun automationCanNoLongerPlaceCategoriesWidget() {
-        assertEquals(355, DikcizCommandRegistry.CELLS.size)
+        assertEquals(356, DikcizCommandRegistry.CELLS.size)
         assertTrue(
             DikcizCommandRegistry.CELLS.none {
                 it.type == "addWidget" &&

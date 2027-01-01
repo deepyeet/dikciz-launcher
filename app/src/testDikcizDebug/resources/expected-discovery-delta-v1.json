@@ -8,7 +8,7 @@
   },
   "expected": {
     "tools": 196,
-    "registryCells": 355
+    "registryCells": 356
   },
   "tools": [
     "frecency_find_act"
@@ -47,7 +47,8 @@
     "frecency_shortcut_pin.userSerial",
     "frecency_widget_manage.topCount",
     "frecency_widget_manage.showSearch",
-    "frecency_remote_auth_enable.durationMinutes"
+    "frecency_remote_auth_enable.durationMinutes",
+    "frecency_category_manage.proposals"
   ],
   "descriptions": [
     "frecency_snapshot",
@@ -81,7 +82,8 @@
     "frecency_shell",
     "frecency_shell_stream",
     "frecency_remote_auth_enable",
-    "frecency_remote_auth_status"
+    "frecency_remote_auth_status",
+    "frecency_category_manage"
   ],
   "answerOnly": [
     "compact answer compact",
@@ -136,7 +138,9 @@
     "frecency_appearance_get result backBehavior",
     "frecency_remote_auth_status result enabledUntil",
     "frecency_frecency_explain shadowEval lessInfluenced pairedCandidates",
-    "frecency_frecency_explain shadowEval influenced pairedCandidates"
+    "frecency_frecency_explain shadowEval influenced pairedCandidates",
+    "frecency_category_manage action=propose result proposed",
+    "frecency_category_manage action=propose result skipped"
   ],
   "units": {
     "description:frecency_appearance_set": {
@@ -508,8 +512,8 @@
       "discoveryChange": "discovery change: DW-1 categories widget removal (addWidget widgetType=categories cell removed, registry 355 to 354; frecency_widget_manage topCount/showSearch removed; descriptions of frecency_add_widget, frecency_layout_apply, frecency_categories_list, frecency_widget_manage, frecency_backup_preview, frecency_backup_restore, frecency_config_replace, frecency_config_seed name the migration; frecency_launcher_catalogue widgetTypes drops categories)"
     },
     "description:frecency_category_suggest": {
-      "unit": "NS-4/DW-7",
-      "discoveryChange": "discovery change: description of frecency_category_suggest (evidenceTier, ordinal score/confidence, suggest-only, pinned/dismissed suppression); DW-7 classifier v2 sources, seven evidenceTier values and dontLearn/archived exclusion"
+      "unit": "NS-4/DW-7/C4",
+      "discoveryChange": "discovery change: description of frecency_category_suggest (evidenceTier, ordinal score/confidence, suggest-only, pinned/dismissed suppression); DW-7 classifier v2 sources, seven evidenceTier values and dontLearn/archived exclusion; C4 propose-for-owner-review instead of direct assign for launcher.edit.v7"
     },
     "description:frecency_frecency_explain": {
       "unit": "NS-5/D29-16 review",
@@ -610,6 +614,22 @@
     "frecency_frecency_explain shadowEval influenced pairedCandidates": {
       "unit": "C6",
       "discoveryChange": "answer-only; not a capture deviation: pairedCandidates gains lessInfluenced and influenced launch-source groups that partition the trials and sum to the totals"
+    },
+    "frecency_category_manage.proposals": {
+      "unit": "C4",
+      "discoveryChange": "discovery change: frecency_category_manage action=propose with proposals [{component, reason}]; new registry cell categoryManage(action=propose), registry 355 to 356; new permission name command.categoryManage.action.propose; launcher.edit.v7 narrowed to propose-only for categories"
+    },
+    "description:frecency_category_manage": {
+      "unit": "C4",
+      "discoveryChange": "discovery change: description of frecency_category_manage names action=propose, owner Review suggestions apply, and launcher.edit.v7 propose-only narrowing"
+    },
+    "frecency_category_manage action=propose result proposed": {
+      "unit": "C4",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "frecency_category_manage action=propose result skipped": {
+      "unit": "C4",
+      "discoveryChange": "answer-only; not a capture deviation"
     }
   }
 }

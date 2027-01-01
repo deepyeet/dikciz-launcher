@@ -205,6 +205,10 @@ internal object DikcizCommandRegistry {
         cell("categoryManage", "action=delete", "LAUNCHER.categories", false, false, false, "standard", "standard", "layoutMutation"),
         cell("categoryManage", "action=assign", "LAUNCHER.categories", false, false, false, "standard", "standard", "layoutMutation"),
         cell("categoryManage", "action=unassign", "LAUNCHER.categories", false, false, false, "standard", "standard", "layoutMutation"),
+        // C4: propose writes only the private proposal store;
+        // nothing is filed until the owner applies it in
+        // Review suggestions. Not safe-mode, not read-only.
+        cell("categoryManage", "action=propose", "LAUNCHER.categories", false, false, false, "standard", "standard", "layoutMutation"),
         cell("dndGet", "", "DEVICE_CONTROL.dnd", false, true, true, "standard", "standard", "deviceControl"),
         cell("dndSet", "", "DEVICE_CONTROL.dnd", false, false, false, "standard", "standard", "deviceControl"),
         cell("chromeSet", "", "LAUNCHER.chrome", false, false, false, "standard", "standard", "layoutMutation"),

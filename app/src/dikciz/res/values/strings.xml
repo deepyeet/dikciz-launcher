@@ -516,6 +516,7 @@
     <string name="dikciz_category_review_apply">Apply selected (%1$d)</string>
     <string name="dikciz_category_review_dismiss">Dismiss</string>
     <string name="dikciz_category_review_new">New category</string>
+    <string name="dikciz_category_review_agent">Agent · %1$s</string>
     <string name="dikciz_category_review_applied">Added %1$d apps to categories</string>
     <string name="dikciz_category_review_loading">Looking at your ungrouped apps…</string>
     <string name="dikciz_category_review_failed">Your apps could not be read. Nothing changed.</string>

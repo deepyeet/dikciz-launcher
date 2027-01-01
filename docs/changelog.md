@@ -7,6 +7,25 @@ nav_order: 10
 
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- **Agent category proposals.** A limited token with
+  `launcher.edit.v7` can no longer create, rename,
+  delete, assign or unassign categories directly. It
+  proposes memberships instead
+  (`frecency_category_manage` action `propose`, up to
+  200 apps with a short reason each), and the rows wait
+  in **Review suggestions** with an **Agent** badge and
+  the client's name until you apply them; Undo works as
+  before. Proposals expire after 14 days, are withdrawn
+  when their token expires, is disabled or is revoked,
+  and are excluded from backups. Full-owner tokens and
+  explicit `command.categoryManage.action.*` grants
+  keep direct writes. This adds one registry cell,
+  `categoryManage(action=propose)`.
+
 ## [0.120.0] - 2026-12-31
 
 ### Added

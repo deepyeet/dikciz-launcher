@@ -528,6 +528,10 @@ internal data class DikcizCategorySuggestion(
     val tier: DikcizCategoryTierV2 = DikcizCategoryTierV2.NONE,
     /** See [DikcizCategoryVerdict.coUsed]; for the review badge only. */
     val coUsed: Boolean = false,
+    /** C4: proposing client's name; null for classifier rows. */
+    val agentClient: String? = null,
+    /** C4: stored proposal row id; null for classifier rows. */
+    val agentProposalId: String? = null,
 ) {
     /** The category this suggestion would add the app to. */
     val targetTitle: String?

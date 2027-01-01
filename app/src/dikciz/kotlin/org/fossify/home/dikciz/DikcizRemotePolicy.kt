@@ -29,7 +29,26 @@ internal class DikcizRemoteAccess(
     fun requireCommand(type: String, request: JSONObject? = null) {
         requireCurrent()
         if (!DikcizRemotePolicy.permits(this, type, request) || !rules.permits(type, request)) {
-            throw DikcizAutomationRequestException(DikcizRemotePolicy.ERROR_DENIED, "This token does not grant access to this operation. Read remoteAccessInfo for grants.")
+            // C4: a direct category write refused for a
+            // propose-only bundle names the missing grant.
+            val action = request?.optString(
+                DikcizAutomationControlPlane.KEY_ACTION,
+            ).orEmpty()
+            val detail = if (
+                type == "categoryManage" && action.isNotBlank() &&
+                action != "propose" && !isOwner
+            ) {
+                "Direct category changes need the owner or " +
+                    "explicit command.categoryManage.action.$action; " +
+                    "launcher.edit.v7 may only propose " +
+                    "(action=propose) for owner review."
+            } else {
+                "This token does not grant access to this " +
+                    "operation. Read remoteAccessInfo for grants."
+            }
+            throw DikcizAutomationRequestException(
+                DikcizRemotePolicy.ERROR_DENIED, detail,
+            )
         }
     }
     fun toJson() = rules.write(JSONObject().put(DikcizRemotePolicy.KEY_ID, id).put(DikcizRemotePolicy.KEY_NAME, name).put("owner", isOwner)
@@ -247,7 +266,7 @@ internal object DikcizRemotePolicy {
             "frecency_gestures_get", "frecency_search_providers_get", "frecency_profiles_list",
             "frecency_logging_get", "frecency_limits_get", "frecency_appearance_get", "frecency_control_ports_get",
             "frecency_categories_list", "frecency_category_suggest"),
-        grant(PERMISSION_LAUNCHER_EDIT_V7, "Edit launcher structure, settings and app categories", "Everything launcher.edit.v6 permits, plus reading app categories, membership suggestions, and creating, renaming, deleting and assigning apps to categories with frecency_category_manage. launcher.edit.v6 and earlier are unchanged.",
+        grant(PERMISSION_LAUNCHER_EDIT_V7, "Edit launcher structure, settings and app categories", "Everything launcher.edit.v6 permits, plus reading app categories, membership suggestions, and proposing category memberships with frecency_category_manage action=propose for the owner to apply in Review suggestions. It no longer creates, renames, deletes, assigns or unassigns categories directly; that needs the owner or an explicit command.categoryManage.action.* grant. launcher.edit.v6 and earlier are unchanged.",
             "frecency_home_get", "frecency_widget_get", "frecency_launcher_catalogue", "frecency_provider_catalogue",
             "frecency_app_catalogue", "frecency_config_validate", "frecency_page_manage", "frecency_widget_manage",
             "frecency_theme_apply", "frecency_provider_manage", "frecency_add_widget", "frecency_grid_set",
@@ -473,6 +492,21 @@ internal object DikcizRemotePolicy {
             setOf("themeFile", "mode", "drawer")
         ) {
             return DikcizRemoteCapabilities.permits(access, type, request)
+        }
+        // C4 (O3): categoryManage direct writes are no
+        // longer bundle authority. A limited token holding
+        // launcher.edit.v7 may propose (action=propose, via
+        // the bundle check below); create, rename, delete,
+        // assign and unassign need an explicit
+        // command.categoryManage.action.* grant. A null
+        // request is catalogue visibility for propose.
+        // Full-owner tokens returned above.
+        if (type == "categoryManage" && request != null &&
+            request.optString(KEY_ACTION) != "propose"
+        ) {
+            return DikcizRemoteCapabilities.permits(
+                access, type, request,
+            )
         }
         // T8: the files search collection is files.read.v2 only.
         // search.read, files.read and the all-operations explicit
@@ -720,6 +754,27 @@ internal object DikcizRemotePolicy {
                     "Disable your own access token (action selfDisable, no arguments). " +
                         "Descendants are effectively disabled; the owner can re-enable. " +
                         "Token administration needs an explicit grant this token does not hold.",
+                )
+            }
+            if (!explicit && type == "categoryManage" &&
+                PERMISSION_LAUNCHER_EDIT_V7 in access.permissions
+            ) {
+                // C4: do not advertise direct writes this
+                // bundle no longer permits.
+                properties.getJSONObject(KEY_ACTION)
+                    .put("enum", JSONArray(listOf("propose")))
+                tool.put(
+                    "description",
+                    "Propose category memberships for the owner " +
+                        "to apply in Review suggestions " +
+                        "(action=propose only: categoryId for an " +
+                        "existing category or title for a new " +
+                        "one, plus proposals of {component, " +
+                        "reason}). Proposing changes nothing by " +
+                        "itself. Direct create, rename, delete, " +
+                        "assign and unassign need the owner or " +
+                        "an explicit " +
+                        "command.categoryManage.action.* grant.",
                 )
             }
             if (name == "frecency_restart" && PERMISSION_LAUNCHER_SAFE_MODE in access.permissions &&

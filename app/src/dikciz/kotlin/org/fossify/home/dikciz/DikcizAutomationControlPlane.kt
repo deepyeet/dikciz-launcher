@@ -1877,10 +1877,86 @@ internal class DikcizAutomationControlPlane(
                 }
                 components()
             }
+            ACTION_PROPOSE -> {
+                // C4: propose-only for launcher.edit.v7.
+                // One category (existing categoryId, or title
+                // for a new one) and up to 200 apps, each
+                // with a reason of up to 200 characters.
+                // Nothing is filed until the owner applies
+                // the rows in Review suggestions.
+                request.requireOnlyFields(
+                    setOf(
+                        KEY_ACTION, KEY_CATEGORY_ID, KEY_TITLE,
+                        KEY_PROPOSALS,
+                        KEY_EXPECTED_CONFIG_REVISION,
+                    ),
+                    "categoryManage propose",
+                )
+                if (request.has(KEY_CATEGORY_ID) ==
+                    request.has(KEY_TITLE)
+                ) {
+                    throw DikcizAutomationRequestException(
+                        ERROR_VALIDATION_FAILED,
+                        "categoryManage propose requires exactly " +
+                            "one of categoryId (existing " +
+                            "category) or title (new category)",
+                    )
+                }
+                if (request.has(KEY_CATEGORY_ID)) categoryId()
+                if (request.has(KEY_TITLE)) {
+                    validateWidgetTitle(request)
+                }
+                val proposals = request.requireArray(KEY_PROPOSALS)
+                if (proposals.length() !in
+                    1..DikcizCategoryProposals.MAXIMUM_PER_PROPOSE
+                ) {
+                    throw DikcizAutomationRequestException(
+                        ERROR_VALIDATION_FAILED,
+                        "proposals must contain 1 to " +
+                            "${DikcizCategoryProposals.MAXIMUM_PER_PROPOSE} apps",
+                    )
+                }
+                for (index in 0 until proposals.length()) {
+                    val entry = proposals.optJSONObject(index)
+                        ?: throw DikcizAutomationRequestException(
+                            ERROR_VALIDATION_FAILED,
+                            "proposals[$index] must be an object " +
+                                "with component and reason",
+                        )
+                    entry.requireOnlyFields(
+                        setOf(KEY_COMPONENT, KEY_REASON),
+                        "categoryManage propose proposals[$index]",
+                    )
+                    if (parseComponent(entry.opt(KEY_COMPONENT)) ==
+                        null
+                    ) {
+                        throw DikcizAutomationRequestException(
+                            ERROR_VALIDATION_FAILED,
+                            "proposals[$index].component must be " +
+                                "an Android component",
+                        )
+                    }
+                    if (entry.has(KEY_REASON)) {
+                        val reason = entry.opt(KEY_REASON)
+                        if (reason !is String ||
+                            reason.length >
+                            DikcizCategoryProposals
+                                .MAXIMUM_REASON_CHARACTERS
+                        ) {
+                            throw DikcizAutomationRequestException(
+                                ERROR_VALIDATION_FAILED,
+                                "proposals[$index].reason must " +
+                                    "be at most " +
+                                    "${DikcizCategoryProposals.MAXIMUM_REASON_CHARACTERS} characters",
+                            )
+                        }
+                    }
+                }
+            }
             else -> throw DikcizAutomationRequestException(
                 ERROR_VALIDATION_FAILED,
                 "action must be create, rename, delete, assign, " +
-                    "or unassign",
+                    "unassign, or propose",
             )
         }
         validateExpectedRevision(request)
@@ -3233,6 +3309,8 @@ internal class DikcizAutomationControlPlane(
         const val KEY_PATCH = "patch"
         const val KEY_PROFILE_ID = "profileId"
         const val KEY_CATEGORY_ID = "categoryId"
+        const val KEY_PROPOSALS = "proposals"
+        const val KEY_REASON = "reason"
         const val KEY_TOP_COUNT = "topCount"
         const val KEY_SHOW_SEARCH = "showSearch"
         const val KEY_PROVIDER_ID = "providerId"
@@ -3259,6 +3337,7 @@ internal class DikcizAutomationControlPlane(
         const val ACTION_RECONFIGURE = "reconfigure"
         const val ACTION_ASSIGN = "assign"
         const val ACTION_UNASSIGN = "unassign"
+        const val ACTION_PROPOSE = "propose"
         const val WIDGET_TYPE_HTML = "html"
         const val WIDGET_TYPE_SUGGESTIONS = "suggestions"
         const val MAXIMUM_ACTION_CHARACTERS = 32

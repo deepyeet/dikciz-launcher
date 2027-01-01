@@ -30,6 +30,7 @@ import org.fossify.home.dikciz.DikcizBridges
 import org.fossify.home.dikciz.DikcizCategories
 import org.fossify.home.dikciz.DikcizCategoriesConfiguration
 import org.fossify.home.dikciz.DikcizCategoryOrganization
+import org.fossify.home.dikciz.DikcizCategoryProposals
 import org.fossify.home.dikciz.DikcizDrawerOrganization
 import org.fossify.home.dikciz.DrawerAppSortMode
 import org.fossify.home.dikciz.DrawerBrowseMode
@@ -172,6 +173,8 @@ internal class DrawerHost(
         val hiddenPackages: Set<String>,
         val dontLearnPackages: Set<String>,
         val appGeneration: Int,
+        // C4: a new agent proposal must relight the pill.
+        val proposalsStamp: String = "",
     )
 
     private var cachedCategoryPill: Pair<CategoryPillKey, Boolean>? =
@@ -1084,6 +1087,9 @@ internal class DrawerHost(
             hiddenPackages = configuration.frecency.hiddenPackages,
             dontLearnPackages = configuration.frecency.dontLearnPackages,
             appGeneration = activity.appCatalogueGeneration,
+            proposalsStamp = DikcizCategoryProposals.stamp(
+                activity.filesDir,
+            ),
         )
         cachedCategoryPill?.let { (cachedKey, value) ->
             if (cachedKey == key) {
@@ -1107,6 +1113,7 @@ internal class DrawerHost(
                 // D29-3: the entry point shows whenever
                 // ungrouped apps exist, not only when the
                 // classifier has a confident suggestion.
+                val now = System.currentTimeMillis()
                 !categoryReview(
                     configuration = configuration,
                     apps = apps,
@@ -1114,6 +1121,15 @@ internal class DrawerHost(
                     evidence = activity.categoryEvidence(
                         configuration, apps,
                     ),
+                    agentProposals =
+                        DikcizCategoryProposals.live(
+                            DikcizCategoryProposals.file(
+                                activity.filesDir,
+                            ),
+                            now,
+                            activity.remoteAccessAuth
+                                .liveTokenIds(now),
+                        ),
                 ).isEmpty
             }.getOrNull()
             activity.mainHandler.post {

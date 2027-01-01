@@ -926,6 +926,10 @@ internal fun DikcizHomeActivity.layoutApplyAutomation(command: DikcizAutomationC
                 )
             }
         }
+        // C4: a scoped token without an explicit direct
+        // category grant cannot rewrite categories through
+        // app-group tiles or pages in a layout batch.
+        updated = DikcizCategoryFreeze.freeze(current, updated, actor)
         val afterDocument = homeConfigStore.configurationDocument(updated)
         // Strict whole-result validation before any save.
         homeConfigStore.validateConfigurationDocument(afterDocument)
@@ -4225,6 +4229,123 @@ internal fun DikcizHomeActivity.categorySuggestAutomation(
         .put("configRevision", t4Revision(configuration))
 }
 
+/**
+ * C4 propose: store waiting rows, change no category.
+ * The reply counts accepted and skipped apps; skipped
+ * hidden, archived and don't-learn apps are counted
+ * without being named, and no other client's proposal
+ * (or reason) is ever returned.
+ */
+internal fun DikcizHomeActivity.categoryProposeAutomation(
+    command: DikcizAutomationCommand,
+): JSONObject {
+    val request = command.request
+    val configuration = t4Configuration()
+    val expectedRevision = request.optString(
+        DikcizAutomationControlPlane.KEY_EXPECTED_CONFIG_REVISION,
+    ).takeIf { it.isNotBlank() }
+    val revision = t4Revision(configuration)
+    if (expectedRevision != null && expectedRevision != revision) {
+        throw DikcizAutomationRequestException(
+            "config_revision_conflict",
+            "Configuration is at revision $revision, not " +
+                "the expected $expectedRevision; re-read and retry",
+        )
+    }
+    val categories = DikcizCategories.effective(configuration)
+    val categoryId = request.optString(
+        DikcizAutomationControlPlane.KEY_CATEGORY_ID,
+    ).takeIf { request.has(DikcizAutomationControlPlane.KEY_CATEGORY_ID) }
+    val existing = categoryId?.let { id ->
+        categories.firstOrNull { it.id == id }
+            ?: throw launcherFailure(
+                "category_not_found",
+                "Category $id does not exist",
+            )
+    }
+    val title = existing?.title ?: request.getString(
+        DikcizAutomationControlPlane.KEY_TITLE,
+    ).trim()
+    if (title.isEmpty() || title.length >
+        DikcizCategoriesConfiguration.MAXIMUM_TITLE_CHARACTERS
+    ) {
+        throw launcherFailure(
+            "validation_failed",
+            "title must be 1 to " +
+                "${DikcizCategoriesConfiguration.MAXIMUM_TITLE_CHARACTERS} characters",
+        )
+    }
+    val proposals = request.getJSONArray(
+        DikcizAutomationControlPlane.KEY_PROPOSALS,
+    )
+    val now = System.currentTimeMillis()
+    val access = command.access
+        ?: command.actor?.effective?.access
+    val rows = mutableListOf<DikcizCategoryProposal>()
+    var skipped = 0
+    val seen = mutableSetOf<String>()
+    for (index in 0 until proposals.length()) {
+        val entry = proposals.getJSONObject(index)
+        val component = entry.getString(
+            DikcizAutomationControlPlane.KEY_COMPONENT,
+        )
+        if (!seen.add(dikcizCopyKey(component))) {
+            skipped += 1
+            continue
+        }
+        if (DikcizCategoryProposals.skipReason(
+                configuration, categoryId, title, component,
+                packageName,
+            ) != null
+        ) {
+            skipped += 1
+            continue
+        }
+        rows += DikcizCategoryProposal(
+            id = DikcizCategoryProposals.newId(),
+            tokenId = access?.id,
+            clientName = access?.name ?: "Owner",
+            categoryId = categoryId,
+            categoryTitle = title,
+            component = component,
+            reason = DikcizCategoryProposals.sanitizeReason(
+                entry.optString(
+                    DikcizAutomationControlPlane.KEY_REASON,
+                ),
+            ),
+            createdAt = now,
+            expiresAt = now +
+                DikcizCategoryProposals.EXPIRY_MILLISECONDS,
+        )
+    }
+    if (rows.isNotEmpty()) {
+        val stored = DikcizCategoryProposals.add(
+            DikcizCategoryProposals.file(filesDir),
+            rows, now, remoteAccessAuth.liveTokenIds(now),
+        ) ?: throw launcherFailure(
+            "validation_failed",
+            "at most ${DikcizCategoryProposals.MAXIMUM_ROWS} " +
+                "category proposals may wait for review; " +
+                "this proposal was not stored",
+        )
+        check(stored.size >= rows.size)
+    }
+    return JSONObject()
+        .put(
+            DikcizAutomationControlPlane.KEY_ACTION,
+            DikcizAutomationControlPlane.ACTION_PROPOSE,
+        )
+        .put(
+            DikcizAutomationControlPlane.KEY_CATEGORY_ID,
+            categoryId ?: JSONObject.NULL,
+        )
+        .put(DikcizAutomationControlPlane.KEY_TITLE, title)
+        .put("proposed", rows.size)
+        .put("skipped", skipped)
+        .put("changed", false)
+        .put("configRevision", revision)
+}
+
 internal fun DikcizHomeActivity.categoryManageAutomation(
     command: DikcizAutomationCommand,
 ): JSONObject {
@@ -4232,6 +4353,9 @@ internal fun DikcizHomeActivity.categoryManageAutomation(
     val action = request.getString(
         DikcizAutomationControlPlane.KEY_ACTION,
     )
+    if (action == DikcizAutomationControlPlane.ACTION_PROPOSE) {
+        return categoryProposeAutomation(command)
+    }
     var resultCategoryId: String? = null
     var changed = false
     val (_, updated) = t4Mutate(
