@@ -129,6 +129,7 @@ class FrecencyPackagesTest {
         try {
             FrecencyPackages.running(null)
             fail("running(null) must fail instead of guessing a name")
+        // detekt: expected refusal when no context is available
         } catch (_: IllegalStateException) {
             // expected: no guessed source package
         }

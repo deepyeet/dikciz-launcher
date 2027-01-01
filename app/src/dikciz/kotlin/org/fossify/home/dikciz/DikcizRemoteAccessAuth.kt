@@ -740,7 +740,9 @@ internal class DikcizRemoteAccessAuth(
                     .put(KEY_ID, connected.tokenId),
             )
             true
+        // detekt: boundary - already revoked or record gone means disconnected
         } catch (_: DikcizRemoteAccessAuthException) {
+            // detekt: boundary - already revoked or record gone means disconnected
             // Already revoked or record gone: disconnected.
             false
         }
@@ -836,6 +838,7 @@ internal class DikcizRemoteAccessAuth(
             )
         try {
             lineageStore.write(lineage.copy(rows = lineageRows))
+        // detekt: boundary - lineage intent failure fails the pairing login closed
         } catch (_: Exception) {
             log.warn("token_lineage_unavailable", emptyMap())
             return null
@@ -845,6 +848,7 @@ internal class DikcizRemoteAccessAuth(
         val updatedRecord = record.copy(tokens = updatedTokens)
         try {
             writeRecord(updatedRecord)
+        // detekt: boundary - record write failure leaves no token and keeps the claim for retry
         } catch (_: Exception) {
             // Prepared lineage without a token is pruned on the
             // next lineage read; the claim stays for a retry
@@ -870,6 +874,7 @@ internal class DikcizRemoteAccessAuth(
         }
         try {
             lineageStore.write(lineage.copy(rows = lineageRows))
+        // detekt: boundary - lineage commit failure leaves the token uncommitted and fail-closed
         } catch (_: Exception) {
             log.warn("token_lineage_unavailable", emptyMap())
             return null

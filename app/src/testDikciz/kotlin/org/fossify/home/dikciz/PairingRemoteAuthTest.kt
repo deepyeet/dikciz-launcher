@@ -199,6 +199,7 @@ class PairingRemoteAuthTest {
             try {
                 fixture.begin(FrecencyPairCode.codeForToken(token)!!)
                 fail("paused auth must refuse pairing")
+            // detekt: expected refusal in pairing test
             } catch (_: DikcizRemoteAccessAuthException) {
                 // expected
             }
@@ -213,6 +214,7 @@ class PairingRemoteAuthTest {
             try {
                 fixture.begin(FrecencyPairCode.codeForToken(token)!!)
                 fail("power mode off must refuse pairing")
+            // detekt: expected refusal in pairing test
             } catch (_: DikcizRemoteAccessAuthException) {
                 // expected
             }
@@ -223,6 +225,7 @@ class PairingRemoteAuthTest {
             try {
                 fixture.begin(FrecencyPairCode.codeForToken(token)!!)
                 fail("pairing switch off must refuse pairing")
+            // detekt: expected refusal in pairing test
             } catch (_: DikcizRemoteAccessAuthException) {
                 // expected
             }
@@ -319,6 +322,7 @@ class PairingRemoteAuthTest {
                         DikcizPairingChoice.DAY_MS,
                     )
                     fail("grants $grants must be refused")
+                // detekt: expected refusal in pairing test
                 } catch (_: DikcizRemoteAccessAuthException) {
                     // expected
                 }
