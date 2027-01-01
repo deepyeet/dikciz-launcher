@@ -849,9 +849,16 @@
   {
     "aliases": "",
     "id": "library/backups/5/0",
+    "text": "## Comparing two backups\n\nOn a development machine, two archives can be compared without\nprinting their contents. The comparison decrypts both with the\npassword from the environment and reports only the names of\ndiffering keys, never values:\n\n```sh\nFRECENCY_BACKUP_A=first.frecency-backup \\\nFRECENCY_BACKUP_B=second.frecency-backup \\\nFRECENCY_BACKUP_PASSWORD='...' \\\nFRECENCY_BACKUP_COMPARE_MODE=move \\\nmake backup-compare\n```\n\n`move` is strict: the second backup must equal the first\nexcept creation time, archive id, source app, the re-enable\nlist, the omitted list and Android widget ids. `week` also\nallows launch-history files that still load and do not shrink\n(unless the launch-event log was at its cap), saved widget\nstate, and category entries added during the week; every\nother difference is listed by name to confirm. The output\nnames keys and file paths from your own backup, so treat it\nas private.",
+    "title": "Encrypted backup and restore: Comparing two backups",
+    "uri": "frecency://docs/library/backups/5/0"
+  },
+  {
+    "aliases": "",
+    "id": "library/backups/6/0",
     "text": "## On the phone\n",
     "title": "Encrypted backup and restore: On the phone",
-    "uri": "frecency://docs/library/backups/5/0"
+    "uri": "frecency://docs/library/backups/6/0"
   },
   {
     "aliases": "",
@@ -2627,23 +2634,44 @@
   {
     "aliases": "",
     "id": "library/dependency-licenses/1/0",
-    "text": "# Image recognition dependencies\n\nFrecency source retains its project license. The image-recognition feature additionally bundles Google's ML Kit text-recognition:16.0.1 and barcode-scanning:17.3.0 SDKs, models and their transitive Android dependencies. These are subject to [ML Kit terms and privacy](https://developers.google.com/ml-kit/terms) and incorporated Google API terms. Do not describe the bundled models as GPL source.\n\nRecognition processes image input and results on the device. Google states that the SDK can contact its servers for maintenance information and sends performance/utilization metrics. This is separate from image uploads. Frecency does not upload images through imageRecognize or documentScan. [Google's installation documentation](https://developers.google.com/ml-kit/tips/installation-paths) describes bundled model behavior.\n\nPinned direct AAR checksums are verified by the Frecency Gradle dependency check. Build integration is kept in the flavor dependencies and matching upstream overlay. The optional fixture regeneration command fetches a SHA-pinned MIT-licensed Nayuki QR generator; its source header is retained in the verified cache. Committed PNG fixtures need no generator download during ordinary live tests.\n\nThe flavor's ProGuard rules preserve ML Kit registrar constructors referenced through manifest metadata. Run recognition against the minified APK when checking a release; compilation does not exercise registrar loading.",
-    "title": "Image recognition dependencies",
+    "text": "# Dependency licences and notices\n\nFrecency is free software under the GNU General Public License,\nversion 3; see `LICENSE` and `NOTICE` in the repository root.\nThis page inventories the third-party code and assets that ship\nin the APK, checked against the resolved\n`dikcizReleaseRuntimeClasspath` dependency graph and the POM\nlicence metadata of the resolved artifacts. Reproduce the\ninventory with:\n\n```sh\n./gradlew :app:dependencies --configuration dikcizReleaseRuntimeClasspath\n```\n\nNo Google ML Kit SDK, model or Google Play services library is\nbundled. An earlier version of this page claimed otherwise; the\nimage-recognition code that used ML Kit was removed in 0.53.0\nand no build file references it.",
+    "title": "Dependency licences and notices",
     "uri": "frecency://docs/library/dependency-licenses/1/0"
   },
   {
     "aliases": "",
     "id": "library/dependency-licenses/2/0",
-    "text": "## Vendored Tasker project (tasker-mcp)\n\nThe Tasker config proxy (0.99.0 reads, 0.100.0 gated writes) ships a vendored, modified\ncopy of the phone project from\n[pmaxhogan/tasker-mcp](https://github.com/pmaxhogan/tasker-mcp),\npinned at commit `e45e576e2392841e6f1e2101c201fb9208aa6774`,\nunder the MIT License, Copyright (c) 2026 Max Hogan. The\nvendored files live in `third_party/tasker-mcp/` (LICENSE,\nNOTICE, `TaskerMCP.prj.xml`, `js/*.js`); the same XML ships in\nthe APK at `assets/tasker/TaskerMCP.prj.xml`, with the MIT text\nat `assets/licenses/tasker-mcp-MIT.txt`. Modifications: the\n`%TaskerMCP_AllowRemote` bypass and the emulator\nshared-storage token write are removed, mutating HTTP routes\nanswer 405 except `/import` and `/config` in asset v2\n(project version `1-frecency-rw1`; v1 was read-only,\n`1-frecency-ro1`), and MIT headers are added to the JavaScript\nsources. HTTP Request event and Set Clipboard arg layouts\nderive from dceluis/tasker-mcp (MIT, Copyright (c) 2025 Luis\nSanchez). No upstream server code, action-spec data, fixtures\nor docs corpus is vendored, so no other upstream notices\napply. The vendored files remain MIT-licensed and are not\nrelicensed under Frecency's GPL-3.0. See\n`third_party/tasker-mcp/NOTICE` for the full record and the\nupdate procedure (re-audit the `tasker/` diff before bumping\nthe pin).",
-    "title": "Image recognition dependencies: Vendored Tasker project (tasker-mcp)",
+    "text": "## Upstream base\n\n| Component | Version | Licence |\n|---|---|---|\n| Fossify Launcher (base in `app/src/main`) | forked | GPL-3.0 |\n| Dikciz launcher fork (descended from) | forked | GPL-3.0 |\n| Fossify Commons (`org.fossify:commons`) | 6.1.6 | GPL-3.0 |",
+    "title": "Dependency licences and notices: Upstream base",
     "uri": "frecency://docs/library/dependency-licenses/2/0"
   },
   {
     "aliases": "",
     "id": "library/dependency-licenses/3/0",
-    "text": "## Embedded tsnet node (tailscale.com)\n\nThe optional embedded Tailscale node (`tsnet/`, built into\n`app/libs/tsnetmobile.aar` by `scripts/build-tsnet-aar.sh` for\n`android/arm64`, API 26) links `tailscale.com v1.106.7` (pinned\nin `tsnet/go.mod`), Copyright (c) 2020 Tailscale Inc &\ncontributors, under the BSD 3-Clause License. The full license\ntext ships in the module (`LICENSE` in the `tailscale.com`\nmodule) and applies to the Go code compiled into the AAR; it\ndoes not relicense Frecency's own code. Transitive Go module\ndependencies are pinned by `tsnet/go.mod`/`tsnet/go.sum` and\ncarry their own upstream notices in their modules.",
-    "title": "Image recognition dependencies: Embedded tsnet node (tailscale.com)",
+    "text": "## Direct runtime dependencies\n\nDeclared in `app/build.gradle.kts` and `gradle/libs.versions.toml`\nfor the `dikciz` flavour:\n\n| Component | Version | Licence |\n|---|---|---|\n| AndroidX Room (`androidx.room:room-runtime`, `room-ktx`) | 2.8.4 | Apache-2.0 |\n| AndroidX RecyclerView (`androidx.recyclerview:recyclerview`) | 1.2.1 | Apache-2.0 |\n| Kotlinx Coroutines (`org.jetbrains.kotlinx:kotlinx-coroutines-android`) | 1.10.2 | Apache-2.0 |\n| Favre BCrypt (`at.favre.lib:bcrypt`, with `at.favre.lib:bytes` 1.5.0) | 0.10.2 | Apache-2.0 |\n| Shizuku API and provider (`dev.rikka.shizuku:api`, `provider`, `aidl`, `shared`) | 13.1.5 | MIT |\n\nThe Shizuku and RecyclerView artifacts are additionally pinned\nby SHA-256 in `app/build.gradle.kts` and verified at build time.",
+    "title": "Dependency licences and notices: Direct runtime dependencies",
     "uri": "frecency://docs/library/dependency-licenses/3/0"
+  },
+  {
+    "aliases": "",
+    "id": "library/dependency-licenses/4/0",
+    "text": "## Transitive runtime dependencies\n\nEverything else in the APK arrives transitively, mostly through\nFossify Commons. By licence family, from the resolved graph:\n\n- **Apache-2.0** — AndroidX (activity, appcompat, compose,\n  core, fragment, lifecycle, savedstate, sqlite and the rest),\n  Material Components 1.13.0, Accompanist 0.25.1, Kotlin\n  standard library 2.3.10, Kotlinx serialization, Gson 2.13.2,\n  Jackson Core 2.21.0, FreeMarker 2.3.34, Joda-Time 2.14.0,\n  RxJava 1.3.8 and 2.2.10 with RxAndroid, PatternLockView,\n  Reprint, RecyclerView-FastScroller and RTL ViewPager 2.0.2\n  (the last four are JitPack artifacts pinned by commit; their\n  upstream repositories carry the Apache-2.0 text).\n- **Apache-2.0 and Simplified BSD** — Glide 5.0.5 and its\n  Compose, KTX and RecyclerView integration modules, under\n  Glide's dual licence as declared in its POMs.\n- **MIT** — jsoup 1.22.1 and Vinnie 2.0.2, besides Shizuku\n  above.\n- **FreeBSD (BSD-2-Clause style)** — ez-vcard 0.12.2, as\n  declared in its POM.\n- **CC0** — Reactive Streams 1.0.2.\n\nNo other licence family appears in the resolved runtime graph.\nTest-only libraries (JUnit, Robolectric, Roborazzi, AndroidX\nTest), build plugins (Android Gradle Plugin, Kotlin, KSP,\nDetekt, Kover) and the documentation site's Node dependencies\n(`website/package.json`) are not shipped in the APK.",
+    "title": "Dependency licences and notices: Transitive runtime dependencies",
+    "uri": "frecency://docs/library/dependency-licenses/4/0"
+  },
+  {
+    "aliases": "",
+    "id": "library/dependency-licenses/5/0",
+    "text": "## Bundled assets\n\n- **Fonts** — Inter, JetBrains Mono, Space Grotesk and Comic\n  Neue, each under the SIL Open Font License 1.1. The licence\n  texts ship in the APK at `assets/licenses/*-OFL.txt`.\n- **Icons** — Material Symbols Rounded icons\n  (`res/drawable/ui_*.xml`), Copyright Google LLC, Apache-2.0;\n  text at `assets/licenses/material-symbols-Apache-2.0.txt`.\n- **Tasker project** — the vendored, modified tasker-mcp phone\n  project in `third_party/tasker-mcp/`, MIT, Copyright (c) 2026\n  Max Hogan, pinned at commit\n  `e45e576e2392841e6f1e2101c201fb9208aa6774`, with HTTP Request\n  and Set Clipboard layouts derived from dceluis/tasker-mcp\n  (MIT, Copyright (c) 2025 Luis Sanchez). It ships at\n  `assets/tasker/TaskerMCP.prj.xml` with the MIT text at\n  `assets/licenses/tasker-mcp-MIT.txt`, and is not relicensed\n  under GPL-3.0. See `third_party/tasker-mcp/NOTICE`.\n- **Data tables** — the known-apps, popular-apps, classifier,\n  graph-prior, search-alias and documentation corpora under\n  `app/src/dikciz/assets/` are project data under the project\n  licence.",
+    "title": "Dependency licences and notices: Bundled assets",
+    "uri": "frecency://docs/library/dependency-licenses/5/0"
+  },
+  {
+    "aliases": "",
+    "id": "library/dependency-licenses/6/0",
+    "text": "## Optional embedded tsnet node\n\nBuilds that include `app/libs/tsnetmobile.aar` additionally\nlink the Go module in `tsnet/`: `tailscale.com` v1.106.7\n(BSD-3-Clause, Copyright (c) 2020 Tailscale Inc and\ncontributors) and the modules it links for `android/arm64` —\n28 third-party modules in total: 15 BSD-3-Clause (including\nthe `golang.org/x/*` modules), 6 Apache-2.0, 5 MIT and\n2 BSD-2-Clause, plus `golang.org/x/mobile` (BSD-3-Clause) for\nthe gomobile binding. Versions are pinned by `tsnet/go.mod`\nand `tsnet/go.sum`; each module's licence text ships in the\nmodule. The tsnet-free build contains none of this code and\nno `libgojni.so`; see the reproducible-build check in\n`scripts/check-reproducible-build.sh`.",
+    "title": "Dependency licences and notices: Optional embedded tsnet node",
+    "uri": "frecency://docs/library/dependency-licenses/6/0"
   },
   {
     "aliases": "",
@@ -3495,9 +3523,16 @@
   {
     "aliases": "",
     "id": "library/source-development/8/0",
-    "text": "## Releases and upgrades\n\nMain pushes run builds, lint and tooling tests. A version tag waits for the matching main commit to pass before producing its signed APK and checksum. `make release-apk` verifies the signing certificate and canonical [VERSION](https://github.com/psyb0t/dikciz-launcher/blob/main/VERSION). Signing material remains outside tracked files. See the [changelog](changelog.md) for migration notes and [update recovery](remote-device-control.md#recover-after-an-apk-update) for Android background-launch limits.",
-    "title": "Source development: Releases and upgrades",
+    "text": "## Reproducible build\n\nThe tsnet-free release build is reproducible: two clean clones\nof the same commit, built without `app/libs/tsnetmobile.aar`\nand without signing configuration, produce byte-identical\nunsigned APKs with no `libgojni.so`. Verify it with:\n\n```bash\nscripts/check-reproducible-build.sh\n```\n\nAdd `--isolated-gradle-home` to give each build its own\nGradle user home, and `--keep` to retain the clones and logs\nwhen the hashes differ. `SOURCE_DATE_EPOCH` is taken from the\ncommit time. This is the property an F-Droid-style rebuild\nneeds; an actual F-Droid submission builds on F-Droid servers\nunder its own rules and is a separate step.",
+    "title": "Source development: Reproducible build",
     "uri": "frecency://docs/library/source-development/8/0"
+  },
+  {
+    "aliases": "",
+    "id": "library/source-development/9/0",
+    "text": "## Releases and upgrades\n\nPushes and pull requests run Frecency's own test and\ndocumentation workflows (`.github/workflows/frecency-test.yml`\nand `frecency-docs.yml`): least rights, no secrets, actions\npinned to commits. Releases are signed off GitHub and\nuploaded by hand; no workflow holds a signing key.\n`make release-apk` verifies the signing certificate and\ncanonical VERSION. Signing material remains outside tracked\nfiles. See the [changelog](changelog.md) for migration notes\nand [update recovery](remote-device-control.md#recover-after-an-apk-update)\nfor Android background-launch limits.",
+    "title": "Source development: Releases and upgrades",
+    "uri": "frecency://docs/library/source-development/9/0"
   },
   {
     "aliases": "",
