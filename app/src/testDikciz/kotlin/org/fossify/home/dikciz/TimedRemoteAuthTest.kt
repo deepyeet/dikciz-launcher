@@ -137,6 +137,7 @@ class TimedRemoteAuthTest {
                         JSONObject().put("durationMinutes", bad),
                     )
                     fail("durationMinutes=$bad must be rejected")
+                // detekt: durationMinutes outside 1..10080 is rejected; rejection is the assertion
                 } catch (_: DikcizAutomationRequestException) {
                     // strictInteger validation failure
                 }
@@ -149,6 +150,7 @@ class TimedRemoteAuthTest {
                     JSONObject().put("durationMinutes", 5),
                 )
                 fail("durationMinutes on disable must be rejected")
+            // detekt: a deadline on disable is rejected, not ignored; rejection is the assertion
             } catch (_: DikcizRemoteAccessAuthException) {
                 // expected
             }
@@ -167,6 +169,7 @@ class TimedRemoteAuthTest {
                     JSONObject().put("durationMinutes", 5),
                 )
                 fail("scoped enable must stay owner-only")
+            // detekt: scoped token setting a deadline is refused; grant denial is the assertion
             } catch (_: DikcizAutomationRequestException) {
                 // grant check denial
             }
