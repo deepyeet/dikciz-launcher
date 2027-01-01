@@ -78,6 +78,7 @@ Capture procedure: `docs/discovery-capture-runbook.md`. The JVM synthetic dump m
 | `frecency_gestures_update` | PL-9.3 | discovery change: description of frecency_gestures_update names the five new action kinds |
 | `frecency_appearance_set` | PL-9.4 | discovery change: description of frecency_appearance_set names background fit and dim |
 | `frecency_appearance_get` / `frecency_appearance_set` | D29-12 | discovery change: descriptions name the six scope=drawer organization layout keys (free-form `document`; no input-schema property, cell or grant added) |
+| `frecency_appearance_get` / `frecency_appearance_set` | D3 | discovery change: descriptions state scope=mode/drawer are explicit `command.appearance*` grant only, never bundle authority (O1=B; launcher.read.v5/v6 and launcher.edit.v6/v7 reach widgetDefault/background only) |
 | `frecency_add_widget` | DW-1 | discovery change: frecency_add_widget widgetType enum drops categories and the addWidget widgetType=categories registry cell is removed (registry 355 to 354); placed copies migrate to grouped drawer browsing |
 | `frecency_layout_apply` | DW-1 | discovery change: description of frecency_layout_apply widgetAdd drops categories |
 | `frecency_categories_list` | DW-1 | discovery change: description of frecency_categories_list renders in grouped drawer browsing, not the removed categories widget |

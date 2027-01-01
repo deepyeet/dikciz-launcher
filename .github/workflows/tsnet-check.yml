@@ -8,8 +8,7 @@
 # with the pinned toolchain (Go 1.27.5, JDK 17,
 # platforms;android-36, NDK 28.2.13676358 — the same pins
 # scripts/build-tsnet-aar.sh enforces) and uploads it as a
-# workflow artifact. It never triggers pipeline.yml release or
-# signing paths.
+# workflow artifact. It has no signing paths.
 name: tsnet-check
 
 on:

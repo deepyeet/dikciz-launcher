@@ -379,3 +379,34 @@ def test_bundled_widget_ids_match_assets_and_activation_list():
     ).read_text()
     for package_id in assets:
         assert f'"{package_id}"' in activation
+
+
+def test_appearance_document_keys_pinned_and_fake_key_widens():
+    # D3: the snapshot cannot see keys inside a free-form
+    # document scope unless they are pinned. Every mode/drawer
+    # document key (and drawer.organization key) is pinned from
+    # the codecs; adding a fake key must read as a widening.
+    keys = SNAPSHOT.build()["appearanceDocumentKeys"]
+    assert keys["mode"] == [
+        "haptics", "iconShape", "iconSize", "labelLines", "mode",
+        "reduceMotion", "themedIcons",
+    ]
+    assert keys["drawer"] == [
+        "backBehavior", "layout", "openKeyboard", "organization",
+        "searchHidden", "showSuggestions",
+    ]
+    assert keys["drawer.organization"] == [
+        "browseMode", "categoryOrder", "categoryPresentation",
+        "gestureFilterMode", "sectionCollapseMode",
+        "withinCategorySort",
+    ]
+    snap = SNAPSHOT.build()
+    for scope in keys:
+        fake = copy.deepcopy(snap)
+        fake["appearanceDocumentKeys"][scope].append("fakeNewKey")
+        problems = SNAPSHOT.widening(snap, fake)
+        assert any(
+            "appearance document keys widened" in problem
+            and "fakeNewKey" in problem
+            for problem in problems
+        ), (scope, problems)
