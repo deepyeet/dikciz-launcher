@@ -28,6 +28,7 @@ internal fun DikcizHomeActivity.showPairingSettings(
     replaceTokenId: String? = null,
     replaceName: String? = null,
     settingsBack: SettingsBack = SettingsBack.Keep,
+    showExpired: Boolean = false,
 ) {
     val auth = remoteAccessAuth
     val body = SettingsPageBody(this)
@@ -37,9 +38,12 @@ internal fun DikcizHomeActivity.showPairingSettings(
         poll?.let(handler::removeCallbacks)
         poll = null
     }
-    fun reopen() {
+    fun reopen(expired: Boolean = false) {
         stopPolling()
-        showPairingSettings(replaceTokenId, replaceName, SettingsBack.Keep)
+        showPairingSettings(
+            replaceTokenId, replaceName, SettingsBack.Keep,
+            showExpired = expired,
+        )
     }
     when (val state = auth.pairingState()) {
         is DikcizPairingState.Waiting -> {
@@ -64,8 +68,11 @@ internal fun DikcizHomeActivity.showPairingSettings(
             }
             // Poll for the first login or claim expiry.
             poll = Runnable {
-                if (auth.pairingState() !is DikcizPairingState.Waiting) {
-                    reopen()
+                val next = auth.pairingState()
+                if (next !is DikcizPairingState.Waiting) {
+                    reopen(
+                        expired = next is DikcizPairingState.Idle,
+                    )
                 } else {
                     poll?.let { handler.postDelayed(it, 2_000L) }
                 }
@@ -108,6 +115,11 @@ internal fun DikcizHomeActivity.showPairingSettings(
             }
         }
         DikcizPairingState.Idle -> {
+            if (showExpired) {
+                body.errorText(
+                    getString(R.string.dikciz_pairing_expired),
+                )
+            }
             if (replaceName != null) {
                 body.text(
                     getString(
