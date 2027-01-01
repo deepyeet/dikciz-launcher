@@ -9,6 +9,9 @@ The snapshot pins:
   additionalProperties) from the command reference;
 - the explicit command grant catalogue (command.<type>[.field.value])
   derived exactly as DikcizRemoteCapabilities derives it;
+- every free-form `document` key for appearance scope=mode and
+  scope=drawer (including drawer.organization), read from the
+  codecs, so a new key inside a scope cannot widen silently;
 - result-field allowlists per result filter class and event content
   rules (fields stripped without content consent);
 - automation event types and placed-content stripping rules;
@@ -140,6 +143,59 @@ def explicit_grant_catalogue(schemas, commands):
                 f".{field}.{value}" for field, value in combo))
         catalogue[command] = sorted(set(ids))
     return catalogue
+
+
+def _kotlin_consts(text):
+    return dict(re.findall(
+        r'const val (\w+) = "([^"]+)"', text))
+
+
+def _codec_keys(path):
+    """KEYS set of a codec object, resolving its const vals."""
+    text = path.read_text()
+    consts = _kotlin_consts(text)
+    block = re.search(r"val KEYS = setOf\(([^)]+)\)", text)
+    assert block, f"no KEYS set in {path}"
+    keys = []
+    for name in re.findall(r"\w+", block.group(1)):
+        assert name in consts, f"{name} not a const in {path}"
+        keys.append(consts[name])
+    return sorted(keys)
+
+
+def appearance_document_keys():
+    """Free-form document keys per appearance scope (D3).
+
+    scope=mode keys come from DikcizAppearanceCodec.KEYS;
+    scope=drawer keys from DikcizDrawerCodec.KEYS plus the
+    backBehavior/organization keys the handler splits off, and
+    organization keys from DikcizDrawerLayoutKeys.LAYOUT_KEYS.
+    """
+    mode = _codec_keys(KOTLIN / "DikcizAppearance.kt")
+    drawer = _codec_keys(
+        KOTLIN / "drawer" / "DikcizDrawerConfiguration.kt")
+    org_text = (KOTLIN / "DikcizDrawerOrganization.kt").read_text()
+    consts = _kotlin_consts(org_text)
+    assert consts.get("ORGANIZATION_KEY") == "organization"
+    layout = re.search(
+        r"LAYOUT_KEYS: List<LayoutKey<\*>> = listOf\((.*?)\n    \)",
+        org_text, re.S)
+    assert layout, "LAYOUT_KEYS not found"
+    organization = []
+    for literal, const in re.findall(
+            r'LayoutKey\(\s*(?:"([^"]+)"|'
+            r"DikcizDrawerOrganizationCodec\.(\w+))",
+            layout.group(1)):
+        key = literal or consts.get(const)
+        assert key, f"unresolved layout key {const}"
+        organization.append(key)
+    handler = (KOTLIN / "DikcizHomeCommandHandlers.kt").read_text()
+    assert '"backBehavior"' in handler
+    return {
+        "mode": mode,
+        "drawer": sorted(drawer + ["backBehavior", "organization"]),
+        "drawer.organization": sorted(organization),
+    }
 
 
 def result_field_allowlists():
@@ -282,6 +338,7 @@ def build():
         "schemaEnums": schema_enums(schemas),
         "schemas": schemas,
         "explicitGrants": explicit_grant_catalogue(schemas, commands),
+        "appearanceDocumentKeys": appearance_document_keys(),
         "resultFieldAllowlists": result_field_allowlists(),
         "events": event_surface(),
         "manifests": {
@@ -420,6 +477,13 @@ def widening(old, new):
         added = set(ids) - set(old.get("explicitGrants", {}).get(command, []))
         if added:
             problems.append(f"explicit grants widened for {command}: {sorted(added)}")
+    for scope, keys in new.get("appearanceDocumentKeys", {}).items():
+        added = set(keys) - set(
+            old.get("appearanceDocumentKeys", {}).get(scope, []))
+        if added:
+            problems.append(
+                f"appearance document keys widened for scope={scope}: "
+                f"{sorted(added)}")
     if new.get("resultFieldAllowlists") != old.get("resultFieldAllowlists"):
         problems.append("result field allowlists changed")
     old_events = old.get("events", {"types": {}, "contentRules": {}})
