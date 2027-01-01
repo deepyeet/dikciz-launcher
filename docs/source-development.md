@@ -79,6 +79,33 @@ Without a device, the JVM unit test `toolCatalogueHas345ToolsAndDumpsDiscoveryOn
 
 The [command reference](command-reference.md), [token reference](token-permissions.md) and packaged search corpus are generated. Edit their source or generator, then regenerate; do not patch generated output.
 
+## Reproducible build
+
+The tsnet-free release build is reproducible: two clean clones
+of the same commit, built without `app/libs/tsnetmobile.aar`
+and without signing configuration, produce byte-identical
+unsigned APKs with no `libgojni.so`. Verify it with:
+
+```bash
+scripts/check-reproducible-build.sh
+```
+
+Add `--isolated-gradle-home` to give each build its own
+Gradle user home, and `--keep` to retain the clones and logs
+when the hashes differ. `SOURCE_DATE_EPOCH` is taken from the
+commit time. This is the property an F-Droid-style rebuild
+needs; an actual F-Droid submission builds on F-Droid servers
+under its own rules and is a separate step.
+
 ## Releases and upgrades
 
-Main pushes run builds, lint and tooling tests. A version tag waits for the matching main commit to pass before producing its signed APK and checksum. `make release-apk` verifies the signing certificate and canonical [VERSION](https://github.com/psyb0t/dikciz-launcher/blob/main/VERSION). Signing material remains outside tracked files. See the [changelog](changelog.md) for migration notes and [update recovery](remote-device-control.md#recover-after-an-apk-update) for Android background-launch limits.
+Pushes and pull requests run Frecency's own test and
+documentation workflows (`.github/workflows/frecency-test.yml`
+and `frecency-docs.yml`): least rights, no secrets, actions
+pinned to commits. Releases are signed off GitHub and
+uploaded by hand; no workflow holds a signing key.
+`make release-apk` verifies the signing certificate and
+canonical VERSION. Signing material remains outside tracked
+files. See the [changelog](changelog.md) for migration notes
+and [update recovery](remote-device-control.md#recover-after-an-apk-update)
+for Android background-launch limits.
