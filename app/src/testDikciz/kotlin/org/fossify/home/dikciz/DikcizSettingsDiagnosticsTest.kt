@@ -163,6 +163,101 @@ class DikcizSettingsDiagnosticsTest {
     }
 
     @Test
+    fun appearanceModeDrawerExplicitGrantOnlyO1B() {
+        // O1=B (D3): the four broad grants whose descriptions
+        // promise only widgetDefault/background must not reach
+        // scope=mode or scope=drawer, get or set.
+        val bundles = listOf(
+            "launcher.read.v5", "launcher.read.v6",
+            "launcher.edit.v6", "launcher.edit.v7",
+        )
+        for ((index, grant) in bundles.withIndex()) {
+            val holder = access("bundleholder000$index", grant)
+            for (type in listOf("appearanceGet", "appearanceSet")) {
+                for (scope in listOf("mode", "drawer")) {
+                    assertFalse(
+                        "$grant $type scope=$scope",
+                        DikcizRemotePolicy.permits(
+                            holder, type,
+                            JSONObject().put("scope", scope),
+                        ),
+                    )
+                }
+            }
+        }
+        // The promised scopes still work through the bundles.
+        val readV5 = access("readv5holder0000", "launcher.read.v5")
+        val editV6 = access("editv6holder0000", "launcher.edit.v6")
+        for (scope in listOf("widgetDefault", "background")) {
+            assertTrue(
+                "read.v5 get $scope",
+                DikcizRemotePolicy.permits(
+                    readV5, "appearanceGet",
+                    JSONObject().put("scope", scope),
+                ),
+            )
+            assertTrue(
+                "edit.v6 set $scope",
+                DikcizRemotePolicy.permits(
+                    editV6, "appearanceSet",
+                    JSONObject().put("scope", scope),
+                ),
+            )
+        }
+        // Full-owner tokens are unaffected.
+        val owner = access("owner", "owner")
+        for (type in listOf("appearanceGet", "appearanceSet")) {
+            for (scope in listOf("mode", "drawer")) {
+                assertTrue(
+                    "owner $type scope=$scope",
+                    DikcizRemotePolicy.permits(
+                        owner, type, JSONObject().put("scope", scope),
+                    ),
+                )
+            }
+        }
+        // An explicit scoped grant passes, and only for its
+        // own type and scope.
+        val explicit = access(
+            "explicit00000000",
+            "command.appearanceGet.scope.mode",
+            "command.appearanceSet.scope.drawer",
+        )
+        assertTrue(
+            DikcizRemotePolicy.permits(
+                explicit, "appearanceGet",
+                JSONObject().put("scope", "mode"),
+            ),
+        )
+        assertTrue(
+            DikcizRemotePolicy.permits(
+                explicit, "appearanceSet",
+                JSONObject().put("scope", "drawer"),
+            ),
+        )
+        assertFalse(
+            DikcizRemotePolicy.permits(
+                explicit, "appearanceSet",
+                JSONObject().put("scope", "mode"),
+            ),
+        )
+        assertFalse(
+            DikcizRemotePolicy.permits(
+                explicit, "appearanceGet",
+                JSONObject().put("scope", "drawer"),
+            ),
+        )
+        // The all-operations explicit grant passes too.
+        val allOps = access("allops0000000000", "command.appearanceSet")
+        assertTrue(
+            DikcizRemotePolicy.permits(
+                allOps, "appearanceSet",
+                JSONObject().put("scope", "mode"),
+            ),
+        )
+    }
+
+    @Test
     fun portsAndTsnetSchemasHaveNoPhoneOnlyFields() {
         val definitions = DikcizSettingsCommands.DEFINITIONS
             .associateBy { it.type }
