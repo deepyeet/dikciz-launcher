@@ -18,3 +18,11 @@ Copyright (c) 2026 Max Hogan, from pmaxhogan/tasker-mcp pinned at
 e45e576e2392841e6f1e2101c201fb9208aa6774, modified for read-only
 use; see third_party/tasker-mcp/LICENSE and NOTICE. It is not
 relicensed under GPL-3.0.
+
+Bundled fonts (Inter, JetBrains Mono, Space Grotesk, Comic
+Neue) are under the SIL Open Font License 1.1 and the Material
+Symbols icons are Apache-2.0, Copyright Google LLC; their
+licence texts ship in the APK under assets/licenses/. The
+optional embedded tsnet node links tailscale.com
+(BSD-3-Clause) and its Go module dependencies; see
+docs/dependency-licenses.md for the full inventory.

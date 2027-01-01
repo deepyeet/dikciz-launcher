@@ -69,6 +69,48 @@ These operations use the shared HTTP, WebSocket, MCP and HTML command target. Re
 
 The archive format uses AES-256-GCM with a fresh 16-byte salt and 12-byte nonce, and PBKDF2-HMAC-SHA256 with 600,000 iterations. The password (`passphrase` in commands) is never saved. Losing it makes the archive unrecoverable.
 
+## Comparing two backups
+
+On a development machine, two archives can be compared without
+printing their contents. The comparison decrypts both with the
+password from the environment and reports only the names of
+differing keys, never values:
+
+```sh
+read -rsp 'Backup password: ' FRECENCY_BACKUP_PASSWORD; echo
+export FRECENCY_BACKUP_PASSWORD
+FRECENCY_BACKUP_A=first.frecency-backup \
+FRECENCY_BACKUP_B=second.frecency-backup \
+FRECENCY_BACKUP_COMPARE_MODE=move \
+make backup-compare
+unset FRECENCY_BACKUP_PASSWORD
+```
+
+The password is read without echo so it stays out of shell
+history and the command line. When the second archive has
+a different password, read it the same way into
+`FRECENCY_BACKUP_PASSWORD_B` and export it before running
+the comparison; without it, both archives use
+`FRECENCY_BACKUP_PASSWORD`. An unknown
+`FRECENCY_BACKUP_COMPARE_MODE` is an error, not a silent
+`move`.
+
+`move` is strict: the second backup must equal the first
+except creation time, archive id, source app, the re-enable
+list, the omitted list and Android widget ids. Both archives
+must first pass the same validation restore applies;
+duplicate rows, a sha256 that does not match its bytes, and
+unknown history names are refused, not compared. `week`
+also allows launch-history files that still load through
+their real schema and do not shrink by entry count (the
+launch-event log may shrink only as cap rollover, with both
+counts near its cap), and saved widget state. History that
+appears from nowhere, an includes-history flip, category
+order or duplicate changes, and category entries added
+during the week are listed by name to confirm, as is every
+other difference. The output names keys and file paths from
+your own backup, so treat it as private.
+
 ## On the phone
 
 <img src="images/operations/backups.png" alt="Backup and restore with New backup, Restore from a file and the copies kept in Frecency." width="280">

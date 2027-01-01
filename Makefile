@@ -303,7 +303,7 @@ lint-native: ## Native: Android Lint vs shrink-only baseline (5A.2); both checks
 	if [ $$status -ne 0 ]; then printf "\nlint-native: FAILURES above\n"; exit 1; fi
 test-tooling-native-python: ## Native: pytest suites, search corpus, discipline, aliases, semantic-settings ratchet, private-store fates; every check runs, failures fail at the end (D1)
 	@status=0; for check in \
-		"$(PYTHON) -m pytest -q tests/search tests/command_reference tests/configurable-widget-provider tests/private_store_fates" \
+		"$(PYTHON) -m pytest -q tests/search tests/command_reference tests/configurable-widget-provider tests/private_store_fates tests/public_prep" \
 		"$(PYTHON) scripts/check-private-store-fates.py" \
 		"$(PYTHON) scripts/generate-frecency-search.py --check" \
 		"$(PYTHON) scripts/check-detekt-discipline.py" \
