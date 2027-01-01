@@ -15,7 +15,7 @@ internal object DikcizDeviceInspection {
     const val TYPE_PACKAGE_INFO = "packageInfo"
     const val TYPE_RESTART = "restart"
     const val TYPE_LAUNCHER_HANDOFF = "launcherHandoff"
-    val LAUNCHER_PACKAGES = setOf("eu.psyb0t.dikciz.launcher", "eu.psyb0t.dikciz.launcher.debug")
+    val LAUNCHER_PACKAGES: Set<String> = FrecencyPackages.ALL_SET
     val RESPONSE_COMMAND_TYPES = setOf(TYPE_RESTART, TYPE_LAUNCHER_HANDOFF)
     const val TYPE_DISPLAY_SCREENSHOT = "displayScreenshot"
     const val KEY_APPLICATION = "application"
@@ -43,7 +43,11 @@ internal object DikcizDeviceInspection {
     // recent exit reason means process death. Distinguishes the
     // "empty page on return home" causes in diagnostics.
     @Volatile var activityCreateCount = 0
-    private val processStartElapsed = SystemClock.elapsedRealtime()
+    // runCatching: JVM unit tests load this object for
+    // LAUNCHER_PACKAGES, where SystemClock is a stub; on device
+    // the value is exactly elapsedRealtime at class load.
+    private val processStartElapsed =
+        runCatching { SystemClock.elapsedRealtime() }.getOrDefault(0L)
 
     fun application(context: Context, instanceID: String): JSONObject {
         val exits = org.json.JSONArray()

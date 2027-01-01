@@ -162,9 +162,7 @@ internal object DikcizFindActRequest {
         "com.google.android.permissioncontroller",
         "com.android.packageinstaller",
         "com.google.android.packageinstaller",
-        "eu.psyb0t.dikciz.launcher",
-        "eu.psyb0t.dikciz.launcher.debug",
-    )
+    ) + FrecencyPackages.ALL_SET
 
     private val TOP_KEYS = setOf(
         "packageName", "find", "action", "expect",

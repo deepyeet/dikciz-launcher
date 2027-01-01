@@ -25,7 +25,6 @@ internal object DikcizBackupContents {
     const val TASK_ACCESS = "access"
     const val TASK_HOME_APP = "homeApp"
     const val TASK_RECONNECT = "reconnect"
-    private const val OWN_PACKAGE_PREFIX = "eu.psyb0t.dikciz.launcher"
 
     /** Packages of the apps the home places, pins or hosts widgets of. */
     fun appsIn(configuration: JSONObject): Set<String> {
@@ -51,7 +50,9 @@ internal object DikcizBackupContents {
             }
         }
         walk(configuration)
-        return apps.filterNot { it.startsWith(OWN_PACKAGE_PREFIX) }.toSet()
+        // Exact match: a prefix test would also drop an unrelated
+        // app whose name merely starts the same way.
+        return apps.filterNot { FrecencyPackages.isOwn(it) }.toSet()
     }
 
     fun missingApps(context: Context, preview: JSONObject): List<String> {

@@ -293,6 +293,20 @@ internal fun dikcizHiddenDialogBounds(
 
 private const val DOCK_BOUNDS_FIELD_COUNT = 4
 
+/**
+ * C1: is this window Frecency itself? The running package plus
+ * every name in [FrecencyPackages], exact match only, so the
+ * other install (current or future) is recognised during the
+ * trial week. Pure for unit tests.
+ */
+internal fun dikcizIsOwnPackage(
+    packageName: String?,
+    runningPackage: String?,
+): Boolean =
+    packageName != null &&
+        (packageName == runningPackage ||
+            FrecencyPackages.isOwn(packageName))
+
 internal class DikcizAccessibilityAutomationService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -1262,9 +1276,7 @@ internal object DikcizAccessibilityAutomation {
     }
 
     private fun isDikcizPackage(packageName: String?): Boolean =
-        packageName == service?.packageName ||
-            packageName == "eu.psyb0t.dikciz.launcher" ||
-            packageName == "eu.psyb0t.dikciz.launcher.debug"
+        dikcizIsOwnPackage(packageName, service?.packageName)
 
     /**
      * Paints the dock row out of a display frame, but only when the
