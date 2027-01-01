@@ -3,8 +3,10 @@
 # Least rights, no secrets, every action pinned to a commit.
 # Safe on fork pull requests: nothing here writes to the
 # repository, and checkout does not persist credentials.
-# Releases are signed off GitHub and uploaded by hand; no
-# job in this file may gain a signing secret.
+# Signing stays out of this workflow: no
+# job in this file may gain a signing secret. (The legacy
+# pipeline.yml signing job is removed by the D0 tranche;
+# until it merges, releases are not yet signed off GitHub.)
 name: frecency-test
 
 on:

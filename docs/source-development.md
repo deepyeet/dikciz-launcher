@@ -102,10 +102,15 @@ under its own rules and is a separate step.
 Pushes and pull requests run Frecency's own test and
 documentation workflows (`.github/workflows/frecency-test.yml`
 and `frecency-docs.yml`): least rights, no secrets, actions
-pinned to commits. Releases are signed off GitHub and
-uploaded by hand; no workflow holds a signing key.
-`make release-apk` verifies the signing certificate and
-canonical VERSION. Signing material remains outside tracked
+pinned to commits, and neither workflow holds a signing
+key. That is not yet true of every workflow: the legacy
+`pipeline.yml` release job still uses signing secrets, so
+releases are signed off GitHub and uploaded by hand only
+once the D0 tranche removes that job. Merge D0 before
+relying on a blanket no-signing-key claim; this section
+must not land ahead of D0 as if the removal had already
+happened. `make release-apk` verifies the signing
+certificate and canonical VERSION. Signing material remains outside tracked
 files. See the [changelog](changelog.md) for migration notes
 and [update recovery](remote-device-control.md#recover-after-an-apk-update)
 for Android background-launch limits.

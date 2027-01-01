@@ -77,12 +77,23 @@ password from the environment and reports only the names of
 differing keys, never values:
 
 ```sh
+read -rsp 'Backup password: ' FRECENCY_BACKUP_PASSWORD; echo
+export FRECENCY_BACKUP_PASSWORD
 FRECENCY_BACKUP_A=first.frecency-backup \
 FRECENCY_BACKUP_B=second.frecency-backup \
-FRECENCY_BACKUP_PASSWORD='...' \
 FRECENCY_BACKUP_COMPARE_MODE=move \
 make backup-compare
+unset FRECENCY_BACKUP_PASSWORD
 ```
+
+The password is read without echo so it stays out of shell
+history and the command line. When the second archive has
+a different password, read it the same way into
+`FRECENCY_BACKUP_PASSWORD_B` and export it before running
+the comparison; without it, both archives use
+`FRECENCY_BACKUP_PASSWORD`. An unknown
+`FRECENCY_BACKUP_COMPARE_MODE` is an error, not a silent
+`move`.
 
 `move` is strict: the second backup must equal the first
 except creation time, archive id, source app, the re-enable

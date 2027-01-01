@@ -83,10 +83,19 @@ build_one() {
         tail -n 30 "$work/build-$name.log" >&2
         exit 1
     }
-    local apk
-    apk="$(find "$dir/app/build/outputs/apk/dikciz/release" -name '*.apk' | sort | head -n 1)"
-    if [ -z "$apk" ] || [ ! -s "$apk" ]; then
-        echo "FAIL: $name build produced no release APK" >&2
+    # Exactly one universal APK: picking the first of several
+    # (splits, stale outputs) would compare the wrong artifact.
+    local apks apk_count apk
+    apks="$(find "$dir/app/build/outputs/apk/dikciz/release" -name '*.apk' | sort)"
+    apk_count="$(printf "%s" "$apks" | grep -c . || true)"
+    if [ "$apk_count" -ne 1 ]; then
+        echo "FAIL: $name build produced $apk_count release APKs, expected exactly one" >&2
+        printf "%s\n" "$apks" >&2
+        exit 1
+    fi
+    apk="$apks"
+    if [ ! -s "$apk" ]; then
+        echo "FAIL: $name build produced an empty release APK" >&2
         exit 1
     fi
     if unzip -l "$apk" | grep -q 'libgojni\.so'; then
