@@ -209,7 +209,7 @@ class PairingRemoteAuthTest {
             assertNull(fixture.auth.resolve("Bearer $token"))
             assertEquals(0, fixture.tokenCount())
         }
-        withFixture(powerOn = false) { fixture ->
+        withFixture(powerOn = { false }) { fixture ->
             val token = clientToken(6)
             try {
                 fixture.begin(FrecencyPairCode.codeForToken(token)!!)
@@ -220,7 +220,7 @@ class PairingRemoteAuthTest {
             }
             assertEquals(0, fixture.tokenCount())
         }
-        withFixture(pairingOn = false) { fixture ->
+        withFixture(pairingOn = { false }) { fixture ->
             val token = clientToken(7)
             try {
                 fixture.begin(FrecencyPairCode.codeForToken(token)!!)
@@ -684,15 +684,6 @@ class PairingRemoteAuthTest {
             throw AssertionError("token $id not listed")
         }
     }
-
-    private fun withFixture(
-        configurePassword: Boolean = true,
-        powerOn: Boolean = true,
-        pairingOn: Boolean = true,
-        block: (Fixture) -> Unit,
-    ) = withFixture(
-        configurePassword, { powerOn }, { pairingOn }, block,
-    )
 
     private fun withFixture(
         configurePassword: Boolean = true,
