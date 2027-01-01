@@ -9,6 +9,38 @@ nav_order: 10
 
 ## [Unreleased]
 
+## [0.121.0] - 2027-01-02
+
+### Added
+
+- **Connect a client by typing its code.** Under
+  **Settings > Remote access > Connect a client**, a
+  client shows a short code, you type it on the phone,
+  and you choose what it may do (Look only, Organise
+  home, Operate this phone or Custom) and for how
+  long. Pairing never grants full owner access, shell,
+  files, whole-configuration replace/reset/undo,
+  backups, token or policy management, bridge
+  run/send/open commands, control-plane administration
+  or the appearance theme file, and every paired token
+  expires. A full-owner token can be replaced with a
+  limited one this way; the old token keeps working
+  until the new client's first login has succeeded.
+  `scripts/frecency-control.py pair` is the matching
+  client command.
+- **Choose where text and links are sent.** Under
+  **Settings > Bridges**, pick the assistant app that
+  receives text and link sends, or keep the default
+  with chooser fallback when it is absent.
+- **Moved package beside the old app.** A
+  `dikcizMoved` build flavour carries the same product
+  as `io.github.deepyeet.frecency` so both apps can
+  install side by side; restoring a backup from the
+  other package gets a move checklist, with Home last.
+- **Backup comparison.** Two real backups can be
+  compared by key name only (Move and Week modes)
+  without printing values.
+
 ### Changed
 
 - **Agent category proposals.** A limited token with
@@ -25,6 +57,20 @@ nav_order: 10
   explicit `command.categoryManage.action.*` grants
   keep direct writes. This adds one registry cell,
   `categoryManage(action=propose)`.
+- **Repository workflows.** The upstream pipeline,
+  mirror and signing workflows are removed; the repo
+  now carries only Frecency-owned test, docs, detekt
+  and tsnet-check workflows, with no signing secrets.
+  Signing stays on the owner's machine.
+
+### Known limits
+
+- The extensible-widget platform (widget P1) is
+  parked and not in this release; widgets behave as
+  in 0.120.0.
+- The embedding category student is not merged; it
+  failed its sealed gate, so category suggestions use
+  the same tables and model as 0.120.0.
 
 ## [0.120.0] - 2026-12-31
 
