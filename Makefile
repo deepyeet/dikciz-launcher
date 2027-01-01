@@ -305,6 +305,11 @@ test-tooling-native-gradle: ## Native: JVM unit tests, detekt, merged manifest (
 	@$(PYTHON) scripts/check-merged-manifest.py app/build/intermediates/merged_manifests/dikcizDebug/processDikcizDebugManifest/AndroidManifest.xml
 test-tooling-docker: audit-compose ## Docker-only constituents: compose isolation and upstream refresh
 	@$(DEV_RUN) bash scripts/test-upstream-refresh.sh
+
+.PHONY: backup-compare
+backup-compare: ## Compare two real backups by key name only (FRECENCY_BACKUP_A/B/PASSWORD, FRECENCY_BACKUP_COMPARE_MODE=move|week)
+	@test -n "$$FRECENCY_BACKUP_A" -a -n "$$FRECENCY_BACKUP_B" -a -n "$$FRECENCY_BACKUP_PASSWORD" || { echo "set FRECENCY_BACKUP_A, FRECENCY_BACKUP_B and FRECENCY_BACKUP_PASSWORD" >&2; exit 2; }
+	@$(GRADLE) :app:testDikcizDebugUnitTest --tests org.fossify.home.dikciz.DikcizBackupCompareTest.compareRealArchivesFromEnvironment -Dkotlin.incremental=false --max-workers=2 --no-daemon
 check-images: emulator-ready ## Check both local lab images, installing the pinned release once the SDK license is accepted
 build: GRADLE_TASK := :app:assembleDikcizDebug
 build: gradle ## Build the Dikciz debug APK using the local lab image
