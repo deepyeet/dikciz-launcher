@@ -134,7 +134,8 @@
     "frecency_appearance_get result organization",
     "frecency_frecency_explain shadowEval coldStartPrior",
     "frecency_appearance_get result backBehavior",
-    "frecency_remote_auth_status result enabledUntil"
+    "frecency_remote_auth_status result enabledUntil",
+    "frecency_frecency_explain shadowEval pairedCandidates lessInfluenced/influenced"
   ],
   "units": {
     "description:frecency_appearance_set": {
@@ -600,6 +601,10 @@
     "frecency_remote_auth_status result enabledUntil": {
       "unit": "TIMED-PAIRING",
       "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "frecency_frecency_explain shadowEval pairedCandidates lessInfluenced/influenced": {
+      "unit": "C6",
+      "discoveryChange": "answer-only; not a capture deviation: pairedCandidates gains lessInfluenced and influenced launch-source groups that partition the trials and sum to the totals"
     }
   }
 }

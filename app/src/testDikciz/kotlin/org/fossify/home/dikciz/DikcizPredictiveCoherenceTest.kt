@@ -429,6 +429,138 @@ class DikcizPredictiveCoherenceTest {
         assertEquals(0.0, empty.hitAt4.ci95Low, 0.0)
     }
 
+    /**
+     * C6: the paired report split by launch source. The two
+     * groups partition every trial, so evaluated, every
+     * metric n and the weighted means add up to the totals;
+     * churn is attributed to the group of the trial at which
+     * it is measured.
+     */
+    @Test
+    fun pairedGroupsSplitByLaunchSourceAndSumToTotals() {
+        // Every source is classified exactly once.
+        assertEquals(
+            DikcizLaunchSource.entries.toSet(),
+            DikcizLaunchSource.LESS_INFLUENCED +
+                DikcizLaunchSource.INFLUENCED,
+        )
+        assertTrue(
+            DikcizLaunchSource.LESS_INFLUENCED.intersect(
+                DikcizLaunchSource.INFLUENCED,
+            ).isEmpty(),
+        )
+        for (source in listOf(
+            DikcizLaunchSource.Home,
+            DikcizLaunchSource.Shortcut,
+            DikcizLaunchSource.External,
+            DikcizLaunchSource.Notification,
+        )) {
+            assertTrue(source.name, source.lessInfluenced)
+        }
+        for (source in listOf(
+            DikcizLaunchSource.Dock,
+            DikcizLaunchSource.Suggestion,
+            DikcizLaunchSource.Search,
+            DikcizLaunchSource.Drawer,
+        )) {
+            assertFalse(source.name, source.lessInfluenced)
+        }
+
+        val sources = DikcizLaunchSource.entries
+        val events = (0 until 80).map { index ->
+            event(
+                "com.win",
+                now + index * 60_000L,
+                source = sources[index % sources.size],
+            )
+        }
+        val baseline: (List<DikcizLaunchEvent>, Long) ->
+            List<String> = { _, _ ->
+            listOf("com.a", "com.b", "com.c", "com.d", "com.win")
+        }
+        val candidate: (List<DikcizLaunchEvent>, Long) ->
+            List<String> = { prior, _ ->
+            if (prior.size % 3 == 0) {
+                listOf("com.win", "com.a", "com.b", "com.c", "com.x")
+            } else {
+                listOf("com.a", "com.b", "com.c", "com.d", "com.win")
+            }
+        }
+        val paired = DikcizShadowEval.comparePaired(
+            events = events,
+            baselineRankAt = baseline,
+            candidateRankAt = candidate,
+            minimumHistory = 0,
+        )
+        assertEquals(80, paired.evaluated)
+        assertEquals(40, paired.lessInfluenced.evaluated)
+        assertEquals(40, paired.influenced.evaluated)
+        assertEquals(
+            paired.evaluated,
+            paired.lessInfluenced.evaluated +
+                paired.influenced.evaluated,
+        )
+        val totals = listOf(
+            paired.hitAt4, paired.hitAt8, paired.mrr,
+            paired.top8Churn,
+        )
+        val less = listOf(
+            paired.lessInfluenced.hitAt4,
+            paired.lessInfluenced.hitAt8,
+            paired.lessInfluenced.mrr,
+            paired.lessInfluenced.top8Churn,
+        )
+        val influenced = listOf(
+            paired.influenced.hitAt4,
+            paired.influenced.hitAt8,
+            paired.influenced.mrr,
+            paired.influenced.top8Churn,
+        )
+        for (index in totals.indices) {
+            val total = totals[index]
+            assertEquals(
+                total.n,
+                less[index].n + influenced[index].n,
+            )
+            // Weighted group means reproduce the total mean.
+            fun weighted(
+                pick: (DikcizShadowEval.PairedMetric) -> Double,
+            ): Double = (
+                pick(less[index]) * less[index].n +
+                    pick(influenced[index]) * influenced[index].n
+                ) / total.n
+            assertEquals(
+                total.baselineMean, weighted { it.baselineMean }, 1e-12,
+            )
+            assertEquals(
+                total.candidateMean,
+                weighted { it.candidateMean },
+                1e-12,
+            )
+            assertEquals(
+                total.meanDelta, weighted { it.meanDelta }, 1e-12,
+            )
+        }
+        // Churn: first trial has no predecessor, the rest
+        // partition by the group of the measured trial.
+        assertEquals(79, paired.top8Churn.n)
+        val json = paired.toJson()
+        assertEquals(
+            40,
+            json.getJSONObject("lessInfluenced")
+                .getInt("evaluated"),
+        )
+        assertEquals(
+            40,
+            json.getJSONObject("influenced").getInt("evaluated"),
+        )
+        assertTrue(
+            json.getJSONObject("lessInfluenced")
+                .getJSONArray("sources").toString()
+                .contains("home"),
+        )
+    }
+
     @Test
     fun tCritical95MatchesReferenceValues() {
         assertEquals(12.706, DikcizShadowEval.tCritical95(1), 0.0)
