@@ -406,6 +406,43 @@ class Pl8BackupTest {
         )
     }
 
+    @Test
+    fun aCrossPackageRestoreGetsTheMoveChecklistWithHomeLast() {
+        val other = if (context.packageName == FrecencyPackages.FUTURE_DEBUG) {
+            FrecencyPackages.CURRENT_DEBUG
+        } else {
+            FrecencyPackages.FUTURE_DEBUG
+        }
+        assertTrue(DikcizBackupContents.isMove(context, other))
+        assertFalse(DikcizBackupContents.isMove(context, context.packageName))
+        assertFalse(DikcizBackupContents.isMove(context, "com.example.other"))
+        assertFalse(DikcizBackupContents.isMove(context, null))
+        val result = JSONObject().put("sourcePackage", other)
+        val tasks = DikcizBackupContents.tasks(context, result, homeAppHeld = false)
+        assertEquals(
+            listOf(
+                "access",
+                DikcizBackupContents.TASK_MOVE_PRIVATE,
+                DikcizBackupContents.TASK_MOVE_TAILSCALE,
+                DikcizBackupContents.TASK_MOVE_KEEP_OLD,
+                "homeApp",
+            ),
+            tasks.map { it.id },
+        )
+        assertTrue(tasks.last().label.contains("last"))
+        val preview = JSONObject().put("preset", "full").put("sourcePackage", other)
+        val lines = DikcizBackupContents.sections(context, preview)
+            .flatMap { it.lines }.joinToString("\n")
+        assertTrue(lines, lines.contains("seven days"))
+        // Same-package restore: no move guidance.
+        val same = DikcizBackupContents.tasks(
+            context,
+            JSONObject().put("sourcePackage", context.packageName),
+            homeAppHeld = false,
+        )
+        assertEquals(listOf("access", "homeApp"), same.map { it.id })
+    }
+
     // --- helpers --------------------------------------------------
 
     private fun seedHome() = HomeConfigStore(context).writeFreshStarterIfAbsent()

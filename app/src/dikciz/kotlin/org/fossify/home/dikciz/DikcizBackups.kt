@@ -1541,6 +1541,7 @@ internal object DikcizBackups {
                 rollback.deleteRecursively()
                 stage.deleteRecursively()
                 JSONObject().put("state", "restored").put("sha256", metadata.getString("sha256"))
+                    .put("sourcePackage", metadata.optString("sourcePackage"))
                     .put("preset", v3?.preset?.wire ?: "full")
                     .put("historyApplied", applyHistory)
                     .put(

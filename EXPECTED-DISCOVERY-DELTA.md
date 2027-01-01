@@ -168,3 +168,4 @@ At capture: review the live diff against List A only. Any List A difference not 
 Registry cell `remoteTokens(action=selfDisable)` (354 to 355 cells).
 | `frecency_frecency_explain shadowEval lessInfluenced pairedCandidates` | C6 | answer-only; not a capture deviation: pairedCandidates gains lessInfluenced and influenced launch-source groups that partition the trials and sum to the totals |
 | `frecency_frecency_explain shadowEval influenced pairedCandidates` | C6 | answer-only; not a capture deviation: pairedCandidates gains lessInfluenced and influenced launch-source groups that partition the trials and sum to the totals |
+| `frecency_backup_restore result sourcePackage` | R3 | answer-only; not a capture deviation: restore result names the archive source package so the move checklist can tell a cross-package restore from a same-package one |

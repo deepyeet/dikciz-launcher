@@ -136,7 +136,8 @@
     "frecency_appearance_get result backBehavior",
     "frecency_remote_auth_status result enabledUntil",
     "frecency_frecency_explain shadowEval lessInfluenced pairedCandidates",
-    "frecency_frecency_explain shadowEval influenced pairedCandidates"
+    "frecency_frecency_explain shadowEval influenced pairedCandidates",
+    "frecency_backup_restore result sourcePackage"
   ],
   "units": {
     "description:frecency_appearance_set": {
@@ -610,6 +611,10 @@
     "frecency_frecency_explain shadowEval influenced pairedCandidates": {
       "unit": "C6",
       "discoveryChange": "answer-only; not a capture deviation: pairedCandidates gains lessInfluenced and influenced launch-source groups that partition the trials and sum to the totals"
+    },
+    "frecency_backup_restore result sourcePackage": {
+      "unit": "R3",
+      "discoveryChange": "answer-only; not a capture deviation: restore result names the archive source package so the move checklist can tell a cross-package restore from a same-package one"
     }
   }
 }

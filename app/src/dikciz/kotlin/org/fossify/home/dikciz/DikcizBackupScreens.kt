@@ -682,6 +682,10 @@ internal fun DikcizHomeActivity.openBackupTask(task: BackupTask) {
         DikcizBackupContents.TASK_HOME_APP -> if (!DikcizHomeRole.openSettings(this)) {
             DikcizMessages.show(this, R.string.dikciz_intro_home_no_setting, long = true)
         }
+        DikcizBackupContents.TASK_MOVE_KEEP_OLD,
+        DikcizBackupContents.TASK_MOVE_TAILSCALE,
+        DikcizBackupContents.TASK_MOVE_PRIVATE ->
+            DikcizMessages.show(this, task.label, long = true)
         DikcizBackupContents.TASK_RECONNECT -> {
             activeDialog?.dismiss()
             settingsHost().close()

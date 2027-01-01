@@ -25,6 +25,19 @@ internal object DikcizBackupContents {
     const val TASK_ACCESS = "access"
     const val TASK_HOME_APP = "homeApp"
     const val TASK_RECONNECT = "reconnect"
+    const val TASK_MOVE_KEEP_OLD = "moveKeepOld"
+    const val TASK_MOVE_TAILSCALE = "moveTailscale"
+    const val TASK_MOVE_PRIVATE = "movePrivateStorage"
+
+    /**
+     * R3: a backup made by another Frecency package (the old
+     * app) restored into this one is the move. Same-package
+     * restores and foreign archives are not.
+     */
+    fun isMove(context: Context, sourcePackage: String?): Boolean =
+        !sourcePackage.isNullOrEmpty() &&
+            sourcePackage != context.packageName &&
+            FrecencyPackages.isOwn(sourcePackage)
 
     /** Packages of the apps the home places, pins or hosts widgets of. */
     fun appsIn(configuration: JSONObject): Set<String> {
@@ -113,11 +126,18 @@ internal object DikcizBackupContents {
         preview.optString("appVersion").takeIf { it.isNotEmpty() }?.let {
             contents += context.getString(R.string.dikciz_backups_made_by, it)
         }
-        return listOf(
+        val sections = mutableListOf(
             BackupSection(null, contents),
             BackupSection(context.getString(R.string.dikciz_backups_replaces_heading), replaces(context, preview)),
             BackupSection(context.getString(R.string.dikciz_backups_missing_heading), missing(context, preview)),
         )
+        if (isMove(context, preview.optString("sourcePackage"))) {
+            sections += BackupSection(
+                null,
+                listOf(context.getString(R.string.dikciz_backup_move_preview)),
+            )
+        }
+        return sections
     }
 
     private fun replaces(context: Context, preview: JSONObject): List<String> = listOfNotNull(
@@ -171,8 +191,36 @@ internal object DikcizBackupContents {
             )
         }
         tasks += BackupTask(TASK_ACCESS, context.getString(R.string.dikciz_backups_task_access))
+        // R3 move guidance, after the backup re-enable list
+        // above: private storage here, the old app kept
+        // untouched for seven days, its Tailscale node retired
+        // before the name is reused, and Home last.
+        val move = isMove(context, result.optString("sourcePackage"))
+        if (move) {
+            tasks += BackupTask(
+                TASK_MOVE_PRIVATE,
+                context.getString(R.string.dikciz_backup_move_private),
+            )
+            tasks += BackupTask(
+                TASK_MOVE_TAILSCALE,
+                context.getString(R.string.dikciz_backup_move_tailscale),
+            )
+            tasks += BackupTask(
+                TASK_MOVE_KEEP_OLD,
+                context.getString(R.string.dikciz_backup_move_keep_old),
+            )
+        }
         if (!homeAppHeld) {
-            tasks += BackupTask(TASK_HOME_APP, context.getString(R.string.dikciz_intro_home_title))
+            tasks += BackupTask(
+                TASK_HOME_APP,
+                context.getString(
+                    if (move) {
+                        R.string.dikciz_backup_move_home_last
+                    } else {
+                        R.string.dikciz_intro_home_title
+                    },
+                ),
+            )
         }
         return tasks
     }

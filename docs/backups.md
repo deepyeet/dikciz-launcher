@@ -114,3 +114,21 @@ your own backup, so treat it as private.
 ## On the phone
 
 <img src="images/operations/backups.png" alt="Backup and restore with New backup, Restore from a file and the copies kept in Frecency." width="280">
+
+## Moving to the new app package
+
+The moved app (`io.github.deepyeet.frecency`, built by the
+`dikcizMoved` flavour) installs beside the old app
+(`eu.psyb0t.dikciz.launcher`). Make a full backup in the old
+app, then restore it in the new app from the welcome screen:
+choose the file, enter the password, read the preview, restore.
+The preview says when the backup came from the old app. The new
+app keeps its home in private storage during the trial and does
+not write to the old app folder (`/sdcard/Frecency`), so going
+back stays safe. After the restore, **Set up again** lists what
+to turn back on from the backup re-enable list, then the trial
+rules: private storage, turn Power mode off in the old app and
+remove its old Tailscale node before reusing its name here, keep
+the old app installed for seven days, and set the new app as
+Home last. If anything is wrong during the week, make the old
+app Home again; its data is untouched.
