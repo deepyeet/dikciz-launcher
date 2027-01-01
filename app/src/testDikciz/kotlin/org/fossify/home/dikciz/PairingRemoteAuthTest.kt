@@ -393,7 +393,7 @@ class PairingRemoteAuthTest {
     @Test
     fun lineageFailureFailsClosed() {
         // Lineage intent write fails: no token at all.
-        withFixture(lineageFailures = 1) { fixture ->
+        withFixture { fixture ->
             // First write is ensureLineage stamping; let it
             // succeed by arming after setup instead.
             val token = clientToken(13)
@@ -689,7 +689,6 @@ class PairingRemoteAuthTest {
         configurePassword: Boolean = true,
         powerOn: Boolean = true,
         pairingOn: Boolean = true,
-        lineageFailures: Int = 0,
         block: (Fixture) -> Unit,
     ) = withFixture(
         configurePassword, { powerOn }, { pairingOn }, block,

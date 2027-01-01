@@ -576,7 +576,7 @@ internal class DikcizRemoteAccessAuth(
             throw DikcizRemoteAccessAuthException(
                 ERROR_PAIRING_INVALID,
                 exception.message ?: "Choose a name for this client",
-            )
+            ).apply { initCause(exception) }
         }
         val grants = try {
             DikcizRemotePolicy.permissionSet(JSONArray(permissions.toList()))
@@ -584,7 +584,7 @@ internal class DikcizRemoteAccessAuth(
             throw DikcizRemoteAccessAuthException(
                 ERROR_PAIRING_INVALID,
                 exception.message ?: "Choose what this client may do",
-            )
+            ).apply { initCause(exception) }
         }
         if (!DikcizPairingChoice.grantsAllowed(grants)) {
             throw DikcizRemoteAccessAuthException(
