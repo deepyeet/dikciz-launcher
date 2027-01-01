@@ -165,3 +165,4 @@ At capture: review the live diff against List A only. Any List A difference not 
 | `frecency_remote_auth_status result enabledUntil` | TIMED-PAIRING | answer-only; not a capture deviation |
 
 Registry cell `remoteTokens(action=selfDisable)` (354 to 355 cells).
+| `frecency_frecency_explain shadowEval pairedCandidates lessInfluenced/influenced` | C6 | answer-only; not a capture deviation: pairedCandidates gains lessInfluenced and influenced launch-source groups that partition the trials and sum to the totals |
