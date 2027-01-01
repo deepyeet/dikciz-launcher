@@ -110,6 +110,21 @@ android {
             versionName = dikcizVersionName
             versionCode = dikcizVersionCode
         }
+        // R2 (move): the same product under the public
+        // applicationId. Only applicationId changes: code
+        // namespace, class names, channel ids, key aliases and
+        // the backup format stay, and the source set below is
+        // the dikciz one, so the two flavours cannot drift.
+        // The old flavour remains so both apps install side by
+        // side during the trial week; debug adds ".debug" to
+        // each (io.github.deepyeet.frecency.debug beside
+        // eu.psyb0t.dikciz.launcher.debug).
+        register("dikcizMoved") {
+            applicationId = "io.github.deepyeet.frecency"
+            proguardFiles("src/dikciz/proguard-rules.pro")
+            versionName = dikcizVersionName
+            versionCode = dikcizVersionCode
+        }
         register("foss")
         register("gplay")
     }
@@ -119,6 +134,41 @@ android {
         getByName("dikciz").java.directories.add("src/dikciz/kotlin")
         getByName("dikciz").aidl.directories.add("src/dikciz/aidl")
         getByName("testDikciz").java.directories.add("src/testDikciz/kotlin")
+        // R2: dikcizMoved compiles the dikciz source set
+        // unchanged (manifest, resources, assets, aidl, code);
+        // its debug and unit-test source sets likewise alias
+        // the dikciz ones, so the same tests run under the new
+        // applicationId.
+        getByName("dikcizMoved").apply {
+            manifest.srcFile("src/dikciz/AndroidManifest.xml")
+            java.directories.clear()
+            java.directories.add("src/dikciz/kotlin")
+            kotlin.directories.clear()
+            kotlin.directories.add("src/dikciz/kotlin")
+            res.directories.clear()
+            res.directories.add("src/dikciz/res")
+            assets.directories.clear()
+            assets.directories.add("src/dikciz/assets")
+            aidl.directories.clear()
+            aidl.directories.add("src/dikciz/aidl")
+        }
+        maybeCreate("dikcizMovedDebug").apply {
+            manifest.srcFile("src/dikcizDebug/AndroidManifest.xml")
+            res.directories.clear()
+            res.directories.add("src/dikcizDebug/res")
+        }
+        maybeCreate("testDikcizMoved").apply {
+            java.directories.clear()
+            java.directories.add("src/testDikciz/kotlin")
+            kotlin.directories.clear()
+            kotlin.directories.add("src/testDikciz/kotlin")
+            resources.directories.clear()
+            resources.directories.add("src/testDikciz/resources")
+        }
+        maybeCreate("testDikcizMovedDebug").apply {
+            resources.directories.clear()
+            resources.directories.add("src/testDikcizDebug/resources")
+        }
     }
 
     compileOptions {
@@ -225,6 +275,15 @@ dependencies {
     add("testDikcizImplementation", libs.robolectric)
     add("testDikcizImplementation", libs.roborazzi)
     add("testDikcizImplementation", libs.androidx.test.core)
+    // R2: the moved flavour resolves exactly the dikciz
+    // dependencies (including the optional tsnet AAR when
+    // present); no second dependency list to drift.
+    configurations.named("dikcizMovedImplementation") {
+        extendsFrom(configurations.getByName("dikcizImplementation"))
+    }
+    configurations.named("testDikcizMovedImplementation") {
+        extendsFrom(configurations.getByName("testDikcizImplementation"))
+    }
 
     implementation(libs.bundles.room)
     ksp(libs.androidx.room.compiler)
@@ -239,7 +298,10 @@ val dikcizSdkDependencyHashes = mapOf(
     "dev.rikka.shizuku:shared:13.1.5" to "4659642c9339be0a26e9c65bb8648f7ad6d8f4a465f557993ccbc78802381635",
     "androidx.recyclerview:recyclerview:1.2.1" to "a1ea0329ee6d938305dfd0f8ce5c48dea2aac14e5606d23e7fb60afcfb655d6e",
 )
-listOf("DikcizDebug", "DikcizRelease", "DikcizMinified").forEach { variant ->
+listOf(
+    "DikcizDebug", "DikcizRelease", "DikcizMinified",
+    "DikcizMovedDebug", "DikcizMovedRelease", "DikcizMovedMinified",
+).forEach { variant ->
     val verification = tasks.register("verify${variant}SdkDependencies") {
         doLast {
             val runtime = variant.replaceFirstChar { it.lowercase() } + "RuntimeClasspath"
@@ -378,7 +440,12 @@ abstract class GenerateShortcutsXml : DefaultTask() {
 }
 
 androidComponents {
-    onVariants(selector().withFlavor("variants" to "dikciz")) { variant ->
+    onVariants(selector().all()) { variant ->
+        // R2: shortcuts name the running applicationId, so
+        // both flavours generate them (old and moved).
+        if (variant.flavorName !in listOf("dikciz", "dikcizMoved")) {
+            return@onVariants
+        }
         val name = variant.name.replaceFirstChar { it.uppercase() }
         val shortcuts = tasks.register<GenerateShortcutsXml>("generate${name}ShortcutsXml") {
             template.set(layout.projectDirectory.file("src/dikciz/templates/dikciz_shortcuts.xml"))
