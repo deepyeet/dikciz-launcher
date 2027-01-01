@@ -45,10 +45,15 @@ class Pl8FirstRunTest {
     fun setUp() {
         device = Pl8Device()
         device.wipeToFreshInstall()
+        DikcizBackupRestore.sourcePackageOverride =
+            FrecencyPackages.CURRENT
     }
 
     @After
-    fun tearDown() = device.close()
+    fun tearDown() {
+        DikcizBackupRestore.sourcePackageOverride = null
+        device.close()
+    }
 
     // --- 8.1 where the Home lives -------------------------------
 

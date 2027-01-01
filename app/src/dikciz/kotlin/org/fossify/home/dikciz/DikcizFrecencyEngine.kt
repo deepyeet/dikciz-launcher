@@ -55,7 +55,28 @@ internal enum class DikcizLaunchSource(val persistedValue: String, val trainingW
     External("external", 0.3),
     ;
 
+    /**
+     * C6 evidence split. With the graph on it chooses what
+     * Frequent shows, so launches from surfaces it influences
+     * (dock, suggestion, search, app list) favour it in the
+     * paired report. Home tile, shortcut and external launches
+     * are less influenced; a notification tap is the app
+     * summoning the user, so it belongs with them. The two
+     * groups partition every trial, so their counts add up to
+     * the report totals. Less influenced is not unbiased:
+     * what Frequent showed earlier still shapes habits.
+     */
+    val lessInfluenced: Boolean
+        get() = this in LESS_INFLUENCED
+
     companion object {
+        val LESS_INFLUENCED: Set<DikcizLaunchSource> = setOf(
+            Home, Shortcut, External, Notification,
+        )
+        val INFLUENCED: Set<DikcizLaunchSource> = setOf(
+            Dock, Suggestion, Search, Drawer,
+        )
+
         fun fromPersistedValue(value: String): DikcizLaunchSource? =
             entries.firstOrNull { it.persistedValue == value }
     }
@@ -729,6 +750,40 @@ internal object DikcizShadowEval {
             .put("insufficientSamples", insufficientSamples)
     }
 
+    /**
+     * One launch-source group of a paired comparison (C6):
+     * the same metrics over only the trials in that group.
+     * The less-influenced and influenced groups partition
+     * the trials, so evaluated and every metric n add up to
+     * the totals. Top-8 churn at a trial is attributed to
+     * the group of that trial and measured against the
+     * previous measured launch overall, which keeps the
+     * churn counts partitioning too.
+     */
+    data class PairedGroup(
+        val evaluated: Int,
+        val hitAt4: PairedMetric,
+        val hitAt8: PairedMetric,
+        val mrr: PairedMetric,
+        val top8Churn: PairedMetric,
+        val sources: List<String>,
+    ) {
+        val insufficientSamples: Boolean
+            get() = evaluated < MINIMUM_PAIRED_SAMPLES
+
+        fun toJson(): JSONObject = JSONObject()
+            .put("evaluated", evaluated)
+            .put("insufficientSamples", insufficientSamples)
+            .put("sources", JSONArray(sources))
+            .put("hitAt4", hitAt4.toJson())
+            .put("hitAt8", hitAt8.toJson())
+            .put("mrr", mrr.toJson())
+            .put(
+                "top8Churn",
+                top8Churn.toJson().put("lowerIsBetter", true),
+            )
+    }
+
     /** Paired candidate-vs-baseline result, all metrics. */
     data class PairedComparison(
         val evaluated: Int,
@@ -736,6 +791,8 @@ internal object DikcizShadowEval {
         val hitAt8: PairedMetric,
         val mrr: PairedMetric,
         val top8Churn: PairedMetric,
+        val lessInfluenced: PairedGroup,
+        val influenced: PairedGroup,
     ) {
         val insufficientSamples: Boolean
             get() = evaluated < MINIMUM_PAIRED_SAMPLES
@@ -784,6 +841,8 @@ internal object DikcizShadowEval {
                 "top8Churn",
                 top8Churn.toJson().put("lowerIsBetter", true),
             )
+            .put("lessInfluenced", lessInfluenced.toJson())
+            .put("influenced", influenced.toJson())
     }
 
     /** Below this many paired trials, no flip may gate. */
@@ -841,10 +900,18 @@ internal object DikcizShadowEval {
             it.packageName !in blockedPackages
         }
         val stride = maxOf(1, learnable / 300)
-        val hit4 = mutableListOf<Pair<Double, Double>>()
-        val hit8 = mutableListOf<Pair<Double, Double>>()
-        val mrr = mutableListOf<Pair<Double, Double>>()
-        val churn = mutableListOf<Pair<Double, Double>>()
+        // C6: every trial also lands in exactly one
+        // launch-source group, so group counts sum to totals.
+        class TrialPairs {
+            val hit4 = mutableListOf<Pair<Double, Double>>()
+            val hit8 = mutableListOf<Pair<Double, Double>>()
+            val mrr = mutableListOf<Pair<Double, Double>>()
+            val churn = mutableListOf<Pair<Double, Double>>()
+            var evaluated = 0
+        }
+        val total = TrialPairs()
+        val lessInfluencedPairs = TrialPairs()
+        val influencedPairs = TrialPairs()
         var previousBaselineTop8: List<String>? = null
         var previousCandidateTop8: List<String>? = null
         var evaluated = 0
@@ -861,17 +928,31 @@ internal object DikcizShadowEval {
                 val baseline = baselineRankAt(prior, now)
                 val candidate = candidateRankAt(prior, now)
                 evaluated += 1
-                hit4 += hit(baseline, event.packageName, 4) to
-                    hit(candidate, event.packageName, 4)
-                hit8 += hit(baseline, event.packageName, 8) to
-                    hit(candidate, event.packageName, 8)
-                mrr += reciprocalRank(baseline, event.packageName) to
-                    reciprocalRank(candidate, event.packageName)
+                val group = if (event.source.lessInfluenced) {
+                    lessInfluencedPairs
+                } else {
+                    influencedPairs
+                }
+                for (pairs in listOf(total, group)) {
+                    pairs.evaluated += 1
+                    pairs.hit4 +=
+                        hit(baseline, event.packageName, 4) to
+                        hit(candidate, event.packageName, 4)
+                    pairs.hit8 +=
+                        hit(baseline, event.packageName, 8) to
+                        hit(candidate, event.packageName, 8)
+                    pairs.mrr +=
+                        reciprocalRank(baseline, event.packageName) to
+                        reciprocalRank(candidate, event.packageName)
+                }
                 val prevBase = previousBaselineTop8
                 val prevCand = previousCandidateTop8
                 if (prevBase != null && prevCand != null) {
-                    churn += churnOf(prevBase, baseline) to
+                    val churnPair =
+                        churnOf(prevBase, baseline) to
                         churnOf(prevCand, candidate)
+                    total.churn += churnPair
+                    group.churn += churnPair
                 }
                 previousBaselineTop8 = baseline.take(8)
                 previousCandidateTop8 = candidate.take(8)
@@ -879,12 +960,31 @@ internal object DikcizShadowEval {
             prior += event
             if (!blocked) priorLearnable += 1
         }
+        fun groupOf(
+            pairs: TrialPairs,
+            sources: Set<DikcizLaunchSource>,
+        ): PairedGroup = PairedGroup(
+            evaluated = pairs.evaluated,
+            hitAt4 = pairedMetric(pairs.hit4),
+            hitAt8 = pairedMetric(pairs.hit8),
+            mrr = pairedMetric(pairs.mrr),
+            top8Churn = pairedMetric(pairs.churn),
+            sources = sources.map { it.persistedValue }.sorted(),
+        )
         return PairedComparison(
             evaluated = evaluated,
-            hitAt4 = pairedMetric(hit4),
-            hitAt8 = pairedMetric(hit8),
-            mrr = pairedMetric(mrr),
-            top8Churn = pairedMetric(churn),
+            hitAt4 = pairedMetric(total.hit4),
+            hitAt8 = pairedMetric(total.hit8),
+            mrr = pairedMetric(total.mrr),
+            top8Churn = pairedMetric(total.churn),
+            lessInfluenced = groupOf(
+                lessInfluencedPairs,
+                DikcizLaunchSource.LESS_INFLUENCED,
+            ),
+            influenced = groupOf(
+                influencedPairs,
+                DikcizLaunchSource.INFLUENCED,
+            ),
         )
     }
 

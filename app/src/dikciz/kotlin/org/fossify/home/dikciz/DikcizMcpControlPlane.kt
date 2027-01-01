@@ -45,6 +45,13 @@ internal class DikcizMcpControlPlane private constructor(
         // its currency re-checked (requireCurrent) where the
         // old code re-resolved the same credential.
         fun resolve(authorization: String?): DikcizRemoteAccess?
+
+        // Source address is display-only: it lets the pairing
+        // screen say where a newly connected client came from.
+        fun resolve(
+            authorization: String?,
+            sourceAddress: String?,
+        ): DikcizRemoteAccess? = resolve(authorization)
     }
 
     internal interface ResourceProvider {
@@ -80,6 +87,12 @@ internal class DikcizMcpControlPlane private constructor(
         authGate = object : AuthGate {
             override fun resolve(authorization: String?): DikcizRemoteAccess? =
                 remoteAccessAuth.resolve(authorization)
+
+            override fun resolve(
+                authorization: String?,
+                sourceAddress: String?,
+            ): DikcizRemoteAccess? =
+                remoteAccessAuth.resolve(authorization, sourceAddress)
         },
         executeHttpCommand = executeHttpCommand,
         resourceProvider = object : ResourceProvider {
@@ -475,7 +488,9 @@ internal class DikcizMcpControlPlane private constructor(
                     ),
                 )
                 validateOrigin(parsed.headers)
-                val access = validateRemoteAuthorization(parsed.headers)
+                val access = validateRemoteAuthorization(
+                    parsed.headers, socket.inetAddress?.hostAddress,
+                )
                 handleRequest(parsed, output, socket, access)
             } catch (exception: McpHttpException) {
                 logger.warn(
@@ -1191,8 +1206,11 @@ internal class DikcizMcpControlPlane private constructor(
         return access
     }
 
-    private fun validateRemoteAuthorization(headers: Map<String, String>): DikcizRemoteAccess =
-        authGate.resolve(headers[HEADER_AUTHORIZATION])
+    private fun validateRemoteAuthorization(
+        headers: Map<String, String>,
+        sourceAddress: String? = null,
+    ): DikcizRemoteAccess =
+        authGate.resolve(headers[HEADER_AUTHORIZATION], sourceAddress)
             ?: run {
                 DikcizAudit.noteUnauthenticated("mcp")
                 throw McpHttpException(

@@ -65,6 +65,9 @@ class DikcizBackupRestoreTest {
         DikcizBackupRestore.documentStoreOverride = documents
         DikcizBackupRestore.hostOwnsOverride = { _, _ -> false }
         DikcizBackupRestore.crashHook = null
+        // C1: state the source package; no guessing without context.
+        DikcizBackupRestore.sourcePackageOverride =
+            FrecencyPackages.CURRENT
     }
 
     @After

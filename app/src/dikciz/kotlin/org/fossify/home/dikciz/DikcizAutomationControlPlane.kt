@@ -677,7 +677,9 @@ internal class DikcizAutomationControlPlane(
         // again in handleVerifiedCommand. Hello and shell
         // streams keep using the handshake access below, whose
         // requireCurrent checks are unchanged.
-        val messageAccess = remoteAccessAuth.resolve(client.authorization)
+        val messageAccess = remoteAccessAuth.resolve(
+            client.authorization, client.sourceAddress,
+        )
         if (messageAccess == null) {
             DikcizAudit.noteUnauthenticated("websocket")
             logger.warn(
@@ -2666,6 +2668,8 @@ internal class DikcizAutomationControlPlane(
         private val remoteAccessAuth: DikcizRemoteAccessAuth,
     ) {
         val id = UUID.randomUUID().toString()
+        // Display-only, for the pairing connected notice.
+        val sourceAddress: String? get() = socket.inetAddress?.hostAddress
         var access: DikcizRemoteAccess? = null
             private set
         var hasCompletedHello = false
@@ -2692,7 +2696,9 @@ internal class DikcizAutomationControlPlane(
             val resolvedAccess = if (parsedHeaders.hasDuplicateAuthorization) {
                 null
             } else {
-                remoteAccessAuth.resolve(headers[HEADER_AUTHORIZATION])
+                remoteAccessAuth.resolve(
+                    headers[HEADER_AUTHORIZATION], sourceAddress,
+                )
             }
             if (resolvedAccess == null) {
                 DikcizAudit.noteUnauthenticated("websocket")

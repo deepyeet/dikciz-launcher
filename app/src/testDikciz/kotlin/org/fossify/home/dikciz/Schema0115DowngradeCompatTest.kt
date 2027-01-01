@@ -30,6 +30,19 @@ class Schema0115DowngradeCompatTest {
     @get:Rule
     val temporary = TemporaryFolder()
 
+    // C1: a context-free backup states its source package
+    // explicitly; production fails rather than guessing one.
+    @org.junit.Before
+    fun stateSourcePackage() {
+        DikcizBackupRestore.sourcePackageOverride =
+            FrecencyPackages.CURRENT
+    }
+
+    @org.junit.After
+    fun clearSourcePackage() {
+        DikcizBackupRestore.sourcePackageOverride = null
+    }
+
     private val membership = DikcizCategoryMembership("travel", "com.example.maps/.MainActivity")
 
     private val organization = DikcizCategoryOrganization(

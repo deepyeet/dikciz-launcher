@@ -72,8 +72,7 @@ internal object DikcizBackups {
 
         fun sourcePackage(): String =
             DikcizBackupRestore.sourcePackageOverride
-                ?: context?.packageName
-                ?: "eu.psyb0t.dikciz.launcher"
+                ?: FrecencyPackages.running(context)
 
         fun sourceVersion(): String =
             DikcizBackupRestore.sourceVersionOverride
