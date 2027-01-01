@@ -43,10 +43,15 @@ class Pl8KillPointTest {
     fun setUp() {
         device = Pl8Device()
         device.newInstall()
+        DikcizBackupRestore.sourcePackageOverride =
+            FrecencyPackages.CURRENT
     }
 
     @After
-    fun tearDown() = device.close()
+    fun tearDown() {
+        DikcizBackupRestore.sourcePackageOverride = null
+        device.close()
+    }
 
     // --- first start ---------------------------------------------
 
