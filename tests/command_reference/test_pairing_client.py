@@ -104,3 +104,58 @@ def test_pair_keyboard_interrupt_deletes_created_file(
     assert fc.pair_client(pair_args(token_file)) == fc.EXIT_CLIENT_FAILURE
     assert not token_file.exists()
     assert "Not connected. Run pair again." in capsys.readouterr().out
+
+
+def test_pair_probe_polling_backs_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Refused probes can each cost the phone an owner
+    # bcrypt verify, so polling doubles to a cap instead
+    # of probing every two seconds for ten minutes.
+    token_file = tmp_path / "token"
+    probes = {"count": 0}
+    sleeps: list[float] = []
+
+    def fake_probe(arguments, expected_id: str) -> bool:
+        probes["count"] += 1
+        return probes["count"] > 5
+
+    monkeypatch.setattr(fc, "_probe_paired", fake_probe)
+    monkeypatch.setattr(fc.time, "sleep", sleeps.append)
+    assert fc.pair_client(pair_args(token_file)) == fc.EXIT_SUCCESS
+    assert sleeps == [2.0, 4.0, 8.0, 15.0, 15.0]
+
+
+def test_pair_failed_write_deletes_created_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Identity is captured from the descriptor before the
+    # write, so cleanup knows the file is ours even when
+    # the write itself fails.
+    token_file = tmp_path / "token"
+
+    def failing_fdopen(*args, **kwargs):
+        raise OSError("injected write failure")
+
+    monkeypatch.setattr(fc.os, "fdopen", failing_fdopen)
+    with pytest.raises(OSError):
+        fc.pair_client(pair_args(token_file))
+    assert not token_file.exists()
+
+
+def test_pair_cleanup_keeps_replacement_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A file swapped in at the token path after creation
+    # is not ours; cleanup must not delete it.
+    token_file = tmp_path / "token"
+
+    def replacing_probe(arguments, expected_id: str) -> bool:
+        token_file.unlink()
+        token_file.write_text("replacement\n")
+        return False
+
+    monkeypatch.setattr(fc, "_probe_paired", replacing_probe)
+    monkeypatch.setattr(fc, "PAIR_WAIT_SECONDS", 0.0)
+    assert fc.pair_client(pair_args(token_file)) == fc.EXIT_CLIENT_FAILURE
+    assert token_file.read_text() == "replacement\n"

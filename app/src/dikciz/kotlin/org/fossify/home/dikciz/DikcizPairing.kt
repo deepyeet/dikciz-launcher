@@ -107,7 +107,9 @@ internal object FrecencyPairCode {
  * What a paired client may do, chosen on the phone. These
  * are existing grant ids; full owner access is not offered,
  * and no choice includes shell, files, whole-configuration
- * replace, backups or token management.
+ * replace/reset/undo, backups, token or policy management,
+ * bridge run/send/open commands, control-plane
+ * administration or the appearance theme file.
  */
 internal const val PAIRING_DAY_MS = 24L * 60 * 60 * 1000
 
@@ -155,25 +157,100 @@ internal enum class DikcizPairingChoice(
         const val DAY_MS = PAIRING_DAY_MS
 
         /**
-         * Grants pairing must never hand out, in any choice
-         * including Custom: full owner, shell, files,
-         * whole-configuration replace/seed/reset, backups
-         * and token management.
+         * Registry families pairing must never hand out, in
+         * any choice including Custom: backups, bridge
+         * run/send/open commands (Termux, Tasker writes and
+         * runs, share, intents, Muse open, role requests,
+         * shortcut pinning, bridge administration), policy
+         * management, privileged/shell commands, token
+         * management and lifecycle, and data-surface
+         * administration. Denial is by registry family and
+         * semantic set, never by grant-id prefix: a prefix
+         * list missed command.reset, command.undoApply,
+         * command.termuxRun, the Tasker write/run commands,
+         * command.tokenLifecycle, command.shareSend and
+         * appearanceSet scope=themeFile.
+         */
+        val DENIED_FAMILIES = setOf(
+            "backup",
+            "bridgeRun",
+            "dataSurface",
+            "policy",
+            "privilegedWrite",
+            "tokens",
+        )
+
+        /**
+         * Command types denied inside otherwise mixed
+         * families: whole-configuration mutation (config
+         * family; reads, diff, validate and undo preview
+         * stay allowed) and control-plane administration
+         * (settings, lifecycle, automation and keepalive
+         * families; their reads stay allowed).
+         */
+        val DENIED_TYPES = setOf(
+            "automationServiceSync",
+            "configReplace",
+            "configSeed",
+            "controlKeepaliveSet",
+            "controlPortsSet",
+            "limitsSet",
+            "listenerHeal",
+            "reset",
+            "tsnetSet",
+            "undoApply",
+        )
+
+        /** File buckets denied inside the data families. */
+        val DENIED_BUCKETS = setOf(
+            "DATA_READ.files",
+            "DATA_READ.filesIndex",
+            "DATA_WRITE.files",
+            "DATA_WRITE.filesIndex",
+        )
+
+        private fun deniedCell(cell: DikcizCommandCell): Boolean =
+            cell.policyFamily in DENIED_FAMILIES ||
+                cell.type in DENIED_TYPES ||
+                cell.bucket in DENIED_BUCKETS ||
+                cell.predicate["scope"] == "themeFile"
+
+        /**
+         * Grants pairing must never hand out. A command.*
+         * grant is resolved through the capability
+         * catalogue to its command type and selectors, then
+         * every registry cell it covers is checked: the
+         * grant is allowed only when it covers at least one
+         * cell and no covered cell is denied. An
+         * all-operations grant therefore fails when any
+         * selector variant is denied (command.appearanceSet
+         * covers scope=themeFile), while the scoped
+         * command.appearanceSet.scope.mode stays allowed.
+         * Unknown grants fail closed. Named bundles are
+         * the curated choices and are allowed except full
+         * owner and the files bundles; the ceiling above
+         * governs the explicit command.* grants Custom can
+         * pick one by one. Mode/drawer and themeFile
+         * appearance are explicit-grant only, so no bundle
+         * reaches them.
          */
         fun grantAllowed(grantId: String): Boolean {
             if (grantId == DikcizRemotePolicy.OWNER) return false
             if (grantId.startsWith("files.")) return false
-            val command = grantId.removePrefix("command.")
-            if (command == grantId) return true
-            return !(
-                command.startsWith("shell") ||
-                    command.startsWith("file") ||
-                    command.startsWith("backup") ||
-                    command.startsWith("remoteTokens") ||
-                    command.startsWith("configReplace") ||
-                    command.startsWith("configSeed") ||
-                    command.startsWith("configReset")
-                )
+            if (!grantId.startsWith("command.")) {
+                return grantId in DikcizRemotePolicy.PERMISSION_IDS
+            }
+            val entry = DikcizRemoteCapabilities.entries
+                .firstOrNull { it.id == grantId } ?: return false
+            val covered = DikcizCommandRegistry.cells(entry.command)
+                .filter { cell ->
+                    cell.predicate.all { (field, value) ->
+                        val selected = entry.selectors[field]
+                        selected == null || selected == value
+                    }
+                }
+            return covered.isNotEmpty() &&
+                covered.none(::deniedCell)
         }
 
         fun grantsAllowed(grants: Set<String>): Boolean =

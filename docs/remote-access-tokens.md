@@ -12,7 +12,7 @@ If a client only reads SMS, give it a token that only reads SMS. Give each clien
 
 ## Connect a client by typing its code
 
-The client makes its own secret and shows a short code; you type the code into the phone and choose what the client may do and for how long. The code is a fingerprint of the secret, not the secret, so anyone may read it. There is no unauthenticated pairing endpoint: the client's first ordinary authenticated login claims the grants you chose. Pairing never grants full owner access, shell, files, whole-configuration replace, backups or token management, and every paired token expires. You can turn pairing off on the phone under **Remote access**, **Allow pairing**; existing clients keep working.
+The client makes its own secret and shows a short code; you type the code into the phone and choose what the client may do and for how long. The code is a fingerprint of the secret, not the secret, so anyone may read it. There is no unauthenticated pairing endpoint: the client's first ordinary authenticated login claims the grants you chose. Pairing never grants full owner access, shell, files, whole-configuration replace/reset/undo, backups, token or policy management, bridge run/send/open commands (Termux, Tasker runs and writes, share, intents), control-plane administration or the appearance theme file, and every paired token expires. That ceiling applies to the explicit grants Custom picks one by one; the named choices are the curated bundles shown on the phone. You can turn pairing off on the phone under **Remote access**, **Allow pairing**; existing clients keep working.
 
 One path that works for anyone with a USB cable:
 
@@ -25,9 +25,9 @@ export FRECENCY_REMOTE_BEARER_TOKEN="$(cat ~/.config/frecency/token)"
 python3 scripts/frecency-control.py mcp-tools --host 127.0.0.1 --port 19002
 ```
 
-`pair` refuses to overwrite an existing token file, writes the new one with mode `0600`, never prints the token, waits up to ten minutes, and deletes the file it created if the client does not connect for any reason. Keep the token file private. When it connects, the phone shows the client name, the last four characters of its id and where it connected from, and the client prints the same id ending. If the phone says connected and your client says it is not, tap **Disconnect** on the phone.
+`pair` refuses to overwrite an existing token file, writes the new one with mode `0600`, never prints the token, waits up to ten minutes, polling with backoff so refused probes do not burn owner-password verifies on the phone, and deletes the file it created if the client does not connect (timeout, interrupt or a failed write). Keep the token file private. When it connects, the phone shows the client name, the last four characters of its id and where it connected from, and the client prints the same id ending. If the phone says connected and your client says it is not, tap **Disconnect** on the phone.
 
-Before a paired token expires, **Manage access tokens** offers **Extend 30 days**, which moves only the expiry date so your own client does not pair again. On a full-owner token, **Replace with a limited token** opens the same pairing flow and revokes the old token only after the new client has connected.
+Before a paired token expires, **Manage access tokens** offers **Extend 30 days**, which moves only the expiry date so your own client does not pair again. On a full-owner token, **Replace with a limited token** opens the same pairing flow and revokes the old token only once the new client's first login has succeeded; if pairing fails or is cancelled, the old token keeps working.
 
 ## Set up a client
 

@@ -283,25 +283,130 @@ class PairingRemoteAuthTest {
             DikcizPairingChoice.DAY_MS,
             DikcizPairingChoice.CUSTOM.defaultDurationMs,
         )
-        // Every catalogue grant in a dangerous category is
-        // refused by pairing, including in Custom.
+        // B1: the Custom ceiling is denied by registry
+        // family and semantic set, not by grant-id prefix.
+        // Enumerate the whole catalogue: every command.*
+        // grant resolves to its command type and selectors,
+        // and is refused exactly when a registry cell it
+        // covers is in a denied family, a denied type, a
+        // denied file bucket or the themeFile scope. Every
+        // registry family is classified below, so a new
+        // family fails this test until it is classified.
+        val deniedFamilies = DikcizPairingChoice.DENIED_FAMILIES
+        val allowedFamilies = setOf(
+            "agentCards", "apps", "audit", "automation",
+            "capabilities", "config", "contentWrite",
+            "controlKeepalive", "dataRead", "deviceControl",
+            "device_control", "inputInjection", "layoutMutation",
+            "lifecycle", "navigation", "notificationAct",
+            "search_docs", "settings", "t4PrivateState",
+            "ui_control", "wrapper",
+        )
+        assertEquals(
+            allowedFamilies + deniedFamilies,
+            DikcizCommandRegistry.CELLS
+                .map { it.policyFamily }.toSet(),
+        )
+        fun cellDenied(cell: DikcizCommandCell): Boolean =
+            cell.policyFamily in deniedFamilies ||
+                cell.type in DikcizPairingChoice.DENIED_TYPES ||
+                cell.bucket in DikcizPairingChoice.DENIED_BUCKETS ||
+                cell.predicate["scope"] == "themeFile"
+        val entriesById = DikcizRemoteCapabilities.entries
+            .associateBy { it.id }
         for (grant in DikcizRemotePolicy.GRANTS) {
             val id = grant.id
-            val dangerous = id == DikcizRemotePolicy.OWNER ||
-                id.startsWith("files.") ||
-                id.startsWith("command.shell") ||
-                id.startsWith("command.file") ||
-                id.startsWith("command.backup") ||
-                id.startsWith("command.remoteTokens") ||
-                id.startsWith("command.configReplace") ||
-                id.startsWith("command.configSeed") ||
-                id.startsWith("command.configReset")
-            if (dangerous) {
-                assertFalse(
-                    "$id must not be pairable",
-                    DikcizPairingChoice.grantAllowed(id),
+            val entry = entriesById[id]
+            val expected = when {
+                id == DikcizRemotePolicy.OWNER -> false
+                id.startsWith("files.") -> false
+                entry == null -> true
+                else -> {
+                    val covered = DikcizCommandRegistry
+                        .cells(entry.command)
+                        .filter { cell ->
+                            cell.predicate.all { (field, value) ->
+                                val selected =
+                                    entry.selectors[field]
+                                selected == null ||
+                                    selected == value
+                            }
+                        }
+                    covered.isNotEmpty() &&
+                        covered.none(::cellDenied)
+                }
+            }
+            assertEquals(
+                "pairing ceiling for $id",
+                expected,
+                DikcizPairingChoice.grantAllowed(id),
+            )
+        }
+        for (choice in DikcizPairingChoice.entries) {
+            if (choice.grants.isNotEmpty()) {
+                assertTrue(
+                    "$choice grants must pass the ceiling",
+                    DikcizPairingChoice.grantsAllowed(choice.grants),
                 )
             }
+        }
+        // The misses a prefix denylist allowed, by name.
+        for (id in listOf(
+            "command.reset",
+            "command.undoApply",
+            "command.configReplace",
+            "command.configSeed",
+            "command.termuxRun",
+            "command.taskerRun",
+            "command.taskerPut",
+            "command.taskerDelete",
+            "command.taskerImport",
+            "command.taskerPersist",
+            "command.tokenLifecycle",
+            "command.tokenLifecycle.action.status",
+            "command.tokenLifecycle.action.pruneExpired",
+            "command.shareSend",
+            "command.appearanceSet.scope.themeFile",
+            "command.appearanceGet.scope.themeFile",
+            // All-operations appearanceSet covers themeFile.
+            "command.appearanceSet",
+            "command.remoteTokens",
+            "command.remoteTokens.action.list",
+            "command.shell",
+            "command.fileRead",
+            "command.backupsList",
+            "command.policyUpdate",
+            "command.privilegedUpdate",
+            "command.bridgesUpdate",
+            "command.museOpen",
+            "command.intentTyped",
+            "files.read",
+            "files.read.v2",
+            DikcizRemotePolicy.OWNER,
+            "no.such.grant",
+            "command.noSuchCommand",
+        )) {
+            assertFalse(
+                "$id must not be pairable",
+                DikcizPairingChoice.grantAllowed(id),
+            )
+        }
+        // Scoped and read-only neighbours stay pairable.
+        for (id in listOf(
+            "command.appearanceSet.scope.mode",
+            "command.appearanceSet.scope.drawer",
+            "command.appearanceGet.scope.mode",
+            "command.configGet",
+            "command.undoPreview",
+            "command.taskerStatus",
+            "command.termuxStatus",
+            "ui.read",
+            "launcher.edit.v7",
+        )) {
+            assertTrue(
+                "$id must stay pairable",
+                DikcizPairingChoice.grantAllowed(id),
+            )
         }
         withFixture { fixture ->
             val token = clientToken(9)
@@ -312,6 +417,13 @@ class PairingRemoteAuthTest {
                 setOf("command.configReplace"),
                 setOf("command.backupsList"),
                 setOf("command.remoteTokens"),
+                setOf("command.reset"),
+                setOf("command.undoApply"),
+                setOf("command.termuxRun"),
+                setOf("command.taskerRun"),
+                setOf("command.tokenLifecycle"),
+                setOf("command.shareSend"),
+                setOf("command.appearanceSet.scope.themeFile"),
                 emptySet(),
                 setOf("no.such.grant"),
             )) {
@@ -409,6 +521,9 @@ class PairingRemoteAuthTest {
             fixture.begin(FrecencyPairCode.codeForToken(token)!!)
             fixture.lineage.failAfterWrites = 2
             assertNull(fixture.auth.resolve("Bearer $token"))
+            // The original record is restored, so the
+            // uncommitted token is gone, not merely disabled.
+            assertEquals(0, fixture.tokenCount())
             fixture.lineage.failAfterWrites = -1
             assertNull(fixture.auth.resolve("Bearer $token"))
         }
@@ -546,6 +661,178 @@ class PairingRemoteAuthTest {
     }
 
     @Test
+    fun cancelSwitchAndExpiryDuringConsumeAbortTheLogin() {
+        // B2: cancel, switch-off and claim expiry do not
+        // take the record lock, so each can land while the
+        // lineage intent write is in flight. The consume
+        // re-checks claim identity, gates and expiry under
+        // the pairing lock before writing the token record,
+        // so every one of these aborts with no token.
+        withFixture { fixture ->
+            val token = clientToken(20)
+            fixture.begin(FrecencyPairCode.codeForToken(token)!!)
+            fixture.lineage.onWrite = {
+                fixture.lineage.onWrite = null
+                fixture.auth.cancelPairingClaim()
+            }
+            assertNull(fixture.auth.resolve("Bearer $token"))
+            assertEquals(0, fixture.tokenCount())
+            assertEquals(
+                DikcizPairingState.Idle, fixture.auth.pairingState(),
+            )
+        }
+        var pairingOn = true
+        withFixture(pairingOn = { pairingOn }) { fixture ->
+            val token = clientToken(21)
+            fixture.begin(FrecencyPairCode.codeForToken(token)!!)
+            fixture.lineage.onWrite = {
+                fixture.lineage.onWrite = null
+                pairingOn = false
+            }
+            assertNull(fixture.auth.resolve("Bearer $token"))
+            assertEquals(0, fixture.tokenCount())
+        }
+        var powerOn = true
+        withFixture(powerOn = { powerOn }) { fixture ->
+            val token = clientToken(22)
+            fixture.begin(FrecencyPairCode.codeForToken(token)!!)
+            fixture.lineage.onWrite = {
+                fixture.lineage.onWrite = null
+                powerOn = false
+            }
+            assertNull(fixture.auth.resolve("Bearer $token"))
+            assertEquals(0, fixture.tokenCount())
+        }
+        withFixture { fixture ->
+            val token = clientToken(23)
+            fixture.begin(FrecencyPairCode.codeForToken(token)!!)
+            fixture.lineage.onWrite = {
+                fixture.lineage.onWrite = null
+                fixture.now +=
+                    DikcizRemoteAccessAuth.PAIRING_CLAIM_MS
+            }
+            assertNull(fixture.auth.resolve("Bearer $token"))
+            assertEquals(0, fixture.tokenCount())
+            assertEquals(
+                DikcizPairingState.Idle, fixture.auth.pairingState(),
+            )
+        }
+    }
+
+    @Test
+    fun replaceRestoresOwnerWhenCommitFails() {
+        // B3: the old full-owner token is revoked only once
+        // the new login has succeeded. A lineage commit
+        // failure restores the original record exactly.
+        withFixture { fixture ->
+            val owner = fixture.auth.tokenCommandFromPhone(
+                JSONObject().put("action", "create")
+                    .put("name", "Owner client")
+                    .put(
+                        "permissions",
+                        JSONArray(
+                            listOf(DikcizRemotePolicy.OWNER),
+                        ),
+                    ),
+            )
+            val ownerToken = owner.getString(
+                DikcizRemotePolicy.KEY_TOKEN,
+            )
+            val token = clientToken(24)
+            fixture.auth.beginPairingClaim(
+                FrecencyPairCode.codeForToken(token)!!,
+                "Limited",
+                DikcizPairingChoice.LOOK_ONLY.grants,
+                DikcizPairingChoice.DAY_MS,
+                replaceTokenId = ownerToken.split(".")[1],
+            )
+            // Intent write lands, commit write fails.
+            fixture.lineage.failAfterWrites = 1
+            assertNull(fixture.auth.resolve("Bearer $token"))
+            fixture.lineage.failAfterWrites = -1
+            assertNotNull(fixture.auth.resolve("Bearer $ownerToken"))
+            assertNull(fixture.auth.resolve("Bearer $token"))
+            assertEquals(1, fixture.tokenCount())
+            assertEquals(
+                DikcizPairingState.Idle, fixture.auth.pairingState(),
+            )
+        }
+    }
+
+    @Test
+    fun replaceAtTokenLimitIsNetZero() {
+        withFixture { fixture ->
+            var ownerToken = ""
+            repeat(32) { index ->
+                val created = fixture.auth.tokenCommandFromPhone(
+                    JSONObject().put("action", "create")
+                        .put("name", "token-$index")
+                        .put(
+                            "permissions",
+                            JSONArray(
+                                listOf(
+                                    if (index == 0) {
+                                        DikcizRemotePolicy.OWNER
+                                    } else {
+                                        "ui.read"
+                                    },
+                                ),
+                            ),
+                        ),
+                )
+                if (index == 0) {
+                    ownerToken = created.getString(
+                        DikcizRemotePolicy.KEY_TOKEN,
+                    )
+                }
+            }
+            assertEquals(32, fixture.tokenCount())
+            val token = clientToken(25)
+            fixture.auth.beginPairingClaim(
+                FrecencyPairCode.codeForToken(token)!!,
+                "Limited",
+                DikcizPairingChoice.LOOK_ONLY.grants,
+                DikcizPairingChoice.DAY_MS,
+                replaceTokenId = ownerToken.split(".")[1],
+            )
+            assertNotNull(fixture.auth.resolve("Bearer $token"))
+            assertNull(fixture.auth.resolve("Bearer $ownerToken"))
+            assertEquals(32, fixture.tokenCount())
+        }
+    }
+
+    @Test
+    fun failedBeginLeavesNoOrphanRecord() {
+        // Validate first: a replace claim against a missing
+        // record fails without creating an enabled record
+        // with a discarded-password verifier.
+        withFixture(configurePassword = false) { fixture ->
+            val token = clientToken(26)
+            try {
+                fixture.auth.beginPairingClaim(
+                    FrecencyPairCode.codeForToken(token)!!,
+                    "Limited",
+                    DikcizPairingChoice.LOOK_ONLY.grants,
+                    DikcizPairingChoice.DAY_MS,
+                    replaceTokenId = "0123456789abcdef",
+                )
+                fail("replace with no record must be refused")
+            // detekt: expected refusal in pairing test
+            } catch (_: DikcizRemoteAccessAuthException) {
+                // expected
+            }
+            assertFalse(fixture.auth.status().configured)
+            assertEquals(
+                DikcizPairingState.Idle, fixture.auth.pairingState(),
+            )
+            // A plain begin still creates the record and pairs.
+            fixture.begin(FrecencyPairCode.codeForToken(token)!!)
+            assertTrue(fixture.auth.status().configured)
+            assertNotNull(fixture.auth.resolve("Bearer $token"))
+        }
+    }
+
+    @Test
     fun connectButtonIsArmedAndFieldsHaveNoSemanticId() {
         val source = listOf(
             File(
@@ -606,6 +893,8 @@ class PairingRemoteAuthTest {
         var failNextWrites = 0
         /** Fail the write after this many successful writes. */
         var failAfterWrites = -1
+        /** Runs inside a write, before it lands (B2 races). */
+        var onWrite: (() -> Unit)? = null
         override fun read(): DikcizTokenLineageStore.State? = state
         override fun write(state: DikcizTokenLineageStore.State) {
             if (failNextWrites > 0) {
@@ -616,6 +905,7 @@ class PairingRemoteAuthTest {
                 throw java.io.IOException("injected lineage failure")
             }
             if (failAfterWrites > 0) failAfterWrites -= 1
+            onWrite?.invoke()
             this.state = state
         }
     }

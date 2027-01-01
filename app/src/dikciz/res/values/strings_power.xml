@@ -123,7 +123,7 @@ Calls that change something may be refused until it is repaired.</string>
     <string name="dikciz_pairing_operate_detail">Read the screen, act inside other apps, open apps and read notifications.</string>
     <string name="dikciz_pairing_operate_warning">Can read your screen and act inside other apps, including sending messages.</string>
     <string name="dikciz_pairing_custom">Custom</string>
-    <string name="dikciz_pairing_custom_detail">Choose grants yourself. Pairing never grants full owner access, shell, files, whole-configuration replace, backups or token management.</string>
+    <string name="dikciz_pairing_custom_detail">Choose grants yourself. Pairing never grants full owner access, shell, files, whole-configuration replace, backups, token or policy management, bridge commands or administration access.</string>
     <string name="dikciz_pairing_duration">For how long?</string>
     <string name="dikciz_pairing_duration_day">1 day</string>
     <string name="dikciz_pairing_duration_week">7 days</string>
@@ -141,7 +141,7 @@ Calls that change something may be refused until it is repaired.</string>
     <string name="dikciz_pairing_done">Done</string>
     <string name="dikciz_pairing_switch">Allow pairing</string>
     <string name="dikciz_pairing_switch_subtitle">Let a client connect by typing its code here. Existing clients keep working when this is off.</string>
-    <string name="dikciz_pairing_replace_intro">Replace %1$s with a limited token. The old full-owner token keeps working until the new client connects, and is revoked only then.</string>
+    <string name="dikciz_pairing_replace_intro">Replace %1$s with a limited token. The old full-owner token keeps working until the new client has connected successfully, and is revoked only then. If pairing fails, the old token keeps working.</string>
     <string name="dikciz_tokens_extend_notice">%1$s expires soon. Extend it by 30 days without pairing again?</string>
     <string name="dikciz_tokens_extend">Extend 30 days</string>
     <string name="dikciz_tokens_replace_limited">Replace with a limited token</string>

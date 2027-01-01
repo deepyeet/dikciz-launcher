@@ -141,7 +141,15 @@ WEBSOCKET_PATH = "/v1/automation"
 PAIR_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 PAIR_PREFIX = "frecency-pair-v1\n"
 PAIR_WAIT_SECONDS = 600.0
+# Probe polling backs off: before the owner types the code
+# every probe is refused, and each refusal can cost the
+# phone an owner-password bcrypt verify, so a fixed
+# two-second poll for ten minutes would burn hundreds of
+# verifies. Doubling to a fifteen-second cap keeps the
+# connected notice prompt once the code is typed while
+# bounding the refused probes to a few dozen.
 PAIR_POLL_SECONDS = 2.0
+PAIR_POLL_MAX_SECONDS = 15.0
 PAIR_PROBE_TIMEOUT_SECONDS = 5.0
 TOOL_REMOTE_ACCESS_INFO = "frecency_remote_access_info"
 
@@ -1056,18 +1064,28 @@ def pair_client(arguments: argparse.Namespace) -> int:
         raise FrecencyControlError(
             "token file already exists; refusing to overwrite it",
         ) from exception
+    # Capture the created file's identity from the descriptor
+    # before writing anything: cleanup after a failed write
+    # must still know which file is ours, and a path stat
+    # after the write could name a replacement file a racer
+    # swapped in, which cleanup would then delete.
     created_identity: tuple[int, int] | None = None
+    descriptor_owned = True
+    write_completed = False
     connected = False
     try:
+        created_stat = os.fstat(descriptor)
+        created_identity = (created_stat.st_dev, created_stat.st_ino)
+        # Belt and braces if the umask left wider bits than
+        # the 0600 requested at creation; fchmod acts on the
+        # file we created, never on a swapped-in path.
+        os.fchmod(descriptor, 0o600)
+        descriptor_owned = False
         with os.fdopen(descriptor, "w", encoding="utf-8") as output:
             output.write(token + "\n")
             output.flush()
             os.fsync(output.fileno())
-        stat = token_file.stat()
-        created_identity = (stat.st_dev, stat.st_ino)
-        # Belt and braces if the umask or a racing chmod left
-        # wider bits than the 0600 requested at creation.
-        os.chmod(token_file, 0o600)
+        write_completed = True
         sys.stdout.write(
             "Type this code on the phone: Settings, Remote access, "
             "Connect a client.\n"
@@ -1078,6 +1096,7 @@ def pair_client(arguments: argparse.Namespace) -> int:
         sys.stdout.flush()
         arguments.pair_token = token
         deadline = time.monotonic() + PAIR_WAIT_SECONDS
+        poll_seconds = PAIR_POLL_SECONDS
         while True:
             if _probe_paired(arguments, expected_id):
                 connected = True
@@ -1085,15 +1104,33 @@ def pair_client(arguments: argparse.Namespace) -> int:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 break
-            time.sleep(min(PAIR_POLL_SECONDS, remaining))
+            time.sleep(min(poll_seconds, remaining))
+            poll_seconds = min(
+                poll_seconds * 2, PAIR_POLL_MAX_SECONDS,
+            )
     except KeyboardInterrupt:
         connected = False
     finally:
         arguments.pair_token = None
+        if descriptor_owned:
+            try:
+                os.close(descriptor)
+            except OSError:
+                pass
         if not connected and created_identity is not None:
             try:
                 stat = token_file.stat()
-                if (stat.st_dev, stat.st_ino) == created_identity:
+                if (stat.st_dev, stat.st_ino) == created_identity and (
+                    # Inode numbers are reused: a replacement
+                    # file can carry our identity. When the
+                    # write completed, also require our exact
+                    # contents before deleting. A failed write
+                    # leaves a partial secret that must still
+                    # be removed on identity alone.
+                    not write_completed
+                    or token_file.read_text(encoding="utf-8")
+                    == token + "\n"
+                ):
                     token_file.unlink()
             except OSError:
                 pass

@@ -425,6 +425,16 @@ internal class DikcizRemoteAccessAuth(
                 consumePairingClaim(current, tokenId, secret, sourceAddress)
             }
             if (tokenAccess != null) return tokenAccess
+            // While a pairing claim is pending, a token-shaped
+            // secret that matched no live token and did not
+            // claim is a pairing probe (or a wrong code), not
+            // an owner login: refuse it without the cost-12
+            // owner bcrypt verify, which the client's polling
+            // would otherwise burn on every probe. A normal
+            // (non-token-shaped) owner password is unaffected,
+            // and the fall-through below resumes once no
+            // claim is pending.
+            if (pairingClaimPending()) return null
             // Fall through to the owner verify, as before: a
             // token-shaped secret that matches no live token may
             // still be the owner password.
@@ -590,8 +600,9 @@ internal class DikcizRemoteAccessAuth(
             throw DikcizRemoteAccessAuthException(
                 ERROR_PAIRING_INVALID,
                 "Pairing cannot grant owner, shell, file, " +
-                    "whole-configuration, backup or token-" +
-                    "management access",
+                    "whole-configuration, backup, token or " +
+                    "policy management, bridge or " +
+                    "administration access",
             )
         }
         if (durationMs !in 1..MAXIMUM_PAIRING_DURATION_MS) {
@@ -607,35 +618,19 @@ internal class DikcizRemoteAccessAuth(
                 ERROR_PAIRING_INVALID, "Access token not found",
             )
         }
-        // Hash the discarded random password outside the lock;
-        // it is only needed when no record exists yet, and the
-        // plaintext is cleared either way.
-        val discarded = java.util.Base64.getUrlEncoder().withoutPadding()
-            .encodeToString(
-                ByteArray(TOKEN_SECRET_BYTES).also(RANDOM::nextBytes),
-            ).toCharArray()
-        val discardedVerifier = try {
-            BCrypt.withDefaults().hashToString(BCRYPT_COST, discarded)
-        } finally {
-            discarded.fill(PASSWORD_CLEAR_CHARACTER)
-        }
-        val waiting = locked(write = true) {
-            val record = when (val state = readState()) {
-                RecordState.Missing -> {
-                    val created = AuthRecord(
-                        enabled = true,
-                        verifier = discardedVerifier,
-                        tokens = emptyList(),
-                    )
-                    writeRecord(created)
-                    created
-                }
-                RecordState.Invalid -> throw DikcizRemoteAccessAuthException(
-                    ERROR_RECORD_INVALID, MESSAGE_RECORD_INVALID,
-                )
-                is RecordState.Valid -> materializeExpired(state.record)
-            }
-            if (!record.isEffectivelyEnabled(clock())) {
+        // Validate against the record as it stands before
+        // creating anything: a failed begin must leave no
+        // orphan record behind (a created record is enabled
+        // with a discarded-password verifier, so creating
+        // one for a claim that then fails validation would
+        // silently configure remote access). The discarded
+        // password is hashed only when no record exists,
+        // outside the lock; hashing it on every Connect tap
+        // burned a cost-12 bcrypt for nothing.
+        fun validateAgainst(record: AuthRecord?) {
+            if (record != null &&
+                !record.isEffectivelyEnabled(clock())
+            ) {
                 throw DikcizRemoteAccessAuthException(
                     ERROR_PAIRING_DISABLED,
                     "Remote access is paused. Resume it before " +
@@ -643,7 +638,8 @@ internal class DikcizRemoteAccessAuth(
                 )
             }
             if (replaceTokenId != null) {
-                val replaced = record.tokens.find { it.id == replaceTokenId }
+                val replaced = record?.tokens
+                    ?.find { it.id == replaceTokenId }
                 if (replaced == null ||
                     DikcizRemotePolicy.OWNER !in replaced.permissions
                 ) {
@@ -654,6 +650,72 @@ internal class DikcizRemoteAccessAuth(
                     )
                 }
             }
+        }
+        fun discardedVerifier(): String {
+            val discarded = java.util.Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(
+                    ByteArray(TOKEN_SECRET_BYTES)
+                        .also(RANDOM::nextBytes),
+                ).toCharArray()
+            return try {
+                BCrypt.withDefaults()
+                    .hashToString(BCRYPT_COST, discarded)
+            } finally {
+                discarded.fill(PASSWORD_CLEAR_CHARACTER)
+            }
+        }
+        val recordMissing = locked(write = true) {
+            when (val state = readState()) {
+                RecordState.Missing -> {
+                    validateAgainst(null)
+                    true
+                }
+                RecordState.Invalid ->
+                    throw DikcizRemoteAccessAuthException(
+                        ERROR_RECORD_INVALID,
+                        MESSAGE_RECORD_INVALID,
+                    )
+                is RecordState.Valid -> {
+                    validateAgainst(
+                        materializeExpired(state.record),
+                    )
+                    false
+                }
+            }
+        }
+        val hashedVerifier =
+            if (recordMissing) discardedVerifier() else null
+        val waiting = locked(write = true) {
+            val record = when (val state = readState()) {
+                RecordState.Missing -> {
+                    // Re-validate before creating: the record
+                    // may have been deleted since the peek,
+                    // and a replace claim against a missing
+                    // record must not create an orphan.
+                    validateAgainst(null)
+                    val created = AuthRecord(
+                        enabled = true,
+                        // Null only if the record vanished
+                        // between peek and lock; hashing under
+                        // the lock in that race is the price of
+                        // not hashing on every begin.
+                        verifier = hashedVerifier
+                            ?: discardedVerifier(),
+                        tokens = emptyList(),
+                    )
+                    writeRecord(created)
+                    created
+                }
+                RecordState.Invalid ->
+                    throw DikcizRemoteAccessAuthException(
+                        ERROR_RECORD_INVALID,
+                        MESSAGE_RECORD_INVALID,
+                    )
+                is RecordState.Valid ->
+                    materializeExpired(state.record)
+            }
+            validateAgainst(record)
             val claim = PairingClaim(
                 recordPath = recordFile.absolutePath,
                 bodyHash = FrecencyPairCode.bodyHash(
@@ -700,6 +762,15 @@ internal class DikcizRemoteAccessAuth(
             DikcizPairingState.Idle
         }
     }
+
+    /** A live claim for this record is waiting to be claimed. */
+    private fun pairingClaimPending(): Boolean =
+        synchronized(PAIRING_LOCK) {
+            val claim = pairingClaim
+            claim != null &&
+                claim.recordPath == recordFile.absolutePath &&
+                clock() < claim.claimExpiresAt
+        }
 
     /** Cancel a pending claim; a connected client is kept. */
     fun cancelPairingClaim() {
@@ -803,7 +874,24 @@ internal class DikcizRemoteAccessAuth(
      * enabled, and the secret is token-shaped. Lineage intent
      * is durable before the token record, then committed, in
      * the same order as ACTION_CREATE; any failure leaves no
-     * usable token. The claim is cleared by the first match.
+     * usable token.
+     *
+     * Cancel, the pairing/power switches and claim expiry do
+     * not take the record lock, so they can land while the
+     * lineage intent write is in flight. The claim identity,
+     * both gates and the expiry are therefore re-checked
+     * under [PAIRING_LOCK] immediately before the record
+     * write, and that lock is held through the lineage
+     * commit, so a cancel serialises either before the
+     * re-check (the login aborts, no token) or after the
+     * commit (the client is connected). The gates and expiry
+     * are checked again after the record write: if they
+     * flipped during it, or the lineage commit fails, the
+     * original record is restored, so a replaced full-owner
+     * token keeps working until the new login has actually
+     * succeeded and is never revoked for a pairing that
+     * failed. Replacing at the token limit is net-zero and
+     * allowed; adding beyond it is not.
      */
     // detekt: boundary - any lineage/record write failure fails the login closed and leaves no usable token
     @Suppress("TooGenericExceptionCaught")
@@ -824,7 +912,24 @@ internal class DikcizRemoteAccessAuth(
         if (!FrecencyPairCode.bodiesMatch(claim.bodyHash, secret)) {
             return null
         }
-        if (record.tokens.size >= MAXIMUM_TOKENS) return null
+        val replaced = claim.replaceTokenId?.let { replaceId ->
+            record.tokens.find { it.id == replaceId }
+        }
+        if (replaced != null &&
+            DikcizRemotePolicy.OWNER !in replaced.permissions
+        ) {
+            // The token the owner chose to replace is no
+            // longer a full-owner token; the claim's intent
+            // is stale, so fail closed and keep the claim
+            // for the owner to cancel.
+            return null
+        }
+        // Net-zero replace at the limit is allowed: the swap
+        // write below removes the replaced token as it adds
+        // the new one, so the record never exceeds the cap.
+        val netTokens = record.tokens.size -
+            if (replaced != null) 1 else 0
+        if (netTokens >= MAXIMUM_TOKENS) return null
         val lineage = ensureLineage(record) ?: return null
         val now = clock()
         val token = TokenRecord(
@@ -843,24 +948,74 @@ internal class DikcizRemoteAccessAuth(
             log.warn("token_lineage_unavailable", emptyMap())
             return null
         }
-        val updatedTokens = record.tokens
-            .filter { it.id != claim.replaceTokenId } + token
-        val updatedRecord = record.copy(tokens = updatedTokens)
-        try {
-            writeRecord(updatedRecord)
-        // detekt: boundary - record write failure leaves no token and keeps the claim for retry
-        } catch (_: Exception) {
-            // Prepared lineage without a token is pruned on the
-            // next lineage read; the claim stays for a retry
-            // inside its ten minutes.
-            return null
-        }
-        // The token record exists now. Clear the claim even if
-        // the lineage commit fails: an uncommitted row fails
-        // closed in effectiveState, and a retained claim could
-        // never be consulted again for this existing id.
-        synchronized(PAIRING_LOCK) {
-            if (pairingClaim === claim) pairingClaim = null
+        // Re-check under PAIRING_LOCK and hold it through the
+        // record write and lineage commit (see the doc
+        // comment): cancel, switch-off and expiry landing
+        // during the intent write abort the login here,
+        // before any token record exists.
+        val access = synchronized(PAIRING_LOCK) {
+            fun claimStillLive(): Boolean =
+                pairingClaim === claim &&
+                    claim.recordPath == recordFile.absolutePath &&
+                    clock() < claim.claimExpiresAt &&
+                    pairingEnabled() && powerModeOn()
+            if (!claimStillLive()) {
+                if (pairingClaim === claim &&
+                    clock() >= claim.claimExpiresAt
+                ) {
+                    pairingClaim = null
+                }
+                return@synchronized null
+            }
+            val updatedTokens = record.tokens
+                .filter { it.id != claim.replaceTokenId } + token
+            val updatedRecord = record.copy(tokens = updatedTokens)
+            try {
+                writeRecord(updatedRecord)
+            // detekt: boundary - record write failure leaves no token and keeps the claim for retry
+            } catch (_: Exception) {
+                // Prepared lineage without a token is pruned
+                // on the next lineage read; the claim stays
+                // for a retry inside its ten minutes, and a
+                // replaced token was never touched.
+                return@synchronized null
+            }
+            lineageRows = lineageRows.map { row ->
+                if (row.tokenId == tokenId) {
+                    row.copy(committed = true)
+                } else {
+                    row
+                }
+            }
+            val committed = claimStillLive() && try {
+                lineageStore.write(lineage.copy(rows = lineageRows))
+                true
+            // detekt: boundary - lineage commit failure restores the original record below
+            } catch (_: Exception) {
+                log.warn("token_lineage_unavailable", emptyMap())
+                false
+            }
+            if (!committed) {
+                // The new login has not succeeded, so restore
+                // the original record exactly: a replaced
+                // full-owner token keeps working and the
+                // uncommitted new token is removed. The claim
+                // is cleared either way, because the new id
+                // may now exist in the record (when the
+                // restore itself fails) and an existing id
+                // never consults a claim again.
+                try {
+                    writeRecord(record)
+                // detekt: boundary - restore failure leaves the new token uncommitted and fail-closed
+                } catch (_: Exception) {
+                    log.warn(
+                        "token_lineage_unavailable", emptyMap(),
+                    )
+                }
+                if (pairingClaim === claim) pairingClaim = null
+                return@synchronized null
+            }
+            pairingClaim = null
             pairingConnected = PairingConnected(
                 recordPath = recordFile.absolutePath,
                 name = claim.name,
@@ -868,28 +1023,21 @@ internal class DikcizRemoteAccessAuth(
                 sourceAddress = sourceAddress,
                 connectedAt = now,
             )
+            accessFor(updatedRecord, lineageRows, token)
         }
-        lineageRows = lineageRows.map { row ->
-            if (row.tokenId == tokenId) row.copy(committed = true) else row
+        if (access != null) {
+            log.info(
+                EVENT_REMOTE_PAIRING_CONNECTED,
+                mapOf(
+                    FIELD_ACTOR to ACTOR_PHONE,
+                    KEY_ACTION to "pair",
+                    KEY_ID to tokenId,
+                    KEY_PERMISSIONS to claim.permissions.sorted(),
+                    FIELD_ENABLED to true,
+                ),
+            )
         }
-        try {
-            lineageStore.write(lineage.copy(rows = lineageRows))
-        // detekt: boundary - lineage commit failure leaves the token uncommitted and fail-closed
-        } catch (_: Exception) {
-            log.warn("token_lineage_unavailable", emptyMap())
-            return null
-        }
-        log.info(
-            EVENT_REMOTE_PAIRING_CONNECTED,
-            mapOf(
-                FIELD_ACTOR to ACTOR_PHONE,
-                KEY_ACTION to "pair",
-                KEY_ID to tokenId,
-                KEY_PERMISSIONS to claim.permissions.sorted(),
-                FIELD_ENABLED to true,
-            ),
-        )
-        return accessFor(updatedRecord, lineageRows, token)
+        return access
     }
 
     fun tokenCommandFromPhone(request: JSONObject): JSONObject = locked(write = true) {
